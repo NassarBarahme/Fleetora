@@ -1,3 +1,4 @@
+import { d2Screenshot } from "@/tests/d2-screenshots";
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
@@ -25,6 +26,7 @@ let server: Server,
   companyUser: boolean,
   writes: { path: string; body: Record<string, unknown> }[],
   searches: string[];
+let countReadFails: boolean;
 let events: {
   id: string;
   action: string;
@@ -74,6 +76,7 @@ test.beforeAll(async () => {
     if (req.method !== "GET") writes.push({ path: url.pathname, body });
     if (url.pathname === "/platform/companies" && req.method === "GET") {
       searches.push(url.searchParams.get("search") ?? "");
+      if (countReadFails && url.searchParams.get("pageSize") === "100") return res.writeHead(503).end("{}");
       return res.end(
         JSON.stringify({
           success: true,
@@ -173,6 +176,7 @@ test.afterAll(
   () => new Promise<void>((resolve) => server.close(() => resolve())),
 );
 test.beforeEach(async ({ context }) => {
+  countReadFails = false;
   company = { ...base };
   platformRole = "SUPER_ADMIN";
   companyUser = false;
@@ -311,7 +315,7 @@ for (const locale of ["en", "ar"] as const)
     expect(writes.at(-1)?.path).toBe("/company/status/resubmit");
   });
 for (const locale of ["en", "ar"] as const)
-  test(`platform header language and sign-out controls are readable on navy in ${locale}`, async ({
+  test(`platform header language and user-menu sign-out controls have AA contrast in ${locale}`, async ({
     page,
     context,
   }) => {
@@ -324,9 +328,12 @@ for (const locale of ["en", "ar"] as const)
       .getByRole("button", { name: locale === "ar" ? "اللغة" : "Language" });
     await expect(language).toBeVisible();
     expect(await contrastRatio(language)).toBeGreaterThanOrEqual(4.5);
+    const userMenu = page.getByRole("button", { name: locale === "ar" ? "قائمة المستخدم" : "User menu", exact: true });
+    expect(await contrastRatio(userMenu)).toBeGreaterThanOrEqual(4.5);
+    await userMenu.click();
     expect(
       await contrastRatio(
-        page.getByRole("button", {
+        page.getByRole("menuitem", {
           name: locale === "ar" ? "تسجيل الخروج" : "Log out",
         }),
       ),
@@ -475,3 +482,26 @@ for (const locale of ["en", "ar"] as const)
     ).toBeVisible();
     expect(leaked).toBe(false);
   });
+
+for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
+  test(`D2 companies paging ${locale} ${width}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/platform/companies");
+    await expect(page.getByRole("link", { name: company.name, exact: true })).toBeVisible();
+    await d2Screenshot(page, `companies-${locale}-${width}`);
+    await expect(page.getByPlaceholder(locale === "ar" ? "ابحث باسم الشركة أو الهاتف" : "Search by company name or phone")).toBeVisible();
+    await expect(page.getByText(locale === "ar" ? "الإجمالي: 1" : "Total: 1", { exact: true })).toBeVisible();
+  });
+}
+
+test("D2 company count failures retain the directory and offer a working retry", async ({ page }) => {
+  countReadFails = true;
+  await page.goto("/platform/companies");
+  await expect(page.getByRole("link", { name: company.name, exact: true })).toBeVisible();
+  await expect(page.getByText("Total unavailable.", { exact: false })).toBeVisible();
+  countReadFails = false;
+  await page.getByRole("button", { name: "Retry company total", exact: true }).click();
+  await expect(page.getByText("Total: 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry company total", exact: true })).toHaveCount(0);
+});

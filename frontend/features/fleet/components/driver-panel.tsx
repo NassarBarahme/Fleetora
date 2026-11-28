@@ -4,6 +4,7 @@ import { formatDateTime } from "@/lib/date-time";
 import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import type { FleetDriver } from "../fleet.types";
@@ -31,8 +32,8 @@ export function DriverPanel({ drivers, now, freshnessSeconds, selectedId, loadin
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2" aria-busy={loading}>
       {loading && <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t("Loading drivers...")}</p>}
       {!loading && !available && <p className="px-5 py-8 text-center text-sm leading-6 text-muted-foreground">{t("Could not load driver data. Try again when the connection is restored.")}</p>}
-      {!loading && available && !drivers.length && <div className="px-5 py-8 text-center"><FleetIcon name="drivers" className="mx-auto size-8 text-muted-foreground" /><h3 className="mt-3 font-medium">{t("No drivers have been added yet")}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{t("Add drivers to your company to see your fleet here.")}</p><Button asChild variant="outline" className="mt-4"><Link href="/app/drivers">{t("Add driver")}</Link></Button></div>}
-      {!loading && drivers.length > 0 && !visible.length && <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t("No drivers match your search and filters.")}</p>}
+      {!loading && available && !drivers.length && <EmptyState title={t("No drivers have been added yet")} hint={t("Add drivers to your company to see your fleet here.")} action={<Button asChild variant="outline"><Link href="/app/drivers">{t("Add driver")}</Link></Button>} />}
+      {!loading && drivers.length > 0 && !visible.length && <EmptyState title={t("No drivers match your search and filters.")} hint={locale === "ar" ? "جرّب اسمًا أو فلترًا آخر." : "Try another name or filter."} action={<Button variant="outline" onClick={() => { setSearch(""); setFilter("all"); }}>{locale === "ar" ? "إعادة ضبط الفلاتر" : "Reset filters"}</Button>} />}
       <ul className="space-y-1">{visible.slice(0, visibleLimit).map(driver => {
         const online = isDriverOnline(driver, now, freshnessSeconds);
         const status = online ? connected ? t("Online now") : t("Recent location — updates paused") : driver.tracking.location ? t("Previous location") : t("Has not shared a location");

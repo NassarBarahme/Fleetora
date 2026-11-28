@@ -10,6 +10,7 @@ import type { SessionUser } from "@/lib/auth/session.types";
 import { useFleet } from "../use-fleet";
 import { isDriverOnline } from "../fleet-state";
 import { fleetConnectionLabel } from "../fleet-display";
+import { visibleFleetError } from "../fleet-alert";
 import type { MapCoordinate } from "./fleet-map";
 import { DriverDetails, DriverPanel } from "./driver-panel";
 import { HeadquartersEditor } from "./headquarters-editor";
@@ -42,6 +43,7 @@ function LiveFleet({ user }: { user: SessionUser }) {
   const selected = drivers.find(driver => driver.id === selectedId);
   const connected = fleet.connection === "connected";
   const freshSeconds = snapshot?.freshnessSeconds ?? 60;
+  const fleetError = visibleFleetError(fleet.error, snapshot ? drivers.length : null);
   const canFollow = selected && connected && isDriverOnline(selected, fleet.now, freshSeconds);
   if (following && !canFollow) setFollowing(false);
   const activeFollow = following && Boolean(canFollow);
@@ -52,15 +54,20 @@ function LiveFleet({ user }: { user: SessionUser }) {
     <div className={`${styles.mapViewport} ${panelOpen && !editor ? styles.withPanel : ""}`}>
       <FleetMap drivers={drivers} headquarters={snapshot?.headquarters ?? null} companyName={user.company?.name ?? ""} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} selectedId={selectedId} follow={activeFollow} focusRequest={focusRequest} fitRequest={fitRequest} draftFocusRequest={draftFocusRequest} editing={editor !== null} draft={draft} onCoordinate={setDraft} onSelect={selectDriver} onManualMove={() => setFollowing(false)} onEditHeadquarters={snapshot ? editHeadquarters : undefined} />
     </div>
-    <div className={`absolute end-4 top-4 z-20 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 ${panelOpen ? "md:max-w-[calc(100%-360px)]" : ""}`}>
-      <div className="flex min-h-10 items-center gap-2 rounded-lg border bg-surface px-3 shadow-sm" role="status"><span className={`size-2 shrink-0 rounded-full ${connected ? "bg-success" : fleet.connection === "disconnected" ? "bg-destructive" : "bg-warning"}`} /><span className="text-xs font-medium">{t(fleetConnectionLabel(fleet.connection, drivers, fleet.now, freshSeconds))}</span></div>
+    <div className={`${styles.mapActions} ${panelOpen && !editor ? styles.withPanelActions : ""}`}>
+      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex min-h-10 items-center gap-2 rounded-lg border bg-surface px-3 shadow-sm" role="status"><span className={`size-2 shrink-0 rounded-full ${!drivers.length ? "bg-muted-foreground" : connected ? "bg-success" : fleet.connection === "disconnected" ? "bg-destructive" : "bg-warning"}`} /><span className="text-xs font-medium">{!snapshot ? t("Loading drivers...") : t(fleetConnectionLabel(fleet.connection, drivers, fleet.now, freshSeconds))}</span></div>
       <Button variant="outline" onClick={() => { setFollowing(false); setFitRequest(value => value + 1); }} className="min-h-10 bg-surface text-xs shadow-sm"><FleetIcon name="focus" />{t("Show fleet")}</Button>
+      {!panelOpen && !editor && <Button className="bg-surface text-foreground shadow-sm" variant="outline" onClick={() => setPanelOpen(true)}><FleetIcon name="drivers" />{t("Drivers")} <span className="tabular-nums">{!snapshot ? "—" : drivers.length.toLocaleString(locale)}</span></Button>}
+      {fleet.connection === "disconnected" && snapshot && drivers.length > 0 && <Button variant="outline" size="sm" onClick={fleet.retry} className="bg-surface">{t("Reconnect")}</Button>}
+      </div>
+      {!editor && !selected && <div className={`max-w-xs space-y-2 rounded-lg border bg-surface p-3 shadow-sm ${snapshot && !snapshot.headquarters ? "border-control-border" : ""}`}>
+        {snapshot && !snapshot.headquarters && <p className="text-xs leading-5 text-muted-foreground">{locale === "ar" ? "حدّد المقر لتوسيط الخريطة، ودعم التسعير لاحقًا." : "Set headquarters to center your map and support pricing later."}</p>}
+        <Button ref={editButton} variant={snapshot && !snapshot.headquarters ? "primary" : "outline"} disabled={!snapshot} onClick={editHeadquarters}><FleetIcon name="building" />{snapshot?.headquarters ? t("Edit company headquarters") : t("Set company headquarters")}</Button>
+      </div>}
+      {fleetError && (!snapshot || connected) && <div className="max-w-xs rounded-lg border border-danger-border bg-surface p-4 shadow-sm" role="alert"><p className="text-sm text-destructive">{t(fleetError === "unavailable" ? "Fleet tracking is temporarily unavailable. Please try again." : fleetError === "access" ? "Your company access changed. Reload the page to continue." : "Live updates are disconnected. Showing the latest locations.")}</p><Button variant="outline" size="sm" className="mt-3" onClick={fleet.retry}>{t("Retry")}</Button></div>}
     </div>
-    {!panelOpen && !editor && <Button className="absolute bottom-10 start-4 z-20 bg-surface text-foreground md:bottom-auto md:top-4 shadow-sm hover:bg-secondary" variant="outline" onClick={() => setPanelOpen(true)}><FleetIcon name="drivers" />{t("Drivers")} <span className="tabular-nums">{!snapshot ? "—" : drivers.length.toLocaleString(locale)}</span></Button>}
     {panelOpen && !editor && <DriverPanel drivers={drivers} now={fleet.now} freshnessSeconds={freshSeconds} selectedId={selectedId} loading={fleet.loading} available={Boolean(snapshot)} connected={connected} onSelect={selectDriver} onCollapse={() => setPanelOpen(false)} />}
-    {!editor && <Button ref={editButton} variant="outline" disabled={!snapshot} onClick={editHeadquarters} className={`absolute end-4 top-[68px] z-10 bg-surface shadow-sm md:bottom-10 md:top-auto ${selected ? "hidden" : ""}`}><FleetIcon name="building" />{snapshot?.headquarters ? t("Edit company headquarters") : t("Set company headquarters")}</Button>}
-    {fleet.error && (!snapshot || connected) && <div className="absolute end-4 top-28 z-20 max-w-[calc(100%-2rem)] rounded-lg border border-danger-border bg-surface p-4 shadow-sm md:max-w-xs" role="alert"><p className="text-sm text-destructive">{t(fleet.error === "unavailable" ? "Fleet tracking is temporarily unavailable. Please try again." : fleet.error === "access" ? "Your company access changed. Reload the page to continue." : "Live updates are disconnected. Showing the latest locations.")}</p><Button variant="outline" size="sm" className="mt-3" onClick={fleet.retry}>{t("Retry")}</Button></div>}
-    {fleet.connection === "disconnected" && snapshot && <Button variant="outline" size="sm" onClick={fleet.retry} className="absolute end-4 top-[68px] z-20 bg-surface">{t("Reconnect")}</Button>}
     {selected && !editor && <DriverDetails driver={selected} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} following={activeFollow} onFollow={() => { setFollowing(!activeFollow); setFocusRequest(value => value + 1); }} onClose={() => { setSelectedId(null); setFollowing(false); }} />}
     {editor && <HeadquartersEditor initial={draft} address={editor.address} onCoordinate={setDraft} onFocusLocation={coordinate => { setDraft(coordinate); setDraftFocusRequest(value => value + 1); }} onCancel={closeEditor} onSave={async coordinate => {
       const result = await fleet.saveHeadquarters({ ...coordinate, expectedRevision: editor.expectedRevision });

@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime } from "@/lib/date-time";
 import {
@@ -345,7 +346,7 @@ function InvitationPanel({
         )}
         {result?.status === "ready" &&
           (result.items.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">{copy.empty}</p>
+            <EmptyState title={copy.empty} hint={copy.intro} action={<Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</Button>} />
           ) : (
             <ul className="mt-3 divide-y">
               {result.items.map((invitation) => (

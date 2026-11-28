@@ -15,7 +15,9 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  max-width: min(18vw, var(--space-20));
+  max-width: min(35vw, var(--size-workspace-name-max));
+  max-height: var(--space-12);
+  overflow-y: auto;
   color: var(--sidebar-muted);
   font-size: var(--type-xs);
   line-height: var(--space-5);

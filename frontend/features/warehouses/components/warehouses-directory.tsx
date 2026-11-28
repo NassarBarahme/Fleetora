@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 
 import Link from "next/link";
@@ -144,11 +145,7 @@ function WarehouseList({
       ) : (
         <>
           {data.items.length === 0 ? (
-            <section
-              className="rounded-lg border border-border bg-surface px-5 py-12 text-center"
-              aria-labelledby="warehouse-empty-title"
-            >
-              <h3 id="warehouse-empty-title" className="text-base font-semibold">
+            <EmptyState title={<>
                 {query.page > 1
                   ? t("No warehouses on this page.")
                   : query.search
@@ -156,8 +153,7 @@ function WarehouseList({
                     : archived
                       ? t("No archived warehouses.")
                       : t("No warehouses yet.")}
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+               </>} hint={<>
                 {query.search
                   ? t("Try a different name or address.")
                   : query.page > 1
@@ -165,7 +161,7 @@ function WarehouseList({
                     : archived
                       ? t("Archived warehouses appear here and can be restored at any time.")
                       : t("Add your first warehouse to start receiving parcels at your locations.")}
-              </p>
+               </>} action={<div className="flex flex-wrap gap-3">
               {!query.search && query.page === 1 && !archived && (
                 <Button
                   type="button"
@@ -183,7 +179,7 @@ function WarehouseList({
                   </Link>
                 </Button>
               )}
-            </section>
+            <Button variant="outline" onClick={retry}>{t("Refresh")} {t("Warehouses")}</Button></div>} />
           ) : (
             <ul
               aria-label={t("Warehouses")}

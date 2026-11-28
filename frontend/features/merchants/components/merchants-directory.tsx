@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
@@ -62,11 +63,9 @@ function MerchantList({ scope, query: initialQuery }: { scope: MerchantScope; qu
       ) : !data ? <MerchantReadError status={result.status} retry={retry} /> : (
         <>
           {data.items.length === 0 ? (
-            <section className="rounded-lg border border-border bg-surface px-5 py-10 text-center" aria-labelledby="merchant-empty-title">
-              <h3 id="merchant-empty-title" className="text-base font-semibold">{query.page > 1 ? t("No accounts on this page.") : query.search ? t("No merchant accounts match your search.") : t("No merchant accounts yet.")}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{query.search ? t("Try a different name or email.") : t("No merchant accounts are linked on this page.")}</p>
+            <EmptyState title={<> {query.page > 1 ? t("No accounts on this page.") : query.search ? t("No merchant accounts match your search.") : t("No merchant accounts yet.")} </>} hint={<> {query.search ? t("Try a different name or email.") : t("No merchant accounts are linked on this page.")} </>} action={<div className="flex flex-wrap gap-3">
               {query.page > 1 && <Button asChild variant="outline" className="mt-4"><Link href={location(query.search)}>{t("Back to first page")}</Link></Button>}
-            </section>
+            <Button variant="outline" onClick={retry}>{t("Refresh")} {t("Merchant accounts")}</Button></div>} />
           ) : (
             <ul aria-label={t("Merchant accounts")} className="min-w-0 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
               {data.items.map(merchant => (

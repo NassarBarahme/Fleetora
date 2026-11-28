@@ -11,12 +11,14 @@ import {
   type FormEvent,
 } from "react";
 import { SessionGate } from "@/features/auth/session/session-gate";
-import { LogoutControl } from "@/features/auth/logout/logout-control";
+import { PlatformShell } from "@/features/platform/platform-shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { readCompanyList } from "./company-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CompanyDialog } from "./company-dialog";
-import { LanguageSwitcher, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import {
   isPlatformMe,
@@ -85,13 +87,13 @@ const transitionCopy: Record<
     done: ["Company reactivated.", "أُعيد تفعيل الشركة."],
   },
 };
-export function PlatformCompanies({ id }: { id?: string }) {
+export function PlatformCompanies({ id, initialStatus = "" }: { id?: string; initialStatus?: string }) {
   const { locale } = useLocale();
   return (
     <SessionGate loginPath="/platform/login">
       {(user) =>
         user.role === "PLATFORM_ADMIN" ? (
-          <Companies key={`${user.id}:${id ?? "directory"}`} id={id} />
+          <Companies key={`${user.id}:${id ?? "directory"}:${initialStatus}`} id={id} initialStatus={initialStatus} />
         ) : (
           <main className="p-8">
             <p role="alert">
@@ -108,7 +110,7 @@ export function PlatformCompanies({ id }: { id?: string }) {
     </SessionGate>
   );
 }
-function Companies({ id }: { id?: string }) {
+function Companies({ id, initialStatus }: { id?: string; initialStatus: string }) {
   const { locale } = useLocale(),
     c = (en: string, ar: string) => (locale === "ar" ? ar : en),
     request = useCompanyRequest(true),
@@ -120,7 +122,7 @@ function Companies({ id }: { id?: string }) {
     [completedRead, setCompletedRead] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [page, setPage] = useState(1),
-    [status, setStatus] = useState(""),
+    [status, setStatus] = useState(() => ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"].includes(initialStatus) ? initialStatus : ""),
     [reload, setReload] = useState(0),
     [create, setCreate] = useState(false),
     [confirmAction, setConfirmAction] = useState<CompanyTransition | null>(
@@ -133,6 +135,9 @@ function Companies({ id }: { id?: string }) {
     } | null>(null),
     [copied, setCopied] = useState(false);
   const lock = useRef(false);
+  const [totalResult, setTotalResult] = useState<{ key: string; total: number | null; status: string } | null>(null);
+  const totalKey = JSON.stringify([status, search.search, reload]);
+  const total = totalResult?.key === totalKey ? totalResult.total : null;
   useEffect(() => {
     let current = true;
     request({ action: "me" }).then((result) => {
@@ -154,6 +159,15 @@ function Companies({ id }: { id?: string }) {
     writable =
       identity &&
       (identity.role === "SUPER_ADMIN" || identity.role === "COMPANY_MANAGER");
+  useEffect(() => {
+    if (id || !readable) return;
+    let cancelled = false;
+    void readCompanyList(request, { status, search: search.search }, () => cancelled).then(result => {
+      if (cancelled) return;
+      setTotalResult({ key: totalKey, total: result.total, status: result.status });
+    });
+    return () => { cancelled = true; };
+  }, [id, readable, status, search.search, reload, request, totalKey]);
   const readKey = JSON.stringify([id, page, status, search.search, reload]);
   const loading =
     (!identity && !error) || (!!readable && completedRead !== readKey);
@@ -276,21 +290,7 @@ function Companies({ id }: { id?: string }) {
   const statusLabel = (value: string) =>
     c(...(companyStatuses[value] ?? [value, value]));
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border bg-sidebar-navy px-4 py-4 text-sidebar-foreground sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <Link href="/platform" className="text-lg font-semibold text-sidebar-foreground">
-            Fleetora
-          </Link>
-          <span className="rounded-md border border-sidebar-border px-2 py-1 text-xs text-sidebar-muted">Fleetora Platform</span>
-          <nav className="flex flex-wrap items-center gap-4">
-            <Link href="/platform/companies">{c("Companies", "الشركات")}</Link>
-            <LanguageSwitcher tone="inverse" />
-            <LogoutControl />
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+    <PlatformShell identity={identity}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold">
             {id
@@ -325,6 +325,7 @@ function Companies({ id }: { id?: string }) {
               <Input
                 id="company-search"
                 type="search"
+                placeholder={c("Search by company name or phone", "\u0627\u0628\u062d\u062b \u0628\u0627\u0633\u0645 \u0627\u0644\u0634\u0631\u0643\u0629 \u0623\u0648 \u0627\u0644\u0647\u0627\u062a\u0641")}
                 value={search.text}
                 onChange={(e) => {
                   search.setText(e.target.value);
@@ -388,9 +389,7 @@ function Companies({ id }: { id?: string }) {
                 </tbody>
               </table>
               {!data.items.length && (
-                <p className="p-5">
-                  {c("No companies found.", "لم يتم العثور على شركات.")}
-                </p>
+                <EmptyState title={c("No companies found.", "لم يتم العثور على شركات.")} hint={c("Try a different company name or status.", "جرّب اسم شركة أو حالة أخرى.")} action={<Button onClick={() => { search.setText(""); setStatus(""); setPage(1); setReload(v => v + 1); }}>{c("Reset company filters", "إعادة ضبط فلاتر الشركات")}</Button>} />
               )}
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -403,6 +402,8 @@ function Companies({ id }: { id?: string }) {
               </Button>
               <span>
                 {c("Page", "صفحة")} {data.page}
+                <span className="block text-xs text-muted-foreground">{c("Total: ", "\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ")}{total ?? "\u2014"}</span>
+                {totalResult?.key === totalKey && totalResult.status !== "ready" && <span className="block text-xs text-danger-foreground">{c("Total unavailable.", "تعذّر حساب الإجمالي.")} <Button size="sm" variant="ghost" onClick={() => setReload(v => v + 1)}>{c("Retry company total", "إعادة حساب إجمالي الشركات")}</Button></span>}
               </span>
               <Button
                 variant="outline"
@@ -487,7 +488,7 @@ function Companies({ id }: { id?: string }) {
                 {c("Company administrators", "مديرو الشركة")}
               </h2>
               {!details.admins.length && (
-                <p>{c("No administrators found.", "لا يوجد مديرون.")}</p>
+                <EmptyState title={c("No administrators found.", "لا يوجد مديرون.")} hint={c("Refresh the company to check administrator access.", "حدّث الشركة للتحقق من وصول المديرين.")} action={<Button onClick={() => setReload(v => v + 1)}>{c("Refresh company", "تحديث الشركة")}</Button>} />
               )}
               {details.admins.map((admin) => (
                 <div key={admin.id}>
@@ -549,7 +550,7 @@ function Companies({ id }: { id?: string }) {
                   </p>
                 ))
               ) : (
-                <p>{c("No events yet.", "لا توجد أحداث بعد.")}</p>
+                <EmptyState title={c("No events yet.", "لا توجد أحداث بعد.")} hint={c("Company access changes will appear here.", "ستظهر تغييرات وصول الشركة هنا.")} action={<Button onClick={() => setReload(v => v + 1)}>{c("Refresh company", "تحديث الشركة")}</Button>} />
               )}
             </section>
           </>
@@ -718,7 +719,6 @@ function Companies({ id }: { id?: string }) {
             )}
           </form>
         </CompanyDialog>
-      </main>
-    </div>
+    </PlatformShell>
   );
 }

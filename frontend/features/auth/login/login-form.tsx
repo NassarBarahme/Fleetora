@@ -28,9 +28,9 @@ export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, pl
         <LoginRouteIllustration />
         <div className="order-1 flex min-h-[calc(100svh-148px)] flex-col bg-background lg:order-2 lg:min-h-svh">
           <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background px-4 sm:px-8 min-[1440px]:px-16">
-            <Link href="/login" aria-label={t("Fleetora sign in")} className="flex items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={platform ? "/platform/login" : "/login"} aria-label={platform ? locale === "ar" ? "تسجيل دخول المنصة" : "Platform sign in" : t("Fleetora sign in")} className="flex items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Image src="/fleetora-logo.png" alt="" aria-hidden="true" width={40} height={40} className="size-10 object-contain" />
-              <span><span className="block text-lg font-semibold leading-6 tracking-tight">Fleetora</span><span className="mt-0.5 block text-xs leading-4 text-secondary-foreground">{t("Logistics operations")}</span></span>
+              <span><span className="block text-lg font-semibold leading-6 tracking-tight">Fleetora</span><span className={platform ? "mt-0.5 inline-flex rounded-md bg-brand-navy px-2 py-1 text-xs font-medium text-sidebar-foreground" : "mt-0.5 block text-xs leading-4 text-secondary-foreground"}>{platform ? locale === "ar" ? "منصة Fleetora" : "Fleetora Platform" : t("Logistics operations")}</span></span>
             </Link>
             <LanguageSwitcher />
           </header>
@@ -38,7 +38,7 @@ export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, pl
             <section aria-labelledby="login-title" className={`${authStyles["auth-enter"]} w-full max-w-[432px] overflow-hidden rounded-xl border border-border bg-surface shadow-sm`}>
               <div className="p-6 sm:p-8">
                 <div className="mb-6">
-                  <h1 id="login-title" className="text-[32px] font-semibold leading-[38px] tracking-[-0.02em]">{platform ? locale === 'ar' ? 'تسجيل دخول المنصة' : 'Platform sign in' : t("Welcome back")}</h1>
+                  <h1 id="login-title" className="text-3xl font-semibold leading-tight tracking-tight">{platform ? locale === 'ar' ? 'تسجيل دخول المنصة' : 'Platform sign in' : t("Welcome back")}</h1>
                   <p className="mt-2 text-sm leading-5 text-muted-foreground">{platform ? locale === 'ar' ? 'حسابات فريق منصة Fleetora فقط.' : 'For Fleetora platform staff accounts.' : t("Sign in to continue to your Fleetora workspace.")}</p>
                 </div>
                 {passwordReset && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-success-border bg-success-background p-3 text-sm text-foreground`}>{t("Your password has been updated. Sign in with your new password.")}</p>}

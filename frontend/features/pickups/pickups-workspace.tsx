@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LocalizedDateInput } from "@/components/ui/localized-date-input";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
@@ -197,12 +198,10 @@ function PickupDirectory({ scope }: { scope: Scope }) {
               </tbody>
             </table>
             {result.items.length === 0 && (
-              <p className="p-8 text-center text-muted-foreground">
-                {c(
+              <EmptyState title={c(
                   "No pickup requests on this page.",
                   "لا توجد طلبات استلام في هذه الصفحة.",
-                )}
-              </p>
+                )} hint={c("Try another page or refresh pickup requests.", "جرّب صفحة أخرى أو حدّث طلبات الاستلام.")} action={<Button onClick={() => { setPage(1); setVersion(v => v + 1); }}>{c("Refresh pickup requests", "تحديث طلبات الاستلام")}</Button>} />
             )}
           </div>
           <nav

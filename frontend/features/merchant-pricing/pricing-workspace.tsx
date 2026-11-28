@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useProtectedSession } from "@/features/auth/session/session-context";
@@ -116,9 +117,7 @@ function PricingDirectory({
           (data.kind === "zones" || data.kind === "plans") && (
             <>
               {data.page.items.length === 0 ? (
-                <p className="rounded-lg border bg-surface p-6 text-sm text-muted-foreground">
-                  {kind === "zones" ? c.noZones : c.noPlans}
-                </p>
+                <EmptyState title={kind === "zones" ? c.noZones : c.noPlans} hint={c.description} action={<Button variant="outline" onClick={() => window.location.reload()}>{c.refresh}</Button>} />
               ) : (
                 <div
                   className="overflow-x-auto rounded-lg border bg-surface focus-visible:outline-2 focus-visible:outline-ring"
@@ -281,7 +280,7 @@ function PlanTariffs({
                 {c.baseHelp}
               </p>
               {!data.tariffs.length ? (
-                <p className="text-sm text-muted-foreground">{c.noTariffs}</p>
+                <EmptyState title={c.noTariffs} hint={c.baseHelp} action={<Button variant="outline" onClick={() => window.location.reload()}>{c.refresh}</Button>} />
               ) : (
                 <ul className="divide-y divide-border">
                   {data.tariffs.map((tariff) => (

@@ -1,3 +1,4 @@
+import { d2Screenshot } from "@/tests/d2-screenshots";
 import { createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { test, expect, type Page } from "@playwright/test";
@@ -553,3 +554,18 @@ test("does not accept a legacy query-string reset token", async ({ page }) => {
   await expect(page.getByText("Use at least 6 characters, including an uppercase letter.")).toHaveCount(0);
   expect(requests.some((request) => request.path === "/auth/reset-password")).toBe(false);
 });
+
+for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
+  test(`D2 auth visual ${locale} ${width}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.setViewportSize({ width, height: 900 });
+    for (const [route, name] of [["/login", "login"], ["/platform/login", "platform-login"], ["/signup", "signup"]]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await d2Screenshot(page, `${name}-${locale}-${width}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.goto("/platform/login");
+    await expect(page.getByText(locale === "ar" ? "منصة Fleetora" : "Fleetora Platform", { exact: true })).toBeVisible();
+  });
+}

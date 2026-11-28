@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
 import type { Data, Operation, Row, Scope } from "../operations-contract";
@@ -130,7 +131,7 @@ function PreviewContent({
   scope: Scope;
   merchantId?: string;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const companyCurrency = useCompanyCurrency() ?? "";
   const router = useRouter();
   const [editing, setEditing] = useState(true);
@@ -166,15 +167,14 @@ function PreviewContent({
             />
           </Panel>
           {!preview.data.lines.length && (
-            <p
+            <div
               id="settlement-empty-reason"
               role="status"
-              className="text-sm text-muted-foreground"
             >
-              {t(
+              <EmptyState title={t("Settlement lines")} hint={t(
                 "Nothing to settle yet. Delivered and collected parcels appear here once the cash is remitted.",
-              )}
-            </p>
+              )} action={<Button variant="outline" onClick={() => setEditing(true)}>{locale === "ar" ? "مراجعة بنود التسوية" : "Review settlement lines"}</Button>} />
+            </div>
           )}
           <Button
             disabled={!preview.data.lines.length}

@@ -1,6 +1,51 @@
 import { expect, test } from "@playwright/test";
 import type { StyleSpecification } from "maplibre-gl";
-import { localizeRoadmapStyle } from "./roadmap-style";
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
+import { localizeRoadmapStyle, settlementMapStyle } from "./roadmap-style";
+
+test("OD-23 place_label providers retain city labels using their type field", () => {
+  const original = providerStyle();
+  original.layers.push({ id: "mixed-place-labels", type: "symbol", source: "openmaptiles", "source-layer": "place_label", layout: { "text-field": ["get", "name"] } });
+  const mixed = settlementMapStyle(original).layers.find(layer => layer.id === "mixed-place-labels");
+  if (mixed?.type !== "symbol") throw new Error("Missing mixed labels");
+  const evaluate = featureFilter(mixed.filter, "filter").filter;
+  expect(evaluate({ zoom: 8 }, { type: 1, properties: { type: "city" } })).toBe(true);
+  expect(evaluate({ zoom: 8 }, { type: 1, properties: { type: "country" } })).toBe(false);
+});
+
+test("OD-23 legacy mixed-place filters retain cities and exclude country/state features", () => {
+  const original = providerStyle();
+  original.layers.push({ id: "mixed-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", filter: ["!in", "class", "country", "state"], layout: { "text-field": "{name}" } });
+  const mixed = settlementMapStyle(original).layers.find(layer => layer.id === "mixed-labels");
+  if (mixed?.type !== "symbol") throw new Error("Missing mixed labels");
+  const evaluate = featureFilter(mixed.filter, "filter").filter;
+  for (const kind of ["city", "town", "country", "state", "province"])
+    expect(evaluate({ zoom: 8 }, { type: 1, properties: { class: kind } })).toBe(["city", "town"].includes(kind));
+});
+
+test("OD-23 configured providers cannot retain unknown administrative labels or raster names", () => {
+  const original = providerStyle();
+  original.layers = original.layers.filter(layer => layer.type !== "raster");
+  original.layers.push({ id: "administrative-labels", type: "symbol", source: "openmaptiles", "source-layer": "admin", layout: { "text-field": ["get", "name"] } });
+  expect(settlementMapStyle(original).layers.find(layer => layer.id === "administrative-labels")).toBeUndefined();
+  original.layers.push({ id: "baked-labels", type: "raster", source: "relief" });
+  expect(() => settlementMapStyle(original)).toThrow("Raster map labels cannot be filtered");
+});
+
+test("OD-23 removes administrative names and filters mixed place layers to settlements", () => {
+  const original = providerStyle();
+  original.layers.push(
+    { id: "country-label", type: "symbol", source: "openmaptiles", "source-layer": "place", filter: ["==", "class", "country"], layout: { "text-field": "{name}" } },
+    { id: "state-label", type: "symbol", source: "openmaptiles", "source-layer": "place", filter: ["==", "class", "state"], layout: { "text-field": "{name}" } },
+  );
+  const result = localizeRoadmapStyle(original, "ar");
+  expect(result.layers.find(layer => layer.id === "country-label")).toBeUndefined();
+  expect(result.layers.find(layer => layer.id === "state-label")).toBeUndefined();
+  const city = result.layers.find(layer => layer.id === "label_city");
+  expect(city?.type).toBe("symbol");
+  if (city?.type !== "symbol") throw new Error("Missing settlement labels");
+  expect(city.filter).toEqual(["match", ["get", "class"], ["city", "town", "village", "hamlet", "suburb", "neighbourhood", "isolated_dwelling"], true, false]);
+});
 
 function providerStyle(): StyleSpecification {
   return {
@@ -55,13 +100,15 @@ for (const locale of ["ar", "en"] as const) {
   });
 }
 
-test("city, neighbourhood and POI labels change independently without changing route references", () => {
+test("OD-23 settlement labels localize while POI labels are omitted and route references remain", () => {
   const original = providerStyle();
   original.layers.push(...["neighbourhood", "poi"].map(id => ({ id, type: "symbol" as const, source: "openmaptiles", "source-layer": id,
     layout: { "text-field": "{name}", "icon-image": "landmark" } })));
   const arabic = localizeRoadmapStyle(original, "ar");
   const english = localizeRoadmapStyle(original, "en");
-  for (const id of ["label_city", "neighbourhood", "poi"]) {
+  expect(arabic.layers.find(layer => layer.id === "poi")).toBeUndefined();
+  expect(english.layers.find(layer => layer.id === "poi")).toBeUndefined();
+  for (const id of ["label_city", "neighbourhood"]) {
     const ar = arabic.layers.find(layer => layer.id === id);
     const en = english.layers.find(layer => layer.id === id);
     if (ar?.type !== "symbol" || en?.type !== "symbol") throw new Error("Missing label layer");

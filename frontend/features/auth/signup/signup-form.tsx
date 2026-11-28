@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Select } from "@/components/ui/select";
 import { useActionState, useState } from "react";
@@ -112,7 +112,7 @@ export function SignupForm() {
               </div>
               <div className={`${styles["signup-card-content"]} p-6`}>
                 <div className={`${styles["signup-heading-group"]} mb-5`}>
-                  <h1 id="signup-title" className="text-[30px] font-semibold leading-9 tracking-[-0.02em]">
+                  <h1 id="signup-title" className="text-3xl font-semibold leading-9 tracking-tight">
                     {t("Create your account")}
                   </h1>
                   <p className="mt-2 text-sm leading-5 text-muted-foreground">
@@ -243,12 +243,12 @@ export function SignupForm() {
 
       <aside
         aria-labelledby="workspace-context-title"
-        className={`signup-workspace-panel ${authStyles["auth-enter"]} ${authStyles["auth-enter-delayed"]} order-2 flex flex-col justify-center border-t border-border bg-surface-secondary px-4 py-8 sm:px-8 min-[900px]:col-start-1 min-[900px]:row-start-1 min-[900px]:border-0 min-[900px]:px-0 min-[900px]:py-0`}
+        className={`signup-workspace-panel ${styles["signup-workspace-panel"]} ${authStyles["auth-enter"]} ${authStyles["auth-enter-delayed"]} order-2 flex flex-col justify-center border-t border-border bg-surface-secondary px-4 py-8 sm:px-8 min-[900px]:col-start-1 min-[900px]:row-start-1 min-[900px]:border-0 min-[900px]:px-0 min-[900px]:py-0`}
       >
         <div className="mx-auto w-full max-w-[520px]">
           <div className={`${styles["signup-workspace-heading"]} mb-7 flex flex-col gap-2`}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-secondary-foreground">{t("Fleetora workspace")}</p>
-            <h2 id="workspace-context-title" className={`${styles["signup-workspace-title"]} text-[28px] font-semibold leading-9 tracking-[-0.02em]`}>{t("Operations, connected.")}</h2>
+            <h2 id="workspace-context-title" className={`${styles["signup-workspace-title"]} text-2xl font-semibold leading-9 tracking-tight`}>{t("Operations, connected.")}</h2>
             <p className="max-w-md text-sm leading-6 text-secondary-foreground">{t("Your team, fleet and delivery work come together in one company workspace.")}</p>
           </div>
           <div className="border-s-2 border-primary ps-5">

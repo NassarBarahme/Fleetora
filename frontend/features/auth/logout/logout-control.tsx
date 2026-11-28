@@ -9,12 +9,13 @@ import { useProtectedSession } from "@/features/auth/session/session-context";
 import { notifySessionChange } from "@/features/auth/session/session-events";
 import { useLocale } from "@/lib/i18n";
 import styles from "@/components/layout/app-shell.module.css";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
-function LogoutSubmitButton({ tone }: { tone: LogoutTone }) {
+function LogoutSubmitButton({ tone, menuItem }: { tone: LogoutTone; menuItem?: boolean }) {
   const { pending } = useFormStatus();
   const { t } = useLocale();
 
-  return (
+  const button = (
     <Button
       type="submit"
       variant="ghost"
@@ -27,12 +28,13 @@ function LogoutSubmitButton({ tone }: { tone: LogoutTone }) {
       {pending ? t("Signing out...") : t("Log out")}
     </Button>
   );
+  return menuItem ? <DropdownMenuItem asChild onSelect={event => event.preventDefault()}>{button}</DropdownMenuItem> : button;
 }
 
 /** `sidebar` sits on the navy workspace sidebar; `surface` sits on light page backgrounds. */
 type LogoutTone = "sidebar" | "surface";
 
-export function LogoutControl({ className, tone = "sidebar" }: { className?: string; tone?: LogoutTone }) {
+export function LogoutControl({ className, tone = "sidebar", menuItem }: { className?: string; tone?: LogoutTone; menuItem?: boolean }) {
   const { beginLogout, reportFailure } = useProtectedSession();
   async function signOut() {
     // Form actions run in a transition; remove identity before awaiting the lock.
@@ -50,7 +52,7 @@ export function LogoutControl({ className, tone = "sidebar" }: { className?: str
 
   return (
     <form action={signOut} className={className}>
-      <LogoutSubmitButton tone={tone} />
+      <LogoutSubmitButton tone={tone} menuItem={menuItem} />
     </form>
   );
 }
