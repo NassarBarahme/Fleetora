@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -136,9 +137,7 @@ function RequestQueue({
         <>
           <ul className="space-y-3">
             {result.items.length === 0 && (
-              <li className="py-5 text-center text-muted-foreground">
-                {c("No pending requests.", "لا توجد طلبات معلّقة.")}
-              </li>
+              <li><EmptyState title={c("No pending requests.", "لا توجد طلبات معلّقة.")} hint={c("New requests will appear here for review.", "ستظهر الطلبات الجديدة هنا للمراجعة.")} action={<Button onClick={() => setVersion(v => v + 1)}>{c("Refresh requests", "تحديث الطلبات")}</Button>} /></li>
             )}
             {result.items.map((row) => (
               <li

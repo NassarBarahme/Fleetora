@@ -3,6 +3,7 @@ import { translate, type Locale } from "@/lib/i18n";
 import { isDriverOnline } from "./fleet-state";
 
 export function fleetConnectionLabel(connection: FleetConnection, drivers: FleetDriver[], now: number, freshnessSeconds: number) {
+  if (!drivers.length) return "Ready";
   const labels = { connected: "Ready", connecting: "Connecting...", reconnecting: "Reconnecting...", disconnected: "Connection lost" } as const;
   return connection === "connected" && drivers.some(driver => isDriverOnline(driver, now, freshnessSeconds))
     ? "Recent driver locations" : labels[connection];

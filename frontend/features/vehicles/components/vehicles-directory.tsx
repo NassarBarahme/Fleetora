@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -201,22 +202,17 @@ function VehicleCatalog({
       ) : (
         <>
           {data.items.length === 0 ? (
-            <section
-              className="rounded-lg border border-border bg-surface px-6 py-12 text-center"
-              aria-labelledby="vehicle-empty-title"
-            >
-              <h3 id="vehicle-empty-title" className="text-base font-semibold">
+            <EmptyState title={<>
                 {query.search
                   ? t("No vehicles match your search.")
                   : query.page > 1
                     ? t("No vehicles on this page.")
                     : t("Build your company fleet")}
-              </h3>
-              <p className="mt-2 text-sm text-muted-foreground">
+               </>} hint={<>
                 {query.search
                   ? t("Try another manufacturer, model or plate.")
                   : t("Register a vehicle, then assign it from a driver's details.")}
-              </p>
+               </>} action={<div className="flex flex-wrap gap-3">
               {canManage && !query.search && query.page === 1 && (
                 <Button
                   className="mt-5"
@@ -226,7 +222,7 @@ function VehicleCatalog({
                   {t("Register your first vehicle")}
                 </Button>
               )}
-            </section>
+            <Button variant="outline" onClick={retry}>{t("Refresh")} {t("Vehicles")}</Button></div>} />
           ) : (
             <ul
               aria-label={t("Company vehicles")}

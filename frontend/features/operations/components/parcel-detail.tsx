@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
 import type { Failure, Operation, Scope } from "../operations-contract";
@@ -825,9 +826,7 @@ function ParcelTimeline({ id, scope }: { id: string; scope: Scope }) {
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t("No activity recorded.")}
-                </p>
+                <EmptyState title={t("No activity recorded.")} hint={t("Your parcel distribution will appear as parcels are recorded.")} action={<Button variant="outline" onClick={history.retry}>{t("Refresh")} {t("Recent activity")}</Button>} />
               )}
               <Pager data={data.data} onPage={setPage} />
             </>

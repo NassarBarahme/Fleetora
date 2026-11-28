@@ -3,7 +3,8 @@
 import { statusTone } from "@/components/ui/status-map";
 import { formatDate } from "@/lib/date-time";
 import { useId, type ReactNode } from "react";
-import { BarChart3, PackageOpen, type LucideIcon } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
 import {
   Bar,
   BarChart,
@@ -75,19 +76,9 @@ function ChartCard({
   );
 }
 
-function EmptyChart({ title, description, icon: Icon = BarChart3 }: {
-  title: TranslationKey;
-  description: TranslationKey;
-  icon?: LucideIcon;
-}) {
+function EmptyChart({ title, description }: { title: TranslationKey; description: TranslationKey }) {
   const { t } = useLocale();
-  return (
-    <div className="flex min-h-72 flex-1 flex-col items-center justify-center px-4 py-8 text-center">
-      <Icon aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="mt-4 text-sm font-medium text-foreground">{t(title)}</p>
-      <p className="mt-2 max-w-xs text-xs leading-5 text-muted-foreground">{t(description)}</p>
-    </div>
-  );
+  return <EmptyState title={t(title)} hint={t(description)} action={<Button variant="outline" onClick={() => window.location.reload()}>{t("Refresh")}</Button>} />;
 }
 
 function StatusDistribution({ data }: { data: OverviewStats }) {
@@ -128,7 +119,7 @@ function StatusDistribution({ data }: { data: OverviewStats }) {
             ))}
           </dl>
         </div>
-      ) : <EmptyChart title="No parcel activity yet" description="Your parcel distribution will appear as parcels are recorded." icon={PackageOpen} />}
+      ) : <EmptyChart title="No parcel activity yet" description="Your parcel distribution will appear as parcels are recorded." />}
     </ChartCard>
   );
 }

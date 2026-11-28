@@ -1,5 +1,6 @@
 import { mapTokens } from "@/components/ui/map-tokens";
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { convertFilter } from "@maplibre/maplibre-gl-style-spec";
 import type { Locale } from "@/lib/i18n";
 
 // Cartographic colors belong to the basemap, independently of the application's theme.
@@ -15,6 +16,27 @@ const landColors: Readonly<Record<string, string>> = {
   water: mapTokens.water,
   building: mapTokens.building,
 };
+
+/** OD-23: apply to every provider, including configured styles, before first render. */
+export function settlementMapStyle(style: StyleSpecification): StyleSpecification {
+  const settlements = ["city", "town", "village", "hamlet", "suburb", "neighbourhood", "isolated_dwelling"];
+  return { ...style, layers: style.layers.flatMap((layer): LayerSpecification[] => {
+    if (layer.id === "natural_earth") return [];
+    // Raster tiles can bake names into pixels, so they cannot satisfy OD-23.
+    if (layer.type === "raster") throw new Error("Raster map labels cannot be filtered");
+    if (layer.type !== "symbol" || !layer.layout?.["text-field"]) return [layer];
+    const source = layer["source-layer"] ?? "";
+    if (/(?:^|[_-])(country|state|continent|province|region|county)(?:[_-]|$)/i.test(layer.id)) return [];
+    if (["place", "place_label", "settlement", "settlement_label", "neighbourhood"].includes(source)) {
+      const kind: ExpressionSpecification = source === "place_label" ? ["coalesce", ["get", "class"], ["get", "type"]] : ["get", "class"];
+      const allowed: ExpressionSpecification = ["match", kind, settlements, true, false];
+      return [{ ...layer, filter: layer.filter ? ["all", convertFilter(layer.filter), allowed] : allowed }];
+    }
+    // Known road schemas carry street names and route references. Unknown text
+    // schemas may contain administrative names; retain their geometry, not text.
+    return ["transportation_name", "road", "road_label"].includes(source) ? [layer] : [];
+  }) };
+}
 
 function referencesName(value: unknown): boolean {
   if (typeof value === "string") return /^\{name(?::[\w-]+|_[\w-]+)?\}$/.test(value);
@@ -49,7 +71,7 @@ export function localizeRoadmapStyle(style: StyleSpecification, locale: Locale):
   return {
     ...style,
     // Flat roadmap at every zoom; no low-zoom shaded-relief raster.
-    layers: style.layers.filter(layer => layer.id !== "natural_earth").flatMap((layer): LayerSpecification[] => {
+    layers: settlementMapStyle(style).layers.filter(layer => layer.id !== "natural_earth").flatMap((layer): LayerSpecification[] => {
       const styled = roadmapLayer(layer, locale);
       if (layer.id !== "landcover_grass" || layer.type !== "fill" || style.layers.some(candidate => candidate.id === "landcover_farmland")) return [styled];
       // Liberty omits farmland; OpenMapTiles exposes it in the landcover layer.

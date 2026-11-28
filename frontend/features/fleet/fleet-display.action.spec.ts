@@ -3,6 +3,10 @@ import { fleetConnectionLabel } from "./fleet-display";
 import type { FleetDriver } from "./fleet.types";
 
 const now = Date.parse("2026-10-21T10:00:00Z");
+test("D2 an empty fleet always has a neutral readiness label", () => {
+  for (const state of ["connecting", "reconnecting", "disconnected", "connected"] as const)
+    expect(fleetConnectionLabel(state, [], now, 45)).toBe("Ready");
+});
 const driver: FleetDriver = { id: "fixture", name: "Fixture", phone: "", vehicle: null,
   tracking: { revision: 1, sharing: true, sharingStartedAt: new Date(now - 60_000).toISOString(), location: {
     latitude: 31.8, longitude: 35.2, capturedAt: new Date(now - 1000).toISOString(), receivedAt: new Date(now - 500).toISOString(), accuracy: null, heading: null, speed: null,

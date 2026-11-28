@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime } from "@/lib/date-time";
@@ -687,9 +688,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                   {copy.invitationsTitle}
                 </h3>
                 {result.invitations.length === 0 ? (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    {copy.empty}
-                  </p>
+                  <EmptyState title={copy.empty} hint={locale === "ar" ? "ستظهر دعوات الفريق هنا عند إرسالها." : "Team invitations will appear here when sent."} action={<Button variant="outline" onClick={refresh}>{copy.refresh}</Button>} />
                 ) : (
                   <ul className="mt-3 divide-y divide-border">
                     {result.invitations.map((invitation) => (

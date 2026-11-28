@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import type { FleetDriver, Headquarters } from "../fleet.types";
 import { useLocale } from "@/lib/i18n";
 import { isDriverOnline } from "../fleet-state";
-import { fleetMapStyle, OPENFREE_ROADMAP_STYLE } from "../map-configuration";
-import { localizeRoadmapStyle } from "../roadmap-style";
+import { fleetMapStyle, OPENFREE_ROADMAP_STYLE, PALESTINE_CENTER, PALESTINE_BOUNDS } from "../map-configuration";
+import { localizeRoadmapStyle, settlementMapStyle } from "../roadmap-style";
 import { fleetMapData, validMapCoordinate } from "../fleet-map-data";
 import { FleetIcon } from "./fleet-icons";
 import styles from "./fleet-map.module.css";
@@ -31,14 +31,14 @@ const motionDuration = (duration: number) => window.matchMedia("(prefers-reduced
 
 const building = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18M12 9h8v12M2 21h20M7 8h2m-2 4h2m-2 4h2m6-3h2m-2 4h2"/></svg>';
 
-function mapImage(text: string, color: string, arrow = false) {
+function mapImage(text: string, color: string, ink: string, font: string, arrow = false) {
   const canvas = document.createElement("canvas");
   canvas.width = 80; canvas.height = 80;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
   context.fillStyle = color;
   if (arrow) { context.beginPath(); context.moveTo(40, 8); context.lineTo(53, 34); context.lineTo(40, 29); context.lineTo(27, 34); context.closePath(); context.fill(); }
-  else { context.beginPath(); context.arc(40, 40, 33, 0, Math.PI * 2); context.fill(); context.fillStyle = "white"; context.font = "600 25px sans-serif"; context.textAlign = "center"; context.textBaseline = "middle"; context.fillText(text, 40, 41); }
+  else { context.beginPath(); context.arc(40, 40, 33, 0, Math.PI * 2); context.fill(); context.fillStyle = ink; context.font = font; context.textAlign = "center"; context.textBaseline = "middle"; context.fillText(text, 40, 41); }
   return context.getImageData(0, 0, 80, 80);
 }
 
@@ -72,9 +72,13 @@ export default function FleetMap(props: FleetMapProps) {
       const tokens = getComputedStyle(host.current);
       const primary = tokens.getPropertyValue("--primary-hover").trim();
       const muted = tokens.getPropertyValue("--muted-foreground").trim();
+      const ink = tokens.getPropertyValue("--primary-foreground").trim();
+      const surface = tokens.getPropertyValue("--surface").trim();
+      const font = `${tokens.getPropertyValue("--weight-semibold").trim()} ${parseFloat(tokens.getPropertyValue("--type-xs")) * 2}px ${tokens.getPropertyValue("--font-ui").trim()}`;
       // MapLibre 6 ships a separate module worker. Let Next emit it as a local asset.
       libre.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
-      const map = new libre.Map({ container: host.current, center: [35.15, 31.85], zoom: 7.7, attributionControl: false, maxZoom: 19, renderWorldCopies: false, locale: locale === "ar"
+      const hq = latest.current.headquarters;
+      const map = new libre.Map({ container: host.current, center: hq ? [hq.longitude, hq.latitude] : PALESTINE_CENTER, zoom: hq ? 11 : 7.7, ...(!hq ? { bounds: PALESTINE_BOUNDS, fitBoundsOptions: { padding: 24 } } : {}), attributionControl: false, maxZoom: 19, renderWorldCopies: false, locale: locale === "ar"
         ? { "NavigationControl.ZoomIn": t("Zoom in"), "NavigationControl.ZoomOut": t("Zoom out"), "NavigationControl.ResetBearing": t("Reset map bearing"), "FullscreenControl.Enter": t("Enter fullscreen"), "FullscreenControl.Exit": t("Exit fullscreen") }
         : { "NavigationControl.ZoomIn": t("Zoom in"), "NavigationControl.ZoomOut": t("Zoom out"), "NavigationControl.ResetBearing": t("Reset map bearing"), "FullscreenControl.Enter": t("Enter fullscreen"), "FullscreenControl.Exit": t("Exit fullscreen") } });
       mapRef.current = map;
@@ -84,7 +88,7 @@ export default function FleetMap(props: FleetMapProps) {
       map.getCanvas().setAttribute("aria-label", t("Use arrow keys to navigate the fleet map and plus/minus to zoom"));
       map.on("error", () => { if (!disposed) { providerFailed = true; setFailure(true); setBusy(false); latest.current.onAvailabilityChange?.(false); } });
       map.on("styleimagemissing", (event) => {
-        if (event.id.startsWith("cluster-") && !map.hasImage(event.id)) map.addImage(event.id, mapImage(event.id.slice(8), primary), { pixelRatio: 2 });
+        if (event.id.startsWith("cluster-") && !map.hasImage(event.id)) map.addImage(event.id, mapImage(event.id.slice(8), primary, ink, font), { pixelRatio: 2 });
       });
       map.on("load", () => {
         if (disposed) return;
@@ -92,11 +96,11 @@ export default function FleetMap(props: FleetMapProps) {
         // provider failure visible instead of reporting that blank map as ready.
         setBusy(false); setFailure(providerFailed); latest.current.onAvailabilityChange?.(!providerFailed);
         map.addSource("fleet", { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
-        map.addImage("heading-live", mapImage("", primary, true), { pixelRatio: 2 });
-        map.addImage("heading-stale", mapImage("", muted, true), { pixelRatio: 2 });
+        map.addImage("heading-live", mapImage("", primary, ink, font, true), { pixelRatio: 2 });
+        map.addImage("heading-stale", mapImage("", muted, ink, font, true), { pixelRatio: 2 });
         map.addLayer({ id: "clusters", type: "symbol", source: "fleet", filter: ["has", "point_count"], layout: { "icon-image": ["concat", "cluster-", ["to-string", ["get", "point_count"]]], "icon-allow-overlap": true } });
-        map.addLayer({ id: "driver-selection", type: "circle", source: "fleet", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["case", ["get", "selected"], 18, 13], "circle-color": "white", "circle-stroke-width": ["case", ["get", "selected"], 3, 0], "circle-stroke-color": primary } });
-        map.addLayer({ id: "drivers", type: "circle", source: "fleet", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 9, "circle-color": ["case", ["get", "online"], primary, muted], "circle-stroke-color": "white", "circle-stroke-width": 2 } });
+        map.addLayer({ id: "driver-selection", type: "circle", source: "fleet", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["case", ["get", "selected"], 18, 13], "circle-color": surface, "circle-stroke-width": ["case", ["get", "selected"], 3, 0], "circle-stroke-color": primary } });
+        map.addLayer({ id: "drivers", type: "circle", source: "fleet", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 9, "circle-color": ["case", ["get", "online"], primary, muted], "circle-stroke-color": surface, "circle-stroke-width": 2 } });
         map.addLayer({ id: "heading", type: "symbol", source: "fleet", filter: ["all", ["!", ["has", "point_count"]], ["get", "hasHeading"]], layout: { "icon-image": ["case", ["get", "online"], "heading-live", "heading-stale"], "icon-rotate": ["get", "heading"], "icon-rotation-alignment": "map", "icon-allow-overlap": true } });
         map.on("click", "clusters", async event => {
           const feature = event.features?.[0];
@@ -128,7 +132,7 @@ export default function FleetMap(props: FleetMapProps) {
             const address = document.createElement("p"); address.textContent = hq.address || t("Company headquarters"); popup.append(address);
             const coordinate = document.createElement("p"); coordinate.dir = "ltr"; coordinate.textContent = `${hq.latitude.toFixed(5)}, ${hq.longitude.toFixed(5)}`; popup.append(coordinate);
             const center = document.createElement("button"); center.type = "button"; center.textContent = t("Focus on headquarters"); center.onclick = () => map.easeTo({ center: [hq.longitude, hq.latitude], zoom: 13, duration: motionDuration(400) }); popup.append(center);
-            if (current.onEditHeadquarters) { const edit = document.createElement("button"); edit.type = "button"; edit.textContent = t("Edit headquarters"); edit.style.marginInlineStart = "16px"; edit.onclick = () => latest.current.onEditHeadquarters?.(); popup.append(edit); }
+            if (current.onEditHeadquarters) { const edit = document.createElement("button"); edit.type = "button"; edit.textContent = t("Edit headquarters"); edit.style.marginInlineStart = tokens.getPropertyValue("--space-4").trim(); edit.onclick = () => latest.current.onEditHeadquarters?.(); popup.append(edit); }
             const information = new libre.Popup({ offset: 25, closeButton: false }).setDOMContent(popup);
             information.on("open", () => latest.current.onHeadquartersPopupChange?.(true));
             information.on("close", () => latest.current.onHeadquartersPopupChange?.(false));
@@ -145,7 +149,7 @@ export default function FleetMap(props: FleetMapProps) {
         setReady(value => value + 1);
       });
       map.setStyle(style, {
-        transformStyle: (_previous, next) => style === OPENFREE_ROADMAP_STYLE ? localizeRoadmapStyle(next, locale) : next,
+        transformStyle: (_previous, next) => style === OPENFREE_ROADMAP_STYLE ? localizeRoadmapStyle(next, locale) : settlementMapStyle(next),
       });
       resize = new ResizeObserver(() => map.resize()); resize.observe(host.current);
     }).catch(() => { if (!disposed) { setFailure(true); setBusy(false); } });
@@ -209,7 +213,7 @@ export default function FleetMap(props: FleetMapProps) {
     lastFitRequest.current = props.fitRequest;
     const coordinates = props.drivers.flatMap(driver => driver.tracking.location ? [[driver.tracking.location.longitude, driver.tracking.location.latitude]] : []);
     if (props.headquarters) coordinates.push([props.headquarters.longitude, props.headquarters.latitude]);
-    if (!coordinates.length) { mapRef.current.easeTo({ center: [35.15, 31.85], zoom: 7.7, duration: motionDuration(400) }); return; }
+    if (!coordinates.length) { mapRef.current.fitBounds(PALESTINE_BOUNDS, { padding: 24, duration: motionDuration(400) }); return; }
     const lng = coordinates.map(point => point[0]), lat = coordinates.map(point => point[1]);
     mapRef.current.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { maxZoom: 13, padding: window.innerWidth >= 768 && props.selectedId ? { right: locale === "en" ? 360 : 60, left: locale === "ar" ? 360 : 60, top: 100, bottom: 70 } : 65, duration: motionDuration(500) });
   }, [props.fitRequest, props.drivers, props.headquarters, props.selectedId, ready, locale]);

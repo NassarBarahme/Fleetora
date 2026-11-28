@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
 import { useProtectedSession } from "@/features/auth/session/session-context";
 import { Button } from "@/components/ui/button";
@@ -209,9 +210,7 @@ function Dashboard({
                     )}
                   </ul>
                   {!Object.keys(data.statusDistribution).length && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("No operational records yet.")}
-                    </p>
+                    <EmptyState title={t("No operational records yet.")} hint={t("Your parcel distribution will appear as parcels are recorded.")} action={<Button variant="outline" onClick={dashboard.retry}>{t("Refresh")}</Button>} />
                   )}
                 </Panel>
                 <Panel title="Recent activity">
@@ -234,9 +233,7 @@ function Dashboard({
                     ))}
                   </ol>
                   {!data.recentActivity.length && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("No activity recorded.")}
-                    </p>
+                    <EmptyState title={t("No activity recorded.")} hint={t("Your parcel distribution will appear as parcels are recorded.")} action={<Button variant="outline" onClick={dashboard.retry}>{t("Refresh")}</Button>} />
                   )}
                 </Panel>
               </div>

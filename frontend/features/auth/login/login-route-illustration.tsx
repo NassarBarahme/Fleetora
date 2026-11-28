@@ -21,7 +21,7 @@ const compactRouteStops = [
 ] as const;
 
 function RouteMap({ compact = false }: { compact?: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const stops = compact ? compactRouteStops : routeStops;
   const path = compact ? compactRoutePath : routePath;
 
@@ -129,10 +129,12 @@ function RouteMap({ compact = false }: { compact?: boolean }) {
               y={stop.labelY}
               fill="currentColor"
               fillOpacity="0.92"
-              fontFamily="var(--font-inter), sans-serif"
-              fontSize="12"
-              fontWeight="600"
-              letterSpacing="0.3"
+              fontFamily={locale === "ar" ? "var(--font-arabic)" : "var(--font-ui)"}
+              fontSize={locale === "ar" ? "var(--type-base)" : "var(--type-sm)"}
+              fontWeight="var(--weight-semibold)"
+              letterSpacing={locale === "ar" ? "0" : undefined}
+              direction={locale === "ar" ? "rtl" : "ltr"}
+              textAnchor={locale === "ar" ? "end" : "start"}
             >
               {stop.label ? t(stop.label) : ""}
             </text>

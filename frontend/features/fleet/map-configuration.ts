@@ -2,6 +2,9 @@ import type { StyleSpecification } from "maplibre-gl";
 import type { Locale } from "@/lib/i18n";
 
 export const OPENFREE_ROADMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+// Includes Gaza and the West Bank; fitBounds adapts the zoom to the actual map viewport.
+export const PALESTINE_CENTER: [number, number] = [35.2, 31.9];
+export const PALESTINE_BOUNDS: [[number, number], [number, number]] = [[34.2, 31.2], [35.65, 32.6]];
 
 export function fleetMapStyle(locale: Locale): string | StyleSpecification | null {
   const configured = process.env.NEXT_PUBLIC_FLEETORA_MAP_STYLE_URL;

@@ -76,6 +76,7 @@ export function FleetPreview({ user }: { user: SessionUser }) {
                 <Building2 aria-hidden="true" className="size-4 text-muted-foreground" />
                 {t("Headquarters is not set")}
               </p>
+              <p className="text-xs leading-5 text-muted-foreground">{locale === "ar" ? "حدّد المقر لتوسيط الخريطة، ودعم التسعير لاحقًا." : "Set headquarters to center your map and support pricing later."}</p>
               <Button asChild size="sm" className="min-h-10">
                 <Link href="/app/live-map">{t("Set your company headquarters")}</Link>
               </Button>

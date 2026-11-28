@@ -1,4 +1,2 @@
-import { PlatformConsole } from "@/features/platform/platform-console";
-export default function Page() {
-  return <PlatformConsole />;
-}
+import { PlatformOverviewPage } from "@/features/platform/platform-overview";
+export default function Page() { return <PlatformOverviewPage />; }

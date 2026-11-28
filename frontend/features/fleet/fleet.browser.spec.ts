@@ -1,3 +1,4 @@
+import { d2Screenshot } from "@/tests/d2-screenshots";
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import type { FleetDriver, Headquarters } from "./fleet.types";
@@ -67,13 +68,25 @@ test.beforeEach(async ({ context, page }) => {
     if (process.env.FLEETORA_VERIFY_PUBLIC_MAP_TILES === "1") return route.continue();
     if (new URL(route.request().url()).pathname === "/styles/liberty") return route.fulfill({ json: {
       version: 8,
-      sources: { fixture: { type: "raster", tiles: ["https://tiles.openfreemap.org/test-fixture/{z}/{x}/{y}.png"], tileSize: 256, attribution: "OpenFreeMap © OpenMapTiles © OpenStreetMap" } },
-      layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f3ee" } }, { id: "fixture", type: "raster", source: "fixture" }],
+      sources: { fixture: { type: "geojson", data: { type: "FeatureCollection", features: [] }, attribution: "OpenFreeMap © OpenMapTiles © OpenStreetMap" } },
+      layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f3ee" } }, { id: "fixture", type: "circle", source: "fixture" }],
     } });
     return route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADklEQVR4AWJ6/OrDfwAAAAD//6YrGlwAAAAGSURBVAMACTgDv5HhbRIAAAAASUVORK5CYII=", "base64") });
   });
 });
 test.afterAll(async () => { if (server?.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
+
+test("OD-23 a style with baked raster names shows an explicit map failure before rendering", async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/styles/liberty", route => route.fulfill({ json: {
+    version: 8, sources: { labels: { type: "raster", tiles: ["https://tiles.openfreemap.org/labels/{z}/{x}/{y}.png"], tileSize: 256 } },
+    layers: [{ id: "baked-labels", type: "raster", source: "labels" }],
+  } }));
+  const requests: string[] = [];
+  page.on("request", request => { if (request.url().includes("/labels/")) requests.push(request.url()); });
+  await page.goto("/app/live-map");
+  await expect(page.getByText(translate("ar", "Map is unavailable right now"), { exact: true })).toBeVisible();
+  expect(requests).toEqual([]);
+});
 
 async function openFleet(page: Page) {
   await page.goto("/app/live-map");
@@ -540,3 +553,54 @@ test("map click, draggable preview and saved headquarters popup work on the actu
   await expect(editor).toHaveCount(0);
   expect(saves).toBe(1);
 });
+
+for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
+  test(`D2 zero drivers neutral map ${locale} ${width}`, async ({ page, context }) => {
+    drivers = [];
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/app/live-map");
+    await expect(page.getByText(translate(locale, "No drivers have been added yet"), { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: translate(locale, "Zoom in"), exact: true })).toBeVisible();
+    await expect(page.getByText(translate(locale, "Loading map..."), { exact: true })).toHaveCount(0);
+    await d2Screenshot(page, `map-shell-${locale}-${width}`);
+    await expect(page.getByText(translate(locale, "Connection lost"), { exact: true })).toHaveCount(0);
+    await expect(page.getByText(locale === "ar" ? "حدّد المقر لتوسيط الخريطة، ودعم التسعير لاحقًا." : "Set headquarters to center your map and support pricing later.", { exact: true })).toBeVisible();
+    const zoom = await page.getByRole("button", { name: translate(locale, "Zoom in"), exact: true }).boundingBox();
+    const prompt = await page.getByRole("button", { name: translate(locale, "Set company headquarters"), exact: true }).boundingBox();
+    if (!zoom || !prompt) throw new Error("Missing map controls");
+    expect(zoom.x + zoom.width <= prompt.x || prompt.x + prompt.width <= zoom.x || zoom.y + zoom.height <= prompt.y || prompt.y + prompt.height <= zoom.y).toBe(true);
+    await expect(page.locator("header").getByRole("button", { name: translate(locale, "Log out"), exact: true })).toHaveCount(0);
+  });
+}
+
+for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
+  test(`D2 reconnect controls and long company name ${locale} ${width}`, async ({ page, context }) => {
+    const name = user.company.name;
+    user.company.name = "شركة فلسطين المتقدمة للنقل والخدمات اللوجستية والتوزيع في جميع المحافظات";
+    try {
+      await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.install();
+      await page.goto("/app/live-map");
+      const zoom = page.getByRole("button", { name: translate(locale, "Zoom in"), exact: true });
+      const reconnect = page.getByRole("button", { name: translate(locale, "Reconnect"), exact: true });
+      await expect(zoom).toBeVisible();
+      // The transport exhausts six exponential retries before exposing manual
+      // reconnect. Advance browser time while letting each failed ticket settle.
+      await expect(async () => {
+        await page.clock.fastForward(31_000);
+        await expect(reconnect).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 15_000, intervals: [250] });
+      await expect(page.getByText(translate(locale, "Loading map..."), { exact: true })).toHaveCount(0);
+      const company = page.locator("header").getByTitle(user.company.name, { exact: true });
+      await expect(company).toContainText(user.company.name);
+      await expect(company.locator("span")).not.toHaveCSS("text-overflow", "ellipsis");
+      const a = await zoom.boundingBox(), b = await reconnect.boundingBox();
+      if (!a || !b) throw new Error("Map controls missing");
+      expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await d2Screenshot(page, `map-reconnect-${locale}-${width}`);
+    } finally { user.company.name = name; }
+  });
+}

@@ -269,7 +269,7 @@ function WorkspaceContext({ user }: { user: SessionUser }) {
   return (
     <p className={styles.workspaceName} title={companyName ?? t("Platform administration")}>
       <Building2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.7} />
-      <span className="truncate">{companyName ?? t("Platform administration")}</span>
+      <span className="min-w-0 break-words whitespace-normal">{companyName ?? t("Platform administration")}</span>
     </p>
   );
 }
@@ -303,7 +303,6 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
             <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
               <WorkspaceContext user={user} />
               <LanguageSwitcher tone="inverse" />
-              <div>{accountActions}</div>
               <div className="lg:hidden">
                 <MobileNavigation user={user} accountActions={accountActions} />
               </div>

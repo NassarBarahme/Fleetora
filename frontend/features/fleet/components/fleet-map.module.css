@@ -1,7 +1,7 @@
 .canvas, .canvas:global(.maplibregl-map) { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--map-background); color-scheme: light; }
 .canvas :global(.maplibregl-canvas) { outline: none; }
 .canvas :global(.maplibregl-canvas):focus-visible { outline: var(--space-0-5) solid var(--ring); outline-offset: -2px; }
-.canvas :global(.maplibregl-ctrl-top-left) { top: var(--size-map-control-offset); left: var(--space-3); }
+.canvas :global(.maplibregl-ctrl-top-left) { top: var(--space-4); left: var(--space-3); }
 .canvas :global(.maplibregl-ctrl-group) { border: 1px solid var(--border-strong); border-radius: var(--space-2); background: var(--surface); color: var(--foreground); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); }
 .canvas :global(.maplibregl-ctrl-group button) { width: var(--space-11); height: var(--space-11); }
 .canvas :global(.maplibregl-ctrl-group button):focus-visible { outline: var(--space-0-5) solid var(--ring); outline-offset: -3px; }
@@ -18,6 +18,12 @@
 .popup button { margin-top: var(--space-2); color: var(--accent-foreground); font-weight: var(--weight-semibold); cursor: pointer; }
 .popup button:focus-visible { outline: var(--space-0-5) solid var(--ring); }
 .mapViewport { position: absolute; inset: 0; }
+.mapActions { position: absolute; top: var(--space-4); right: var(--space-4); left: var(--size-map-control-offset); z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-3); pointer-events: none; }
+.mapActions > * { pointer-events: auto; }
+@media (min-width: 768px) {
+  .withPanelActions:dir(ltr) { left: calc(var(--size-map-editor) + var(--size-map-control-offset)); }
+  .withPanelActions:dir(rtl) { right: calc(var(--size-map-editor) + var(--space-4)); }
+}
 .panel { position: absolute; inset-inline-start: var(--space-5); top: var(--space-5); bottom: var(--space-6); width: var(--size-map-panel); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--space-3); background: var(--surface); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); z-index: 10; }
 .details { position: absolute; inset-inline-end: var(--space-5); bottom: var(--space-10); width: var(--size-map-panel); max-height: calc(100% - var(--size-map-details-reserve)); overflow-y: auto; z-index: 12; }
 .editor { position: absolute; inset-inline-end: var(--space-5); bottom: var(--space-10); margin: 0; width: var(--size-map-editor); max-height: calc(100% - var(--size-map-editor-reserve)); overflow-y: auto; z-index: 30; border: 1px solid var(--border); border-radius: var(--space-3); padding: 0; color: var(--foreground); background: var(--surface); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); }
@@ -25,5 +31,5 @@
 @media (max-width: 767px) {
   .panel { top: auto; inset-inline: var(--space-3); bottom: var(--space-8); width: auto; max-height: 43%; }
   .details, .editor { inset-inline: var(--space-3); bottom: var(--space-8); width: auto; max-height: 70%; }
-  .canvas :global(.maplibregl-ctrl-top-left) { top: var(--size-map-control-mobile-offset); left: var(--space-0-5); }
+  .canvas :global(.maplibregl-ctrl-top-left) { top: var(--space-4); left: var(--space-0-5); }
 }

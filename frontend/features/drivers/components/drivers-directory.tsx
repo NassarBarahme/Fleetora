@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 
 import Link from "next/link";
@@ -125,18 +126,13 @@ function DriverList({
       ) : (
         <>
           {data.items.length === 0 ? (
-            <section
-              className="rounded-lg border border-border bg-surface px-5 py-12 text-center"
-              aria-labelledby="driver-empty-title"
-            >
-              <h3 id="driver-empty-title" className="text-base font-semibold">
+            <EmptyState title={<>
                 {query.page > 1
                   ? t("No drivers on this page.")
                   : query.search
                     ? t("No drivers match your search.")
                     : t("No drivers yet.")}
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+               </>} hint={<>
                 {query.search
                   ? t("Try a different name or phone.")
                   : query.page > 1
@@ -144,7 +140,7 @@ function DriverList({
                     : t(
                         "Add your first driver to start assigning vehicles and parcels.",
                       )}
-              </p>
+               </>} action={<div className="flex flex-wrap gap-3">
               {!query.search && query.page === 1 && (
                 <Button
                   type="button"
@@ -162,7 +158,7 @@ function DriverList({
                   </Link>
                 </Button>
               )}
-            </section>
+            <Button variant="outline" onClick={retry}>{t("Refresh")} {t("Drivers")}</Button></div>} />
           ) : (
             <ul
               aria-label={t("Drivers")}

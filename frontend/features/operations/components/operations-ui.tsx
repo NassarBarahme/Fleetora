@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
 import { ErrorState as SharedErrorState } from "@/components/ui/error-state";
@@ -217,12 +218,10 @@ export function DataTable({
   empty?: TranslationKey;
   actions?: (row: Row) => ReactNode;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   if (!items.length)
     return (
-      <p className="rounded-lg border bg-surface p-8 text-center text-sm text-muted-foreground">
-        {t(empty)}
-      </p>
+      <EmptyState title={t(empty)} hint={locale === "ar" ? "غيّر البحث أو الفلاتر، أو حدّث القائمة." : "Change the search or filters, or refresh the list."} action={<Button variant="outline" onClick={() => window.location.reload()}>{locale === "ar" ? "تحديث السجلات" : "Refresh records"}</Button>} />
     );
   return (
     <Table aria-label={columns.map((column) => t(column.label)).join(", ")}>

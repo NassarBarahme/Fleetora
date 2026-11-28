@@ -11,13 +11,16 @@ import {
 } from "react";
 import { SessionGate } from "@/features/auth/session/session-gate";
 import { useProtectedSession } from "@/features/auth/session/session-context";
-import { LogoutControl } from "@/features/auth/logout/logout-control";
+import { PlatformShell, platformRoleName } from "./platform-shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { notifySessionChange } from "@/features/auth/session/session-events";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LanguageSwitcher, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import {
   isPlatformMe,
   isPlatformOverview,
@@ -62,6 +65,7 @@ function Console() {
   const [audit, setAudit] = useState<
     { id: string; action: string; createdAt: string }[]
   >([]);
+  const [auditRead, setAuditRead] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activationUrl, setActivationUrl] = useState("");
@@ -120,8 +124,7 @@ function Console() {
             record(events.data) &&
             Array.isArray(events.data.items)
           ) {
-            setAudit(
-              events.data.items.flatMap((item) =>
+            const items = events.data.items.flatMap((item) =>
                 record(item) &&
                 typeof item.id === "string" &&
                 typeof item.action === "string" &&
@@ -134,8 +137,13 @@ function Console() {
                       },
                     ]
                   : [],
-              ),
-            );
+              );
+            const valid = items.length === events.data.items.length;
+            setAudit(valid ? items : []);
+            setAuditRead(valid ? "ready" : "error");
+          } else {
+            setAudit([]);
+            setAuditRead("error");
           }
         } else {
           setTeam(null);
@@ -157,13 +165,7 @@ function Console() {
     };
   }, [refresh]);
   function roleName(role: string) {
-    const names: Record<string, [string, string]> = {
-      SUPER_ADMIN: ["Super Admin", "المسؤول الأعلى"],
-      COMPANY_MANAGER: ["Company manager", "مدير الشركات"],
-      BILLING: ["Billing", "الفوترة"],
-      SUPPORT: ["Support (read-only)", "الدعم (قراءة فقط)"],
-    };
-    return names[role]?.[locale === "ar" ? 1 : 0] ?? role;
+    return platformRoleName(role, locale);
   }
   function failure(status: string) {
     if (status === "last-admin")
@@ -249,24 +251,10 @@ function Console() {
       form.reset();
   }
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border bg-sidebar-navy px-4 py-4 text-sidebar-foreground sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <Link href="/platform" className="text-lg font-semibold text-sidebar-foreground">
-            Fleetora
-          </Link>
-          <span className="rounded-md border border-sidebar-border px-2 py-1 text-xs text-sidebar-muted">Fleetora Platform</span>
-          <div className="flex items-center gap-4">
-            {identity && identity.role !== "BILLING" && <Link href="/platform/companies">{c("Companies", "الشركات")}</Link>}
-            <LanguageSwitcher tone="inverse" />
-            <LogoutControl />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+    <PlatformShell identity={identity}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold">
-            {c("Fleetora platform", "إدارة منصة Fleetora")}
+            {c("Platform team", "فريق المنصة")}
           </h1>
           <Button
             variant="outline"
@@ -292,20 +280,7 @@ function Console() {
             {c("Loading platform access…", "جارٍ تحميل صلاحيات المنصة…")}
           </p>
         )}
-        {identity && (
-          <section className="rounded-lg border border-border bg-surface p-5">
-            <h2 className="font-semibold">{identity.name}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {roleName(identity.role)}
-            </p>
-            <p className="mt-3 text-sm">
-              {c(
-                "Platform access does not grant access to company operations.",
-                "صلاحيات المنصة لا تمنح وصولاً إلى عمليات الشركات.",
-              )}
-            </p>
-          </section>
-        )}
+        {identity && identity.role !== "SUPER_ADMIN" && <EmptyState title={c("Team management requires Super Admin access", "إدارة الفريق تتطلب صلاحية المسؤول الأعلى")} hint={c("View your name and role in the user menu. Contact a Super Admin to change team access.", "اعرض اسمك ودورك في قائمة المستخدم. تواصل مع المسؤول الأعلى لتغيير صلاحيات الفريق.")} action={<Button asChild><Link href="/platform">{c("View platform overview", "عرض نظرة عامة على المنصة")}</Link></Button>} />}
         {identity?.role === "SUPER_ADMIN" && (
           <>
             <section className="rounded-lg border border-border bg-surface p-5">
@@ -314,10 +289,10 @@ function Console() {
               </h2>
               <form
                 onSubmit={invite}
-                className="flex flex-wrap items-end gap-4"
+                className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
               >
                 <fieldset disabled={busy} className="contents">
-                  <div className="min-w-0 flex-1 space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="platform-email">
                       {c("Email", "البريد الإلكتروني")}
                     </Label>
@@ -339,7 +314,7 @@ function Console() {
                       id="platform-role"
                       name="role"
                       defaultValue="SUPPORT"
-                      className="h-10 rounded-md border border-border bg-surface px-3"
+                      className="h-10 w-full"
                     >
                       {platformRoles.map((role) => (
                         <option key={role} value={role}>
@@ -406,7 +381,7 @@ function Console() {
                   {c("Invitations", "الدعوات")}
                 </h2>
                 {team.invitations.length === 0 && (
-                  <p>{c("No invitations.", "لا توجد دعوات.")}</p>
+                  <EmptyState title={c("No invitations.", "لا توجد دعوات.")} hint={c("Use the invitation form above to add platform staff.", "استخدم نموذج الدعوة أعلاه لإضافة موظف للمنصة.")} action={<Button variant="outline" onClick={() => document.getElementById("platform-email")?.focus()}>{c("Invite platform staff", "دعوة موظف للمنصة")}</Button>} />
                 )}
                 <ul className="space-y-3">
                   {team.invitations.map((invite) => (
@@ -454,6 +429,9 @@ function Console() {
               <h2 className="mb-4 text-lg font-semibold">
                 {c("Recent access changes", "آخر تغييرات الصلاحيات")}
               </h2>
+              {auditRead === "loading" && <LoadingState>{c("Loading access changes…", "جارٍ تحميل تغييرات الصلاحيات…")}</LoadingState>}
+              {auditRead === "error" && <ErrorState title={c("Access changes could not be loaded", "تعذّر تحميل تغييرات الصلاحيات")} hint={c("Refresh access changes to try again.", "حدّث تغييرات الصلاحيات للمحاولة مجددًا.")} action={<Button onClick={() => void refresh()}>{c("Refresh access changes", "تحديث تغييرات الصلاحيات")}</Button>} />}
+              {auditRead === "ready" && !audit.length && <EmptyState title={c("No access changes yet", "لا توجد تغييرات صلاحيات بعد")} hint={c("Team access changes will appear here.", "ستظهر تغييرات صلاحيات الفريق هنا.")} action={<Button onClick={() => void refresh()}>{c("Refresh access changes", "تحديث تغييرات الصلاحيات")}</Button>} />}
               <ul className="space-y-2">
                 {audit.map((event) => (
                   <li
@@ -487,8 +465,7 @@ function Console() {
             </section>
           </>
         )}
-      </main>
-    </div>
+    </PlatformShell>
   );
 }
 function Member({
