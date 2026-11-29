@@ -94,6 +94,70 @@ const parcel = {
   createdAt: timestamp,
   updatedAt: timestamp,
 };
+// FR-SH-06 presentation DTO as served by GET /parcels/:id/events.
+const historyEvent = (
+  index: number,
+  event: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  id: `10000000-0000-4000-8000-0000000000${String(30 + index)}`,
+  shipmentId: parcelId,
+  event,
+  occurredAt: timestamp,
+  fromStatus: "CREATED",
+  toStatus: "CREATED",
+  custody: "MERCHANT",
+  locationLabel: null,
+  actor: { name: "Fictional Operator", role: "OPERATIONS" },
+  oldWorkerName: null,
+  newWorkerName: null,
+  reason: null,
+  note: null,
+  changes: [],
+  ...extra,
+});
+const historyEvents = [
+  historyEvent(0, "PARCEL_CREATED", { actor: null }),
+  historyEvent(1, "MERCHANT_PARCEL_EDITED", {
+    actor: { name: "Fictional Merchant Owner", role: "MERCHANT" },
+    changes: [
+      {
+        field: "destination",
+        from: "Fictional old address with a deliberately long street description that must wrap",
+        to: "Fictional destination",
+      },
+      { field: "finalCustomerAmount", from: "150.00", to: "180.00" },
+    ],
+  }),
+  historyEvent(2, "DRIVER_ASSIGNED", {
+    fromStatus: "AT_WAREHOUSE",
+    toStatus: "ASSIGNED",
+    oldWorkerName: "Fictional First Driver",
+    newWorkerName: "Fictional Driver",
+  }),
+  historyEvent(3, "STATUS_CHANGED", {
+    fromStatus: "OUT_FOR_DELIVERY",
+    toStatus: "FAILED_DELIVERY",
+    reason: "Recipient did not answer the phone",
+    custody: "DRIVER",
+  }),
+  historyEvent(4, "CUSTODY_RECORDED", {
+    fromStatus: "FAILED_DELIVERY",
+    toStatus: "FAILED_DELIVERY",
+    custody: "WAREHOUSE",
+    note: "Fictional parcel received",
+    locationLabel: "Company warehouse",
+  }),
+  historyEvent(5, "PARCEL_EDITED", {
+    changes: [
+      {
+        field: "merchantReference",
+        from: `OLD-${"7".repeat(70)}`,
+        to: `NEW-${"8".repeat(70)}`,
+      },
+    ],
+  }),
+];
 const collection = {
   id: collectionId,
   companyId,
@@ -310,6 +374,7 @@ test.beforeAll(async () => {
     else if (url.pathname === `/parcels/${parcelId}`)
       data = {
         parcel: { ...parcel, ...parcelOverride },
+        responsibleActor: { name: "Fictional Operator", role: "OPERATIONS" },
         merchant,
         worker: {
           id: driverId,
@@ -379,19 +444,7 @@ test.beforeAll(async () => {
                   : url.pathname === "/settlements"
                     ? [settlement]
                     : url.pathname.endsWith("/events")
-                      ? [
-                          {
-                            id: "10000000-0000-4000-8000-000000000030",
-                            shipmentId: parcelId,
-                            event: "PARCEL_CREATED",
-                            actorId: user.id,
-                            fromStatus: "CREATED",
-                            toStatus: "CREATED",
-                            note: "Fictional parcel received",
-                            custody: "MERCHANT",
-                            occurredAt: timestamp,
-                          },
-                        ]
+                      ? historyEvents
                       : [];
       data = {
         items: rows,
@@ -927,7 +980,7 @@ test("parcel details display persisted custody and timeline; return cancellation
     page.getByText("Fictional warehouse handoff", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Fictional parcel received", { exact: true }),
+    page.getByText("Note: Fictional parcel received", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Fictional Driver", { exact: true }),
@@ -944,6 +997,97 @@ test("parcel details display persisted custody and timeline; return cancellation
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(writes).toHaveLength(0);
 });
+for (const locale of ["en", "ar"] as const)
+  for (const mobile of [false, true])
+    test(`FR-SH-06 parcel history reads as sentences without IDs or JSON in ${locale} on ${mobile ? "390px" : "desktop"}`, async ({
+      page,
+      context,
+    }) => {
+      await context.addCookies([
+        { name: "fleetora_locale", value: locale, url: "http://localhost:3100" },
+      ]);
+      await page.setViewportSize(
+        mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+      );
+      const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
+        translate(locale, key, values);
+      const actor = (name: string, role: Parameters<typeof translate>[1]) =>
+        t("{name} ({role})", { name: `⁨${name}⁩`, role: t(role) });
+      // Long unbroken values must wrap inside their cards, never widen the page.
+      parcelOverride = {
+        destination: `Fictional-${"unbroken".repeat(14)}-address`,
+        merchantReference: `REF-${"9".repeat(70)}`,
+        customerNotes: `Note-${"x".repeat(90)}`,
+      };
+      await page.goto(`/app/parcels/${parcelId}`);
+      await expect(page.locator("html")).toHaveAttribute(
+        "dir",
+        locale === "ar" ? "rtl" : "ltr",
+      );
+      const history = page
+        .getByRole("heading", { name: t("Activity timeline"), exact: true })
+        .locator("xpath=ancestor::*[contains(@class,'rounded')][1]");
+      const operator = actor("Fictional Operator", "Operations staff");
+      for (const sentence of [
+        t("Parcel created by {actor}.", { actor: t("System") }),
+        t("Parcel details edited by {actor}.", {
+          actor: actor("Fictional Merchant Owner", "Merchant"),
+        }),
+        t("Parcel reassigned from {previous} to {driver} by {actor}.", {
+          previous: "⁨Fictional First Driver⁩",
+          driver: "⁨Fictional Driver⁩",
+          actor: operator,
+        }),
+        t("Failed delivery attempt recorded by {actor}.", { actor: operator }),
+        t("Custody recorded as {custody} by {actor}.", {
+          custody: t("Warehouse custody"),
+          actor: operator,
+        }),
+      ])
+        await expect(history.getByText(sentence, { exact: true })).toBeVisible();
+      await expect(
+        history.getByText(
+          t("Reason: {reason}", { reason: "Recipient did not answer the phone" }),
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(history.getByText(t("Delivery address") + ":")).toBeVisible();
+      await expect(history.getByText(t("Delivery failed"), { exact: true })).toBeVisible();
+      // The card heading appears once; no per-item "Recent activity" fallback.
+      await expect(page.getByText(t("Recent activity"))).toHaveCount(0);
+      const details = await page.locator("main").innerText();
+      expect(details).not.toMatch(
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+      );
+      expect(details).not.toMatch(/[{}]|Minor|pricingVersion|pricingPlan/);
+      await expect(
+        page.getByText(actor("Fictional Operator", "Operations staff"), {
+          exact: true,
+        }).first(),
+      ).toBeVisible();
+      const viewport = await page.evaluate(() => ({
+        width: innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        overflowing: Array.from(document.querySelectorAll("main *"))
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            return box.width > 0 && (box.right > innerWidth + 1 || box.left < -1);
+          })
+          .slice(0, 10)
+          .map((element) => ({
+            tag: element.tagName,
+            class: String(element.className).slice(0, 120),
+            text: (element.textContent ?? "").slice(0, 40),
+            left: Math.round(element.getBoundingClientRect().left),
+            right: Math.round(element.getBoundingClientRect().right),
+          })),
+      }));
+      expect(
+        viewport.scrollWidth,
+        JSON.stringify(viewport),
+      ).toBeLessThanOrEqual(viewport.width);
+      expect(viewport.overflowing, JSON.stringify(viewport)).toEqual([]);
+    });
 test("financial uncertainty prevents duplicate submission and exposes no infrastructure details", async ({
   page,
 }) => {

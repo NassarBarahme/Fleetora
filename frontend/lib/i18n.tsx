@@ -9,6 +9,7 @@ import { operationsArabic, operationsEnglish } from "@/features/operations/opera
 import { overviewArabic, overviewEnglish } from "@/features/dashboard/overview-copy";
 import { driversArabic, driversEnglish } from "@/features/drivers/drivers-copy";
 import { warehousesArabic, warehousesEnglish } from "@/features/warehouses/warehouses-copy";
+import { parcelHistoryArabic, parcelHistoryEnglish } from "@/features/operations/parcel-history-copy";
 
 export type Locale = "en" | "ar";
 
@@ -17,6 +18,7 @@ const english = {
   ...overviewEnglish,
   ...driversEnglish,
   ...warehousesEnglish,
+  ...parcelHistoryEnglish,
   "Overview": "Overview",
   "Live Tracking": "Live Tracking",
   "Merchants": "Merchants",
@@ -497,6 +499,7 @@ const arabic: Record<TranslationKey, string> = {
   ...overviewArabic,
   ...driversArabic,
   ...warehousesArabic,
+  ...parcelHistoryArabic,
   "Returns & finance": "المرتجعات والمالية",
   "Company resources": "موارد الشركة",
   "Operations dashboard": "لوحة العمليات",

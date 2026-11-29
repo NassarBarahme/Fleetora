@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
+import { actorText, describeHistory } from "../parcel-history";
 import type { Failure, Operation, Scope } from "../operations-contract";
 import {
   OperationsWorkspace,
@@ -33,20 +34,6 @@ import {
   returnReasonOptions,
 } from "./operation-forms";
 
-const eventLabels: Record<string, TranslationKey> = {
-  PARCEL_CREATED: "Create parcel",
-  PARCEL_EDITED: "Edit parcel",
-  STATUS_CHANGED: "Change status",
-  DRIVER_ASSIGNED: "Assign parcel",
-  CUSTODY_RECORDED: "Record custody / location",
-  COD_COLLECTED: "Record COD collection",
-  CASH_REMITTED: "Record cash remittance",
-  RETURN_INITIATED: "Initiate return",
-  DELIVERY_ATTEMPT: "Record attempt",
-  RETURNED_TO_WAREHOUSE: "Confirm warehouse receipt",
-  RETURNED_TO_MERCHANT: "Confirm merchant handoff",
-  FINANCIAL_ADJUSTMENT: "Record adjustment",
-};
 type Dialog = {
   title: TranslationKey;
   operation: Operation;
@@ -78,7 +65,7 @@ function ParcelContent({
   scope: Scope;
   permissions: Permissions;
 }) {
-  const { t, tMessage } = useLocale();
+  const { t, tMessage, locale } = useLocale();
   const { result, retry } = useOperations(scope, { resource: "parcels", id });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saved, setSaved] = useState(false);
@@ -260,11 +247,9 @@ function ParcelContent({
                     },
                     {
                       label: "Responsible staff",
-                      value: (
-                        <bdi dir="ltr">
-                          {valueText(parcel, "responsibleActorId")}
-                        </bdi>
-                      ),
+                      value:
+                        data.responsibleActor &&
+                        actorText(data.responsibleActor, locale),
                     },
                   ]}
                 />
@@ -701,7 +686,12 @@ function ParcelContent({
               </div>
             )}
             <div className="mt-6 space-y-6">
-              <ParcelTimeline key={historyVersion} id={id} scope={scope} />
+              <ParcelTimeline
+                key={historyVersion}
+                id={id}
+                scope={scope}
+                currency={valueText(parcel, "currency")}
+              />
               <Panel title="Delivery attempts">
                 <DataTable
                   items={data.attempts}
@@ -761,8 +751,16 @@ function statusTranslation(value: string): TranslationKey {
   };
   return map[value] ?? "Not recorded";
 }
-function ParcelTimeline({ id, scope }: { id: string; scope: Scope }) {
-  const { t, tMessage } = useLocale();
+function ParcelTimeline({
+  id,
+  scope,
+  currency,
+}: {
+  id: string;
+  scope: Scope;
+  currency: string;
+}) {
+  const { t, locale } = useLocale();
   const [page, setPage] = useState(1);
   const history = useOperations(scope, {
     resource: "events",
@@ -773,61 +771,71 @@ function ParcelTimeline({ id, scope }: { id: string; scope: Scope }) {
     <Panel title="Activity timeline">
       <ReadState result={history.result} retry={history.retry}>
         {(data) =>
-          data.kind === "page" ? (
+          data.kind === "history" ? (
             <>
               {data.data.items.length ? (
-                <ol className="space-y-6 border-s-2 border-border ps-5">
-                  {data.data.items.map((row) => (
-                    <li key={row.id} className="relative">
-                      <span className="absolute top-1 -start-[26px] size-2.5 rounded-full bg-primary" />
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-medium">
-                          {t(
-                            eventLabels[valueText(row, "event")] ??
-                              "Recent activity",
-                          )}
-                        </p>
-                        <span className="text-xs text-muted-foreground">
-                          <DateTime value={row.occurredAt} />
-                        </span>
-                      </div>
-                      {row.toStatus && (
-                        <div className="mt-2">
-                          <StatusBadge value={valueText(row, "toStatus")} />
+                <ol className="min-w-0 space-y-6 border-s-2 border-border ps-5">
+                  {data.data.items.map((event) => {
+                    const line = describeHistory(event, locale, currency);
+                    return (
+                      <li key={event.id} className="relative min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 -start-[26px] size-2.5 rounded-full bg-primary"
+                        />
+                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                          <p className="min-w-0 flex-1 break-words text-sm font-medium leading-6">
+                            {line.sentence}
+                          </p>
+                          <span className="shrink-0 text-xs leading-6 text-muted-foreground">
+                            <DateTime value={event.occurredAt} />
+                          </span>
                         </div>
-                      )}
-                      {row.oldWorkerName && (
-                        <p className="mt-2 text-xs">
-                          {t("Previous driver")}:{" "}
-                          {valueText(row, "oldWorkerName")}
-                        </p>
-                      )}
-                      {row.newWorkerName && (
-                        <p className="mt-1 text-xs">
-                          {t("New driver")}: {valueText(row, "newWorkerName")}
-                        </p>
-                      )}
-                      {row.note && (
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                          {valueText(row, "note")}
-                        </p>
-                      )}
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {t("Custody")}:{" "}
-                        <StateLabel value={valueText(row, "custody")} />
-                        {row.locationLabel && (
-                          <> · {tMessage(valueText(row, "locationLabel"))}</>
+                        {line.status && (
+                          <div className="mt-2">
+                            <StatusBadge value={line.status} />
+                          </div>
                         )}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("Responsible staff")}:{" "}
-                        <bdi dir="ltr">{valueText(row, "actorId") || "—"}</bdi>
-                      </p>
-                    </li>
-                  ))}
+                        {line.changes.length > 0 && (
+                          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                            {line.changes.map((change) => (
+                              <li
+                                key={change.label}
+                                className="break-words leading-6"
+                              >
+                                <span className="font-medium text-foreground">
+                                  {change.label}:
+                                </span>{" "}
+                                {change.from} {locale === "ar" ? "←" : "→"}{" "}
+                                {change.to}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {line.details.map((detail) => (
+                          <p
+                            key={detail}
+                            className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground"
+                          >
+                            {detail}
+                          </p>
+                        ))}
+                      </li>
+                    );
+                  })}
                 </ol>
               ) : (
-                <EmptyState title={t("No activity recorded.")} hint={t("Your parcel distribution will appear as parcels are recorded.")} action={<Button variant="outline" onClick={history.retry}>{t("Refresh")} {t("Recent activity")}</Button>} />
+                <EmptyState
+                  title={t("No activity recorded.")}
+                  hint={t(
+                    "Your parcel distribution will appear as parcels are recorded.",
+                  )}
+                  action={
+                    <Button variant="outline" onClick={history.retry}>
+                      {t("Refresh")}
+                    </Button>
+                  }
+                />
               )}
               <Pager data={data.data} onPage={setPage} />
             </>

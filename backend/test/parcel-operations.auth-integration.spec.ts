@@ -1494,15 +1494,22 @@ describe('parcel operations on disposable PostgreSQL', () => {
     });
     const event = (await ops.details(actor, id)).events.find(
       (event) =>
-        event.event === 'DRIVER_ASSIGNED' && event.newWorkerId === second.id,
+        event.event === 'DRIVER_ASSIGNED' &&
+        event.newWorkerName === 'Second fixture driver',
     );
     expect(event).toMatchObject({
-      oldWorkerId: driverId,
       oldWorkerName: 'Fixture driver',
-      newWorkerId: second.id,
       newWorkerName: 'Second fixture driver',
-      actorId: actor.sub,
+      actor: { role: actor.role },
     });
+    expect(event).not.toHaveProperty('actorId');
+    expect(
+      await prisma.ShipmentHistory.where({
+        shipmentId: id,
+        event: 'DRIVER_ASSIGNED',
+        newWorkerId: second.id,
+      }).first(),
+    ).toMatchObject({ oldWorkerId: driverId, actorId: actor.sub });
     expect((await ops.details(actor, id)).parcel.custody).toBe('WAREHOUSE');
   });
   it('refreshes merchant pickup location on a safe new parcel edit and rejects merchant replacement after handoff', async () => {

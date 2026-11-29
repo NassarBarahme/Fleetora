@@ -846,15 +846,24 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       shipmentId: text(row.id),
       event: 'MERCHANT_PARCEL_EDITED',
     }).first();
+    // FR-SH-06: the audit stores only changed user-facing fields, never snapshots.
     const changes = object(JSON.parse(text(audit?.note)));
-    expect(object(changes.before)).toMatchObject({
-      recipientPhone: row.recipientPhone,
-      description: row.description,
-    });
-    expect(object(changes.after)).toMatchObject({
-      recipientPhone: '+970591234569',
-      description: 'Updated fixture goods',
-    });
+    expect(changes).not.toHaveProperty('before');
+    expect(changes.changes).toEqual(
+      expect.arrayContaining([
+        {
+          field: 'recipientPhone',
+          from: row.recipientPhone,
+          to: '+970591234569',
+        },
+        {
+          field: 'description',
+          from: row.description,
+          to: 'Updated fixture goods',
+        },
+      ]),
+    );
+    expect(audit?.note).not.toMatch(/pricingPlan|Minor|companyId/);
     expect(audit?.actorId).toBe(jwt.decode<{ sub: string }>(employee).sub);
     await get(`/merchant/parcels/${text(row.id)}`, employee).expect(403);
     const updated = entity(
@@ -952,6 +961,45 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       destination: 'Amended fixture address',
       status: 'RECEIVED_FROM_MERCHANT',
     });
+    // Merchant web/Flutter endpoints never carry company pricing internals or snapshots.
+    const merchantBodies = [
+      (await get(`/merchant/parcels/${text(row.id)}`).expect(200)).body,
+      (await get('/merchant/parcels').expect(200)).body,
+      (await get(`/merchant/parcels/${text(row.id)}/requests`).expect(200)).body,
+    ];
+    for (const body of merchantBodies) {
+      const serialized = JSON.stringify(body);
+      for (const leaked of [
+        'pricingPlanId',
+        'pricingPlanVersion',
+        'Minor',
+        'discount',
+        '"notes"',
+        'responsibleActorId',
+        'reviewedBy',
+        '"previous"',
+        '"note"',
+        '"actorId"',
+      ])
+        expect(serialized, leaked).not.toContain(leaked);
+    }
+    const companyHistory = data(
+      await get(`/parcels/${text(row.id)}/events`, admin).expect(200),
+    ).items as Record<string, unknown>[];
+    expect(
+      companyHistory.find((event) => event.event === 'MERCHANT_PARCEL_EDITED'),
+    ).toMatchObject({
+      actor: expect.objectContaining({ role: 'COMPANY_ADMIN' }),
+      changes: expect.arrayContaining([
+        {
+          field: 'destination',
+          from: 'Fixture customer address',
+          to: 'Amended fixture address',
+        },
+        { field: 'finalCustomerAmount', from: '150.00', to: '180.00' },
+      ]),
+    });
+    expect(JSON.stringify(companyHistory)).not.toMatch(/pricingPlan|Minor|"before"/);
     const cancellation = entity(
       await post(`/merchant/parcels/${text(row.id)}/cancellation-requests`)
         .send({
@@ -1249,7 +1297,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       merchantEmail: merchant.email,
       adminEmail: administrator.email,
       password,
-      zoneLabel: 'Fixture city · Fixture neighborhood',
+      zoneLabel: 'Fixture city Â· Fixture neighborhood',
     });
     const actual = await prisma.Shipment.where({
       companyId,
@@ -1315,7 +1363,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         backendPort: address.port,
         merchantEmail: merchant.email,
         password,
-        zoneLabel: 'Fixture city · Fixture neighborhood',
+        zoneLabel: 'Fixture city Â· Fixture neighborhood',
         expiredAccessToken: await jwt.signAsync({ ...payload, typ: 'access' }, { expiresIn: '-1s' }),
         expiredRefreshToken: await jwt.signAsync({ ...payload, typ: 'refresh' }, {
           secret: configuration.getOrThrow<string>('REFRESH_TOKEN_SECRET'),

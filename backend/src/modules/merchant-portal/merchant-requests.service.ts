@@ -18,7 +18,10 @@ import { assertRevision, amount } from '../parcels/parcel-domain.js';
 import { ParcelOperationsRepository } from '../parcels/parcel-operations.repository.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
-import { MerchantParcelsRepository } from './merchant-parcels.repository.js';
+import {
+  MerchantParcelsRepository,
+  merchantRequestWire,
+} from './merchant-parcels.repository.js';
 import {
   MerchantAmendmentDto,
   type MerchantCancellationRequestDto,
@@ -124,26 +127,27 @@ export class MerchantRequestsService {
       actor,
       kind === 'AMEND' ? 'PARCEL_EDIT' : 'PARCEL_CANCEL',
     );
-    return {
-      request: await this.store.orm.MerchantParcelRequest.where({
-        id: requestId,
-        companyId: context.companyId,
-        merchantId: context.merchantId,
-      }).first(),
-    };
+    const request = await this.store.orm.MerchantParcelRequest.where({
+      id: requestId,
+      companyId: context.companyId,
+      merchantId: context.merchantId,
+    }).first();
+    return { request: request ? merchantRequestWire(request) : null };
   }
   async merchantList(actor: TokenPayload, shipmentId: string) {
     const context = await this.store.access.resolve(actor, 'PARCEL_VIEW');
     await this.parcels.find(context, shipmentId);
     return {
-      items: await this.store.orm.MerchantParcelRequest.where({
-        companyId: context.companyId,
-        merchantId: context.merchantId,
-        shipmentId,
-      })
-        .orderBy((r) => r.createdAt.desc())
-        .limit(50)
-        .all(),
+      items: (
+        await this.store.orm.MerchantParcelRequest.where({
+          companyId: context.companyId,
+          merchantId: context.merchantId,
+          shipmentId,
+        })
+          .orderBy((r) => r.createdAt.desc())
+          .limit(50)
+          .all()
+      ).map(merchantRequestWire),
     };
   }
   async list(actor: TokenPayload, q: MerchantPageDto) {
