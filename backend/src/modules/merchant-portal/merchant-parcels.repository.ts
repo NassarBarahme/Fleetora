@@ -10,12 +10,13 @@ import { and, or } from '@prisma/orm-postgres/orm-client';
 import { generateTrackingNumber } from '../../common/tracking-number.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
 import {
+  historyView,
   now,
   pattern,
-  wire,
   type ParcelTransaction,
   type ParcelRow,
 } from '../parcels/parcel-store.js';
+import { editNote } from '../parcels/parcel-history.js';
 import type { MerchantContext } from '../merchant-access/merchant-access.types.js';
 import type {
   MerchantParcelDto,
@@ -30,13 +31,78 @@ function validStatus(value: string): asserts value is ParcelRow['status'] {
 type Snapshot = Awaited<
   ReturnType<MerchantPricingService['quote']>
 >['snapshot'];
+// Merchant-facing parcel fields. Company pricing internals (plan, plan version,
+// fee components/discounts), internal staff notes and staff/driver IDs stay server-side.
+const MERCHANT_PARCEL_FIELDS = [
+  'id',
+  'companyId',
+  'merchantId',
+  'requestedBy',
+  'warehouseId',
+  'trackingNumber',
+  'merchantReference',
+  'recipientName',
+  'recipientPhone',
+  'secondaryPhone',
+  'city',
+  'destination',
+  'latitude',
+  'longitude',
+  'description',
+  'pieces',
+  'customerNotes',
+  'deliveryZoneId',
+  'currency',
+  'codAmount',
+  'deliveryFee',
+  'serviceFee',
+  'returnFee',
+  'returnFeePolicy',
+  'feePayer',
+  'expectedCustomerTotal',
+  'collectionRequired',
+  'finalCustomerAmount',
+  'pricingMode',
+  'collectionMode',
+  'pickupMethod',
+  'status',
+  'custody',
+  'locationLabel',
+  'locationSource',
+  'locationUpdatedAt',
+  'attemptCount',
+  'deliveredAt',
+  'returnedAt',
+  'revision',
+  'createdAt',
+  'updatedAt',
+] as const;
 export function merchantParcelWire(row: ParcelRow) {
+  const view: Record<string, unknown> = historyView(row);
+  return Object.fromEntries(
+    MERCHANT_PARCEL_FIELDS.map((field) => [field, view[field] ?? null]),
+  );
+}
+/** Merchant view of a parcel request; the company-side snapshot stays private. */
+export function merchantRequestWire(row: {
+  id: string;
+  shipmentId: string;
+  kind: string;
+  status: string;
+  reason: string;
+  reviewReason: string | null;
+  reviewedAt: unknown;
+  createdAt: unknown;
+}) {
   return {
-    ...wire(row),
-    finalCustomerAmount:
-      row.pricingMode === 'FINAL_INCLUSIVE'
-        ? wire(row).expectedCustomerTotal
-        : null,
+    id: row.id,
+    shipmentId: row.shipmentId,
+    kind: row.kind,
+    status: row.status,
+    reason: row.reason,
+    reviewReason: row.reviewReason,
+    reviewedAt: row.reviewedAt,
+    createdAt: row.createdAt,
   };
 }
 @Injectable()
@@ -194,11 +260,7 @@ export class MerchantParcelsRepository {
       toStatus: parcel.status,
       custody: parcel.custody,
       locationLabel: parcel.locationLabel,
-      note: JSON.stringify({
-        before: old ? merchantParcelWire(old) : null,
-        after: merchantParcelWire(parcel),
-        reason: old ? 'Merchant parcel amendment' : 'Merchant parcel creation',
-      }),
+      note: old ? editNote(historyView(old), historyView(parcel)) : null,
     });
     return parcel;
   }

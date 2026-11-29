@@ -1,4 +1,5 @@
 "use client";
+import { stateLabels as states } from "../state-labels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
@@ -36,59 +37,6 @@ export const valueText = (row: Row, field: string) =>
   typeof row[field] === "string" ? row[field] : "";
 export const valueNumber = (row: Row, field: string) =>
   typeof row[field] === "number" ? row[field] : 0;
-const states: Record<string, TranslationKey> = {
-  NONE: "No return charge",
-  ON_MERCHANT_HANDOFF: "Charge on merchant handoff",
-  MERCHANT_ADDRESS: "Merchant address",
-  OPERATIONAL_EVENT: "Operational record",
-  VERIFIED_DELIVERY: "Verified delivery",
-  VERIFIED_RETURN_HANDOFF: "Verified return handoff",
-  READY_FOR_DISPATCH: "Ready for dispatch",
-  PICKED_UP: "Picked up",
-  RESCHEDULED: "Rescheduled",
-  ON_HOLD: "On hold",
-  RETURNED: "Returned",
-  CREATED: "Created",
-  RECEIVED_FROM_MERCHANT: "Received from merchant",
-  AT_WAREHOUSE: "At warehouse",
-  ASSIGNED: "Assigned to driver",
-  OUT_FOR_DELIVERY: "Out for delivery",
-  DELIVERED: "Delivered",
-  FAILED_DELIVERY: "Delivery failed",
-  RETURN_IN_PROGRESS: "Return in progress",
-  RETURNED_TO_WAREHOUSE: "Returned to warehouse",
-  RETURNED_TO_MERCHANT: "Returned to merchant",
-  CANCELLED: "Cancelled",
-  DRAFT: "Draft",
-  FINALIZED: "Finalized",
-  PAID: "Paid",
-  NORMAL: "Normal",
-  HIGH: "High",
-  URGENT: "Urgent",
-  MERCHANT: "Merchant custody",
-  COMPANY: "Company custody",
-  WAREHOUSE: "Warehouse custody",
-  DRIVER: "Driver custody",
-  CUSTOMER: "Customer custody",
-  MANUAL_HANDOFF: "Manual handoff",
-  HEADQUARTERS: "Company headquarters",
-  CUSTOMER_REFUSED: "Customer refused",
-  UNREACHABLE: "Customer unreachable",
-  WRONG_ADDRESS: "Incorrect address",
-  CUSTOMER_CANCELLED: "Customer cancellation",
-  DAMAGED: "Damaged parcel",
-  ATTEMPTS_EXHAUSTED: "Attempts exhausted",
-  MERCHANT_REQUESTED: "Merchant requested return",
-  OTHER: "Other reason",
-  GOODS: "Goods",
-  DELIVERY_FEE: "Delivery fees",
-  RETURN_FEE: "Return fees",
-  ADJUSTMENT: "Adjustment",
-  REVERSAL: "Reversal",
-  CASH: "Cash",
-  BANK_TRANSFER: "Bank transfer",
-  CARD: "Card",
-};
 export function StateLabel({ value }: { value: string }) {
   const { t } = useLocale();
   return <>{states[value] ? t(states[value]) : t("Not recorded")}</>;
@@ -176,7 +124,7 @@ export function Pager({
   data,
   onPage,
 }: {
-  data: Page;
+  data: Pick<Page, "page" | "hasNext">;
   onPage: (page: number) => void;
 }) {
   const { t, locale } = useLocale();

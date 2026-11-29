@@ -137,7 +137,7 @@ export class ParcelDashboardRepository {
         overdue: overdue[0]?.count ?? 0,
       },
       statusDistribution: distribution,
-      recentActivity: recent,
+      recentActivity: await this.store.history(companyId, recent),
       attention: attention.map(wire),
       pendingReturns: returns.map(({ shipment, ...row }) => ({
         ...row,
