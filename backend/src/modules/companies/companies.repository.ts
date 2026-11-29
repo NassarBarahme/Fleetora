@@ -13,7 +13,6 @@ import { PlatformRepository } from '../platform/platform.repository.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   companyOperable,
-  companyPermissions,
   companyTransition,
 } from './company-policy.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
@@ -53,12 +52,8 @@ export class CompaniesRepository {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PlatformRepository) private readonly platform: PlatformRepository,
   ) {}
-  async authorize(actor: TokenPayload, write = false, tx?: Transaction) {
-    const identity = await this.platform.identity(actor, tx);
-    const permission = companyPermissions(identity.role);
-    if (!(write ? permission.write : permission.read))
-      throw new ForbiddenException('Company platform permission required');
-    return identity;
+  authorize(actor: TokenPayload, tx?: Transaction) {
+    return this.platform.identity(actor, tx);
   }
   private async transaction<T>(operation: (tx: Transaction) => Promise<T>) {
     try {
@@ -252,11 +247,11 @@ export class CompaniesRepository {
     id: string,
     input: CompanyTransitionDto,
   ) {
-    await this.authorize(actor, true);
+    await this.authorize(actor);
     return this.transaction(async (tx) => {
       const company = await this.lockCompany(tx, id);
       await this.lockUser(tx, actor.sub);
-      await this.authorize(actor, true, tx);
+      await this.authorize(actor, tx);
       if (company.revision !== input.revision)
         throw new ConflictException(
           'Company changed. Refresh before trying again',
@@ -304,7 +299,7 @@ export class CompaniesRepository {
   ) {
     return this.transaction(async (tx) => {
       await this.lockUser(tx, actor.sub);
-      await this.authorize(actor, true, tx);
+      await this.authorize(actor, tx);
       if (
         await tx.orm.public.User.where((u) =>
           u.email.ilike(input.adminEmail.replace(/[\\%_]/g, '\\$&')),
@@ -349,11 +344,11 @@ export class CompaniesRepository {
     });
   }
   async reissue(actor: TokenPayload, id: string, invitation: InvitationInput) {
-    await this.authorize(actor, true);
+    await this.authorize(actor);
     return this.transaction(async (tx) => {
       const company = await this.lockCompany(tx, id);
       await this.lockUser(tx, actor.sub);
-      await this.authorize(actor, true, tx);
+      await this.authorize(actor, tx);
       if (!companyOperable(company) || !company.primaryAdminId)
         throw new ConflictException('Company transition is not allowed');
       const user = await tx.orm.public.User.where({
@@ -417,7 +412,6 @@ export class CompaniesRepository {
           email: '',
           sessionVersion: issuer?.authVersion,
         },
-        true,
         tx,
       );
       await this.lockUser(tx, row.userId);

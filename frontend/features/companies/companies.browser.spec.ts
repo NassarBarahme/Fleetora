@@ -22,7 +22,6 @@ const base = {
 };
 let server: Server,
   company: typeof base,
-  platformRole: string,
   companyUser: boolean,
   writes: { path: string; body: Record<string, unknown> }[],
   searches: string[];
@@ -69,7 +68,6 @@ test.beforeAll(async () => {
             userId,
             name: "Platform fixture",
             email: "platform@example.invalid",
-            role: platformRole,
           },
         }),
       );
@@ -178,7 +176,6 @@ test.afterAll(
 test.beforeEach(async ({ context }) => {
   countReadFails = false;
   company = { ...base };
-  platformRole = "SUPER_ADMIN";
   companyUser = false;
   writes = [];
   searches = [];
@@ -351,10 +348,9 @@ test("company search keeps focus, fetches suggestions/results and never navigate
   await expect.poll(() => searches.at(-1)).toBe("مح");
   expect(writes).toHaveLength(0);
 });
-test("Company manager can approve; Support can read without actions; Billing is denied", async ({
+test("OD-55 Super Admin approves a company only after confirming", async ({
   page,
 }) => {
-  platformRole = "COMPANY_MANAGER";
   await page.goto(`/platform/companies/${companyId}`);
   await page
     .getByRole("button", { name: "Approve company", exact: true })
@@ -376,19 +372,6 @@ test("Company manager can approve; Support can read without actions; Billing is 
     page.getByRole("status").filter({ hasText: "Company approved." }),
   ).toBeVisible();
   expect(writes).toHaveLength(1);
-  platformRole = "SUPPORT";
-  await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Company details", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Suspend company", exact: true }),
-  ).toHaveCount(0);
-  platformRole = "BILLING";
-  await page.reload();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "permission" }),
-  ).toBeVisible();
 });
 test("suspension requires a reason and records the selected revision", async ({
   page,

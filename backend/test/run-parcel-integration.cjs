@@ -58,8 +58,15 @@ async function main() {
   run(process.execPath, [prisma, 'db', 'migrate', '--config', config, '--show', '--json'], 'parcel-migration-preview');
   run(process.execPath, [prisma, 'db', 'migrate', '--config', config, '--yes', '--json'], 'parcel-migration-apply');
   run(process.execPath, [prisma, 'db', 'verify', '--config', config, '--strict', '--json'], 'strict-verification');
-  run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.config.auth-integration.ts', ...(process.argv.slice(2).length ? process.argv.slice(2) : ['test/parcel-operations.auth-integration.spec.ts'])], 'integration-tests');
-  console.log(fs.readFileSync(path.join(output, 'integration-tests.log'), 'utf8'));
+  const specs = process.argv.slice(2).length ? process.argv.slice(2) : ['test/parcel-operations.auth-integration.spec.ts'];
+  // Migration-data specs assert fixture rows, so they run before specs whose cleanup clears shared tables.
+  const migrationData = specs.filter(spec => spec.includes('.migration-data.'));
+  const behavior = specs.filter(spec => !spec.includes('.migration-data.'));
+  for (const [name, group] of [['integration-tests-migration-data', migrationData], ['integration-tests', behavior]]) {
+    if (!group.length) continue;
+    run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.config.auth-integration.ts', ...group], name);
+    console.log(fs.readFileSync(path.join(output, `${name}.log`), 'utf8'));
+  }
   fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({ database, role, baseline, migrationAndStrict: 'passed', tests: 'passed', completedAt: new Date().toISOString() }, null, 2));
 }
 main().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => {

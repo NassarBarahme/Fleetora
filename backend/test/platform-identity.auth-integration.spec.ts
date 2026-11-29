@@ -26,6 +26,8 @@ import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { PlatformModule } from '../src/modules/platform/platform.module.js';
 import { PlatformService } from '../src/modules/platform/platform.service.js';
+import { CompaniesModule } from '../src/modules/companies/companies.module.js';
+import { FleetModule } from '../src/modules/fleet/fleet.module.js';
 import { ParcelsModule } from '../src/modules/parcels/parcels.module.js';
 import { MerchantsModule } from '../src/modules/merchants/merchants.module.js';
 import { DriversModule } from '../src/modules/drivers/drivers.module.js';
@@ -86,13 +88,14 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
       .expect(200);
     return response.body.data.accessToken as string;
   }
-  async function issue(actor: string, role = 'SUPPORT', address = email()) {
+  async function issue(actor: string, address = email()) {
     const response = await api()
       .post('/platform/invitations')
       .auth(actor, { type: 'bearer' })
-      .send({ email: address, role })
+      .send({ email: address })
       .expect(201);
     expect(new URL(response.body.data.activationUrl).search).toBe('');
+    expect(response.body.data).not.toHaveProperty('role');
     return {
       id: response.body.data.id as string,
       token: new URLSearchParams(
@@ -101,8 +104,8 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
       email: address,
     };
   }
-  async function member(actor: string, role: string) {
-    const invite = await issue(actor, role);
+  async function member(actor: string) {
+    const invite = await issue(actor);
     await api()
       .post('/platform/invitations/accept')
       .send({ token: invite.token, name: 'Platform staff', password })
@@ -138,6 +141,8 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
         PlatformTestMailModule,
         AuthModule,
         PlatformModule,
+        CompaniesModule,
+        FleetModule,
         ParcelsModule,
         MerchantsModule,
         DriversModule,
@@ -219,55 +224,139 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
         }),
       );
   });
-  it.each(['SUPER_ADMIN', 'COMPANY_MANAGER', 'BILLING', 'SUPPORT'])(
-    'enforces persisted %s matrix and denies every company operational entry point',
+  // Every authenticated /platform route; ids are well-formed but need not exist.
+  const platformRoutes = () => {
+    const id = randomUUID();
+    return [
+      () => api().get('/platform/me'),
+      () => api().get('/platform/staff'),
+      () => api().get('/platform/audit'),
+      () => api().post('/platform/invitations').send({ email: email() }),
+      () => api().delete(`/platform/invitations/${id}`),
+      () => api().patch(`/platform/staff/${id}`).send({ active: true }),
+      () => api().get('/platform/companies'),
+      () => api().get(`/platform/companies/${id}`),
+      () =>
+        api().post('/platform/companies').send({
+          name: 'Denied company',
+          currency: 'ILS',
+          adminName: 'Denied admin',
+          adminEmail: email(),
+        }),
+      () =>
+        api()
+          .post(`/platform/companies/${id}/transitions`)
+          .send({ action: 'approve', revision: 1 }),
+      () => api().post(`/platform/companies/${id}/admin-invitation`).send({}),
+    ];
+  };
+  async function expectPlatformDenied(bearer: string, status: number) {
+    for (const route of platformRoutes())
+      await route().auth(bearer, { type: 'bearer' }).expect(status);
+  }
+  it('OD-55 gives an invited Super Admin every platform endpoint, persists only SUPER_ADMIN and exposes no role', async () => {
+    const owner = await activateBootstrap();
+    const staff = await member(owner);
+    const me = await api()
+      .get('/platform/me')
+      .auth(staff.bearer, { type: 'bearer' })
+      .expect(200);
+    expect(Object.keys(me.body.data).sort()).toEqual([
+      'email',
+      'name',
+      'userId',
+    ]);
+    const team = await api()
+      .get('/platform/staff')
+      .auth(staff.bearer, { type: 'bearer' })
+      .expect(200);
+    expect(team.body.data.members).toHaveLength(2);
+    for (const row of [
+      ...team.body.data.members,
+      ...team.body.data.invitations,
+    ])
+      expect(row).not.toHaveProperty('role');
+    await api()
+      .get('/platform/audit')
+      .auth(staff.bearer, { type: 'bearer' })
+      .expect(200);
+    await api()
+      .get('/platform/companies')
+      .auth(staff.bearer, { type: 'bearer' })
+      .expect(200);
+    const pending = await issue(staff.bearer);
+    await api()
+      .delete(`/platform/invitations/${pending.id}`)
+      .auth(staff.bearer, { type: 'bearer' })
+      .expect(200);
+    await api()
+      .patch(`/platform/staff/${staff.id}`)
+      .auth(staff.bearer, { type: 'bearer' })
+      .send({ active: true })
+      .expect(200);
+    expect(
+      new Set(
+        [
+          ...(await prisma.db.orm.public.PlatformInvitation.all()),
+          ...(await prisma.db.orm.public.PlatformStaff.all()),
+        ].map((row) => row.role),
+      ),
+    ).toEqual(new Set(['SUPER_ADMIN']));
+  });
+  it.each(['SUPER_ADMIN', 'COMPANY_MANAGER', 'BILLING', 'SUPPORT', 'OWNER'])(
+    'OD-55 rejects a %s role value on invitation and member update',
     async (role) => {
       const owner = await activateBootstrap();
-      const staff = await member(owner, role);
-      await api()
-        .get('/platform/me')
-        .auth(staff.bearer, { type: 'bearer' })
-        .expect(200)
-        .expect((r) => expect(r.body.data.role).toBe(role));
-      await api()
-        .get('/platform/staff')
-        .auth(staff.bearer, { type: 'bearer' })
-        .expect(role === 'SUPER_ADMIN' ? 200 : 403);
-      await api()
-        .get('/platform/audit')
-        .auth(staff.bearer, { type: 'bearer' })
-        .expect(role === 'SUPER_ADMIN' ? 200 : 403);
-      await api()
-        .patch(`/platform/staff/${staff.id}`)
-        .auth(staff.bearer, { type: 'bearer' })
-        .send({ role: 'SUPER_ADMIN', active: true })
-        .expect(role === 'SUPER_ADMIN' ? 200 : 403);
-      const pending = await issue(owner);
-      await api()
-        .delete(`/platform/invitations/${pending.id}`)
-        .auth(staff.bearer, { type: 'bearer' })
-        .expect(role === 'SUPER_ADMIN' ? 200 : 403);
+      const ownerId = (
+        await api().get('/platform/me').auth(owner, { type: 'bearer' })
+      ).body.data.userId;
+      const before = await prisma.db.orm.public.PlatformInvitation.all();
       await api()
         .post('/platform/invitations')
-        .auth(staff.bearer, { type: 'bearer' })
-        .send({ email: email(), role: 'SUPER_ADMIN' })
-        .expect(role === 'SUPER_ADMIN' ? 201 : 403);
-      for (const path of [
-        '/merchants/business',
-        '/merchants',
-        '/parcels',
-        '/company/staff',
-        '/drivers',
-        '/vehicles',
-        '/warehouses',
-      ])
+        .auth(owner, { type: 'bearer' })
+        .send({ email: email(), role })
+        .expect(400);
+      expect(await prisma.db.orm.public.PlatformInvitation.all()).toEqual(
+        before,
+      );
+      for (const body of [{ role }, { role, active: true }, {}])
         await api()
-          .get(path)
-          .auth(staff.bearer, { type: 'bearer' })
-          .set('X-Fleetora-Company-Context', randomUUID())
-          .expect(403);
+          .patch(`/platform/staff/${ownerId}`)
+          .auth(owner, { type: 'bearer' })
+          .send(body)
+          .expect(400);
+      expect(mail.sendInvitationEmail).toHaveBeenCalledTimes(1);
     },
   );
+  it('OD-55 denies every platform endpoint to unprovisioned and deactivated platform users and every company entry point to staff', async () => {
+    const owner = await activateBootstrap();
+    const staff = await member(owner);
+    for (const path of [
+      '/merchants/business',
+      '/merchants',
+      '/parcels',
+      '/company/staff',
+      '/drivers',
+      '/vehicles',
+      '/warehouses',
+    ])
+      await api()
+        .get(path)
+        .auth(staff.bearer, { type: 'bearer' })
+        .set('X-Fleetora-Company-Context', randomUUID())
+        .expect(403);
+    await prisma.db.orm.public.PlatformStaff.where({
+      userId: staff.id,
+    }).deleteAll();
+    await expectPlatformDenied(staff.bearer, 403);
+    const revoked = await member(owner);
+    await api()
+      .patch(`/platform/staff/${revoked.id}`)
+      .auth(owner, { type: 'bearer' })
+      .send({ active: false })
+      .expect(200);
+    await expectPlatformDenied(revoked.bearer, 401);
+  });
   it('rejects company identities and unprovisioned legacy platform admins despite forged platform claims', async () => {
     const company = await prisma.Company.create({
       name: 'Platform isolation fixture',
@@ -286,10 +375,7 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
       orgId: '',
       typ: 'access',
     });
-    await api()
-      .get('/platform/me')
-      .auth(forged, { type: 'bearer' })
-      .expect(403);
+    await expectPlatformDenied(forged, 403);
     await expect(service.bootstrap(user.email!)).rejects.toMatchObject({
       status: 409,
     });
@@ -300,18 +386,15 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
       password: 'unused',
       isEmailVerified: true,
     });
-    await api()
-      .get('/platform/me')
-      .auth(
-        jwt.sign({
-          sub: legacy.id,
-          role: 'PLATFORM_ADMIN',
-          orgId: '',
-          typ: 'access',
-        }),
-        { type: 'bearer' },
-      )
-      .expect(403);
+    await expectPlatformDenied(
+      jwt.sign({
+        sub: legacy.id,
+        role: 'PLATFORM_ADMIN',
+        orgId: '',
+        typ: 'access',
+      }),
+      403,
+    );
   });
   it('protects the last Super Admin and rejects cross-company targets without altering them', async () => {
     const owner = await activateBootstrap();
@@ -320,13 +403,11 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
     await api()
       .patch(`/platform/staff/${me.userId}`)
       .auth(owner, { type: 'bearer' })
-      .send({ role: 'SUPPORT' })
-      .expect(409);
-    await api()
-      .patch(`/platform/staff/${me.userId}`)
-      .auth(owner, { type: 'bearer' })
       .send({ active: false })
       .expect(409);
+    expect(
+      (await prisma.User.where({ id: me.userId }).first())?.isActive,
+    ).toBe(true);
     const company = await prisma.Company.create({
       name: 'Platform isolation fixture',
     });
@@ -339,15 +420,15 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
     await api()
       .patch(`/platform/staff/${user.id}`)
       .auth(owner, { type: 'bearer' })
-      .send({ role: 'SUPER_ADMIN' })
+      .send({ active: false })
       .expect(404);
     expect((await prisma.User.where({ id: user.id }).first())?.role).toBe(
       'COMPANY_ADMIN',
     );
   });
-  it('serializes concurrent last-admin demotions and revokes access and refresh on deactivation', async () => {
+  it('serializes concurrent last-admin deactivations and revokes access and refresh on deactivation', async () => {
     const owner = await activateBootstrap();
-    const second = await member(owner, 'SUPER_ADMIN');
+    const second = await member(owner);
     const ownerId = (
       await api().get('/platform/me').auth(owner, { type: 'bearer' })
     ).body.data.userId;
@@ -355,16 +436,16 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
       api()
         .patch(`/platform/staff/${ownerId}`)
         .auth(owner, { type: 'bearer' })
-        .send({ role: 'SUPPORT' }),
+        .send({ active: false }),
       api()
         .patch(`/platform/staff/${second.id}`)
         .auth(second.bearer, { type: 'bearer' })
-        .send({ role: 'SUPPORT' }),
+        .send({ active: false }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     const survivor =
       results[0].status === 200 ? second : { bearer: owner, id: ownerId };
-    const support = await member(survivor.bearer, 'SUPPORT');
+    const support = await member(survivor.bearer);
     await api()
       .patch(`/platform/staff/${support.id}`)
       .auth(survivor.bearer, { type: 'bearer' })
@@ -455,7 +536,7 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
     const ownerId = (
       await api().get('/platform/me').auth(owner, { type: 'bearer' })
     ).body.data.userId;
-    const second = await member(owner, 'SUPER_ADMIN');
+    const second = await member(owner);
     await prisma.db.orm.public.PlatformAdminGrant.where({
       userId: second.id,
     }).update({
@@ -466,16 +547,16 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
     await api()
       .patch(`/platform/staff/${ownerId}`)
       .auth(owner, { type: 'bearer' })
-      .send({ role: 'SUPPORT' })
+      .send({ active: false })
       .expect(409);
-    await prisma.db.orm.public.PlatformStaff.where({ userId: ownerId }).update({
-      role: 'SUPPORT',
-    });
+    await prisma.db.orm.public.PlatformStaff.where({
+      userId: ownerId,
+    }).deleteAll();
     await expect(
       service.update(
         { sub: ownerId, role: 'PLATFORM_ADMIN', orgId: '', email: '' },
         second.id,
-        { role: 'SUPER_ADMIN' },
+        { active: true },
       ),
     ).rejects.toMatchObject({ status: 403 });
   });

@@ -5,12 +5,6 @@ export type CompanyState = { approvalStatus: string; suspended: boolean };
 export function companyOperable(company: CompanyState) {
   return company.approvalStatus === 'ACTIVE' && !company.suspended;
 }
-export function companyPermissions(role: string) {
-  return {
-    read: ['SUPER_ADMIN', 'COMPANY_MANAGER', 'SUPPORT'].includes(role),
-    write: ['SUPER_ADMIN', 'COMPANY_MANAGER'].includes(role),
-  };
-}
 export function companyTransition(
   state: CompanyState,
   action: string,

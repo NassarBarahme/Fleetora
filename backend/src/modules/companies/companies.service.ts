@@ -60,7 +60,7 @@ export class CompaniesService {
     return result;
   }
   async create(actor: TokenPayload, input: CreateCompanyDto) {
-    await this.repository.authorize(actor, true);
+    await this.repository.authorize(actor);
     const token = randomBytes(32).toString('hex');
     // The reserved primary admin cannot sign in; no temporary password is disclosed.
     const password = await bcrypt.hash(

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplicationContext } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import pg from 'pg';
+import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { createDevSeedContext } from '../src/dev-seed/dev-seed.module.js';
@@ -24,7 +25,7 @@ describe('dev seed on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
   const lines: string[] = [];
   let app: INestApplicationContext, prisma: PrismaService;
-  let platformEmail: string, managerEmail: string;
+  let platformEmail: string, revokedEmail: string;
   let first: DemoSeedSummary, second: DemoSeedSummary;
   let companyId: string, foreignShipmentCreatedAt: string;
   const query = async <T extends pg.QueryResultRow>(
@@ -50,7 +51,7 @@ describe('dev seed on disposable PostgreSQL', () => {
       verifyDatabase: verifyTestDatabase,
       log: (line) => lines.push(line),
     });
-  async function platformUser(role: 'SUPER_ADMIN' | 'COMPANY_MANAGER') {
+  async function platformUser(grant: 'ACTIVE' | 'REVOKED') {
     const email = `${randomUUID()}@example.invalid`;
     const user = await prisma.db.orm.public.User.create({
       fullName: 'Platform fixture',
@@ -60,10 +61,14 @@ describe('dev seed on disposable PostgreSQL', () => {
       isActive: true,
       isEmailVerified: true,
     });
-    await prisma.db.orm.public.PlatformStaff.create({ userId: user.id, role });
+    await prisma.db.orm.public.PlatformStaff.create({
+      userId: user.id,
+      role: 'SUPER_ADMIN',
+    });
     await prisma.db.orm.public.PlatformAdminGrant.create({
       userId: user.id,
-      status: 'ACTIVE',
+      status: grant,
+      revokedAt: grant === 'REVOKED' ? Temporal.Now.instant() : null,
     });
     return email;
   }
@@ -75,8 +80,8 @@ describe('dev seed on disposable PostgreSQL', () => {
     process.env.FRONTEND_URL = 'http://127.0.0.1:3000';
     prisma = new PrismaService();
     await guard.verify(() => readAuthPostgresIdentity(prisma));
-    platformEmail = await platformUser('SUPER_ADMIN');
-    managerEmail = await platformUser('COMPANY_MANAGER');
+    platformEmail = await platformUser('ACTIVE');
+    revokedEmail = await platformUser('REVOKED');
     const foreign = await prisma.Company.create({ name: 'Foreign seed fixture' });
     const merchant = await prisma.db.orm.public.Merchant.create({
       companyId: foreign.id,
@@ -126,9 +131,9 @@ describe('dev seed on disposable PostgreSQL', () => {
     await prisma?.db.close();
   });
 
-  it('refuses a platform user who is not SUPER_ADMIN', async () => {
+  it('refuses a platform user without active SUPER_ADMIN access', async () => {
     await expect(
-      seeder().run({ platformEmail: managerEmail, password }),
+      seeder().run({ platformEmail: revokedEmail, password }),
     ).rejects.toThrow(/SUPER_ADMIN/);
     expect(
       await prisma.db.orm.public.Company.where({ name: 'DEMO-Company' }).first(),
