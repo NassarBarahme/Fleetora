@@ -84,7 +84,7 @@ for (const locale of ["en", "ar"] as const) {
         if (locale === "ar") expect(bounds.x + bounds.width).toBeLessThanOrEqual(barBounds.x);
         else expect(bounds.x).toBeGreaterThanOrEqual(barBounds.x + barBounds.width);
       }
-      await expect(section.getByText(t("Created and delivered over the last 7 days · UTC"), { exact: true })).toBeVisible();
+      await expect(section.getByText(t("Created and delivered over the last 7 days"), { exact: true })).toBeVisible();
       const geometry = await section.evaluate(element => {
         const map = document.querySelector('[aria-labelledby="fleet-preview-title"]');
         if (!map) throw new Error("Tracking section missing");

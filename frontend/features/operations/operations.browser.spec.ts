@@ -1413,3 +1413,15 @@ test("custody form offers only backend-supported handoff targets", async ({
     dialog.getByRole("option", { name: "Merchant custody", exact: true }),
   ).toHaveCount(0);
 });
+
+test.describe("OD-29 finance dates in a non-Hebron browser time zone", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("collections, settlements and settlement detail display Asia/Hebron times", async ({ page }) => {
+    // 10:00Z on 21 Oct 2026 is 13:00 in Hebron (UTC+3) and 03:00 in Los Angeles.
+    for (const path of ["/app/collections", "/app/settlements", `/app/settlements/${settlementId}`]) {
+      await page.goto(path);
+      await expect(page.locator("time", { hasText: "21/10/2026, 1:00 PM" }).first()).toBeVisible();
+      await expect(page.locator("time", { hasText: "3:00 AM" })).toHaveCount(0);
+    }
+  });
+});

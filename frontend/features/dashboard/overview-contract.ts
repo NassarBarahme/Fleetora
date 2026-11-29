@@ -1,3 +1,4 @@
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import { currency as isCurrency, type Currency } from "@/features/merchant-pricing/pricing-contract";
 
 export type { Currency } from "@/features/merchant-pricing/pricing-contract";
@@ -22,7 +23,7 @@ export type OverviewCurrencySnapshot = {
 export type OverviewStats = {
   companyId: string;
   generatedAt: string;
-  timeZone: "UTC";
+  timeZone: typeof BUSINESS_TIME_ZONE;
   kpis: {
     totalParcels: number;
     inWarehouse: number;
@@ -116,7 +117,7 @@ function parseFinance(value: unknown): OverviewStats["financeSnapshot"] | null {
 
 /** Validate and project only the authenticated company's published aggregate contract. */
 export function parseOverviewStats(value: unknown, companyId: string): OverviewStats | null {
-  if (!record(value) || !companyId || value.companyId !== companyId || value.timeZone !== "UTC" || !timestamp(value.generatedAt)) return null;
+  if (!record(value) || !companyId || value.companyId !== companyId || value.timeZone !== BUSINESS_TIME_ZONE || !timestamp(value.generatedAt)) return null;
   const kpis = parseKpis(value.kpis);
   const parcelsByStatus = parseStatusCounts(value.parcelsByStatus);
   const parcelActivityLast7Days = parseActivity(value.parcelActivityLast7Days, value.generatedAt);
@@ -126,5 +127,5 @@ export function parseOverviewStats(value: unknown, companyId: string): OverviewS
   if (parcelsByStatus.reduce((total, row) => total + row.count, 0) !== kpis.totalParcels ||
     Object.values(deliveryPerformance).reduce((total, amount) => total + amount, 0) !== kpis.totalParcels ||
     parcelActivityLast7Days[6].delivered !== kpis.deliveredToday) return null;
-  return { companyId, generatedAt: value.generatedAt, timeZone: "UTC", kpis, parcelsByStatus, parcelActivityLast7Days, deliveryPerformance, financeSnapshot };
+  return { companyId, generatedAt: value.generatedAt, timeZone: BUSINESS_TIME_ZONE, kpis, parcelsByStatus, parcelActivityLast7Days, deliveryPerformance, financeSnapshot };
 }

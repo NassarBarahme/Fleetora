@@ -1,5 +1,8 @@
 import type { Locale } from "./i18n";
 
+/** OD-29: business day boundaries and displayed business times (replaceable by a per-company zone). */
+export const BUSINESS_TIME_ZONE = "Asia/Hebron";
+
 type DateValue = string | Date | null | undefined;
 function validDate(value: DateValue) {
   if (!value) return null;

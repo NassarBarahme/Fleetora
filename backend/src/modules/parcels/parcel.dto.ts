@@ -1,6 +1,10 @@
-import { PickType } from '@nestjs/swagger';
+import { IntersectionType, OmitType, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -15,6 +19,7 @@ import {
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { TRANSITIONS } from './parcel-domain.js';
 import { ParcelMobilePhone } from './parcel-phone.js';
@@ -288,7 +293,25 @@ export class PaymentDto extends IdempotentDto {
   @IsDateString() paidAt!: string;
 }
 
-export class DashboardQueryDto extends PickType(PageDto, [
+const booleanQuery = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
+const statusList = ({ value }: { value: unknown }) =>
+  (Array.isArray(value) ? value : [value]).flatMap((item) =>
+    typeof item === 'string' ? item.split(',').map((part) => part.trim()) : [item],
+  );
+/** OD-26 list filters shared by the parcel list, status counts and Today's work. */
+export class ParcelFilterExtrasDto {
+  @IsOptional()
+  @Transform(statusList)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(16)
+  @IsIn(Object.keys(TRANSITIONS), { each: true })
+  statuses?: string[];
+  /** Parcels with no driver. */
+  @IsOptional() @Transform(booleanQuery) @IsBoolean() unassigned?: boolean;
+}
+const SHARED_FILTERS = [
   'merchantId',
   'workerId',
   'city',
@@ -297,4 +320,45 @@ export class DashboardQueryDto extends PickType(PageDto, [
   'search',
   'from',
   'to',
-] as const) {}
+] as const;
+export const PARCEL_LIST_SORTS = [
+  'createdAt',
+  'updatedAt',
+  'trackingNumber',
+  'scheduledAt',
+  'status',
+  'codMinor',
+  'city',
+] as const;
+export class ParcelListDto extends IntersectionType(
+  OmitType(PageDto, ['sort'] as const),
+  ParcelFilterExtrasDto,
+) {
+  @IsOptional() @IsIn(PARCEL_LIST_SORTS) sort: (typeof PARCEL_LIST_SORTS)[number] =
+    'createdAt';
+}
+export class StatusCountsQueryDto extends IntersectionType(
+  PickType(PageDto, SHARED_FILTERS),
+  ParcelFilterExtrasDto,
+) {}
+export class DashboardQueryDto extends IntersectionType(
+  PickType(PageDto, SHARED_FILTERS),
+  ParcelFilterExtrasDto,
+) {
+  /** OD-31: limit recent activity to important events. */
+  @IsOptional() @Transform(booleanQuery) @IsBoolean() importantOnly?: boolean;
+}
+export class BulkAssignmentItemDto extends RevisionDto {
+  @IsUUID() id!: string;
+}
+export class BulkAssignmentDto {
+  @IsUUID() workerId!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique((item: BulkAssignmentItemDto) => item?.id)
+  @ValidateNested({ each: true })
+  @Type(() => BulkAssignmentItemDto)
+  items!: BulkAssignmentItemDto[];
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;
+}

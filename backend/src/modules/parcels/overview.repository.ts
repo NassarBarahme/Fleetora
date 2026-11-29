@@ -1,8 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Temporal } from 'temporal-polyfill';
+import {
+  BUSINESS_TIME_ZONE,
+  addBusinessDays,
+  businessDate,
+  businessDayStart,
+} from '../../common/business-time.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { amount, company, statusBuckets } from './parcel-domain.js';
 import type { OverviewResponse } from './overview.types.js';
+import { PENDING_PICKUP_STATUSES } from './parcel-stages.js';
 
 @Injectable()
 export class OverviewRepository {
@@ -11,10 +19,13 @@ export class OverviewRepository {
   async getOverview(actor: TokenPayload): Promise<OverviewResponse> {
     const companyId = company(actor, 'viewFinance');
     const generatedAt = new Date().toISOString();
-    const today = generatedAt.slice(0, 10);
-    const firstDay = new Date(`${today}T00:00:00Z`);
-    firstDay.setUTCDate(firstDay.getUTCDate() - 6);
-    const from = firstDay.toISOString();
+    // OD-29: calendar days are Asia/Hebron days.
+    const today = businessDate(Temporal.Instant.from(generatedAt));
+    const firstDate = addBusinessDays(today, -6);
+    const from = businessDayStart(firstDate).toString();
+    const zone = BUSINESS_TIME_ZONE;
+    // OD-30: the same pending-pickup definition as Today's work.
+    const pickupStatuses = PENDING_PICKUP_STATUSES.join(',');
     const raw = this.prisma.db.raw;
     const runtime = this.prisma.db.runtime();
 
@@ -31,22 +42,22 @@ export class OverviewRepository {
         runtime.query(
           raw.sql`
             WITH days AS (
-              SELECT ${from.slice(0, 10)}::date + n AS date FROM generate_series(0,6) n
+              SELECT ${firstDate}::date + n AS date FROM generate_series(0,6) n
             ), activity AS (
-              SELECT ("createdAt" AT TIME ZONE 'UTC')::date AS date,
+              SELECT ("createdAt" AT TIME ZONE ${zone})::date AS date,
                 count(*)::int AS created, 0::int AS delivered, 0::int AS returned
               FROM shipments WHERE "companyId"=${companyId}
                 AND "createdAt">=${from}::timestamptz AND "createdAt"<=${generatedAt}::timestamptz
               GROUP BY 1
               UNION ALL
-              SELECT ("deliveredAt" AT TIME ZONE 'UTC')::date,
+              SELECT ("deliveredAt" AT TIME ZONE ${zone})::date,
                 0, count(*)::int, 0
               FROM shipments WHERE "companyId"=${companyId}
                 AND "createdAt"<=${generatedAt}::timestamptz
                 AND "deliveredAt">=${from}::timestamptz AND "deliveredAt"<=${generatedAt}::timestamptz
               GROUP BY 1
               UNION ALL
-              SELECT ("returnedAt" AT TIME ZONE 'UTC')::date,
+              SELECT ("returnedAt" AT TIME ZONE ${zone})::date,
                 0, 0, count(*)::int
               FROM shipments WHERE "companyId"=${companyId}
                 AND "createdAt"<=${generatedAt}::timestamptz
@@ -65,7 +76,7 @@ export class OverviewRepository {
           raw.sql`
             SELECT
               (SELECT count(*)::int FROM pickup_requests
-                WHERE "companyId"=${companyId} AND status IN ('REQUESTED','PROPOSED','CONFIRMED')
+                WHERE "companyId"=${companyId} AND status=ANY(string_to_array(${pickupStatuses},','))
                 AND "createdAt"<=${generatedAt}::timestamptz) AS pickups,
               (SELECT count(*)::int FROM merchant_settlements
                 WHERE "companyId"=${companyId} AND status IN ('DRAFT','FINALIZED')
@@ -126,7 +137,7 @@ export class OverviewRepository {
     const failedOrReturned = count('FAILED_DELIVERY', 'RETURNED', 'RETURN_IN_PROGRESS', 'RETURNED_TO_WAREHOUSE', 'RETURNED_TO_MERCHANT');
 
     return {
-      companyId, generatedAt, timeZone: 'UTC',
+      companyId, generatedAt, timeZone: BUSINESS_TIME_ZONE,
       kpis: {
         totalParcels,
         inWarehouse: statusBuckets(parcelsByStatus).atWarehouse,

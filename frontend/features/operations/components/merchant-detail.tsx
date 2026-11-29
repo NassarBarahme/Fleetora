@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -331,7 +332,7 @@ function MerchantStatement({
                 columns={[
                   {
                     label: "Recorded at",
-                    render: (row) => <DateTime value={row.createdAt} />,
+                    render: (row) => <DateTime value={row.createdAt} timeZone={BUSINESS_TIME_ZONE} />,
                   },
                   {
                     label: "Entry",

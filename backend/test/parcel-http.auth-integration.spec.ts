@@ -873,4 +873,26 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
     await get('/parcels').expect(401);
     await post('/merchants/business').send(merchantInput()).expect(401);
   });
+  it('OD-26/BR-107 serves status counts, list filters, bulk assignment and Today\'s work over HTTP with company context and roles', async () => {
+    await api().get('/parcels/status-counts').expect(401);
+    const counts = data(await get('/parcels/status-counts?statuses=CREATED,AT_WAREHOUSE&unassigned=true').expect(200));
+    expect(counts).toMatchObject({ companyId: own.companyId, total: 0, legacy: [] });
+    expect(counts.statuses).toHaveLength(11);
+    await get('/parcels/status-counts?statuses=NOPE').expect(400);
+    // A client-supplied companyId is stripped; the trusted session company still scopes the counts.
+    expect(data(await get('/parcels/status-counts?companyId=' + foreign.companyId).expect(200)).companyId).toBe(own.companyId);
+    expect(data(await get('/parcels?sort=codMinor&direction=asc&statuses=CREATED').expect(200))).toMatchObject({ total: 0, items: [] });
+    await get('/parcels?sort=recipientPhone').expect(400);
+    const today = data(await get('/parcel-operations/dashboard?importantOnly=true&from=2026-11-29&to=2026-11-29').expect(200));
+    expect(today).toMatchObject({ needsAttention: { failedDeliveries: 0, unassigned: 0, pendingPickups: 0, pendingReturns: 0 }, legacyCount: 0 });
+    const body = { workerId: driverId, items: [{ id: randomUUID(), revision: 1 }] };
+    await api().post('/parcels/bulk-assignment').set('Authorization', own.token).send(body).expect(403);
+    const missing = data(await post('/parcels/bulk-assignment').send(body).expect(201));
+    expect(missing).toMatchObject({ succeeded: 0, failed: 1, results: [{ ok: false, error: { statusCode: 404 } }] });
+    await post('/parcels/bulk-assignment').send({ ...body, workerId: foreignDriverId }).expect(404);
+    await post('/parcels/bulk-assignment').send({ ...body, items: [] }).expect(400);
+    await prisma.User.where({ id: own.userId }).update({ role: 'ACCOUNTANT' });
+    await post('/parcels/bulk-assignment').send(body).expect(403);
+    expect(data(await get('/parcel-operations/dashboard').expect(200)).needsAttention.pendingPickups).toBeNull();
+  });
 });

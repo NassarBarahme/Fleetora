@@ -1,14 +1,24 @@
-import { trackingSearchPattern } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, not, or } from '@prisma/orm-postgres/orm-client';
-import { shipmentFilter } from './parcel-filters.js';
+import { not, or } from '@prisma/orm-postgres/orm-client';
+import { scopedShipmentsSql, shipmentFilter } from './parcel-filters.js';
+import {
+  businessDateRange,
+  businessInstant,
+} from '../../common/business-time.js';
+import {
+  ASSIGNABLE_STATUSES,
+  LEGACY_STATUSES,
+  REACHABLE_STATUSES,
+  rowActions,
+} from './parcel-stages.js';
 import { generateTrackingNumber } from '../../common/tracking-number.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
@@ -23,7 +33,6 @@ import {
 } from './parcel-domain.js';
 import {
   ParcelStore,
-  dateRange,
   historyView,
   instant,
   now,
@@ -46,16 +55,22 @@ import {
 import type {
   AssignmentDto,
   AttemptDto,
+  BulkAssignmentDto,
   LocationDto,
   MerchantEditDto,
   MerchantInputDto,
   PageDto,
   ParcelEditDto,
   ParcelInputDto,
+  ParcelListDto,
   ParcelQuoteDto,
   ReturnInputDto,
+  StatusCountsQueryDto,
   TransitionDto,
 } from './parcel.dto.js';
+export type BulkAssignmentResult =
+  | { id: string; ok: true; status: string; revision: number }
+  | { id: string; ok: false; error: { statusCode: number; message: string } };
 import { RECEIVING_STATUSES } from './parcel.dto.js';
 type ReceivingWarehouse = { id: string; name: string };
 // OD-14: Operations receives contact/address/activation data, never merchant terms.
@@ -214,58 +229,81 @@ export class ParcelOperationsRepository {
       q,
     );
   }
-  async parcels(actor: TokenPayload, q: PageDto) {
+  /** OD-26 parcel list: shared filter, total, names and per-row actions. */
+  async parcels(actor: TokenPayload, q: ParcelListDto) {
     const companyId = company(actor);
-    dateRange(q);
-    let query = this.store.orm.Shipment.where({ companyId });
-    if (q.merchantId) query = query.where({ merchantId: q.merchantId });
-    if (q.workerId) query = query.where({ workerId: q.workerId });
-    if (q.city) query = query.where({ city: q.city });
-    if (q.status) {
-      status(q.status);
-      query = query.where({ status: q.status });
-    }
-    // Mirrors collect(): delivered, not yet collected, and something to collect.
-    if (q.collectable === true)
-      query = query
-        .where({ status: 'DELIVERED' })
-        .where((s) =>
-          and(
-            s.collection.none(),
-            or(
-              s.codMinor.gt(0n),
-              and(s.pricingMode.eq('LEGACY'), s.feePayer.eq('CUSTOMER')),
-            ),
-          ),
-        );
-    if (q.search)
-      query = query.where((s) =>
-        or(
-          s.trackingNumber.ilike(trackingSearchPattern(q.search!, true)),
-          s.recipientName.ilike(pattern(q.search!)),
-          s.recipientPhone.ilike(pattern(q.search!)),
-          s.merchantReference.ilike(pattern(q.search!)),
-          s.merchant.some((m) =>
-            and(m.companyId.eq(companyId), m.name.ilike(pattern(q.search!))),
-          ),
-        ),
-      );
-    if (q.from) query = query.where((s) => s.createdAt.gte(instant(q.from!)));
-    if (q.to) query = query.where((s) => s.createdAt.lte(instant(q.to!, true)));
-    const ordered = query.orderBy([
-      (s) => (q.direction === 'asc' ? s[q.sort].asc() : s[q.sort].desc()),
-      (s) => (q.direction === 'asc' ? s.id.asc() : s.id.desc()),
+    const filter = shipmentFilter(companyId, q);
+    const raw = this.store.prisma.db.raw;
+    const [rows, totals] = await Promise.all([
+      this.store.orm.Shipment.where(filter)
+        .orderBy([
+          (s) => (q.direction === 'asc' ? s[q.sort].asc() : s[q.sort].desc()),
+          (s) => (q.direction === 'asc' ? s.id.asc() : s.id.desc()),
+        ])
+        .offset((q.page - 1) * q.pageSize)
+        .limit(q.pageSize + 1)
+        .all(),
+      this.store.prisma.db.runtime().query(
+        raw.sql`WITH scoped AS (${scopedShipmentsSql(raw, companyId, q)}) SELECT count(*)::int AS total FROM scoped`
+          .returnsRow({ total: 'pg/int4@1' })
+          .build(),
+      ),
     ]);
-    return page(
-      companyId,
-      (
-        await ordered
-          .offset((q.page - 1) * q.pageSize)
-          .limit(q.pageSize + 1)
-          .all()
-      ).map(wire),
-      q,
+    const visible = rows.slice(0, q.pageSize);
+    const ids = (values: (string | null)[]) => [
+      ...new Set(values.filter((value): value is string => !!value)),
+    ];
+    const merchantIds = ids(visible.map((row) => row.merchantId));
+    const workerIds = ids(visible.map((row) => row.workerId));
+    const [merchants, workers] = await Promise.all([
+      merchantIds.length
+        ? this.store.orm.Merchant.where({ companyId })
+            .where((m) => m.id.in(merchantIds))
+            .select('id', 'name')
+            .all()
+        : [],
+      workerIds.length
+        ? this.store.orm.Worker.where({ companyId })
+            .where((w) => w.id.in(workerIds))
+            .select('id', 'fullName')
+            .all()
+        : [],
+    ]);
+    const merchantNames = new Map(merchants.map((m) => [m.id, m.name]));
+    const driverNames = new Map(workers.map((w) => [w.id, w.fullName]));
+    return {
+      ...page(
+        companyId,
+        rows.map((row) => ({
+          ...wire(row),
+          merchantName: (row.merchantId && merchantNames.get(row.merchantId)) || null,
+          driverName: (row.workerId && driverNames.get(row.workerId)) || null,
+          actions: rowActions(actor.role, row),
+        })),
+        q,
+      ),
+      total: totals[0]?.total ?? 0,
+    };
+  }
+  /** OD-26 status tab counts under the same filters as the list. */
+  async statusCounts(actor: TokenPayload, q: StatusCountsQueryDto) {
+    const companyId = company(actor);
+    const raw = this.store.prisma.db.raw;
+    const rows = await this.store.prisma.db.runtime().query(
+      raw.sql`WITH scoped AS (${scopedShipmentsSql(raw, companyId, q)}) SELECT status::text AS status,count(*)::int AS count FROM scoped GROUP BY status`
+        .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
+        .build(),
     );
+    const count = (status: string) =>
+      rows.find((row) => row.status === status)?.count ?? 0;
+    return {
+      companyId,
+      total: rows.reduce((sum, row) => sum + row.count, 0),
+      statuses: REACHABLE_STATUSES.map((status) => ({ status, count: count(status) })),
+      legacy: LEGACY_STATUSES.filter((status) => count(status) > 0).map(
+        (status) => ({ status, count: count(status) }),
+      ),
+    };
   }
   async find(tx: ParcelTransaction, id: string, companyId: string) {
     const parcel = await tx.orm.public.Shipment.where({
@@ -668,17 +706,77 @@ export class ParcelOperationsRepository {
     return warehouse;
   }
   async assignment(actor: TokenPayload, id: string, input: AssignmentDto) {
-    await this.store.write(actor, 'manageParcels', async (tx, companyId) => {
+    await this.store.write(actor, 'manageParcels', (tx, companyId) =>
+      this.assignIn(tx, actor, companyId, id, input),
+    );
+    return this.parcelResult(actor, id);
+  }
+  /**
+   * BR-107: each parcel is checked and written in its own transaction with
+   * the single-parcel assignment rules; failures are reported per parcel.
+   */
+  async bulkAssignment(actor: TokenPayload, input: BulkAssignmentDto) {
+    const companyId = company(actor, 'manageParcels');
+    if (new Set(input.items.map((item) => item.id)).size !== input.items.length)
+      throw new BadRequestException('Each parcel may appear only once');
+    const driver = await this.store.orm.Worker.where({
+      companyId,
+      id: input.workerId,
+    })
+      .select('id', 'status', 'offboardedAt')
+      .first();
+    if (!driver || driver.status === 'SUSPENDED' || driver.offboardedAt)
+      throw new NotFoundException('Eligible company driver not found');
+    const results: BulkAssignmentResult[] = [];
+    for (const item of input.items) {
+      try {
+        const parcel = await this.store.write(
+          actor,
+          'manageParcels',
+          async (tx, writeCompanyId) => {
+            await this.assignIn(tx, actor, writeCompanyId, item.id, {
+              revision: item.revision,
+              workerId: input.workerId,
+              note: input.note,
+            });
+            return this.find(tx, item.id, writeCompanyId);
+          },
+        );
+        results.push({
+          id: item.id,
+          ok: true,
+          status: parcel.status,
+          revision: parcel.revision,
+        });
+      } catch (error) {
+        if (!(error instanceof HttpException)) throw error;
+        results.push({
+          id: item.id,
+          ok: false,
+          error: { statusCode: error.getStatus(), message: error.message },
+        });
+      }
+    }
+    const succeeded = results.filter((result) => result.ok).length;
+    return {
+      companyId,
+      workerId: input.workerId,
+      succeeded,
+      failed: results.length - succeeded,
+      results,
+    };
+  }
+  private async assignIn(
+    tx: ParcelTransaction,
+    actor: TokenPayload,
+    companyId: string,
+    id: string,
+    input: AssignmentDto,
+  ) {
+    {
       const parcel = await this.find(tx, id, companyId);
       assertRevision(parcel.revision, input.revision);
-      if (
-        ![
-          'RECEIVED_FROM_MERCHANT',
-          'AT_WAREHOUSE',
-          'ASSIGNED',
-          'FAILED_DELIVERY',
-        ].includes(parcel.status)
-      )
+      if (!ASSIGNABLE_STATUSES.includes(parcel.status))
         throw new ConflictException('Parcel cannot be assigned in this state');
       if (parcel.custody === 'DRIVER' && parcel.workerId !== input.workerId)
         throw new ConflictException(
@@ -721,8 +819,7 @@ export class ParcelOperationsRepository {
           newWorkerName: driver.fullName,
         },
       );
-    });
-    return this.parcelResult(actor, id);
+    }
   }
   async attempt(actor: TokenPayload, id: string, input: AttemptDto) {
     await this.store.write(actor, 'manageParcels', async (tx, companyId) => {
@@ -829,17 +926,22 @@ export class ParcelOperationsRepository {
   }
   async returns(actor: TokenPayload, q: PageDto) {
     const companyId = company(actor);
-    dateRange(q);
+    businessDateRange(q);
     let query = this.store.orm.ParcelReturn.where({ companyId });
     if (q.status) query = query.where({ status: q.status });
     if (q.reason) query = query.where({ reason: q.reason });
     query = query.where((r) =>
       r.shipment.some(
-        shipmentFilter(companyId, { ...q, from: undefined, to: undefined }),
+        shipmentFilter(companyId, {
+          ...q,
+          from: undefined,
+          to: undefined,
+          collectable: undefined,
+        }),
       ),
     );
-    if (q.from) query = query.where((r) => r.createdAt.gte(instant(q.from!)));
-    if (q.to) query = query.where((r) => r.createdAt.lte(instant(q.to!, true)));
+    if (q.from) query = query.where((r) => r.createdAt.gte(businessInstant(q.from!)));
+    if (q.to) query = query.where((r) => r.createdAt.lte(businessInstant(q.to!, true)));
     const rows = await query
       .include('shipment', (s) =>
         s.where({ companyId }).select(...RETURN_PARCEL_FIELDS),
