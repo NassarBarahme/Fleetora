@@ -46,3 +46,74 @@ export function parseDateInput(value: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
 }
+
+/** Calendar date (YYYY-MM-DD) of an instant in the OD-29 business time zone. */
+export function businessToday(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA-u-ca-gregory-nu-latn", { timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+/** Shifts a calendar date by whole days without time-zone effects. */
+export function shiftIsoDate(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function monthBounds(iso: string, offset: number) {
+  const [year, month] = iso.split("-").map(Number);
+  const first = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const last = new Date(Date.UTC(year, month + offset, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
+}
+export type DateRangePresetKey = "today" | "yesterday" | "last7" | "thisMonth" | "lastMonth";
+/** Range presets for from/to filters, anchored to the Hebron calendar date (OD-29). */
+export function businessDateRangePresets(now: Date = new Date()): { key: DateRangePresetKey; from: string; to: string }[] {
+  const today = businessToday(now), yesterday = shiftIsoDate(today, -1);
+  return [
+    { key: "today", from: today, to: today },
+    { key: "yesterday", from: yesterday, to: yesterday },
+    { key: "last7", from: shiftIsoDate(today, -6), to: today },
+    { key: "thisMonth", from: monthBounds(today, 0).from, to: today },
+    { key: "lastMonth", ...monthBounds(today, -1) },
+  ];
+}
+/** Hebron wall-clock parts of an instant, or null when it is not a valid instant. */
+export function businessWallTime(value: string): { date: string; hour: number; minute: number } | null {
+  const instant = validDate(value);
+  if (!instant) return null;
+  const parts = new Intl.DateTimeFormat("en-CA-u-ca-gregory-nu-latn", { timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return { date: `${part("year")}-${part("month")}-${part("day")}`, hour: Number(part("hour")), minute: Number(part("minute")) };
+}
+/** OD-34: the exact instant of a Hebron wall-clock time, DST-aware. */
+export function businessWallTimeToIso(date: string, hour: number, minute: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  let instant = wall;
+  // Two passes settle the zone offset on either side of a DST change.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const seen = businessWallTime(new Date(instant).toISOString());
+    if (!seen) break;
+    const [y, m, d] = seen.date.split("-").map(Number);
+    instant -= Date.UTC(y, m - 1, d, seen.hour, seen.minute) - wall;
+  }
+  return new Date(instant).toISOString();
+}
+/** Parses "dd/MM/yyyy h:mm AM|PM|ص|م" as Hebron wall time (OD-21, OD-34). */
+export function parseDateTimeInput(value: string): string {
+  const match = /^(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM|ص|م)$/i.exec(latinDigits(value.trim()));
+  if (!match) return "";
+  const date = parseDateInput(match[1]), hour = Number(match[2]), minute = Number(match[3]);
+  if (!date || hour < 1 || hour > 12 || minute > 59) return "";
+  const afternoon = /^(PM|م)$/i.test(match[4]);
+  return businessWallTimeToIso(date, (hour % 12) + (afternoon ? 12 : 0), minute);
+}
+/** Parses "dd/MM/yyyy - dd/MM/yyyy" (or one date) into an ordered calendar range. */
+export function parseDateRangeInput(value: string): { from: string; to: string } | null {
+  const text = latinDigits(value.trim());
+  if (!text) return { from: "", to: "" };
+  const [first, second, extra] = text.split(/\s*[-–—]\s*/);
+  if (extra !== undefined) return null;
+  const from = parseDateInput(first ?? ""), to = second === undefined ? from : parseDateInput(second);
+  return from && to && from <= to ? { from, to } : null;
+}

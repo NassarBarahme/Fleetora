@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import { formatTrackingNumber } from "@/lib/tracking-number";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
@@ -136,7 +137,7 @@ function Dashboard({
                     },
                     {
                       label: "Scheduled delivery",
-                      render: (row) => <DateTime value={row.scheduledAt} />,
+                      render: (row) => <DateTime value={row.scheduledAt} timeZone={BUSINESS_TIME_ZONE} />,
                     },
                   ]}
                 />

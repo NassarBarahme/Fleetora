@@ -24,6 +24,8 @@ function describe(field: Field): ValidatedField {
 function messageId(field: Field, index: number): string {
   return `${field.id || field.name || "field"}-validation-${index}`.replace(/[^A-Za-z0-9_-]/g, "-");
 }
+/** Removes a field's guard message; controls that validate after React renders call this once they become valid. */
+export function clearFieldValidation(field: Field) { clear(field); }
 function clear(field: Field) {
   const id = field.getAttribute(`${MESSAGE_ATTRIBUTE}-id`);
   if (!id) return;

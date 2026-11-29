@@ -78,7 +78,8 @@ test("OD-21 inputs display Latin dd/MM/yyyy and localized periods, validate and 
     await date.fill(locale === "ar" ? "٢٨/١١/٢٠٢٦" : "28/11/2026");
     await expect(date).toHaveValue("28/11/2026");
     await page.getByRole("button", { name: "Save values" }).click();
-    await expect(page.getByLabel("Submitted values")).toHaveText("ACTIVE|2026-11-28|2026-11-28T13:05");
+    // OD-34: 1:05 PM is Hebron wall time (UTC+2 in November).
+    await expect(page.getByLabel("Submitted values")).toHaveText("ACTIVE|2026-11-28|2026-11-28T11:05:00.000Z");
     await page.getByRole("button", { name: "Reset values" }).click();
     await expect(date).toHaveValue("28/11/2026");
     await expect(time).toHaveValue("");

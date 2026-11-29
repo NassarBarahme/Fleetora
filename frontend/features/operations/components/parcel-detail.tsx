@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import { formatTrackingNumber } from "@/lib/tracking-number";
 import Link from "next/link";
 import { useState } from "react";
@@ -274,7 +275,7 @@ function ParcelContent({
                     },
                     {
                       label: "Scheduled delivery",
-                      value: <DateTime value={parcel.scheduledAt} />,
+                      value: <DateTime value={parcel.scheduledAt} timeZone={BUSINESS_TIME_ZONE} />,
                     },
                     {
                       label: "Internal notes",

@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EntityCombobox } from "./entity-combobox";
-import { LocalizedDateInput } from "@/components/ui/localized-date-input";
+import { DateRangePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
@@ -702,19 +702,18 @@ export function DirectoryFilters({
             </Select>
           </div>
         )}
-        {resource !== "merchants" &&
-          ["from", "to"].map((name) => (
-            <div className="space-y-2" key={name}>
-              <Label htmlFor={`filter-${name}`}>
-                {t(name === "from" ? "From date" : "To date")}
-              </Label>
-              <LocalizedDateInput
-                id={`filter-${name}`}
-                name={name}
-                defaultValue={query[name]}
-              />
-            </div>
-          ))}
+        {resource !== "merchants" && (
+          <div className="space-y-2">
+            <Label htmlFor="filter-period">{t("Date range")}</Label>
+            <DateRangePicker
+              id="filter-period"
+              fromName="from"
+              toName="to"
+              defaultFrom={query.from}
+              defaultTo={query.to}
+            />
+          </div>
+        )}
         {resource === "parcels" && (
           <div className="space-y-2">
             <Label htmlFor="filter-direction">{t("Sort by")}</Label>
