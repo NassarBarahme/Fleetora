@@ -1170,6 +1170,8 @@ test("actual merchant payout has its own confirmation, amount and payment refere
       revision: 2,
       amount: "83.00",
       reference: "FICTIONAL-PAYMENT-RECEIPT",
+      // OD-34: 12:00 PM Asia/Hebron (UTC+3 on 21 Oct) whatever the browser zone.
+      paidAt: "2026-10-21T09:00:00.000Z",
     },
   });
   expect(writes[0].body.idempotencyKey).toEqual(expect.any(String));
@@ -1423,5 +1425,23 @@ test.describe("OD-29 finance dates in a non-Hebron browser time zone", () => {
       await expect(page.locator("time", { hasText: "21/10/2026, 1:00 PM" }).first()).toBeVisible();
       await expect(page.locator("time", { hasText: "3:00 AM" })).toHaveCount(0);
     }
+  });
+});
+
+test.describe("shared DatePicker in operations", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("one date-range field filters parcels and keeps from/to in the URL", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-11-28T22:30:00Z"));
+    await page.goto("/app/parcels");
+    await page.getByText("Advanced filters", { exact: true }).click();
+    const range = page.getByLabel("Date range", { exact: true });
+    await range.click();
+    await page.getByRole("button", { name: "Last 7 days", exact: true }).click();
+    await expect(range).toHaveValue("23/11/2026 – 29/11/2026");
+    await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+    await expect(page).toHaveURL(/from=2026-11-23/);
+    await expect(page).toHaveURL(/to=2026-11-29/);
+    await page.getByText("Advanced filters", { exact: true }).click();
+    await expect(page.getByLabel("Date range", { exact: true })).toHaveValue("23/11/2026 – 29/11/2026");
   });
 });

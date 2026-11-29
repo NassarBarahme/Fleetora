@@ -8,13 +8,6 @@ const text = (
   row?: Row | null,
   required = false,
 ): Field => ({ name, label, required, value: row?.[name] ?? "" });
-function localDateTime(value: string) {
-  if (!value || !Number.isFinite(Date.parse(value))) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-}
 /** OD-02: merchant terms always use the single company currency. */
 export function merchantFields(row: Row | null | undefined, currency: string): Field[] {
   return [
@@ -174,7 +167,8 @@ export function parcelFields(
     {
       ...text("scheduledAt", "Scheduled delivery", row),
       type: "datetime-local",
-      value: localDateTime(valueText(row ?? { id: "" }, "scheduledAt")),
+      // OD-34: the picker shows the stored instant in Asia/Hebron wall time.
+      value: valueText(row ?? { id: "" }, "scheduledAt"),
     },
     {
       ...text("latitude", "Destination latitude", row),
