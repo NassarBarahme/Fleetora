@@ -8,13 +8,16 @@ let server: Server,
   oldApi: string | undefined,
   company: boolean,
   paths: string[],
+  bodies: Record<string, unknown>,
   status: number;
 test.beforeAll(async () => {
   oldApi = process.env.FLEETORA_API_URL;
   server = createServer(async (req, res) => {
     paths.push(req.url ?? "");
     res.setHeader("Content-Type", "application/json");
-    req.resume();
+    let text = "";
+    for await (const chunk of req) text += chunk;
+    if (text) bodies[`${req.method} ${req.url}`] = JSON.parse(text);
     if (req.url === "/auth/session")
       return res.end(
         JSON.stringify({
@@ -46,7 +49,7 @@ test.beforeAll(async () => {
       return res.end(
         JSON.stringify({
           success: true,
-          data: { userId, name: "Fixture", email: null, role: "SUPPORT" },
+          data: { userId, name: "Fixture", email: null },
         }),
       );
     return res.end(JSON.stringify({ success: true, data: { accepted: true } }));
@@ -65,6 +68,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(() => {
   paths = [];
+  bodies = {};
   company = false;
   status = 200;
 });
@@ -88,10 +92,42 @@ test("OD-15 platform route reads own identity and uses private responses", async
   const response = await handlePlatform(request({ action: "me", userId }));
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
-  expect(await response.json()).toMatchObject({
+  expect(await response.json()).toEqual({
     status: "ready",
-    data: { userId, role: "SUPPORT" },
+    data: { userId, name: "Fixture", email: null },
   });
+});
+test("OD-55 forwards invitations and member updates without any role field", async () => {
+  const id = "10000000-0000-4000-8000-000000000002";
+  expect(
+    (
+      await handlePlatform(
+        request({ action: "invite", email: "x@example.invalid", userId }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (await handlePlatform(request({ action: "update", id, active: false, userId })))
+      .status,
+  ).toBe(200);
+  expect(bodies).toEqual({
+    "POST /platform/invitations": { email: "x@example.invalid" },
+    [`PATCH /platform/staff/${id}`]: { active: false },
+  });
+});
+test("OD-55 rejects any platform role value before contacting the backend", async () => {
+  const id = "10000000-0000-4000-8000-000000000002";
+  for (const role of ["SUPER_ADMIN", "COMPANY_MANAGER", "BILLING", "SUPPORT", "COMPANY_ADMIN"]) {
+    for (const input of [
+      { action: "invite", email: "x@example.invalid", role, userId },
+      { action: "update", id, role, active: true, userId },
+    ])
+      expect((await handlePlatform(request(input))).status).toBe(400);
+  }
+  expect(
+    (await handlePlatform(request({ action: "update", id, userId }))).status,
+  ).toBe(400);
+  expect(paths).toEqual([]);
 });
 test("OD-15 rejects cross-origin, arbitrary paths, roles and changed identities", async () => {
   expect(
@@ -136,7 +172,6 @@ test("OD-15 company sessions cannot dispatch platform reads or writes", async ()
           action: "invite",
           userId,
           email: "x@example.invalid",
-          role: "SUPER_ADMIN",
         }),
       )
     ).status,
@@ -150,7 +185,6 @@ test("OD-15 preserves last-admin rejection and hides upstream infrastructure err
       action: "update",
       userId,
       id: userId,
-      role: "SUPPORT",
       active: false,
     }),
   );

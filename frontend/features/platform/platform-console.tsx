@@ -1,6 +1,5 @@
 "use client";
 import { formatDateTime } from "@/lib/date-time";
-import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import {
   useCallback,
@@ -11,7 +10,7 @@ import {
 } from "react";
 import { SessionGate } from "@/features/auth/session/session-gate";
 import { useProtectedSession } from "@/features/auth/session/session-context";
-import { PlatformShell, platformRoleName } from "./platform-shell";
+import { PlatformShell } from "./platform-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -24,8 +23,6 @@ import { useLocale } from "@/lib/i18n";
 import {
   isPlatformMe,
   isPlatformOverview,
-  platformRoles,
-  isPlatformRole,
   record,
   type PlatformMe,
   type PlatformMember,
@@ -107,47 +104,42 @@ function Console() {
         }
         setIdentity(result.data);
         setError("");
-        if (result.data.role === "SUPER_ADMIN") {
-          const [staff, events] = await Promise.all([
-            request({ action: "staff" }),
-            request({ action: "audit" }),
-          ]);
-          if (!mounted.current) return;
-          if (staff.status === "ready" && isPlatformOverview(staff.data))
-            setTeam(staff.data);
-          else {
-            setTeam(null);
-            setError(String(staff.status));
-          }
-          if (
-            events.status === "ready" &&
-            record(events.data) &&
-            Array.isArray(events.data.items)
-          ) {
-            const items = events.data.items.flatMap((item) =>
-                record(item) &&
-                typeof item.id === "string" &&
-                typeof item.action === "string" &&
-                typeof item.createdAt === "string"
-                  ? [
-                      {
-                        id: item.id,
-                        action: item.action,
-                        createdAt: item.createdAt,
-                      },
-                    ]
-                  : [],
-              );
-            const valid = items.length === events.data.items.length;
-            setAudit(valid ? items : []);
-            setAuditRead(valid ? "ready" : "error");
-          } else {
-            setAudit([]);
-            setAuditRead("error");
-          }
-        } else {
+        const [staff, events] = await Promise.all([
+          request({ action: "staff" }),
+          request({ action: "audit" }),
+        ]);
+        if (!mounted.current) return;
+        if (staff.status === "ready" && isPlatformOverview(staff.data))
+          setTeam(staff.data);
+        else {
           setTeam(null);
+          setError(String(staff.status));
+        }
+        if (
+          events.status === "ready" &&
+          record(events.data) &&
+          Array.isArray(events.data.items)
+        ) {
+          const items = events.data.items.flatMap((item) =>
+            record(item) &&
+            typeof item.id === "string" &&
+            typeof item.action === "string" &&
+            typeof item.createdAt === "string"
+              ? [
+                  {
+                    id: item.id,
+                    action: item.action,
+                    createdAt: item.createdAt,
+                  },
+                ]
+              : [],
+          );
+          const valid = items.length === events.data.items.length;
+          setAudit(valid ? items : []);
+          setAuditRead(valid ? "ready" : "error");
+        } else {
           setAudit([]);
+          setAuditRead("error");
         }
       }),
     [request],
@@ -164,9 +156,6 @@ function Console() {
       window.removeEventListener("focus", recheck);
     };
   }, [refresh]);
-  function roleName(role: string) {
-    return platformRoleName(role, locale);
-  }
   function failure(status: string) {
     if (status === "last-admin")
       return c(
@@ -185,8 +174,8 @@ function Console() {
       );
     if (status === "invalid")
       return c(
-        "Check the email and role, then try again.",
-        "تحقق من البريد والدور ثم حاول مجدداً.",
+        "Check the email, then try again.",
+        "تحقق من البريد الإلكتروني ثم حاول مجدداً.",
       );
     if (status === "changed" || status === "unauthenticated")
       return c(
@@ -239,13 +228,10 @@ function Console() {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const role = values.get("role");
-    if (!isPlatformRole(role)) return;
     if (
       await mutate({
         action: "invite",
         email: String(values.get("email") ?? ""),
-        role,
       })
     )
       form.reset();
@@ -280,16 +266,15 @@ function Console() {
             {c("Loading platform access…", "جارٍ تحميل صلاحيات المنصة…")}
           </p>
         )}
-        {identity && identity.role !== "SUPER_ADMIN" && <EmptyState title={c("Team management requires Super Admin access", "إدارة الفريق تتطلب صلاحية المسؤول الأعلى")} hint={c("View your name and role in the user menu. Contact a Super Admin to change team access.", "اعرض اسمك ودورك في قائمة المستخدم. تواصل مع المسؤول الأعلى لتغيير صلاحيات الفريق.")} action={<Button asChild><Link href="/platform">{c("View platform overview", "عرض نظرة عامة على المنصة")}</Link></Button>} />}
-        {identity?.role === "SUPER_ADMIN" && (
+        {identity && (
           <>
             <section className="rounded-lg border border-border bg-surface p-5">
               <h2 className="mb-4 text-lg font-semibold">
-                {c("Invite platform staff", "دعوة موظف للمنصة")}
+                {c("Invite a Super Admin", "دعوة مسؤول أعلى")}
               </h2>
               <form noValidate
                 onSubmit={invite}
-                className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+                className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
               >
                 <fieldset disabled={busy} className="contents">
                   <div className="min-w-0 space-y-2">
@@ -305,23 +290,6 @@ function Console() {
                       required
                       maxLength={254}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="platform-role">
-                      {c("Platform role", "دور المنصة")}
-                    </Label>
-                    <Select
-                      id="platform-role"
-                      name="role"
-                      defaultValue="SUPPORT"
-                      className="h-10 w-full"
-                    >
-                      {platformRoles.map((role) => (
-                        <option key={role} value={role}>
-                          {roleName(role)}
-                        </option>
-                      ))}
-                    </Select>
                   </div>
                   <Button variant="primary" type="submit">
                     {c("Send invitation", "إرسال دعوة")}
@@ -357,17 +325,16 @@ function Console() {
             </section>
             <section className="rounded-lg border border-border bg-surface p-5">
               <h2 className="mb-4 text-lg font-semibold">
-                {c("Platform staff", "فريق المنصة")}
+                {c("Super Admins", "المسؤولون الأعلى")}
               </h2>
               {team ? (
                 <div className="space-y-4">
                   {team.members.map((member) => (
                     <Member
-                      key={`${member.id}:${member.role}:${member.active}`}
+                      key={`${member.id}:${member.active}`}
                       member={member}
                       busy={busy}
                       save={mutate}
-                      roleName={roleName}
                     />
                   ))}
                 </div>
@@ -381,7 +348,7 @@ function Console() {
                   {c("Invitations", "الدعوات")}
                 </h2>
                 {team.invitations.length === 0 && (
-                  <EmptyState title={c("No invitations.", "لا توجد دعوات.")} hint={c("Use the invitation form above to add platform staff.", "استخدم نموذج الدعوة أعلاه لإضافة موظف للمنصة.")} action={<Button variant="outline" onClick={() => document.getElementById("platform-email")?.focus()}>{c("Invite platform staff", "دعوة موظف للمنصة")}</Button>} />
+                  <EmptyState title={c("No invitations.", "لا توجد دعوات.")} hint={c("Use the invitation form above to add a Super Admin.", "استخدم نموذج الدعوة أعلاه لإضافة مسؤول أعلى.")} action={<Button variant="outline" onClick={() => document.getElementById("platform-email")?.focus()}>{c("Invite a Super Admin", "دعوة مسؤول أعلى")}</Button>} />
                 )}
                 <ul className="space-y-3">
                   {team.invitations.map((invite) => (
@@ -392,7 +359,6 @@ function Console() {
                       <div>
                         <bdi dir="ltr">{invite.email}</bdi>
                         <p className="text-sm text-muted-foreground">
-                          {roleName(invite.role)} ·{" "}
                           {c(
                             {
                               PENDING: "Pending",
@@ -472,51 +438,28 @@ function Member({
   member,
   busy,
   save,
-  roleName,
 }: {
   member: PlatformMember;
   busy: boolean;
   save: (operation: PlatformOperation) => Promise<boolean>;
-  roleName: (role: string) => string;
 }) {
   const { locale } = useLocale();
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
-  const [role, setRole] = useState(member.role),
-    [active, setActive] = useState(member.active);
+  const [active, setActive] = useState(member.active);
   return (
     <form noValidate
       aria-label={member.name}
       className="flex flex-wrap items-end gap-4 rounded-md border border-border p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void save({ action: "update", id: member.id, role, active });
+        void save({ action: "update", id: member.id, active });
       }}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full break-words sm:basis-0 sm:flex-1">
         <p className="font-medium">{member.name}</p>
         <bdi dir="ltr" className="text-sm text-muted-foreground">
           {member.email}
         </bdi>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={`role-${member.id}`}>
-          {c("Platform role", "دور المنصة")}
-        </Label>
-        <Select
-          id={`role-${member.id}`}
-          className="h-10 rounded-md border border-border bg-surface px-3"
-          disabled={busy}
-          value={role}
-          onChange={(event) => {
-            if (isPlatformRole(event.target.value)) setRole(event.target.value);
-          }}
-        >
-          {platformRoles.map((role) => (
-            <option key={role} value={role}>
-              {roleName(role)}
-            </option>
-          ))}
-        </Select>
       </div>
       <Label className="flex min-h-10 items-center gap-2">
         <input
@@ -529,7 +472,7 @@ function Member({
       </Label>
       <Button
         type="submit"
-        disabled={busy || (role === member.role && active === member.active)}
+        disabled={busy || active === member.active}
       >
         {c("Save changes", "حفظ التغييرات")}
       </Button>

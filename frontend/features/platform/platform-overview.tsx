@@ -37,7 +37,6 @@ function Overview() {
       if (cancelled) return;
       if (me.status !== "ready" || !isPlatformMe(me.data)) { setError("unavailable"); return; }
       setIdentity(me.data);
-      if (me.data.role === "BILLING") return;
       const statuses = ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"];
       const counts: Record<string, number> = {};
       let pending: Company[] = [];
@@ -57,7 +56,6 @@ function Overview() {
   return <PlatformShell identity={identity}>
     <PageHeader as="h1" title={c("Platform overview", "نظرة عامة على المنصة")} hint={c("Company registration and access status only.", "حالة تسجيل الشركات والوصول فقط.")} />
     {error ? <ErrorState title={c("Companies could not be loaded", "تعذّر تحميل الشركات")} hint={c("Check your connection and refresh companies.", "تحقق من الاتصال ثم حدّث الشركات.")} action={refresh} />
-      : identity?.role === "BILLING" ? <EmptyState title={c("Company overview requires company access", "عرض الشركات يتطلب صلاحية الشركات")} hint={c("Your billing role does not grant access to the company directory.", "دور الفوترة لا يمنح الوصول إلى دليل الشركات.")} action={<Button asChild><Link href="/platform/team">{c("View platform team", "عرض فريق المنصة")}</Link></Button>} />
       : !data ? <LoadingState>{c("Loading companies...", "جارٍ تحميل الشركات...")}</LoadingState> : <>
         <section aria-labelledby="attention-title" className="space-y-4">
           <h2 id="attention-title" className="text-lg font-semibold">{c("Needs your attention", "تحتاج إلى انتباهك")} <span className="tabular-nums">({data.counts.PENDING})</span></h2>

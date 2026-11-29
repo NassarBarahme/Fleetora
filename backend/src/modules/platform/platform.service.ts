@@ -12,7 +12,7 @@ import { canonicalEmail } from '../../common/utils/email.js';
 import { PlatformRepository } from './platform.repository.js';
 import { MailService } from '../mail/mail.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
-import { bootstrapEmail, type PlatformRole } from './platform-policy.js';
+import { bootstrapEmail } from './platform-policy.js';
 import type {
   AcceptPlatformInvitationDto,
   PlatformInvitationDto,
@@ -53,7 +53,6 @@ export class PlatformService {
     const issued = await this.invite(
       null,
       bootstrapEmail(['--email', email], {}),
-      'SUPER_ADMIN',
     );
     if (issued.delivery !== 'EMAIL')
       throw new ServiceUnavailableException(
@@ -62,17 +61,12 @@ export class PlatformService {
     return { invitationId: issued.id, delivery: issued.delivery };
   }
   issue(actor: TokenPayload, input: PlatformInvitationDto) {
-    return this.invite(actor, input.email, input.role);
+    return this.invite(actor, input.email);
   }
-  private async invite(
-    actor: TokenPayload | null,
-    email: string,
-    role: PlatformRole,
-  ) {
+  private async invite(actor: TokenPayload | null, email: string) {
     const token = randomBytes(32).toString('hex');
     const invitation = await this.repository.invite(actor, {
       email: canonicalEmail(email),
-      role,
       tokenHash: hashPlatformToken(token),
       expiresAt: Temporal.Now.instant().add({ hours: 48 }),
     });
@@ -84,7 +78,7 @@ export class PlatformService {
         to: invitation.email,
         url: url.toString(),
         inviter: 'Fleetora Platform',
-        role,
+        role: 'SUPER_ADMIN',
         expiresAt: invitation.expiresAt.toString(),
       });
     } catch {
@@ -93,7 +87,6 @@ export class PlatformService {
     return {
       id: invitation.id,
       email: invitation.email,
-      role,
       activationUrl: url.toString(),
       delivery,
     };

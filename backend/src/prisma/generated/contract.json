@@ -363,18 +363,6 @@
               {
                 "name": "SUPER_ADMIN",
                 "value": "SUPER_ADMIN"
-              },
-              {
-                "name": "COMPANY_MANAGER",
-                "value": "COMPANY_MANAGER"
-              },
-              {
-                "name": "BILLING",
-                "value": "BILLING"
-              },
-              {
-                "name": "SUPPORT",
-                "value": "SUPPORT"
               }
             ]
           },
@@ -15156,8 +15144,8 @@
                   "prefix": "platform_invitation_state"
                 },
                 {
-                  "expression": "\"role\" IN ('SUPER_ADMIN', 'COMPANY_MANAGER', 'BILLING', 'SUPPORT')",
-                  "name": "platform_invitations_role_check_f6b10d42",
+                  "expression": "\"role\" IN ('SUPER_ADMIN')",
+                  "name": "platform_invitations_role_check_6b98940d",
                   "prefix": "platform_invitations_role_check"
                 }
               ],
@@ -15260,8 +15248,8 @@
             "platform_staff": {
               "checks": [
                 {
-                  "expression": "\"role\" IN ('SUPER_ADMIN', 'COMPANY_MANAGER', 'BILLING', 'SUPPORT')",
-                  "name": "platform_staff_role_check_f6b10d42",
+                  "expression": "\"role\" IN ('SUPER_ADMIN')",
+                  "name": "platform_staff_role_check_6b98940d",
                   "prefix": "platform_staff_role_check"
                 }
               ],
@@ -17329,10 +17317,7 @@
             "PlatformRole": {
               "kind": "valueSet",
               "values": [
-                "SUPER_ADMIN",
-                "COMPANY_MANAGER",
-                "BILLING",
-                "SUPPORT"
+                "SUPER_ADMIN"
               ]
             },
             "ShipmentPriority": {
@@ -17400,7 +17385,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8b332775331752e4c599be006e8254f8a9bc2fe8345c85e795a0efaa5e5cb58e"
+    "storageHash": "42423f78f368b58d8787c2f0f58a0a581f171ba0534946cc66b4f1321f8637f3"
   },
   "execution": {
     "executionHash": "dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5",

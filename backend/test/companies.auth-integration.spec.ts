@@ -106,10 +106,10 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       token: await login(address),
     };
   }
-  async function platformStaff(role: string) {
+  async function platformStaff() {
     const address = email();
     const result = await call('post', '/platform/invitations')
-      .send({ email: address, role })
+      .send({ email: address })
       .expect(201);
     await api()
       .post('/platform/invitations/accept')
@@ -245,22 +245,17 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       await call('get', path, forged).expect(403);
     await call('post', '/auth/logout', company.token).expect(200);
   });
-  it.each(['SUPER_ADMIN', 'COMPANY_MANAGER', 'SUPPORT', 'BILLING'])(
-    'enforces the %s company list/detail/write matrix',
-    async (role) => {
-      const actor = role === 'SUPER_ADMIN' ? owner : await platformStaff(role);
+  it.each(['bootstrap', 'invited'])(
+    'OD-55 lets a %s Super Admin list, read and administer companies',
+    async (source) => {
+      const actor = source === 'bootstrap' ? owner : await platformStaff();
       const company = await signup();
-      await call('get', '/platform/companies', actor).expect(
-        role === 'BILLING' ? 403 : 200,
-      );
+      await call('get', '/platform/companies', actor).expect(200);
       await call('get', `/platform/companies/${company.id}`, actor).expect(
-        role === 'BILLING' ? 403 : 200,
+        200,
       );
-      await transition(company.id, 'approve', 1, undefined, actor).expect(
-        ['SUPER_ADMIN', 'COMPANY_MANAGER'].includes(role) ? 201 : 403,
-      );
+      await transition(company.id, 'approve', 1, undefined, actor).expect(201);
       await call('get', '/platform/companies', company.token).expect(403);
-      const write = ['SUPER_ADMIN', 'COMPANY_MANAGER'].includes(role);
       const rejection = await signup('Rejection matrix');
       await transition(
         rejection.id,
@@ -268,35 +263,63 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
         1,
         'Registration incomplete',
         actor,
-      ).expect(write ? 201 : 403);
+      ).expect(201);
       const creation = await call('post', '/platform/companies', actor)
         .send({
-          name: 'Role matrix company',
+          name: 'Super Admin company',
           currency: 'ILS',
           adminName: 'Primary admin',
           adminEmail: email(),
         })
-        .expect(write ? 201 : 403);
-      if (write) companies.push(creation.body.data.company.id);
+        .expect(201);
+      companies.push(creation.body.data.company.id);
       await transition(
         company.id,
         'suspend',
         2,
         'Security review',
         actor,
-      ).expect(write ? 201 : 403);
+      ).expect(201);
       await transition(company.id, 'reactivate', 3, undefined, actor).expect(
-        write ? 201 : 403,
+        201,
       );
       await call(
         'post',
-        `/platform/companies/${write ? creation.body.data.company.id : company.id}/admin-invitation`,
+        `/platform/companies/${creation.body.data.company.id}/admin-invitation`,
         actor,
       )
         .send({})
-        .expect(write ? 201 : 403);
+        .expect(201);
     },
   );
+  it('OD-55 keeps company-app routes for company users and does not open them to Super Admins', async () => {
+    const company = await signup();
+    await call('get', '/company/status', company.token).expect(200);
+    await transition(company.id, 'reject', 1, 'Fix address').expect(201);
+    await call('post', '/company/status/resubmit', company.token)
+      .set('X-Fleetora-Company-Context', company.id)
+      .send({ revision: 2, name: 'Resubmitted', address: 'Fixed address' })
+      .expect(201);
+    await transition(company.id, 'approve', 3).expect(201);
+    await call('get', '/company/profile', company.token).expect(200);
+    await call('patch', '/company/profile', company.token)
+      .set('X-Fleetora-Company-Context', company.id)
+      .send({ revision: 4, name: 'Company-owned name' })
+      .expect(200);
+    for (const [method, path] of [
+      ['get', '/company/status'],
+      ['get', '/company/profile'],
+      ['patch', '/company/profile'],
+      ['post', '/company/status/resubmit'],
+    ] as const)
+      await call(method, path, owner)
+        .set('X-Fleetora-Company-Context', company.id)
+        .send({ revision: 5, name: 'Platform attempt' })
+        .expect(403);
+    expect(
+      (await prisma.Company.where({ id: company.id }).first())?.name,
+    ).toBe('Company-owned name');
+  });
   it('rejects with reason, lets only the tenant administrator edit/resubmit and detects stale revisions', async () => {
     const company = await signup(),
       other = await signup('Other company');
@@ -608,19 +631,19 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       transition(company.id, 'suspend', 2, 'Security B'),
     ]);
     expect(suspensions.map((r) => r.status).sort()).toEqual([201, 409]);
-    const manager = await platformStaff('COMPANY_MANAGER'),
+    const manager = await platformStaff(),
       identity = await app
         .get(AccessTokenStrategy)
         .validate(jwt.decode(manager));
     await prisma.db.orm.public.PlatformStaff.where({
       userId: identity.sub,
-    }).update({ role: 'SUPPORT' });
+    }).deleteAll();
     await expect(
       app.get(CompaniesRepository).transition(identity, company.id, {
         action: 'reactivate',
         revision: 3,
       }),
-    ).rejects.toThrow('Company platform permission required');
+    ).rejects.toThrow('Platform access is not provisioned');
     await call('get', '/company/status', manager).expect(403);
   });
   it('expires and revokes primary-admin invitations, and lets only one concurrent acceptance succeed', async () => {

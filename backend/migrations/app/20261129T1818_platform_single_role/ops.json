@@ -1,0 +1,203 @@
+[
+  {
+    "id": "dropCheckConstraint.platform_invitations.platform_invitations_role_check_f6b10d42",
+    "label": "Drop check constraint \"platform_invitations_role_check_f6b10d42\" on \"platform_invitations\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "platform_invitations_role_check_f6b10d42",
+        "table": "platform_invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_invitations_role_check_f6b10d42\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_invitations_role_check_f6b10d42",
+          "public",
+          "\"public\".\"platform_invitations\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"platform_invitations_role_check_f6b10d42\"",
+        "sql": "ALTER TABLE \"public\".\"platform_invitations\" DROP CONSTRAINT \"platform_invitations_role_check_f6b10d42\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_invitations_role_check_f6b10d42\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_invitations_role_check_f6b10d42",
+          "public",
+          "\"public\".\"platform_invitations\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.platform_staff.platform_staff_role_check_f6b10d42",
+    "label": "Drop check constraint \"platform_staff_role_check_f6b10d42\" on \"platform_staff\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "platform_staff_role_check_f6b10d42",
+        "table": "platform_staff"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_staff_role_check_f6b10d42\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_staff_role_check_f6b10d42",
+          "public",
+          "\"public\".\"platform_staff\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"platform_staff_role_check_f6b10d42\"",
+        "sql": "ALTER TABLE \"public\".\"platform_staff\" DROP CONSTRAINT \"platform_staff_role_check_f6b10d42\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_staff_role_check_f6b10d42\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_staff_role_check_f6b10d42",
+          "public",
+          "\"public\".\"platform_staff\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.platform.remove_non_super_admin_roles",
+    "label": "Delete removed platform-role invitations and staff (OD-55)",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_staff"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "delete invitations for removed platform roles",
+        "sql": "DELETE FROM \"public\".\"platform_invitations\" WHERE \"role\" <> 'SUPER_ADMIN'",
+        "params": []
+      },
+      {
+        "description": "delete removed-role staff and grants; delete only unreferenced pure platform accounts",
+        "sql": "DO $$\nDECLARE\n  staff record;\n  link record;\n  referenced boolean;\nBEGIN\n  FOR staff IN\n    SELECT s.\"userId\", u.\"role\" AS \"userRole\", u.\"companyId\"\n    FROM \"public\".\"platform_staff\" s JOIN \"public\".\"users\" u ON u.\"id\" = s.\"userId\"\n    WHERE s.\"role\" <> 'SUPER_ADMIN'\n  LOOP\n    DELETE FROM \"public\".\"platform_staff\" WHERE \"userId\" = staff.\"userId\";\n    DELETE FROM \"public\".\"platform_admin_grants\" WHERE \"userId\" = staff.\"userId\";\n    referenced := staff.\"userRole\" <> 'PLATFORM_ADMIN' OR staff.\"companyId\" IS NOT NULL;\n    FOR link IN\n      SELECT c.\"conrelid\"::regclass AS \"source\", a.\"attname\" AS \"column\"\n      FROM \"pg_constraint\" c\n      CROSS JOIN LATERAL unnest(c.\"conkey\", c.\"confkey\") AS k(\"sourceKey\", \"targetKey\")\n      JOIN \"pg_attribute\" a ON a.\"attrelid\" = c.\"conrelid\" AND a.\"attnum\" = k.\"sourceKey\"\n      JOIN \"pg_attribute\" t ON t.\"attrelid\" = c.\"confrelid\" AND t.\"attnum\" = k.\"targetKey\"\n      WHERE c.\"contype\" = 'f' AND c.\"confrelid\" = '\"public\".\"users\"'::regclass AND t.\"attname\" = 'id'\n    LOOP\n      EXIT WHEN referenced;\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = $1)', link.\"source\", link.\"column\")\n        INTO referenced USING staff.\"userId\";\n    END LOOP;\n    IF NOT referenced THEN\n      DELETE FROM \"public\".\"users\" WHERE \"id\" = staff.\"userId\";\n    ELSIF staff.\"userRole\" = 'PLATFORM_ADMIN' AND staff.\"companyId\" IS NULL THEN\n      UPDATE \"public\".\"users\"\n        SET \"refreshToken\" = NULL, \"isActive\" = false, \"authVersion\" = \"authVersion\" + 1\n        WHERE \"id\" = staff.\"userId\";\n      RAISE NOTICE 'platform user % is still referenced; kept, deactivated and signed out', staff.\"userId\";\n    ELSE\n      RAISE NOTICE 'user % keeps its company account; only platform access was removed', staff.\"userId\";\n    END IF;\n  END LOOP;\nEND $$",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure only SUPER_ADMIN platform invitations and staff remain",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"platform_invitations\" WHERE \"role\" <> 'SUPER_ADMIN') AND NOT EXISTS (SELECT 1 FROM \"public\".\"platform_staff\" WHERE \"role\" <> 'SUPER_ADMIN') AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.platform_invitations.platform_invitations_role_check_6b98940d",
+    "label": "Add check constraint \"platform_invitations_role_check_6b98940d\" on \"platform_invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "platform_invitations_role_check_6b98940d",
+        "table": "platform_invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_invitations_role_check_6b98940d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_invitations_role_check_6b98940d",
+          "public",
+          "\"public\".\"platform_invitations\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"platform_invitations_role_check_6b98940d\"",
+        "sql": "ALTER TABLE \"public\".\"platform_invitations\" ADD CONSTRAINT \"platform_invitations_role_check_6b98940d\" CHECK (\"role\" IN ('SUPER_ADMIN'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_invitations_role_check_6b98940d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_invitations_role_check_6b98940d",
+          "public",
+          "\"public\".\"platform_invitations\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.platform_staff.platform_staff_role_check_6b98940d",
+    "label": "Add check constraint \"platform_staff_role_check_6b98940d\" on \"platform_staff\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "platform_staff_role_check_6b98940d",
+        "table": "platform_staff"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_staff_role_check_6b98940d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_staff_role_check_6b98940d",
+          "public",
+          "\"public\".\"platform_staff\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"platform_staff_role_check_6b98940d\"",
+        "sql": "ALTER TABLE \"public\".\"platform_staff\" ADD CONSTRAINT \"platform_staff_role_check_6b98940d\" CHECK (\"role\" IN ('SUPER_ADMIN'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_staff_role_check_6b98940d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_staff_role_check_6b98940d",
+          "public",
+          "\"public\".\"platform_staff\""
+        ]
+      }
+    ]
+  }
+]

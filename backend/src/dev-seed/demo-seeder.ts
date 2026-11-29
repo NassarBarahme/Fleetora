@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
   type INestApplicationContext,
 } from '@nestjs/common';
 import { plainToInstance, type ClassConstructor } from 'class-transformer';
@@ -190,9 +192,13 @@ export class DemoSeeder {
       orgId: '',
       sessionVersion: user.authVersion,
     };
-    const identity = await this.app.get(PlatformService).me(actor);
-    if (identity.role !== 'SUPER_ADMIN')
-      throw new Error('--as must name an existing SUPER_ADMIN platform account');
+    try {
+      await this.app.get(PlatformService).me(actor);
+    } catch (error: unknown) {
+      if (error instanceof ForbiddenException || error instanceof UnauthorizedException)
+        throw new Error('--as must name an existing SUPER_ADMIN platform account');
+      throw error;
+    }
     return actor;
   }
 
