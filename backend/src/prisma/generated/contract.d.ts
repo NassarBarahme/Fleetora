@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8b332775331752e4c599be006e8254f8a9bc2fe8345c85e795a0efaa5e5cb58e'>;
+  StorageHashBase<'42423f78f368b58d8787c2f0f58a0a581f171ba0534946cc66b4f1321f8637f3'>;
 export type ExecutionHash =
   ExecutionHashBase<'dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5'>;
 export type ProfileHash =
@@ -675,7 +675,7 @@ export type FieldOutputTypes = {
     readonly PlatformInvitation: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly email: CodecTypes['pg/text@1']['output'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['output'];
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -688,7 +688,7 @@ export type FieldOutputTypes = {
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -1325,7 +1325,7 @@ export type FieldInputTypes = {
     readonly PlatformInvitation: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly email: CodecTypes['pg/text@1']['input'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['input'];
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1338,7 +1338,7 @@ export type FieldInputTypes = {
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -1982,13 +1982,13 @@ export type StorageColumnTypes = {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly issuedById: CodecTypes['pg/text@1']['output'] | null;
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['output'];
     };
     readonly platform_staff: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
     };
@@ -2632,13 +2632,13 @@ export type StorageColumnInputTypes = {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly issuedById: CodecTypes['pg/text@1']['input'] | null;
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['input'];
     };
     readonly platform_staff: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
-      readonly role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+      readonly role: 'SUPER_ADMIN';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
     };
@@ -2869,7 +2869,7 @@ export namespace Models {
   export type public_PlatformStaff = {
     id: CodecTypes['pg/text@1']['output'];
     userId: CodecTypes['pg/text@1']['output'];
-    role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+    role: 'SUPER_ADMIN';
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     user: public_User;
@@ -2878,7 +2878,7 @@ export namespace Models {
   export type public_PlatformInvitation = {
     id: CodecTypes['pg/text@1']['output'];
     email: CodecTypes['pg/text@1']['output'];
-    role: 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'BILLING' | 'SUPPORT';
+    role: 'SUPER_ADMIN';
     tokenHash: CodecTypes['pg/text@1']['output'];
     expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -9403,7 +9403,7 @@ type ContractBase = Omit<
             };
             readonly PlatformRole: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['SUPER_ADMIN', 'COMPANY_MANAGER', 'BILLING', 'SUPPORT'];
+              readonly values: readonly ['SUPER_ADMIN'];
             };
             readonly ShipmentPriority: {
               readonly kind: 'valueSet';
@@ -15490,9 +15490,6 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'SUPER_ADMIN'; readonly value: 'SUPER_ADMIN' },
-              { readonly name: 'COMPANY_MANAGER'; readonly value: 'COMPANY_MANAGER' },
-              { readonly name: 'BILLING'; readonly value: 'BILLING' },
-              { readonly name: 'SUPPORT'; readonly value: 'SUPPORT' },
             ];
           };
           readonly CompanyApproval: {

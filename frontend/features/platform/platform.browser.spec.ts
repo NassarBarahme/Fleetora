@@ -1,9 +1,10 @@
 import { d2Screenshot } from "@/tests/d2-screenshots";
-import { chooseSelect } from "@/tests/select-option";
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 const id = "10000000-0000-4000-8000-000000000001";
-let server: Server, role: string, companyUser: boolean, writes: number;
+const second = "10000000-0000-4000-8000-000000000002";
+let server: Server, companyUser: boolean, writes: number;
+let sent: Record<string, unknown>[];
 let companyReads: string[], failCompanyReads: boolean;
 let auditGate: Promise<void> | undefined, failAuditReads: boolean;
 test.beforeAll(async () => {
@@ -55,16 +56,6 @@ test.beforeAll(async () => {
             userId: id,
             name: "Platform fixture",
             email: "platform@example.invalid",
-            role,
-            permissions: {
-              manageTeam: role === "SUPER_ADMIN",
-              manageCompanies:
-                role === "SUPER_ADMIN" || role === "COMPANY_MANAGER",
-              managePlans: role === "SUPER_ADMIN",
-              manageBilling: role === "SUPER_ADMIN" || role === "BILLING",
-              companyOperations: false,
-              supportAccess: false,
-            },
           },
         }),
       );
@@ -86,11 +77,23 @@ test.beforeAll(async () => {
                 id,
                 name: "Platform fixture",
                 email: "platform@example.invalid",
-                role: "SUPER_ADMIN",
+                active: true,
+              },
+              {
+                id: second,
+                name: "Second Super Admin",
+                email: "second@example.invalid",
                 active: true,
               },
             ],
-            invitations: [],
+            invitations: [
+              {
+                id: second,
+                email: "pending@example.invalid",
+                state: "PENDING",
+                expiresAt: "2026-12-01T10:00:00Z",
+              },
+            ],
           },
         }),
       );
@@ -105,14 +108,19 @@ test.beforeAll(async () => {
         JSON.stringify({ success: true, data: { accepted: true } }),
       );
     }
+    if (path === `/platform/staff/${second}` && req.method === "PATCH") {
+      writes++;
+      sent.push(input);
+      return res.end(JSON.stringify({ success: true, data: { updated: true } }));
+    }
     if (path === "/platform/invitations") {
       writes++;
+      sent.push(input);
       return res.end(
         JSON.stringify({
           success: true,
           data: {
             id,
-            role: input.role,
             email: input.email,
             activationUrl: `https://example.invalid/platform/activate#token=${"a".repeat(64)}`,
             delivery: "EMAIL",
@@ -130,9 +138,9 @@ test.afterAll(
   () => new Promise<void>((resolve) => server.close(() => resolve())),
 );
 test.beforeEach(async ({ context }) => {
-  role = "SUPER_ADMIN";
   companyUser = false;
   writes = 0;
+  sent = [];
   companyReads = []; failCompanyReads = false;
   auditGate = undefined; failAuditReads = false;
   await context.addCookies([
@@ -180,7 +188,7 @@ test("OD-15 platform login reaches the console and rejects company credentials",
   ).toBeVisible();
 });
 for (const locale of ["en", "ar"] as const)
-  test(`OD-15 Super Admin invites staff in ${locale} without company navigation`, async ({
+  test(`OD-55 Super Admin invites a Super Admin in ${locale} without a role picker or company navigation`, async ({
     page,
     context,
   }) => {
@@ -204,12 +212,15 @@ for (const locale of ["en", "ar"] as const)
       .getByLabel(locale === "ar" ? "البريد الإلكتروني" : "Email", {
         exact: true,
       })
-      .fill("support@example.invalid");
-    await chooseSelect(page
-      .getByLabel(locale === "ar" ? "دور المنصة" : "Platform role", {
+      .fill("second@example.invalid");
+    await expect(
+      page.getByRole("heading", {
+        name: locale === "ar" ? "دعوة مسؤول أعلى" : "Invite a Super Admin",
         exact: true,
-      })
-      .first(), "SUPPORT");
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(/دور المنصة|Platform role/)).toHaveCount(0);
+    await expect(page.getByRole("combobox")).toHaveCount(0);
     await page
       .getByRole("button", {
         name: locale === "ar" ? "إرسال دعوة" : "Send invitation",
@@ -223,18 +234,34 @@ for (const locale of ["en", "ar"] as const)
       }),
     ).toBeVisible();
     expect(writes).toBe(1);
+    expect(sent).toEqual([{ email: "second@example.invalid" }]);
   });
-for (const roleName of ["COMPANY_MANAGER", "BILLING", "SUPPORT"])
-  test(`OD-15 ${roleName} cannot manage platform staff`, async ({ page }) => {
-    role = roleName;
+for (const locale of ["en", "ar"] as const)
+  test(`OD-55 team list has no role column or badge and deactivates a Super Admin in ${locale}`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([
+      { name: "fleetora_locale", value: locale, url: "http://localhost:3100" },
+    ]);
     await page.goto("/platform/team");
-    await expect(
-      page.getByRole("heading", { name: "Platform team", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Send invitation", exact: true }),
-    ).toHaveCount(0);
-    expect(writes).toBe(0);
+    const member = page.getByRole("form", { name: "Second Super Admin" });
+    await expect(member).toBeVisible();
+    await expect(page.getByText("pending@example.invalid", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText(
+      /Support|Billing|Company manager|Platform role|الدعم|الفوترة|مدير الشركات|دور المنصة/,
+    );
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    const save = member.getByRole("button", {
+      name: locale === "ar" ? "حفظ التغييرات" : "Save changes",
+      exact: true,
+    });
+    await expect(save).toBeDisabled();
+    await member
+      .getByRole("checkbox", { name: locale === "ar" ? "نشط" : "Active", exact: true })
+      .uncheck();
+    await save.click();
+    await expect.poll(() => sent).toEqual([{ active: false }]);
   });
 test("OD-15 company identity cannot enter the platform console", async ({
   page,
@@ -284,6 +311,8 @@ for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/platform\/team$/);
     await expect(page.getByRole("heading", { name: locale === "ar" ? "فريق المنصة" : "Platform team", level: 1, exact: true })).toBeVisible();
     await expect(page.getByLabel(locale === "ar" ? "البريد الإلكتروني" : "Email", { exact: true })).toBeVisible();
+    await expect(page.getByText(/دور المنصة|Platform role/)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await d2Screenshot(page, `platform-team-${locale}-${width}`);
     await expect(page.getByText(locale === "ar" ? "منصة Fleetora" : "Fleetora Platform", { exact: true })).toBeVisible();
     expect(await page.getByRole("button", { name: locale === "ar" ? "تسجيل الخروج" : "Log out", exact: true }).count()).toBeLessThanOrEqual(1);
@@ -305,13 +334,6 @@ test("D2 overview shows registration counts and review links without operational
   await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "User menu", exact: true })).toBeFocused();
-});
-
-test("D2 overview preserves billing restrictions and does not read the company directory", async ({ page }) => {
-  role = "BILLING";
-  await page.goto("/platform");
-  await expect(page.getByText("Company overview requires company access", { exact: true })).toBeVisible();
-  expect(companyReads).toEqual([]);
 });
 
 test("D2 failed overview is a retryable error rather than zero company counts", async ({ page }) => {

@@ -40,9 +40,6 @@ enum PlatformGrantStatus {
 
 enum PlatformRole {
   SUPER_ADMIN
-  COMPANY_MANAGER
-  BILLING
-  SUPPORT
 }
 
 enum CompanyApproval {

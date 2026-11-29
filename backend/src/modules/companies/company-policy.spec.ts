@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   companyOperable,
   companyTransition,
-  companyPermissions,
 } from './company-policy.js';
 describe('OD-11/16 company approval and security suspension', () => {
   it.each(['PENDING', 'REJECTED'])(
@@ -74,22 +73,5 @@ describe('OD-11/16 company approval and security suspension', () => {
         'reactivate',
       ),
     ).toMatchObject({ suspended: false });
-  });
-  it.each(['SUPER_ADMIN', 'COMPANY_MANAGER'])(
-    'allows %s company administration',
-    (role) => {
-      expect(companyPermissions(role)).toEqual({ read: true, write: true });
-    },
-  );
-  it('gives Support metadata reads only and Billing no company access', () => {
-    expect(companyPermissions('SUPPORT')).toEqual({ read: true, write: false });
-    expect(companyPermissions('BILLING')).toEqual({
-      read: false,
-      write: false,
-    });
-    expect(companyPermissions('COMPANY_ADMIN')).toEqual({
-      read: false,
-      write: false,
-    });
   });
 });

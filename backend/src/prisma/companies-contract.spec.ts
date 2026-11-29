@@ -15,6 +15,34 @@ describe('BR-045/047/068 additive company lifecycle storage', () => {
         expect({ ...tables.company_headquarters, columns }).toEqual(old);
         continue;
       }
+      if (name === 'platform_invitations' || name === 'platform_staff') {
+        // OD-55 (owner-approved destructive change): only the role check narrows to SUPER_ADMIN.
+        const legacy = previous.storage.namespaces.public.entries.table;
+        const { checks, ...rest } =
+          name === 'platform_staff'
+            ? tables.platform_staff
+            : tables.platform_invitations;
+        const { checks: oldChecks, ...oldRest } =
+          name === 'platform_staff'
+            ? legacy.platform_staff
+            : legacy.platform_invitations;
+        expect(rest).toEqual(oldRest);
+        const kept = oldChecks.filter(
+          (check) => check.prefix !== `${name}_role_check`,
+        );
+        expect(checks).toHaveLength(kept.length + 1);
+        expect(checks).toEqual(
+          expect.arrayContaining([
+            ...kept,
+            {
+              expression: `"role" IN ('SUPER_ADMIN')`,
+              name: `${name}_role_check_6b98940d`,
+              prefix: `${name}_role_check`,
+            },
+          ]),
+        );
+        continue;
+      }
       if (name !== 'companies') {
         expect(tables).toHaveProperty(name, old);
         continue;

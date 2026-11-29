@@ -16,7 +16,6 @@ import {
 import {
   isPlatformMe,
   isPlatformOverview,
-  isPlatformRole,
   record,
 } from "./platform-contract";
 export async function handlePlatform(request: NextRequest) {
@@ -47,21 +46,21 @@ export async function handlePlatform(request: NextRequest) {
       input.action === "invite" &&
       typeof input.email === "string" &&
       input.email.length <= 254 &&
-      isPlatformRole(input.role)
+      input.role === undefined
     ) {
       path = "platform/invitations";
       method = "POST";
-      body = { email: input.email, role: input.role };
+      body = { email: input.email };
     } else if (
       input.action === "update" &&
       typeof input.id === "string" &&
       uuid.test(input.id) &&
-      isPlatformRole(input.role) &&
+      input.role === undefined &&
       typeof input.active === "boolean"
     ) {
       path = `platform/staff/${input.id}`;
       method = "PATCH";
-      body = { role: input.role, active: input.active };
+      body = { active: input.active };
     } else if (
       input.action === "revoke" &&
       typeof input.id === "string" &&

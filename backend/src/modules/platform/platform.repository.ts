@@ -10,11 +10,6 @@ import {
 import { Temporal } from 'temporal-polyfill';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
-import {
-  platformRole,
-  platformPermissions,
-  type PlatformRole,
-} from './platform-policy.js';
 import type { PlatformMemberDto } from './platform.dto.js';
 type Transaction = Parameters<
   Parameters<PrismaService['db']['transaction']>[0]
@@ -78,8 +73,7 @@ export class PlatformRepository {
     if (
       user.role !== 'PLATFORM_ADMIN' ||
       user.companyId !== null ||
-      !staff ||
-      !platformRole(staff.role) ||
+      staff?.role !== 'SUPER_ADMIN' ||
       !grant ||
       grant.status !== 'ACTIVE' ||
       grant.revokedAt ||
@@ -94,15 +88,7 @@ export class PlatformRepository {
       userId: user.id,
       name: user.fullName,
       email: user.email,
-      role: staff.role,
-      permissions: platformPermissions(staff.role),
     };
-  }
-  private async administrator(actor: TokenPayload, tx?: Transaction) {
-    const identity = await this.identity(actor, tx);
-    if (identity.role !== 'SUPER_ADMIN')
-      throw new ForbiddenException('Super Admin permission required');
-    return identity;
   }
   private async audit(
     tx: Transaction,
@@ -119,7 +105,7 @@ export class PlatformRepository {
     });
   }
   async overview(actor: TokenPayload) {
-    await this.administrator(actor);
+    await this.identity(actor);
     const rows = await this.prisma.db.orm.public.PlatformStaff.orderBy((s) =>
       s.createdAt.asc(),
     )
@@ -140,13 +126,11 @@ export class PlatformRepository {
           id: s.user.id,
           name: s.user.fullName,
           email: s.user.email,
-          role: s.role,
           active: s.user.isActive,
         })),
       invitations: invitations.map((i) => ({
         id: i.id,
         email: i.email,
-        role: i.role,
         expiresAt: i.expiresAt.toString(),
         state: i.acceptedAt
           ? 'ACCEPTED'
@@ -159,7 +143,7 @@ export class PlatformRepository {
     };
   }
   async auditEvents(actor: TokenPayload) {
-    await this.administrator(actor);
+    await this.identity(actor);
     return {
       items: (
         await this.prisma.db.orm.public.PlatformAccessEvent.orderBy((e) =>
@@ -186,7 +170,6 @@ export class PlatformRepository {
     actor: TokenPayload | null,
     input: {
       email: string;
-      role: PlatformRole;
       tokenHash: string;
       expiresAt: Temporal.Instant;
     },
@@ -194,7 +177,7 @@ export class PlatformRepository {
     return this.write(async (tx) => {
       if (actor) {
         await this.lockedUser(tx, actor.sub);
-        await this.administrator(actor, tx);
+        await this.identity(actor, tx);
       }
       const bootstrap = actor === null;
       const existing = bootstrap
@@ -204,9 +187,7 @@ export class PlatformRepository {
         : null;
       if (
         bootstrap &&
-        ((await tx.orm.public.PlatformStaff.where({
-          role: 'SUPER_ADMIN',
-        }).first()) ||
+        ((await tx.orm.public.PlatformStaff.first()) ||
           existing?.acceptedAt ||
           (existing && existing.email !== input.email))
       )
@@ -236,6 +217,7 @@ export class PlatformRepository {
           })
         : await tx.orm.public.PlatformInvitation.create({
             ...input,
+            role: 'SUPER_ADMIN',
             bootstrapKey: bootstrap ? BOOTSTRAP : null,
             issuedById: actor?.sub ?? null,
           });
@@ -245,7 +227,7 @@ export class PlatformRepository {
         actor?.sub ?? null,
         invitation.id,
         bootstrap ? 'PLATFORM_BOOTSTRAP_ISSUED' : 'PLATFORM_INVITATION_ISSUED',
-        { role: input.role },
+        {},
       );
       return invitation;
     });
@@ -268,7 +250,7 @@ export class PlatformRepository {
         const issuer = await tx.orm.public.User.where({
           id: invitation.issuedById,
         }).first();
-        await this.administrator(
+        await this.identity(
           {
             sub: invitation.issuedById,
             role: 'PLATFORM_ADMIN',
@@ -280,9 +262,7 @@ export class PlatformRepository {
         );
       } else if (
         invitation.bootstrapKey !== BOOTSTRAP ||
-        (await tx.orm.public.PlatformStaff.where({
-          role: 'SUPER_ADMIN',
-        }).first())
+        (await tx.orm.public.PlatformStaff.first())
       )
         throw new BadRequestException('Invitation invalid, used or revoked');
       if (await this.emailTaken(tx, invitation.email))
@@ -298,7 +278,7 @@ export class PlatformRepository {
       });
       await tx.orm.public.PlatformStaff.create({
         userId: user.id,
-        role: invitation.role,
+        role: 'SUPER_ADMIN',
       });
       await tx.orm.public.PlatformAdminGrant.create({
         userId: user.id,
@@ -308,16 +288,14 @@ export class PlatformRepository {
       await tx.orm.public.PlatformInvitation.where({
         id: invitation.id,
       }).update({ acceptedAt: Temporal.Now.instant(), acceptedById: user.id });
-      await this.audit(tx, user.id, user.id, 'PLATFORM_INVITATION_ACCEPTED', {
-        role: invitation.role,
-      });
+      await this.audit(tx, user.id, user.id, 'PLATFORM_INVITATION_ACCEPTED', {});
       return { accepted: true, email: user.email };
     });
   }
   async revoke(actor: TokenPayload, id: string) {
     return this.write(async (tx) => {
       await this.lockedUser(tx, actor.sub);
-      await this.administrator(actor, tx);
+      await this.identity(actor, tx);
       const invitation = await tx.orm.public.PlatformInvitation.where({
         id,
       }).first();
@@ -336,7 +314,7 @@ export class PlatformRepository {
   async update(actor: TokenPayload, id: string, input: PlatformMemberDto) {
     return this.write(async (tx) => {
       await this.lockedUser(tx, actor.sub);
-      await this.administrator(actor, tx);
+      await this.identity(actor, tx);
       await this.lockedUser(tx, id);
       const staff = await tx.orm.public.PlatformStaff.where({
         userId: id,
@@ -348,18 +326,11 @@ export class PlatformRepository {
       }).first();
       if (!staff || !user)
         throw new NotFoundException('Platform staff member not found');
-      const role = input.role ?? staff.role,
-        active = input.active ?? user.isActive;
-      if (
-        staff.role === 'SUPER_ADMIN' &&
-        user.isActive &&
-        (role !== 'SUPER_ADMIN' || !active)
-      ) {
-        const remaining = await tx.orm.public.PlatformStaff.where({
-          role: 'SUPER_ADMIN',
-        })
-          .include('user')
-          .all();
+      const { active } = input;
+      if (user.isActive && !active) {
+        const remaining = await tx.orm.public.PlatformStaff.include(
+          'user',
+        ).all();
         let another = false;
         for (const candidate of remaining) {
           if (
@@ -388,10 +359,7 @@ export class PlatformRepository {
         if (!another)
           throw new ConflictException('Keep at least one active Super Admin');
       }
-      if (role !== staff.role || active !== user.isActive) {
-        await tx.orm.public.PlatformStaff.where({ userId: id }).update({
-          role,
-        });
+      if (active !== user.isActive) {
         await tx.orm.public.User.where({ id }).update({
           isActive: active,
           refreshToken: null,
@@ -403,8 +371,6 @@ export class PlatformRepository {
           revokedById: active ? null : actor.sub,
         });
         await this.audit(tx, actor.sub, id, 'PLATFORM_STAFF_CHANGED', {
-          previousRole: staff.role,
-          role,
           active,
         });
       }

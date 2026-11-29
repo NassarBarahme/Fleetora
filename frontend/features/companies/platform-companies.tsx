@@ -144,9 +144,6 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
       if (!current) return;
       if (result.status === "ready" && isPlatformMe(result.data)) {
         setIdentity(result.data);
-        if (result.data.role === "BILLING") {
-          setError("forbidden");
-        }
       } else {
         setError(String(result.status));
       }
@@ -155,24 +152,21 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
       current = false;
     };
   }, [request]);
-  const readable = identity && identity.role !== "BILLING",
-    writable =
-      identity &&
-      (identity.role === "SUPER_ADMIN" || identity.role === "COMPANY_MANAGER");
+  const ready = identity !== null;
   useEffect(() => {
-    if (id || !readable) return;
+    if (id || !ready) return;
     let cancelled = false;
     void readCompanyList(request, { status, search: search.search }, () => cancelled).then(result => {
       if (cancelled) return;
       setTotalResult({ key: totalKey, total: result.total, status: result.status });
     });
     return () => { cancelled = true; };
-  }, [id, readable, status, search.search, reload, request, totalKey]);
+  }, [id, ready, status, search.search, reload, request, totalKey]);
   const readKey = JSON.stringify([id, page, status, search.search, reload]);
   const loading =
-    (!identity && !error) || (!!readable && completedRead !== readKey);
+    (!identity && !error) || (ready && completedRead !== readKey);
   useEffect(() => {
-    if (!readable) return;
+    if (!ready) return;
     let current = true;
     request(
       id
@@ -214,7 +208,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
     return () => {
       current = false;
     };
-  }, [request, id, readable, page, status, search.search, reload, readKey]);
+  }, [request, id, ready, page, status, search.search, reload, readKey]);
   const mutate = useCallback(
     async (operation: Record<string, unknown>) => {
       if (lock.current) return false;
@@ -297,7 +291,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
               ? c("Company details", "تفاصيل الشركة")
               : c("Companies", "الشركات")}
           </h1>
-          {!id && writable && (
+          {!id && ready && (
             <Button variant="primary" onClick={() => setCreate(true)}>
               {c("Create company", "إنشاء شركة")}
             </Button>
@@ -316,7 +310,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
             </Button>
           </div>
         )}
-        {!id && readable && (
+        {!id && ready && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="company-search">
@@ -415,7 +409,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
             </div>
           </section>
         )}
-        {details && readable && (
+        {details && ready && (
           <>
             <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
               <h2 className="text-lg font-semibold">{details.company.name}</h2>
@@ -444,44 +438,42 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                   {c(...transitionCopy[notice].done)}
                 </p>
               )}
-              {writable && (
-                <div className="flex flex-wrap gap-3">
-                  {details.company.status === "PENDING" && (
-                    <>
-                      <Button
-                        disabled={busy}
-                        onClick={() => setConfirmAction("approve")}
-                      >
-                        {c("Approve company", "الموافقة على الشركة")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setConfirmAction("reject")}
-                      >
-                        {c("Reject company", "رفض الشركة")}
-                      </Button>
-                    </>
-                  )}
-                  {details.company.status === "ACTIVE" && (
+              <div className="flex flex-wrap gap-3">
+                {details.company.status === "PENDING" && (
+                  <>
+                    <Button
+                      disabled={busy}
+                      onClick={() => setConfirmAction("approve")}
+                    >
+                      {c("Approve company", "الموافقة على الشركة")}
+                    </Button>
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => setConfirmAction("suspend")}
+                      onClick={() => setConfirmAction("reject")}
                     >
-                      {c("Suspend company", "إيقاف الشركة")}
+                      {c("Reject company", "رفض الشركة")}
                     </Button>
-                  )}
-                  {details.company.status === "SUSPENDED" && (
-                    <Button
-                      disabled={busy}
-                      onClick={() => setConfirmAction("reactivate")}
-                    >
-                      {c("Reactivate company", "إعادة تفعيل الشركة")}
-                    </Button>
-                  )}
-                </div>
-              )}
+                  </>
+                )}
+                {details.company.status === "ACTIVE" && (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setConfirmAction("suspend")}
+                  >
+                    {c("Suspend company", "إيقاف الشركة")}
+                  </Button>
+                )}
+                {details.company.status === "SUSPENDED" && (
+                  <Button
+                    disabled={busy}
+                    onClick={() => setConfirmAction("reactivate")}
+                  >
+                    {c("Reactivate company", "إعادة تفعيل الشركة")}
+                  </Button>
+                )}
+              </div>
             </section>
             <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
               <h2 className="text-lg font-semibold">
@@ -504,8 +496,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                       ? c("Activated", "مفعّل")
                       : c("Awaiting activation", "بانتظار التفعيل")}
                   </p>
-                  {writable &&
-                    details.company.status === "ACTIVE" &&
+                  {details.company.status === "ACTIVE" &&
                     admin.id === details.primaryAdminId &&
                     !admin.active &&
                     !admin.verified && (

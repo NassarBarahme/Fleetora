@@ -1,31 +1,7 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { isEmail } from 'class-validator';
 import { canonicalEmail } from '../../common/utils/email.js';
 
-export const PLATFORM_ROLES = [
-  'SUPER_ADMIN',
-  'COMPANY_MANAGER',
-  'BILLING',
-  'SUPPORT',
-] as const;
-export type PlatformRole = (typeof PLATFORM_ROLES)[number];
-export function platformRole(value: unknown): value is PlatformRole {
-  return (
-    typeof value === 'string' && PLATFORM_ROLES.some((role) => role === value)
-  );
-}
-export function platformPermissions(role: string) {
-  if (!platformRole(role))
-    throw new ForbiddenException('Platform role required');
-  return {
-    manageTeam: role === 'SUPER_ADMIN',
-    manageCompanies: role === 'SUPER_ADMIN' || role === 'COMPANY_MANAGER',
-    managePlans: role === 'SUPER_ADMIN',
-    manageBilling: role === 'SUPER_ADMIN' || role === 'BILLING',
-    companyOperations: false,
-    supportAccess: false,
-  };
-}
 export function bootstrapEmail(
   args: string[],
   environment: Record<string, string | undefined>,
