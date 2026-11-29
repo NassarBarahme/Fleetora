@@ -1,6 +1,6 @@
 import { chooseSelect } from "@/tests/select-option";
 import { createServer, type Server } from "node:http";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/lib/i18n";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
 
@@ -160,6 +160,7 @@ const pricingZone = {
   baseFee: "15.00",
 };
 let quotes: Record<string, unknown>[] = [];
+let writeValidationMessages: string[] | null = null;
 let writes: { path: string; body: Record<string, unknown> }[];
 test.beforeAll(async () => {
   backend = createServer(async (req, res) => {
@@ -244,6 +245,7 @@ test.beforeAll(async () => {
     }
     if (req.method !== "GET") {
       writes.push({ path: url.pathname, body });
+      if (url.pathname === "/parcels" && writeValidationMessages) return res.writeHead(400).end(JSON.stringify({ message: writeValidationMessages }));
       if (url.pathname === "/financial/adjustments") balanceAmount = "93.00";
       if (uncertain) {
         req.socket.destroy();
@@ -412,6 +414,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   quotes = [];
+  writeValidationMessages = null;
   balanceAmount = "83.00";
   parcelOverride = {};
   returnedFixture = null;
@@ -515,7 +518,7 @@ test("parcel creation submits recipient, merchant and customer notes", async ({
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
   for (const [label, value] of [
     ["Recipient name", "Fictional UI recipient"],
-    ["Recipient phone", "+000000009"],
+    ["Recipient phone", "0591234567"],
     ["Delivery address", "Fictional recipient address"],
     ["Parcel description", "Fictional goods"],
   ])
@@ -559,6 +562,143 @@ test("parcel creation submits recipient, merchant and customer notes", async ({
   });
   expect(writes[0].body).not.toHaveProperty("companyId");
   expect(writes[0].body).not.toHaveProperty("codAmount");
+});
+test("parcel quote survives duplicate change after choosing amount before merchant and zone", async ({ page }) => {
+  await page.goto("/app/parcels");
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await dialog.getByLabel("Merchants", { exact: true }).click();
+  await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+  await dialog.getByLabel("Destination zone", { exact: true }).click();
+  await page.getByRole("option", { name: /Fixture zone/ }).click();
+  await dialog.getByLabel("Final amount to collect", { exact: true }).dispatchEvent("change");
+  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("135.00");
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect.poll(() => quotes.at(-1)?.finalCustomerAmount).toBe("160.00");
+  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("160.00");
+  expect(writes).toHaveLength(0);
+});
+async function openQuotedParcel(page: Page) {
+  await page.goto("/app/parcels");
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Merchants", { exact: true }).click();
+  await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await dialog.getByLabel("Destination zone", { exact: true }).click();
+  await page.getByRole("option", { name: /Fixture zone/ }).click();
+  return dialog;
+}
+
+test("parcel quote failure retries and rapid changes cannot show an obsolete quote", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/read", async route => {
+    const body = route.request().postDataJSON();
+    if (body.area === "operationalPricing" && body.operation.kind === "quote") {
+      if (fail) return route.fulfill({ status: 503, body: "{}" });
+      if (body.operation.finalCustomerAmount === "160.00") {
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
+    }
+    await route.continue();
+  });
+  const dialog = await openQuotedParcel(page);
+  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  fail = false;
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
+  await page.waitForRequest(request => request.url().endsWith("/api/read") && request.postDataJSON()?.operation?.finalCustomerAmount === "160.00");
+  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("170.00");
+  const quote = dialog.getByRole("region", { name: "Price quote" });
+  await expect(quote).toContainText("170.00");
+  await expect(quote).not.toContainText("160.00");
+  await expect(dialog.locator('[name="pricingVersion"]')).not.toHaveValue("");
+});
+
+test("parcel quote timeout aborts the read and retry can acquire the session lock", async ({ page }) => {
+  let first = true;
+  await page.route("**/api/read", async route => {
+    const body = route.request().postDataJSON();
+    if (first && body.area === "operationalPricing" && body.operation.kind === "quote") {
+      first = false;
+      return;
+    }
+    await route.continue();
+  });
+  const dialog = await openQuotedParcel(page);
+  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+});
+
+test("parcel recipient and alternate phones validate locally before saving", async ({ page }) => {
+  const dialog = await openQuotedParcel(page);
+  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "+000000009"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]]) await dialog.getByLabel(label, { exact: true }).fill(value);
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByLabel("Recipient phone", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  expect(writes).toHaveLength(0);
+  await dialog.getByLabel("Recipient phone", { exact: true }).fill("0591234567");
+  await dialog.getByRole("textbox", { name: /^Secondary phone/ }).fill("+000000000");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("textbox", { name: /^Secondary phone/ })).toHaveAttribute("aria-invalid", "true");
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole("textbox", { name: /^Secondary phone/ }).fill("0521234567");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].body).toMatchObject({ recipientPhone: "+970591234567", secondaryPhone: "+972521234567" });
+});
+
+test("parcel refreshed quote clears a rejected pricing version and permits a clean retry", async ({ page }) => {
+  const dialog = await openQuotedParcel(page);
+  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "0591234567"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]]) await dialog.getByLabel(label, { exact: true }).fill(value);
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+  writeValidationMessages = ["pricingVersion must match the current quote"];
+  await save.click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect.poll(() => quotes.length).toBe(2);
+  await expect(save).toBeEnabled();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByText("Wait for a current price quote before saving.", { exact: true })).toHaveCount(0);
+  writeValidationMessages = null;
+  await save.click();
+  await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
+  expect(writes).toHaveLength(2);
+  expect(writes[1].body.pricingVersion).toBe("d".repeat(64));
+});
+
+for (const locale of ["en", "ar"] as const) test(`parcel backend validation identifies the fields in ${locale}`, async ({ page, context }) => {
+  await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  await page.goto("/app/parcels");
+  await page.getByRole("button", { name: t("Create parcel"), exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(t("Merchants"), { exact: true }).click();
+  await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+  await dialog.getByLabel(t("Final amount to collect"), { exact: true }).fill("150.00");
+  await dialog.getByLabel(t("Destination zone"), { exact: true }).click();
+  await page.getByRole("option", { name: /Fixture zone/ }).click();
+  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "0591234567"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]] as const) await dialog.getByLabel(t(label), { exact: true }).fill(value);
+  await expect(dialog.getByRole("button", { name: t("Save"), exact: true })).toBeEnabled();
+  writeValidationMessages = ["recipientPhone private diagnostic", "pieces must be positive", "pricingVersion must be longer"];
+  await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+  await expect(dialog.getByLabel(t("Recipient phone"), { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
+  await expect(dialog.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
+  await expect.poll(() => quotes.length).toBe(2);
+  await expect(dialog.getByRole("button", { name: t("Save"), exact: true })).toBeEnabled();
+  await expect(dialog.getByText(t("Wait for a current price quote before saving."), { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
+  await expect(dialog.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
+  await expect(dialog).not.toContainText("private diagnostic");
 });
 test("Other return reason requires explanation before sending", async ({
   page,
@@ -693,6 +833,27 @@ test("UX-01 editing a parcel keeps the selected merchant while searching", async
     await input.press("Escape");
   }
   await expect(dialog.locator('input[name="merchantId"]')).toHaveValue(merchantId);
+});
+test("parcel edit resolves the prefilled zone and quotes without any field interaction", async ({ page }) => {
+  parcelOverride = { status: "CREATED", custody: "MERCHANT", pricingMode: "FINAL_INCLUSIVE", deliveryZoneId: pricingZone.id, recipientPhone: "+970591234567" };
+  await page.route("**/api/read", async route => {
+    const body = route.request().postDataJSON();
+    if (body.area === "operations" && body.operation?.resource === "lookups" && body.operation.query?.kind === "zones" && body.operation.query?.selected === pricingZone.id) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    await route.continue();
+  });
+  await page.goto(`/app/parcels/${parcelId}`);
+  await page.getByRole("button", { name: "Edit parcel", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit parcel", exact: true });
+  await expect(dialog.locator('input[name="merchantId"]')).toHaveValue(merchantId);
+  await expect(dialog.getByLabel("Final amount to collect", { exact: true })).toHaveValue("100.00");
+  await expect(dialog.getByRole("combobox", { name: "Destination zone", exact: true })).toHaveValue(pricingZone.name);
+  await expect(dialog.locator('input[name="zoneId"]')).toHaveValue(pricingZone.id);
+  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("100.00");
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  expect(quotes).toEqual([{ merchantId, zoneId: pricingZone.id, finalCustomerAmount: "100.00" }]);
+  expect(writes).toHaveLength(0);
 });
 test("UX-01 collection parcel picker keeps Arabic typing focus", async ({ page }) => {
   await page.goto("/app/collections");
@@ -1013,8 +1174,8 @@ for (const locale of ["en", "ar"] as const) {
     if (!scrolledActions || !scrolledTitle) throw new Error("Parcel dialog controls disappeared during scroll");
     expect(scrolledActions.y).toBeCloseTo(actionBounds.y, 0);
     expect(scrolledTitle.y).toBeCloseTo(titleBounds.y, 0);
-    await save.click();
-    await expect(dialog.getByLabel(t("Merchants"), { exact: true })).toBeFocused();
+    await expect(save).toBeDisabled();
+    await expect(dialog.getByText(t("Wait for a current price quote before saving."), { exact: true })).toBeVisible();
     expect(writes).toHaveLength(0);
     await dialog.getByLabel(t("Merchants"), { exact: true }).press("Escape");
     await expect(dialog).toBeVisible();

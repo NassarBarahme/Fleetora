@@ -1,4 +1,5 @@
 import "server-only";
+import { parcelValidationErrors } from "./parcel-validation";
 import {
   getBackendEndpoint,
   readBackendBody,
@@ -149,7 +150,10 @@ export async function operationsForSession(
       clearSessionCookies(jar);
       return { status: "unauthenticated" };
     }
-    if (response.status === 400) return { status: "invalid" };
+    if (response.status === 400) {
+      const fieldErrors = operation.resource === "parcels" ? parcelValidationErrors(await readBackendBody(response)) : {};
+      return { status: "invalid", ...(Object.keys(fieldErrors).length ? { fieldErrors } : {}) };
+    }
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 404) return { status: "not-found" };
     if (response.status === 409) return { status: "conflict" };

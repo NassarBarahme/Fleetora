@@ -44,6 +44,32 @@ ParcelDraft draft({
 );
 
 void main() {
+  test('recipient mobile numbers normalize like driver login and reject placeholders', () {
+    for (final pair in {
+      '0591234567': '+970591234567',
+      '0561234567': '+970561234567',
+      '0521234567': '+972521234567',
+      '+972 (52) 123-4567': '+972521234567',
+    }.entries) {
+      expect(
+        draft(phone: pair.key).input(quote, 'key')['recipientPhone'],
+        pair.value,
+      );
+    }
+    expect(draft(phone: '+000000022').errors['recipientPhone'], isNotNull);
+    final alternate = ParcelDraft(
+      recipientName: 'Recipient',
+      recipientPhone: '0591234567',
+      secondaryPhone: '+000000022',
+      destination: 'Main street',
+      zone: zone,
+      amount: '150',
+      mode: 'COD',
+      description: 'Books',
+      pieces: '1',
+    );
+    expect(alternate.errors['secondaryPhone'], isNotNull);
+  });
   test('COD is positive; prepaid is zero; decimal strings stay exact', () {
     expect(validAmount('0', 'COD'), isFalse);
     expect(validAmount('0.000', 'PREPAID'), isTrue);

@@ -1,4 +1,5 @@
 import '../../core/location/geo_pin.dart';
+import '../../core/formatting/mobile_phone.dart';
 import '../../core/networking/merchant_api.dart';
 import '../../core/networking/models.dart';
 
@@ -54,12 +55,11 @@ class ParcelDraft {
     if (recipientName.trim().length < 2 || recipientName.trim().length > 150) {
       errors['recipientName'] = 'parcel_name_error';
     }
-    final phonePattern = RegExp(r'^\+?[0-9 ()-]{6,30}$');
-    if (!phonePattern.hasMatch(recipientPhone.trim())) {
+    if (normalizeMobilePhone(recipientPhone.trim()) == null) {
       errors['recipientPhone'] = 'parcel_phone_error';
     }
     if (secondaryPhone.trim().isNotEmpty &&
-        !phonePattern.hasMatch(secondaryPhone.trim())) {
+        normalizeMobilePhone(secondaryPhone.trim()) == null) {
       errors['secondaryPhone'] = 'parcel_phone_error';
     }
     if (destination.trim().length < 3 || destination.trim().length > 500) {
@@ -96,9 +96,9 @@ class ParcelDraft {
     }
     return {
       'recipientName': recipientName.trim(),
-      'recipientPhone': recipientPhone.trim(),
+      'recipientPhone': normalizeMobilePhone(recipientPhone.trim())!,
       if (secondaryPhone.trim().isNotEmpty)
-        'secondaryPhone': secondaryPhone.trim(),
+        'secondaryPhone': normalizeMobilePhone(secondaryPhone.trim())!,
       'city': zone.city,
       'destination': destination.trim(),
       'zoneId': zone.id,
