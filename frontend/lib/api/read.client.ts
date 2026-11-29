@@ -9,6 +9,7 @@ export async function readClient<K extends keyof ReadOperations>(
   area: K,
   scope: Scope,
   operation: ReadOperations[K],
+  signal?: AbortSignal,
 ): Promise<ReadResults[K]> {
   return withSessionLock(async () => {
     const response = await fetch("/api/read", {
@@ -17,6 +18,7 @@ export async function readClient<K extends keyof ReadOperations>(
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ area, scope, operation }),
+      signal,
     });
     if (!response.ok) throw new Error("Read unavailable");
     // The handler returns the existing validated and serialized feature contract.

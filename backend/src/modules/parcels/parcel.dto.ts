@@ -17,6 +17,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { TRANSITIONS } from './parcel-domain.js';
+import { ParcelMobilePhone } from './parcel-phone.js';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 export class PageDto {
@@ -129,15 +130,10 @@ export class ParcelInputDto {
   @MinLength(1)
   @MaxLength(150)
   recipientName!: string;
-  @Transform(trim)
-  @IsString()
-  @MinLength(3)
-  @MaxLength(40)
+  @ParcelMobilePhone()
   recipientPhone!: string;
   @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(40)
+  @ParcelMobilePhone()
   secondaryPhone?: string;
   /** City and price come from the zone; staff never type a free delivery fee. */
   @IsUUID() zoneId!: string;

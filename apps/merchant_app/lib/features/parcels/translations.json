@@ -40,8 +40,8 @@
     "ar": "أدخل اسم المستلم من حرفين إلى 150 حرفاً."
   },
   "parcel_phone_error": {
-    "en": "Enter a valid phone number (6–30 characters).",
-    "ar": "أدخل رقم هاتف صحيحاً من 6 إلى 30 خانة."
+    "en": "Enter a Palestinian or Israeli mobile number, like 0591234567 or +972521234567.",
+    "ar": "أدخل رقم جوال فلسطيني أو إسرائيلي، مثل 0591234567 أو +972521234567."
   },
   "parcel_address_error": {
     "en": "Enter a detailed address of 3–500 characters.",
