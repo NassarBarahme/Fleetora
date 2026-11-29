@@ -91,15 +91,21 @@ export function shipmentFilter(companyId: string, q: ShipmentFilterInput) {
         : []),
     );
 }
+type RawSql = PrismaService['db']['raw'];
+/**
+ * A fragment raw.sql can interpolate, named through PrismaService so the
+ * production (declaration) build can emit this export.
+ */
+export type ScopedShipmentsSql = Parameters<RawSql['sql']>[1];
 /**
  * SQL form of shipmentFilter for aggregates. Integration tests assert that
  * list totals and these counts agree for every supported filter.
  */
 export function scopedShipmentsSql(
-  raw: PrismaService['db']['raw'],
+  raw: RawSql,
   companyId: string,
   q: ShipmentFilterInput,
-) {
+): ScopedShipmentsSql {
   const { dates, statuses } = parse(q);
   const search = q.search ? pattern(q.search) : '';
   const tracking = q.search ? trackingSearchPattern(q.search, true) : '';
