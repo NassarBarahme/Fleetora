@@ -11,6 +11,7 @@
   },
   "scripts": {
     "platform:bootstrap": "node dist/platform-bootstrap.js",
+    "dev:seed": "node dist/dev-seed.js",
     "build": "nest build",
     "build:isolated": "node test/build-isolated.cjs",
     "deploy": "nest deploy",
