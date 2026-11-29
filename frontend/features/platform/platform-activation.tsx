@@ -175,7 +175,7 @@ function Activation({
                 {c("Passwords do not match.", "كلمتا المرور غير متطابقتين.")}
               </p>
             )}
-            <form onSubmit={submit} className="space-y-4">
+            <form noValidate onSubmit={submit} className="space-y-4">
               <fieldset
                 disabled={!ready || state === "pending"}
                 className="space-y-4"

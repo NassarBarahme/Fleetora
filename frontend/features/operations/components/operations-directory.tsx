@@ -563,7 +563,7 @@ export function DirectoryFilters({
       ? resourcePath[resource as DirectoryResource]
       : "/app/operations";
   return (
-    <form
+    <form noValidate
       role="search"
       className="mb-6 min-w-0 rounded-lg border bg-surface"
       onSubmit={(event) => {

@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { Noto_Sans_Arabic } from "next/font/google";
 import { cookies } from "next/headers";
 import { LocaleProvider } from "@/lib/i18n";
+import { FormValidationGuard } from "@/components/shared/form-validation-guard";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={`${inter.variable} ${notoSansArabic.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>
+        <LocaleProvider initialLocale={locale}><FormValidationGuard />{children}</LocaleProvider>
       </body>
     </html>
   );

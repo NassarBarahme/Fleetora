@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { LanguageSwitcher, useLocale, type TranslationKey } from "@/lib/i18n";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { NoAccess } from "@/components/shared/no-access";
+import { CompanyChip } from "@/features/company-hq/company-chip";
 import { canAccessWorkspaceRoute, matchesWorkspaceRoute, workspaceRoutesFor } from "./workspace-access";
 import styles from "./app-shell.module.css";
 
@@ -264,12 +265,11 @@ function DesktopSidebar({ user, accountActions }: { user: SessionUser; accountAc
 
 function WorkspaceContext({ user }: { user: SessionUser }) {
   const { t } = useLocale();
-  const companyName = user.company?.name;
-
+  if (user.company) return <CompanyChip key={`${user.id}:${user.company.id}`} user={user} />;
   return (
-    <p className={styles.workspaceName} title={companyName ?? t("Platform administration")}>
+    <p className={styles.workspaceName} title={t("Platform administration")}>
       <Building2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.7} />
-      <span className="min-w-0 break-words whitespace-normal">{companyName ?? t("Platform administration")}</span>
+      <span className="min-w-0 break-words whitespace-normal">{t("Platform administration")}</span>
     </p>
   );
 }
@@ -297,7 +297,7 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
       </a>
       <DesktopSidebar user={user} accountActions={accountActions} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
+        <header className="flex min-h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
           <div className="flex w-full min-w-0 items-center gap-3">
             <h1 className={styles.headerTitle} title={pageTitle}>{pageTitle}</h1>
             <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">

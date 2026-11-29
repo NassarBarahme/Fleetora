@@ -26,10 +26,16 @@ export type FleetDriver = {
   } | null;
   tracking: FleetTracking;
 };
-export type Headquarters = {
+/** Address parts are display labels (OD-25); the coordinates are the location. */
+export type HeadquartersAddress = {
+  address: string | null;
+  locality: string | null;
+  street: string | null;
+  landmark: string | null;
+};
+export type Headquarters = HeadquartersAddress & {
   latitude: number;
   longitude: number;
-  address: string | null;
   revision: number;
   updatedAt: string;
 };
@@ -54,10 +60,9 @@ export type FleetEvent =
   | { name: "fleet:location-updated" | "fleet:driver-status-changed"; data: FleetTrackingEvent }
   | { name: "fleet:headquarters-updated"; data: FleetHeadquartersEvent };
 export type FleetScope = { userId: string; companyId: string };
-export type HeadquartersInput = {
+export type HeadquartersInput = HeadquartersAddress & {
   latitude: number;
   longitude: number;
-  address: string | null;
   expectedRevision: number;
 };
 export type FleetOperation =

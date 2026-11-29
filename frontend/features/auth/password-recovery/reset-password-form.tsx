@@ -43,7 +43,7 @@ export function ResetPasswordForm({
               <Link href="/forgot-password" className={`${authStyles["auth-text-link"]} inline-flex min-h-11 items-center font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>{t("Request a new link")}</Link>
             </div>
           ) : (
-            <form action={action} aria-busy={pending} className="space-y-5">
+            <form noValidate action={action} aria-busy={pending} className="space-y-5">
               {state.status === "error" && state.message && <p role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm text-foreground`}>{tMessage(state.message)}</p>}
               <fieldset disabled={pending} className={`${authStyles["auth-fields"]} space-y-5`}>
                 <div className="space-y-2">

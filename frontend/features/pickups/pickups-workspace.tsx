@@ -429,7 +429,7 @@ function PickupDialog({
             )}
           {!["RECEIVED", "CANCELLED"].includes(result.pickup.status) &&
             (!warehouseOnly || result.pickup.status === "CONFIRMED") && (
-              <form onSubmit={submit} className="space-y-4">
+              <form noValidate onSubmit={submit} className="space-y-4">
                 <div>
                   <Label htmlFor="pickup-action">
                     {c("Action", "الإجراء")}

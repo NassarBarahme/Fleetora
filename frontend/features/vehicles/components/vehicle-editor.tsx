@@ -143,7 +143,7 @@ export function VehicleEditor({
           {t("Close")}
         </Button>
       </div>
-      <form
+      <form noValidate
         className="mt-6 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();

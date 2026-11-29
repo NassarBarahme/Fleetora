@@ -12,6 +12,7 @@ import { isCompany, type Company } from "./company-contract";
 import { useCompanyRequest } from "./company-client";
 import { basicCompanyInput, CompanyFields } from "./company-fields";
 import { companyErrors } from "./company-copy";
+import { HeadquartersCard } from "@/features/company-hq/hq-card";
 export function CompanyProfile({
   statusOnly = false,
 }: {
@@ -107,7 +108,7 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
       {company &&
         (!statusOnly || company.approvalStatus === "REJECTED") &&
         user.role === "COMPANY_ADMIN" && (
-          <form
+          <form noValidate
             key={company.id + company.revision}
             onSubmit={save}
             className="space-y-4 rounded-xl border border-border bg-surface p-5"
@@ -140,6 +141,7 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
           {c("Company profile saved.", "تم حفظ بيانات الشركة.")}
         </p>
       )}
+      {!statusOnly && user.role === "COMPANY_ADMIN" && <HeadquartersCard user={user} />}
       {statusOnly && (
         <Button
           variant="outline"

@@ -43,7 +43,7 @@ export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, pl
                 </div>
                 {passwordReset && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-success-border bg-success-background p-3 text-sm text-foreground`}>{t("Your password has been updated. Sign in with your new password.")}</p>}
                 {logoutUnconfirmed && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-warning-border bg-warning-background p-3 text-sm text-foreground`}>{t("You're signed out on this device. We couldn't confirm that the server ended the session.")}</p>}
-                <form action={action} aria-busy={pending} className="space-y-5">
+                <form noValidate action={action} aria-busy={pending} className="space-y-5">
                   {platform && <input type="hidden" name="workspace" value="platform" />}
                   {state.status === "error" && state.message && <div role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm`}>{tMessage(state.message)}</div>}
                   <fieldset disabled={pending} className={`${authStyles["auth-fields"]} space-y-5`}>

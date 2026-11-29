@@ -18,6 +18,11 @@ describe('headquarters input and company authorization', () => {
     { expectedRevision: -1 },
     { expectedRevision: 0.5 },
     { address: 'a'.repeat(301) },
+    { locality: 'a'.repeat(121) },
+    { street: 'a'.repeat(201) },
+    { landmark: 'a'.repeat(201) },
+    { locality: 7 },
+    { landmark: ['Near the mosque'] },
   ])('rejects invalid fields %j', async (fields) => {
     expect(
       await validate(
@@ -50,6 +55,22 @@ describe('headquarters input and company authorization', () => {
         }),
       ),
     ).toEqual([]);
+  });
+  it('accepts optional locality, street and landmark and trims blanks to null', async () => {
+    const input = plainToInstance(HeadquartersInput, {
+      latitude: 31.9,
+      longitude: 35.2,
+      locality: '  Ramallah ',
+      street: '   ',
+      landmark: 'a'.repeat(200),
+      expectedRevision: 0,
+    });
+    expect(await validate(input)).toEqual([]);
+    expect(input).toMatchObject({
+      locality: 'Ramallah',
+      street: null,
+      landmark: 'a'.repeat(200),
+    });
   });
   it('rejects anonymous, platform, other roles and missing company', () => {
     expect(() => companyAdmin(undefined)).toThrow();

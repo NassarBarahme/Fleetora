@@ -31,6 +31,9 @@ export type Headquarters = {
   latitude: number;
   longitude: number;
   address: string | null;
+  locality: string | null;
+  street: string | null;
+  landmark: string | null;
   revision: number;
   updatedAt: string;
 };

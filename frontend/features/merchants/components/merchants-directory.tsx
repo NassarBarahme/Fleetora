@@ -46,7 +46,7 @@ function MerchantList({ scope, query: initialQuery }: { scope: MerchantScope; qu
         </div>
         <Button type="button" variant="outline" disabled={!result} onClick={retry}>{t("Refresh")}</Button>
       </div>
-      <form role="search" className="my-6 flex min-w-0 flex-wrap items-end gap-3" onSubmit={event => {
+      <form noValidate role="search" className="my-6 flex min-w-0 flex-wrap items-end gap-3" onSubmit={event => {
         event.preventDefault();
         searchState.apply();
       }}>

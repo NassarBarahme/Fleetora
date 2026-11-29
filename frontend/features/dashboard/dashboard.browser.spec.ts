@@ -263,7 +263,9 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     const header = page.getByRole("banner");
     const title = header.getByRole("heading", { name: t("Overview"), exact: true });
     await expect(title).toBeVisible();
-    await expect(header).toHaveCSS("height", "64px");
+    // UI-00 (Section 1): 64px header; on desktop a very long company name is shown in full and may grow it.
+    if (mobile) await expect(header).toHaveCSS("height", "64px");
+    else expect(await header.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(64);
     await expect(header.getByText(t("Company"), { exact: true })).toHaveCount(0);
     const company = header.getByTitle(longUser.company.name);
     await expect(company).toBeVisible();

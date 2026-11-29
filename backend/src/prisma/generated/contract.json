@@ -2183,10 +2183,24 @@
                   "kind": "scalar"
                 }
               },
+              "landmark": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "latitude": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "locality": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -2201,6 +2215,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "street": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -2238,14 +2259,23 @@
                 "companyId": {
                   "column": "companyId"
                 },
+                "landmark": {
+                  "column": "landmark"
+                },
                 "latitude": {
                   "column": "latitude"
+                },
+                "locality": {
+                  "column": "locality"
                 },
                 "longitude": {
                   "column": "longitude"
                 },
                 "revision": {
                   "column": "revision"
+                },
+                "street": {
+                  "column": "street"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -10719,10 +10749,20 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "landmark": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "latitude": {
                   "codecId": "pg/float8@1",
                   "nativeType": "float8",
                   "nullable": false
+                },
+                "locality": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "longitude": {
                   "codecId": "pg/float8@1",
@@ -10737,6 +10777,11 @@
                   },
                   "nativeType": "int4",
                   "nullable": false
+                },
+                "street": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-temporal@1",
@@ -17355,7 +17400,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c1cc3cc93a8d782d6855b05baf59d3f135515ee225fa0f23c3cb1e6d17c885a4"
+    "storageHash": "8b332775331752e4c599be006e8254f8a9bc2fe8345c85e795a0efaa5e5cb58e"
   },
   "execution": {
     "executionHash": "dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { GeoJSONSource, Map as LibreMap, Marker, MapMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Button } from "@/components/ui/button";
 import type { FleetDriver, Headquarters } from "../fleet.types";
@@ -11,19 +11,18 @@ import { fleetMapStyle, OPENFREE_ROADMAP_STYLE, PALESTINE_CENTER, PALESTINE_BOUN
 import { localizeRoadmapStyle, settlementMapStyle } from "../roadmap-style";
 import { fleetMapData, validMapCoordinate } from "../fleet-map-data";
 import { FleetIcon } from "./fleet-icons";
+import { headquartersAddressLine } from "@/features/company-hq/hq-address";
 import styles from "./fleet-map.module.css";
 
-export type MapCoordinate = { latitude: number; longitude: number };
 export type FleetMapProps = {
   drivers: FleetDriver[]; headquarters: Headquarters | null; companyName: string;
   now: number; freshnessSeconds: number; connected: boolean; preview?: boolean;
   selectedId?: string | null; follow?: boolean; fitRequest?: number;
-  focusRequest?: number; editing?: boolean; draft?: MapCoordinate | null;
-  draftFocusRequest?: number;
+  focusRequest?: number;
   onAvailabilityChange?: (available: boolean) => void;
   onHeadquartersPopupChange?: (open: boolean) => void;
   onSelect?: (id: string) => void; onManualMove?: () => void;
-  onCoordinate?: (coordinate: MapCoordinate) => void; onEditHeadquarters?: () => void;
+  onEditHeadquarters?: () => void;
   onPreviewClick?: () => void;
 };
 
@@ -49,7 +48,6 @@ export default function FleetMap(props: FleetMapProps) {
   const lastPositions = useRef(new Map<string, [number, number]>());
   const markerUpdater = useRef<(() => void) | null>(null);
   const lastFocusRequest = useRef(0);
-  const lastDraftFocusRequest = useRef(0);
   const lastFitRequest = useRef(0);
   const headquartersFramed = useRef(false);
   const [ready, setReady] = useState(0);
@@ -64,7 +62,6 @@ export default function FleetMap(props: FleetMapProps) {
     let providerFailed = false;
     let resize: ResizeObserver | undefined;
     let headquartersMarker: Marker | undefined;
-    let draftMarker: Marker | undefined;
     const style = fleetMapStyle(locale);
     if (!style || !host.current) return;
     void import("maplibre-gl").then((libre) => {
@@ -109,27 +106,21 @@ export default function FleetMap(props: FleetMapProps) {
           const zoom = await source.getClusterExpansionZoom(Number(feature.properties?.cluster_id));
           if (!disposed) map.easeTo({ center: [feature.geometry.coordinates[0], feature.geometry.coordinates[1]], zoom, duration: motionDuration(450) });
         });
-        map.on("click", "drivers", event => { if (!latest.current.editing && event.features?.[0]?.properties?.id) latest.current.onSelect?.(String(event.features[0].properties.id)); });
+        map.on("click", "drivers", event => { if (event.features?.[0]?.properties?.id) latest.current.onSelect?.(String(event.features[0].properties.id)); });
         for (const layer of ["clusters", "drivers"]) { map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; }); }
         const manualMove = (event: { originalEvent?: Event }) => { if (event.originalEvent) latest.current.onManualMove?.(); };
         map.on("dragstart", manualMove); map.on("zoomstart", manualMove); map.on("rotatestart", manualMove);
-        map.on("click", (event: MapMouseEvent) => {
-          if (latest.current.editing) {
-            latest.current.onCoordinate?.({ latitude: Number(event.lngLat.lat.toFixed(7)), longitude: Number(event.lngLat.lng.toFixed(7)) });
-          } else if (latest.current.preview) {
-            latest.current.onPreviewClick?.();
-          }
-        });
+        map.on("click", () => { if (latest.current.preview) latest.current.onPreviewClick?.(); });
         const updateMarkers = () => {
           const current = latest.current;
-          headquartersMarker?.remove(); draftMarker?.remove();
-          headquartersMarker = undefined; draftMarker = undefined;
+          headquartersMarker?.remove();
+          headquartersMarker = undefined;
           if (current.headquarters) {
             const hq = current.headquarters;
             const element = document.createElement("button"); element.type = "button"; element.className = styles.headquarters; element.innerHTML = building; element.setAttribute("aria-label", t("Headquarters for {company}", { company: current.companyName }));
             const popup = document.createElement("div"); popup.className = styles.popup; popup.dir = locale === "ar" ? "rtl" : "ltr";
             const title = document.createElement("strong"); title.textContent = current.companyName; popup.append(title);
-            const address = document.createElement("p"); address.textContent = hq.address || t("Company headquarters"); popup.append(address);
+            const address = document.createElement("p"); address.textContent = headquartersAddressLine(hq, locale) || t("Company headquarters"); popup.append(address);
             const coordinate = document.createElement("p"); coordinate.dir = "ltr"; coordinate.textContent = `${hq.latitude.toFixed(5)}, ${hq.longitude.toFixed(5)}`; popup.append(coordinate);
             const center = document.createElement("button"); center.type = "button"; center.textContent = t("Focus on headquarters"); center.onclick = () => map.easeTo({ center: [hq.longitude, hq.latitude], zoom: 13, duration: motionDuration(400) }); popup.append(center);
             if (current.onEditHeadquarters) { const edit = document.createElement("button"); edit.type = "button"; edit.textContent = t("Edit headquarters"); edit.style.marginInlineStart = tokens.getPropertyValue("--space-4").trim(); edit.onclick = () => latest.current.onEditHeadquarters?.(); popup.append(edit); }
@@ -137,11 +128,6 @@ export default function FleetMap(props: FleetMapProps) {
             information.on("open", () => latest.current.onHeadquartersPopupChange?.(true));
             information.on("close", () => latest.current.onHeadquartersPopupChange?.(false));
             headquartersMarker = new libre.Marker({ element }).setLngLat([hq.longitude, hq.latitude]).setPopup(information).addTo(map);
-          }
-          if (current.editing && current.draft) {
-            const element = document.createElement("div"); element.className = `${styles.headquarters} ${styles.temporary}`; element.innerHTML = building; element.setAttribute("aria-label", t("Suggested headquarters location — drag to adjust"));
-            draftMarker = new libre.Marker({ element, draggable: true }).setLngLat([current.draft.longitude, current.draft.latitude]).addTo(map);
-            draftMarker.on("dragend", () => { if (draftMarker) { const lngLat = draftMarker.getLngLat(); latest.current.onCoordinate?.({ latitude: Number(lngLat.lat.toFixed(7)), longitude: Number(lngLat.lng.toFixed(7)) }); } });
           }
         };
         markerUpdater.current = updateMarkers;
@@ -153,7 +139,7 @@ export default function FleetMap(props: FleetMapProps) {
       });
       resize = new ResizeObserver(() => map.resize()); resize.observe(host.current);
     }).catch(() => { if (!disposed) { setFailure(true); setBusy(false); } });
-    return () => { disposed = true; resize?.disconnect(); markerUpdater.current = null; headquartersMarker?.remove(); draftMarker?.remove(); mapRef.current?.remove(); mapRef.current = null; headquartersFramed.current = false; };
+    return () => { disposed = true; resize?.disconnect(); markerUpdater.current = null; headquartersMarker?.remove(); mapRef.current?.remove(); mapRef.current = null; headquartersFramed.current = false; };
   }, [attempt, locale, t]);
 
   useEffect(() => {
@@ -188,17 +174,7 @@ export default function FleetMap(props: FleetMapProps) {
     return () => cancelAnimationFrame(frame);
   }, [props.drivers, props.selectedId, props.now, props.freshnessSeconds, props.connected, ready]);
 
-  useEffect(() => { if (ready) { markerUpdater.current?.(); if (!headquartersFramed.current && props.headquarters) { mapRef.current?.jumpTo({ center: [props.headquarters.longitude, props.headquarters.latitude], zoom: props.preview ? 10 : 11 }); headquartersFramed.current = true; } } }, [props.headquarters, props.editing, props.draft, props.preview, ready]);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready || !props.editing || !props.draft || !props.draftFocusRequest || props.draftFocusRequest === lastDraftFocusRequest.current) return;
-    lastDraftFocusRequest.current = props.draftFocusRequest;
-    map.easeTo({
-      center: [props.draft.longitude, props.draft.latitude],
-      zoom: Math.max(map.getZoom(), 14),
-      duration: motionDuration(450),
-    });
-  }, [props.draft, props.draftFocusRequest, props.editing, ready]);
+  useEffect(() => { if (ready) { markerUpdater.current?.(); if (!headquartersFramed.current && props.headquarters) { mapRef.current?.jumpTo({ center: [props.headquarters.longitude, props.headquarters.latitude], zoom: props.preview ? 10 : 11 }); headquartersFramed.current = true; } } }, [props.headquarters, props.preview, ready]);
   useEffect(() => {
     const map = mapRef.current;
     const driver = props.drivers.find(item => item.id === props.selectedId);

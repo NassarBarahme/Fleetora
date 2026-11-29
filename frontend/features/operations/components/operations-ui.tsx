@@ -532,7 +532,7 @@ export function OperationDialog({
             {t(title)}
           </h2>
         </div>
-        <form
+        <form noValidate
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
           onSubmit={(event) => {
             event.preventDefault();

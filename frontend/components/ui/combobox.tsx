@@ -18,6 +18,8 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   locale?: "ar" | "en";
+  /** Status copy for lookups that are not operations records. */
+  messages?: { loading?: string; empty?: string; error?: string };
 };
 
 /** One editable field. Filtering is supplied by the server, never the current page. */
@@ -32,6 +34,7 @@ export function Combobox({
   required,
   disabled,
   locale: language,
+  messages,
 }: Props) {
   const { locale, t } = useLocale();
   const dir = (language ?? locale) === "ar" ? "rtl" : "ltr";
@@ -50,8 +53,9 @@ export function Combobox({
     null,
   );
   useEffect(() => {
-    input.current?.setCustomValidity(required && !value ? placeholder : "");
-  }, [required, value, placeholder]);
+    // Shown by FormValidationGuard instead of a native bubble.
+    input.current?.setCustomValidity(required && !value ? (dir === "rtl" ? "اختر خيارًا من القائمة." : "Choose an option from the list.") : "");
+  }, [required, value, dir]);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -170,15 +174,15 @@ export function Combobox({
               className="text-muted-foreground"
             >
               {status === "loading" && (
-                <p className="p-3">{t("Loading operations...")}</p>
+                <p className="p-3">{messages?.loading ?? t("Loading operations...")}</p>
               )}
               {status === "error" && (
                 <p className="p-3">
-                  {t("Operations are temporarily unavailable. Try again.")}
+                  {messages?.error ?? t("Operations are temporarily unavailable. Try again.")}
                 </p>
               )}
               {status === "ready" && items.length === 0 && (
-                <p className="p-3">{t("No results")}</p>
+                <p className="p-3">{messages?.empty ?? t("No results")}</p>
               )}
             </div>
             <Primitive.List>

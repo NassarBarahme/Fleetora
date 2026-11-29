@@ -97,7 +97,7 @@ export function PricingDialog({
       <h2 id={titleId} className="mb-5 text-lg font-semibold">
         {title}
       </h2>
-      <form
+      <form noValidate
         className="space-y-5"
         onSubmit={async (event) => {
           event.preventDefault();

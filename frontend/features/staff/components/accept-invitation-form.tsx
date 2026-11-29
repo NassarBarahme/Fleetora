@@ -132,7 +132,7 @@ export function AcceptInvitationForm() {
                   {copy.invalidLink}
                 </p>
               ) : (
-                <form action={action} aria-busy={pending} className="space-y-5">
+                <form noValidate action={action} aria-busy={pending} className="space-y-5">
                   {state.status === "error" && state.message && (
                     <p role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm text-foreground`}>
                       {copy[state.message]}

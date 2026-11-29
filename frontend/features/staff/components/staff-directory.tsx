@@ -390,7 +390,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {copy.inviteIntro}
           </p>
-          <form onSubmit={issue} className="mt-5 space-y-4">
+          <form noValidate onSubmit={issue} className="mt-5 space-y-4">
             <div className="space-y-2">
               <Label htmlFor={`${id}-email`}>{copy.email}</Label>
               <Input
@@ -574,7 +574,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
                         {member.id !== scope.userId && (
-                          <form
+                          <form noValidate
                             className="flex gap-2"
                             onSubmit={(event) => {
                               event.preventDefault();
