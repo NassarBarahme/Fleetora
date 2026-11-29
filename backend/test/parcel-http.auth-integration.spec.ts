@@ -88,7 +88,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
   const parcelInput = (merchantId: string) => ({
     merchantId,
     recipientName: 'Fictional HTTP recipient',
-    recipientPhone: '+000000001',
+    recipientPhone: '+970591234561',
     city: 'Fictional city',
     destination: 'Fictional destination',
     description: 'Fictional goods',
@@ -125,7 +125,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
       requestedBy: client.userId,
       trackingNumber: `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`,
       recipientName: 'Fictional HTTP recipient',
-      recipientPhone: '+000000001',
+      recipientPhone: '+970591234561',
       city: 'Fictional city',
       destination: 'Fictional destination',
       description: 'Fictional goods',
@@ -174,7 +174,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
       pricingVersion: text(record(quote.quote).pricingVersion),
       collectionMode: 'COD',
       recipientName: 'Fictional HTTP recipient',
-      recipientPhone: '+000000001',
+      recipientPhone: '+970591234561',
       destination: 'Fictional destination',
       description: 'Fictional goods',
       pieces: 1,
@@ -500,11 +500,11 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
       expect.arrayContaining([
         expect.objectContaining({
           event: 'COD_COLLECTED',
-          actorId: own.userId,
+          actor: { name: 'Fictional HTTP operator', role: 'COMPANY_ADMIN' },
         }),
         expect.objectContaining({
           event: 'CASH_REMITTED',
-          actorId: own.userId,
+          actor: { name: 'Fictional HTTP operator', role: 'COMPANY_ADMIN' },
         }),
       ]),
     );
@@ -631,6 +631,105 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
     await post(`/settlements/${randomUUID()}/finalize`)
       .send({ revision: 1, idempotencyKey: key() })
       .expect(403);
+  });
+  it('FR-SH-06 returns presentation-safe history to every company role without raw snapshots or IDs', async () => {
+    const ownParcel = await parcel(text((await merchant()).id));
+    const shipmentId = text(ownParcel.id);
+    const internal = {
+      companyId: own.companyId,
+      pricingPlanId: randomUUID(),
+      pricingPlanVersion: 'f'.repeat(64),
+      baseDeliveryFeeMinor: '15.00',
+      discountMinor: '1.00',
+      responsibleActorId: own.userId,
+    };
+    await prisma.ShipmentHistory.create({
+      shipmentId,
+      actorId: own.userId,
+      event: 'MERCHANT_PARCEL_EDITED',
+      fromStatus: 'CREATED',
+      toStatus: 'CREATED',
+      custody: 'MERCHANT',
+      note: JSON.stringify({
+        before: { ...internal, destination: 'Old address' },
+        after: { ...internal, destination: 'New address' },
+      }),
+    });
+    await prisma.ShipmentHistory.create({
+      shipmentId,
+      actorId: own.userId,
+      event: 'MERCHANT_AMEND_REQUESTED',
+      fromStatus: 'CREATED',
+      toStatus: 'CREATED',
+      note: JSON.stringify({ requestId: randomUUID(), reason: 'Moved house' }),
+    });
+    await prisma.ShipmentHistory.create({
+      shipmentId,
+      event: 'PICKUP_REQUESTED',
+      fromStatus: 'CREATED',
+      toStatus: 'CREATED',
+      note: randomUUID(),
+    });
+    const forbidden = [
+      'pricingPlan',
+      'Minor',
+      'requestId',
+      'responsibleActorId',
+      '"note":"{',
+      '"before"',
+      '"after"',
+      '"actorId"',
+      own.userId,
+      own.companyId + '"', // only the top-level scope check may carry it
+    ];
+    for (const role of [
+      'COMPANY_ADMIN',
+      'OPERATIONS',
+      'WAREHOUSE',
+      'ACCOUNTANT',
+    ] as const) {
+      await prisma.User.where({ id: own.userId }).update({ role });
+      const page = data(
+        await get(`/parcels/${shipmentId}/events?page=1&pageSize=25`).expect(
+          200,
+        ),
+      );
+      const detail = data(await get(`/parcels/${shipmentId}`).expect(200));
+      const dashboard = data(
+        await get('/parcel-operations/dashboard').expect(200),
+      );
+      for (const body of [
+        page.items,
+        detail.events,
+        dashboard.recentActivity,
+        detail.responsibleActor,
+      ]) {
+        const serialized = JSON.stringify(body);
+        for (const leaked of forbidden)
+          expect(serialized, `${role}: ${leaked}`).not.toContain(leaked);
+      }
+      const items = page.items as Record<string, unknown>[];
+      expect(items.find((e) => e.event === 'MERCHANT_PARCEL_EDITED')).toMatchObject({
+        actor: { name: 'Fictional HTTP operator', role },
+        changes: [
+          { field: 'destination', from: 'Old address', to: 'New address' },
+        ],
+      });
+      expect(items.find((e) => e.event === 'MERCHANT_AMEND_REQUESTED')).toMatchObject({
+        reason: 'Moved house',
+        note: null,
+      });
+      expect(items.find((e) => e.event === 'PICKUP_REQUESTED')).toMatchObject({
+        actor: null,
+        note: null,
+      });
+      expect(detail.responsibleActor).toEqual({
+        name: 'Fictional HTTP operator',
+        role,
+      });
+    }
+    await prisma.User.where({ id: own.userId }).update({ role: 'COMPANY_ADMIN' });
+    await get(`/parcels/${shipmentId}/events`, foreign).expect(404);
   });
   it('returns scoped 404 for foreign merchants, parcels, drivers, returns and settlements', async () => {
     const foreignMerchant = text((await merchant(foreign)).id);

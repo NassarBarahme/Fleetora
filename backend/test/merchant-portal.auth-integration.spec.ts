@@ -13,7 +13,8 @@ import { Workbook } from 'exceljs';
 import * as bcrypt from 'bcrypt';
 import { verifyMerchantAndroid } from './merchant-android.js';
 import { configureMerchantImportBody } from '../src/modules/merchant-portal/merchant-import-body.js';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as tracking from '../src/common/tracking-number.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { PrismaModule } from '../src/modules/prisma/prisma.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
@@ -184,7 +185,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     );
     return {
       recipientName: 'Fictional recipient',
-      recipientPhone: '+000000001',
+      recipientPhone: '+970591234561',
       city: 'Fixture city',
       destination: 'Fixture customer address',
       description: 'Fixture goods',
@@ -285,6 +286,112 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         phone: '+000000002',
       })
     ).id;
+  });
+  it('OD-27 merchant creation retries a real collision, remains idempotent and preserves legacy references on edit', async () => {
+    const existing = await createParcel();
+    const collision = tracking.generateTrackingNumber(() => 482739105);
+    await prisma.Shipment.where({ id: text(existing.id) }).update({ trackingNumber: collision });
+    const input = { ...(await parcelInput()), pieces: 4 };
+    const real = tracking.generateTrackingNumber;
+    let calls = 0;
+    const spy = vi.spyOn(tracking, 'generateTrackingNumber').mockImplementation(() => ++calls === 1 ? collision : real());
+    let row: Record<string, unknown> | undefined;
+    try {
+      row = entity(await post('/merchant/parcels').send(input).expect(201), 'parcel');
+      expect(tracking.isTrackingNumber(text(row.trackingNumber))).toBe(true);
+      expect(row.trackingNumber).not.toBe(collision);
+      expect(calls).toBe(2);
+      expect(entity(await post('/merchant/parcels').send(input).expect(201), 'parcel').id).toBe(row.id);
+      expect(calls).toBe(2);
+    } finally { spy.mockRestore(); }
+    if (!row) throw new Error('Merchant parcel was not created');
+    const id = text(row.id), legacy = `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`;
+    expect(await prisma.ShipmentHistory.where({ shipmentId: id, event: 'MERCHANT_PARCEL_CREATED' }).all()).toHaveLength(1);
+    await prisma.Shipment.where({ id }).update({ trackingNumber: legacy });
+    const update = await parcelInput();
+    await request(app.getHttpServer()).patch(`/merchant/parcels/${id}`).set('Authorization', `Bearer ${owner}`).send({ ...update, revision: row.revision }).expect(200);
+    expect(entity(await get(`/merchant/parcels/${id}`).expect(200), 'parcel').trackingNumber).toBe(legacy);
+    expect(data(await get(`/merchant/parcels?search=${legacy}`).expect(200)).items).toEqual(expect.arrayContaining([expect.objectContaining({ id, trackingNumber: legacy })]));
+  });
+  it('quotes the zone fallback fee and validates recipient phones independently from quote readiness', async () => {
+    await prisma.db.orm.public.DeliveryZone.where({
+      id: zoneId,
+      companyId,
+    }).update({
+      baseFeeMinor: 2500n,
+    });
+    expect(
+      await prisma.db.orm.public.PlanZoneTariff.where({
+        companyId,
+        planId,
+        zoneId,
+      }).all(),
+    ).toHaveLength(0);
+    const quote = entity(
+      await post('/parcels/quote', admin)
+        .send({ merchantId, zoneId, finalCustomerAmount: '150.00' })
+        .expect(201),
+      'quote',
+    );
+    expect(quote).toMatchObject({
+      deliveryFee: '25.00',
+      finalCustomerAmount: '150.00',
+      expectedMerchantProceeds: '125.00',
+    });
+    const input = {
+      merchantId,
+      zoneId,
+      finalCustomerAmount: '150.00',
+      recipientName: 'Quote regression recipient',
+      recipientPhone: '0591234567',
+      destination: 'Quote regression address',
+      description: 'Quote regression goods',
+      pieces: 1,
+      collectionMode: 'COD',
+      pricingVersion: text(quote.pricingVersion),
+    };
+    const missingVersion = await post('/parcels', admin)
+      .send({ ...input, pricingVersion: '' })
+      .expect(400);
+    expect(object(missingVersion.body).message).toEqual([
+      expect.stringMatching(/^pricingVersion /),
+    ]);
+    const invalidPhones = await post('/parcels', admin)
+      .send({
+        ...input,
+        recipientPhone: '+000000022',
+        secondaryPhone: '+000000023',
+      })
+      .expect(400);
+    expect(object(invalidPhones.body).message).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^recipientPhone /),
+        expect.stringMatching(/^secondaryPhone /),
+      ]),
+    );
+    for (const [
+      recipientPhone,
+      secondaryPhone,
+      expectedRecipient,
+      expectedSecondary,
+    ] of [
+      ['0591234567', '0561234567', '+970591234567', '+970561234567'],
+      ['+972521234567', '+970591234567', '+972521234567', '+970591234567'],
+    ]) {
+      const row = entity(
+        await post('/parcels', admin)
+          .send({ ...input, recipientPhone, secondaryPhone })
+          .expect(201),
+        'parcel',
+      );
+      expect(row).toMatchObject({
+        recipientPhone: expectedRecipient,
+        secondaryPhone: expectedSecondary,
+        deliveryFee: '25.00',
+        codAmount: '150.00',
+      });
+      await get(`/parcels/${text(row.id)}`, foreignAdmin).expect(404);
+    }
   });
   it('accepts an invitation, signs in through existing authentication and persists final150/fee15 visible only to the owning company and merchant', async () => {
     const input = await parcelInput();
@@ -558,7 +665,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     if (!sheet) throw new Error('Template sheet missing');
     sheet.addRow([
       'Fixture recipient',
-      '+000000003',
+      '+970591234563',
       '',
       'Fixture city',
       'Fixture delivery address',
@@ -570,7 +677,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     ]);
     sheet.addRow([
       '',
-      '+000000004',
+      '+970591234564',
       '',
       'Fixture city',
       'Fixture delivery address',
@@ -721,7 +828,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       ...(await parcelInput('150.00', employee)),
       revision: row.revision,
       destination: 'New fixture destination',
-      recipientPhone: '+000000009',
+      recipientPhone: '+970591234569',
       description: 'Updated fixture goods',
     };
     const edits = await Promise.all([
@@ -739,15 +846,24 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       shipmentId: text(row.id),
       event: 'MERCHANT_PARCEL_EDITED',
     }).first();
+    // FR-SH-06: the audit stores only changed user-facing fields, never snapshots.
     const changes = object(JSON.parse(text(audit?.note)));
-    expect(object(changes.before)).toMatchObject({
-      recipientPhone: row.recipientPhone,
-      description: row.description,
-    });
-    expect(object(changes.after)).toMatchObject({
-      recipientPhone: '+000000009',
-      description: 'Updated fixture goods',
-    });
+    expect(changes).not.toHaveProperty('before');
+    expect(changes.changes).toEqual(
+      expect.arrayContaining([
+        {
+          field: 'recipientPhone',
+          from: row.recipientPhone,
+          to: '+970591234569',
+        },
+        {
+          field: 'description',
+          from: row.description,
+          to: 'Updated fixture goods',
+        },
+      ]),
+    );
+    expect(audit?.note).not.toMatch(/pricingPlan|Minor|companyId/);
     expect(audit?.actorId).toBe(jwt.decode<{ sub: string }>(employee).sub);
     await get(`/merchant/parcels/${text(row.id)}`, employee).expect(403);
     const updated = entity(
@@ -845,6 +961,45 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       destination: 'Amended fixture address',
       status: 'RECEIVED_FROM_MERCHANT',
     });
+    // Merchant web/Flutter endpoints never carry company pricing internals or snapshots.
+    const merchantBodies = [
+      (await get(`/merchant/parcels/${text(row.id)}`).expect(200)).body,
+      (await get('/merchant/parcels').expect(200)).body,
+      (await get(`/merchant/parcels/${text(row.id)}/requests`).expect(200)).body,
+    ];
+    for (const body of merchantBodies) {
+      const serialized = JSON.stringify(body);
+      for (const leaked of [
+        'pricingPlanId',
+        'pricingPlanVersion',
+        'Minor',
+        'discount',
+        '"notes"',
+        'responsibleActorId',
+        'reviewedBy',
+        '"previous"',
+        '"note"',
+        '"actorId"',
+      ])
+        expect(serialized, leaked).not.toContain(leaked);
+    }
+    const companyHistory = data(
+      await get(`/parcels/${text(row.id)}/events`, admin).expect(200),
+    ).items as Record<string, unknown>[];
+    expect(
+      companyHistory.find((event) => event.event === 'MERCHANT_PARCEL_EDITED'),
+    ).toMatchObject({
+      actor: expect.objectContaining({ role: 'COMPANY_ADMIN' }),
+      changes: expect.arrayContaining([
+        {
+          field: 'destination',
+          from: 'Fixture customer address',
+          to: 'Amended fixture address',
+        },
+        { field: 'finalCustomerAmount', from: '150.00', to: '180.00' },
+      ]),
+    });
+    expect(JSON.stringify(companyHistory)).not.toMatch(/pricingPlan|Minor|"before"/);
     const cancellation = entity(
       await post(`/merchant/parcels/${text(row.id)}/cancellation-requests`)
         .send({
@@ -1142,7 +1297,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       merchantEmail: merchant.email,
       adminEmail: administrator.email,
       password,
-      zoneLabel: 'Fixture city · Fixture neighborhood',
+      zoneLabel: 'Fixture city Â· Fixture neighborhood',
     });
     const actual = await prisma.Shipment.where({
       companyId,
@@ -1190,7 +1345,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         if (!sheet) throw new Error('Owned workbook template missing');
         sheet.addRow([
           'Android imported recipient',
-          '+000000005',
+          '+970591234565',
           '',
           'Fixture city',
           'Android isolated import destination',
@@ -1208,7 +1363,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         backendPort: address.port,
         merchantEmail: merchant.email,
         password,
-        zoneLabel: 'Fixture city · Fixture neighborhood',
+        zoneLabel: 'Fixture city Â· Fixture neighborhood',
         expiredAccessToken: await jwt.signAsync({ ...payload, typ: 'access' }, { expiresIn: '-1s' }),
         expiredRefreshToken: await jwt.signAsync({ ...payload, typ: 'refresh' }, {
           secret: configuration.getOrThrow<string>('REFRESH_TOKEN_SECRET'),

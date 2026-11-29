@@ -1,3 +1,4 @@
+import { trackingSearchPattern } from '../../common/tracking-number.js';
 import { BadRequestException } from '@nestjs/common';
 import { and, or, type ModelAccessor } from '@prisma/orm-postgres/orm-client';
 import type { Contract } from '../../prisma/generated/contract.d';
@@ -46,7 +47,7 @@ export function shipmentFilter(
       ...(q.search
         ? [
             or(
-              s.trackingNumber.ilike(pattern(q.search)),
+              s.trackingNumber.ilike(trackingSearchPattern(q.search, true)),
               s.recipientName.ilike(pattern(q.search)),
               s.recipientPhone.ilike(pattern(q.search)),
               s.merchantReference.ilike(pattern(q.search)),

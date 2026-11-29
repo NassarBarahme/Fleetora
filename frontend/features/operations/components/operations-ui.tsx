@@ -1,4 +1,5 @@
 "use client";
+import { stateLabels as states } from "../state-labels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { formatDateTime } from "@/lib/date-time";
 import { LocalizedDateInput } from "@/components/ui/localized-date-input";
 import { NoAccess } from "@/components/shared/no-access";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ import { operationsAction } from "../operations.action";
 import { EntityCombobox } from "./entity-combobox";
 import { displayMoney } from "../money";
 import { PricingQuoteField, WarehouseField } from "./parcel-pricing-fields";
+import { normalizeParcelPhone, parcelFieldErrorMessages, type ParcelFieldErrors } from "../parcel-validation";
 import type {
   Data,
   Failure,
@@ -35,59 +37,6 @@ export const valueText = (row: Row, field: string) =>
   typeof row[field] === "string" ? row[field] : "";
 export const valueNumber = (row: Row, field: string) =>
   typeof row[field] === "number" ? row[field] : 0;
-const states: Record<string, TranslationKey> = {
-  NONE: "No return charge",
-  ON_MERCHANT_HANDOFF: "Charge on merchant handoff",
-  MERCHANT_ADDRESS: "Merchant address",
-  OPERATIONAL_EVENT: "Operational record",
-  VERIFIED_DELIVERY: "Verified delivery",
-  VERIFIED_RETURN_HANDOFF: "Verified return handoff",
-  READY_FOR_DISPATCH: "Ready for dispatch",
-  PICKED_UP: "Picked up",
-  RESCHEDULED: "Rescheduled",
-  ON_HOLD: "On hold",
-  RETURNED: "Returned",
-  CREATED: "Created",
-  RECEIVED_FROM_MERCHANT: "Received from merchant",
-  AT_WAREHOUSE: "At warehouse",
-  ASSIGNED: "Assigned to driver",
-  OUT_FOR_DELIVERY: "Out for delivery",
-  DELIVERED: "Delivered",
-  FAILED_DELIVERY: "Delivery failed",
-  RETURN_IN_PROGRESS: "Return in progress",
-  RETURNED_TO_WAREHOUSE: "Returned to warehouse",
-  RETURNED_TO_MERCHANT: "Returned to merchant",
-  CANCELLED: "Cancelled",
-  DRAFT: "Draft",
-  FINALIZED: "Finalized",
-  PAID: "Paid",
-  NORMAL: "Normal",
-  HIGH: "High",
-  URGENT: "Urgent",
-  MERCHANT: "Merchant custody",
-  COMPANY: "Company custody",
-  WAREHOUSE: "Warehouse custody",
-  DRIVER: "Driver custody",
-  CUSTOMER: "Customer custody",
-  MANUAL_HANDOFF: "Manual handoff",
-  HEADQUARTERS: "Company headquarters",
-  CUSTOMER_REFUSED: "Customer refused",
-  UNREACHABLE: "Customer unreachable",
-  WRONG_ADDRESS: "Incorrect address",
-  CUSTOMER_CANCELLED: "Customer cancellation",
-  DAMAGED: "Damaged parcel",
-  ATTEMPTS_EXHAUSTED: "Attempts exhausted",
-  MERCHANT_REQUESTED: "Merchant requested return",
-  OTHER: "Other reason",
-  GOODS: "Goods",
-  DELIVERY_FEE: "Delivery fees",
-  RETURN_FEE: "Return fees",
-  ADJUSTMENT: "Adjustment",
-  REVERSAL: "Reversal",
-  CASH: "Cash",
-  BANK_TRANSFER: "Bank transfer",
-  CARD: "Card",
-};
 export function StateLabel({ value }: { value: string }) {
   const { t } = useLocale();
   return <>{states[value] ? t(states[value]) : t("Not recorded")}</>;
@@ -175,7 +124,7 @@ export function Pager({
   data,
   onPage,
 }: {
-  data: Page;
+  data: Pick<Page, "page" | "hasNext">;
   onPage: (page: number) => void;
 }) {
   const { t, locale } = useLocale();
@@ -355,12 +304,12 @@ export function EntityPicker({ scope, field, onChange }: { scope: Scope; field: 
     placeholder={lookupPlaceholders[kind]} initialValue={String(field.value ?? "")}
     initialLabel={field.lookupLabel} required={field.required} query={field.lookupQuery} onChange={onChange} />;
 }
-function FormField({ field, scope, onSelectChange }: { field: Field; scope: Scope; onSelectChange: (name: string, value: string) => void }) {
+function FormField({ field, scope, onSelectChange, onQuoteReadyChange, quoteRefresh, error }: { field: Field; scope: Scope; onSelectChange: (name: string, value: string) => void; onQuoteReadyChange: (ready: boolean) => void; quoteRefresh: number; error?: ParcelFieldErrors[string] }) {
   const { t } = useLocale();
   const id = useId();
   if (field.lookup) return <EntityPicker scope={scope} field={field} />;
   if (field.type === "pricing")
-    return <PricingQuoteField scope={scope} field={field} />;
+    return <PricingQuoteField scope={scope} field={field} onReadyChange={onQuoteReadyChange} refresh={quoteRefresh} />;
   if (field.type === "warehouse")
     return <WarehouseField scope={scope} field={field} />;
   const common = {
@@ -372,6 +321,8 @@ function FormField({ field, scope, onSelectChange }: { field: Field; scope: Scop
         ? undefined
         : field.value,
     className: controlStyle,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
   };
   return (
     <div className="space-y-2">
@@ -422,6 +373,7 @@ function FormField({ field, scope, onSelectChange }: { field: Field; scope: Scop
           maxLength={field.type === "money" ? 24 : 1000}
         />
       )}
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error])}</p>}
     </div>
   );
 }
@@ -463,6 +415,25 @@ export function OperationDialog({
   const [requestId] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
   const [outcome, setOutcome] = useState("");
+  const [quoteReady, setQuoteReady] = useState(false);
+  const [quoteRefresh, setQuoteRefresh] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState<ParcelFieldErrors>({});
+  const handleQuoteReadyChange = useCallback((ready: boolean) => {
+    setQuoteReady(ready);
+    if (!ready) return;
+    setFieldErrors(current => {
+      if (!current.pricingVersion) return current;
+      const remaining = { ...current };
+      delete remaining.pricingVersion;
+      return remaining;
+    });
+    setResult(current =>
+      current?.status === "invalid" && current.fieldErrors?.pricingVersion && Object.keys(current.fieldErrors).length === 1
+        ? null
+        : current,
+    );
+  }, []);
+  const requiresQuote = fields.some(field => field.type === "pricing");
   const [targetStatus, setTargetStatus] = useState(
     fields.find((field) => field.name === "status")?.options?.[0]?.value ?? "",
   );
@@ -476,6 +447,8 @@ export function OperationDialog({
   async function submit(form: HTMLFormElement) {
     if (busy.current || result?.status === "uncertain") return;
     const formData = new FormData(form);
+    const currentQuoteKey = ["merchantId", "zoneId", "finalCustomerAmount"].map(name => String(formData.get(name) ?? "").trim()).join("|");
+    if (requiresQuote && (!quoteReady || !formData.get("pricingVersion") || formData.get("_pricingQuoteKey") !== currentQuoteKey)) return;
     const input: Record<string, unknown> = {
       ...operation.input,
       ...(financial ? { idempotencyKey: requestId } : {}),
@@ -498,6 +471,21 @@ export function OperationDialog({
                 : null
               : raw || null;
     }
+    const errors: ParcelFieldErrors = {};
+    if (operation.resource === "parcels" && (operation.action === "create" || operation.action === "edit")) {
+      for (const name of ["recipientPhone", "secondaryPhone"]) {
+        if (typeof input[name] !== "string") continue;
+        const phone = normalizeParcelPhone(input[name]);
+        if (phone) input[name] = phone;
+        else errors[name] = "phone";
+      }
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      form.querySelector<HTMLInputElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus();
+      return;
+    }
+    if (!form.reportValidity()) return;
     busy.current = true;
     setPending(true);
     setResult(null);
@@ -507,7 +495,14 @@ export function OperationDialog({
       );
       if (!active.current) return;
       if (next.status === "ready") onSaved(next.data, input);
-      else setResult(next);
+      else {
+        setResult(next);
+        setFieldErrors(next.fieldErrors ?? {});
+        if (next.fieldErrors?.pricingVersion) {
+          setQuoteReady(false);
+          setQuoteRefresh(value => value + 1);
+        }
+      }
     } catch (error) {
       unstable_rethrow(error);
       if (active.current) setResult({ status: "uncertain" });
@@ -563,6 +558,9 @@ export function OperationDialog({
                 .map((field) => (
                 <div className={field.span ? "sm:col-span-2" : ""} key={field.name}>
                   <FormField
+                    error={fieldErrors[field.name]}
+                    onQuoteReadyChange={handleQuoteReadyChange}
+                    quoteRefresh={quoteRefresh}
                     field={{
                       ...field,
                       required:
@@ -580,10 +578,11 @@ export function OperationDialog({
                       if (name === "status") setTargetStatus(value);
                     }}
                   />
+                  {(field.lookup || field.type === "pricing") && (fieldErrors[field.name] || (field.type === "pricing" && fieldErrors.pricingVersion)) && <p role="alert" className="mt-2 text-sm text-danger-foreground">{t(parcelFieldErrorMessages[field.type === "pricing" && fieldErrors.pricingVersion ? "quote" : fieldErrors[field.name]])}</p>}
                 </div>
               ))}
             </fieldset>
-            {result && result.status !== "ready" && (
+            {result && result.status !== "ready" && !Object.keys(fieldErrors).length && (
               <div className="mt-5">
                 <ErrorState
                   status={result.status}
@@ -593,6 +592,7 @@ export function OperationDialog({
             )}
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t bg-surface px-5 py-4 sm:px-6">
+            {requiresQuote && !quoteReady && <p role="status" className="w-full text-sm text-muted-foreground">{t("Wait for a current price quote before saving.")}</p>}
             <Button
               type="button"
               variant="outline"
@@ -604,7 +604,7 @@ export function OperationDialog({
             <Button
               type="submit"
               variant="primary"
-              disabled={pending || result?.status === "uncertain"}
+              disabled={pending || result?.status === "uncertain" || (requiresQuote && !quoteReady)}
             >
               {t(pending ? "Saving..." : confirmLabel)}
             </Button>

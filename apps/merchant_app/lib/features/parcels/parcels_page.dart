@@ -1,3 +1,5 @@
+import '../../core/formatting/value_format.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -136,7 +138,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                         Checkbox(
                           value: _selected.contains(parcel.id),
                           semanticLabel:
-                              '${context.tr('parcel_select')} ${parcel.trackingNumber}',
+                              '${context.tr('parcel_select')} ${trackingNumberText(parcel.trackingNumber)}',
                           onChanged: (value) => setState(() {
                             if (value == true) {
                               _selected.add(parcel.id);
@@ -154,7 +156,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Text(
-                                    parcel.trackingNumber,
+                                    trackingNumberText(parcel.trackingNumber),
                                     textDirection: TextDirection.ltr,
                                     style: Theme.of(context)
                                         .textTheme

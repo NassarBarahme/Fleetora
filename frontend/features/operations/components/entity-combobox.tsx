@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { readClient } from "@/lib/api/read.client";
 import type { Scope } from "../operations-contract";
+import { formatTrackingNumber, normalizeTrackingNumber, validTrackingEntry } from "@/lib/tracking-number";
 
 type Props = {
   scope: Scope;
@@ -45,11 +46,13 @@ function ScopedEntityCombobox({
   query = {},
   onChange,
 }: Props) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const [trackingOnly, setTrackingOnly] = useState(false);
+  const [trackingError, setTrackingError] = useState(false);
   const id = useId();
   const [selected, setSelected] = useState<ComboboxOption | null>(
     initialValue && initialLabel
-      ? { value: initialValue, label: initialLabel }
+      ? { value: initialValue, label: kind === "parcels" ? formatTrackingNumber(initialLabel) : initialLabel }
       : null,
   );
   const [unresolved, setUnresolved] = useState(
@@ -60,12 +63,15 @@ function ScopedEntityCombobox({
   const queryKey = new URLSearchParams(query).toString();
   const load = useCallback(
     async (search: string, selectedId?: string) => {
+      const invalid = trackingOnly && !validTrackingEntry(search);
+      if (invalid) throw new Error("Invalid tracking entry");
       const result = await readClient("operations", scope, {
         resource: "lookups",
         query: {
           ...Object.fromEntries(new URLSearchParams(queryKey)),
           kind,
-          search,
+          search: kind === "parcels" && trackingOnly ? normalizeTrackingNumber(search) : search,
+          ...(kind === "parcels" && trackingOnly ? { tracking: "true" } : {}),
           ...(selectedId ? { selected: selectedId } : {}),
         },
       });
@@ -77,7 +83,8 @@ function ScopedEntityCombobox({
         detail: string;
       }): ComboboxOption => ({
         value: row.id,
-        label: row.label,
+        label: kind === "parcels" ? formatTrackingNumber(row.label) : row.label,
+        ...(kind === "parcels" ? { labelDir: "ltr" as const } : {}),
         detail: row.detail,
       });
       return {
@@ -85,7 +92,7 @@ function ScopedEntityCombobox({
         selected: result.data.selected ? option(result.data.selected) : null,
       };
     },
-    [scope, kind, queryKey],
+    [scope, kind, queryKey, trackingOnly],
   );
   useEffect(() => {
     if (!initialValue || initialLabel) return;
@@ -110,9 +117,11 @@ function ScopedEntityCombobox({
     async (text: string) => (await load(text)).items,
     [load],
   );
+  const invalidMessage = locale === "ar" ? "رقم التتبع غير صالح. تحقّق من الأرقام وأعد إدخاله؛ أو أدخل آخر أربعة أرقام." : "Invalid tracking number. Check the digits and enter it again, or enter the last four digits.";
   return (
     <div className="min-w-0 space-y-2">
       <Label htmlFor={id}>{t(label)}</Label>
+      {kind === "parcels" && <Button variant="ghost" size="sm" aria-pressed={trackingOnly} onClick={() => { setTrackingOnly(value => !value); setTrackingError(false); }}>{locale === "ar" ? "البحث برقم التتبع فقط" : "Search by tracking number only"}</Button>}
       <Combobox
         id={id}
         name={name}
@@ -126,6 +135,10 @@ function ScopedEntityCombobox({
         search={search}
         required={required}
         disabled={unresolved}
+        inputDir={kind === "parcels" && (trackingOnly || selected !== null) ? "ltr" : undefined}
+        onDraftChange={text => setTrackingError(trackingOnly && !validTrackingEntry(text))}
+        invalidMessage={trackingError ? invalidMessage : undefined}
+        messages={trackingError ? { error: invalidMessage } : undefined}
       />
       {failed && (
         <div role="alert" className="text-sm text-danger-foreground">

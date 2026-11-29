@@ -1,4 +1,5 @@
 "use client";
+import { formatTrackingNumber } from "@/lib/tracking-number";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -184,7 +185,7 @@ function Directory({
                   href={`/app/parcels/${row.id}`}
                   className="font-semibold text-brand-navy-hover hover:underline"
                 >
-                  <bdi dir="ltr">{valueText(row, "trackingNumber") || "—"}</bdi>
+                  <bdi dir="ltr">{formatTrackingNumber(valueText(row, "trackingNumber")) || "—"}</bdi>
                 </Link>
               ),
             },
@@ -221,7 +222,7 @@ function Directory({
                     href={`/app/parcels/${valueText(row, "shipmentId")}`}
                   >
                     <bdi dir="ltr">
-                      {valueText(row, "trackingNumber") || t("Parcel details")}
+                      {formatTrackingNumber(valueText(row, "trackingNumber")) || t("Parcel details")}
                     </bdi>
                   </Link>
                 ),

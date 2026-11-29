@@ -1,3 +1,5 @@
+import '../../core/formatting/value_format.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -92,7 +94,7 @@ class DashboardPage extends ConsumerWidget {
                             onTap: () => context.push('/parcels/${parcel.id}'),
                             title: Text(parcel.recipientName),
                             subtitle: Text(
-                              parcel.trackingNumber,
+                              trackingNumberText(parcel.trackingNumber),
                               textDirection: TextDirection.ltr,
                             ),
                             trailing: StatusBadge(parcel.status),

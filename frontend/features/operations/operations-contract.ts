@@ -41,7 +41,7 @@ export type Failure =
   | "unavailable"
   | "uncertain"
   | "unauthenticated";
-export type Result = { status: Failure } | { status: "ready"; data: Data };
+export type Result = { status: Failure; fieldErrors?: import("./parcel-validation").ParcelFieldErrors } | { status: "ready"; data: Data };
 export type Scalar = string | number | boolean | null;
 export type Row = { id: string; [field: string]: Scalar };
 export type Page = {
@@ -49,6 +49,28 @@ export type Page = {
   page: number;
   pageSize: number;
   hasNext: boolean;
+};
+export type HistoryActor = { name: string; role: string };
+export type HistoryChange = {
+  field: string;
+  from: string | null;
+  to: string | null;
+};
+/** Presentation-safe parcel history item (FR-SH-06); never raw notes or IDs. */
+export type HistoryEvent = {
+  id: string;
+  event: string;
+  occurredAt: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  custody: string | null;
+  locationLabel: string | null;
+  actor: HistoryActor | null;
+  oldWorkerName: string | null;
+  newWorkerName: string | null;
+  reason: string | null;
+  note: string | null;
+  changes: HistoryChange[];
 };
 export type Data =
   | { kind: "lookups"; items: { id: string; label: string; detail: string }[]; selected: { id: string; label: string; detail: string } | null }
@@ -60,6 +82,10 @@ export type Data =
     }
   | { kind: "page"; data: Page }
   | {
+      kind: "history";
+      data: Omit<Page, "items"> & { items: HistoryEvent[] };
+    }
+  | {
       kind: "merchant";
       merchant: Row;
       statistics: Record<string, number>;
@@ -68,6 +94,7 @@ export type Data =
   | {
       kind: "parcel";
       parcel: Row;
+      responsibleActor: HistoryActor | null;
       merchant: Row | null;
       worker: Row | null;
       collection: Row | null;
@@ -174,8 +201,6 @@ parcelFields.push(
   "expectedCustomerTotal",
   "collectionRequired",
   "customerNotes",
-  "responsibleActorId",
-  "requestedBy",
   "pricingMode", "collectionMode", "pickupMethod", "deliveryZoneId", "pricingPlanId",
 );
 const eventFields = [
@@ -184,8 +209,6 @@ const eventFields = [
   "shipmentId",
   "event",
   "type",
-  "actorId",
-  "actorName",
   "occurredAt",
   "createdAt",
   "previousStatus",
@@ -403,6 +426,98 @@ const readFinancial = (value: unknown) => {
   return row;
 };
 const readEvent = (value: unknown) => readRow(value, eventFields);
+const optionalText = (value: unknown): string | null | undefined =>
+  value === null || value === undefined
+    ? null
+    : typeof value === "string"
+      ? value
+      : undefined;
+/** undefined marks an invalid actor; null means a system-recorded event. */
+function readActor(value: unknown): HistoryActor | null | undefined {
+  if (value === null || value === undefined) return null;
+  return object(value) &&
+    typeof value.name === "string" &&
+    typeof value.role === "string"
+    ? { name: value.name, role: value.role }
+    : undefined;
+}
+export function readHistoryEvent(value: unknown): HistoryEvent | null {
+  if (
+    !object(value) ||
+    typeof value.id !== "string" ||
+    !uuid.test(value.id) ||
+    typeof value.event !== "string" ||
+    !Array.isArray(value.changes) ||
+    value.changes.length > 50
+  )
+    return null;
+  const text = [
+    "occurredAt",
+    "fromStatus",
+    "toStatus",
+    "custody",
+    "locationLabel",
+    "oldWorkerName",
+    "newWorkerName",
+    "reason",
+    "note",
+  ].map((field) => optionalText(value[field]));
+  const actor = readActor(value.actor);
+  const changes: HistoryChange[] = [];
+  for (const change of value.changes) {
+    const from = object(change) ? optionalText(change.from) : undefined,
+      to = object(change) ? optionalText(change.to) : undefined;
+    if (
+      !object(change) ||
+      typeof change.field !== "string" ||
+      from === undefined ||
+      to === undefined
+    )
+      return null;
+    changes.push({ field: change.field, from, to });
+  }
+  if (actor === undefined || text.some((item) => item === undefined))
+    return null;
+  const [
+    occurredAt,
+    fromStatus,
+    toStatus,
+    custody,
+    locationLabel,
+    oldWorkerName,
+    newWorkerName,
+    reason,
+    note,
+  ] = text as (string | null)[];
+  return {
+    id: value.id,
+    event: value.event,
+    occurredAt,
+    fromStatus,
+    toStatus,
+    custody,
+    locationLabel,
+    actor,
+    oldWorkerName,
+    newWorkerName,
+    reason,
+    note,
+    changes,
+  };
+}
+function validPage(value: Record<string, unknown>, count: number) {
+  return (
+    typeof value.page === "number" &&
+    typeof value.pageSize === "number" &&
+    Number.isInteger(value.page) &&
+    Number.isInteger(value.pageSize) &&
+    value.page > 0 &&
+    value.pageSize > 0 &&
+    value.pageSize <= 100 &&
+    count <= value.pageSize &&
+    typeof value.hasNext === "boolean"
+  );
+}
 export function parseData(
   operation: Operation,
   value: unknown,
@@ -515,31 +630,48 @@ export function parseData(
       ? { kind: "saved", id: entity.id }
       : null;
   }
+  if (operation.resource === "events") {
+    if (!operation.id || !Array.isArray(value.items) || value.items.length > 100)
+      return null;
+    const items: HistoryEvent[] = [];
+    for (const item of value.items) {
+      const event = readHistoryEvent(item);
+      if (!event) return null;
+      items.push(event);
+    }
+    return validPage(value, items.length) &&
+      typeof value.page === "number" &&
+      typeof value.pageSize === "number" &&
+      typeof value.hasNext === "boolean"
+      ? {
+          kind: "history",
+          data: {
+            items,
+            page: value.page,
+            pageSize: value.pageSize,
+            hasNext: value.hasNext,
+          },
+        }
+      : null;
+  }
   if (
     Array.isArray(value.items) &&
-    (!operation.id || ["statement", "events"].includes(operation.resource))
+    (!operation.id || operation.resource === "statement")
   ) {
     const parser =
       operation.resource === "merchants"
         ? (item: unknown) => parseMerchant(item, merchantProfileOnly)
         : operation.resource === "parcels"
           ? parseParcel
-          : operation.resource === "events"
-            ? readEvent
-            : operation.resource === "drivers"
+          : operation.resource === "drivers"
               ? (item: unknown) =>
                   readRow(item, ["id", "fullName", "name", "status"])
               : readFinancial;
     const items = rows(value.items, parser);
     return items &&
-      Number.isInteger(value.page) &&
-      Number.isInteger(value.pageSize) &&
+      validPage(value, items.length) &&
       typeof value.page === "number" &&
       typeof value.pageSize === "number" &&
-      value.page > 0 &&
-      value.pageSize > 0 &&
-      value.pageSize <= 100 &&
-      items.length <= value.pageSize &&
       typeof value.hasNext === "boolean"
       ? {
           kind: "page",
@@ -574,6 +706,7 @@ export function parseData(
         value.worker === null
           ? null
           : readRow(value.worker, ["id", "fullName", "phone", "status"]);
+    const responsibleActor = readActor(value.responsibleActor);
     const events = rows(value.events, readEvent),
       attempts = rows(value.attempts, (item) =>
         readRow(item, [...eventFields, "outcome", "attemptedAt", "workerId"]),
@@ -586,10 +719,12 @@ export function parseData(
       parcel.id === operation.id &&
       events &&
       attempts &&
+      responsibleActor !== undefined &&
       stringList(value.allowedTransitions)
       ? {
           kind: "parcel",
           parcel,
+          responsibleActor,
           merchant,
           worker,
           collection,

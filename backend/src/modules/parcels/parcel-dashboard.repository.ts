@@ -1,3 +1,4 @@
+import { trackingSearchPattern } from '../../common/tracking-number.js';
 import { capabilities } from './parcel-domain.js';
 import { and, or, not } from '@prisma/orm-postgres/orm-client';
 import { Inject, Injectable } from '@nestjs/common';
@@ -25,6 +26,7 @@ export class ParcelDashboardRepository {
       filter = shipmentFilter(companyId, q),
       dates = dateRange(q);
     const search = q.search ? pattern(q.search) : '';
+    const tracking = q.search ? trackingSearchPattern(q.search, true) : '';
     const scoped =
       raw.sql`SELECT s.* FROM shipments s WHERE s."companyId"=${companyId}
       AND (${q.merchantId ?? ''}='' OR s."merchantId"=${q.merchantId ?? ''})
@@ -34,7 +36,7 @@ export class ParcelDashboardRepository {
       AND (${q.currency ?? ''}='' OR s.currency=${q.currency ?? ''})
       AND s."createdAt">=${dates.from?.toString() ?? '0001-01-01T00:00:00Z'}::timestamptz
       AND s."createdAt"<=${dates.to?.toString() ?? '9999-12-31T23:59:59Z'}::timestamptz
-      AND (${search}='' OR s."trackingNumber" ILIKE ${search} OR s."recipientName" ILIKE ${search} OR s."recipientPhone" ILIKE ${search} OR s."merchantReference" ILIKE ${search} OR EXISTS(SELECT 1 FROM merchants m WHERE m.id=s."merchantId" AND m."companyId"=s."companyId" AND m."companyId"=${companyId} AND m.name ILIKE ${search}))
+      AND (${search}='' OR s."trackingNumber" ILIKE ${tracking} OR s."recipientName" ILIKE ${search} OR s."recipientPhone" ILIKE ${search} OR s."merchantReference" ILIKE ${search} OR EXISTS(SELECT 1 FROM merchants m WHERE m.id=s."merchantId" AND m."companyId"=s."companyId" AND m."companyId"=${companyId} AND m.name ILIKE ${search}))
     `.returnsRow({ id: 'pg/text@1' });
     const [distribution, overdue, recent, attention, returns, totals] =
       await Promise.all([
@@ -135,7 +137,7 @@ export class ParcelDashboardRepository {
         overdue: overdue[0]?.count ?? 0,
       },
       statusDistribution: distribution,
-      recentActivity: recent,
+      recentActivity: await this.store.history(companyId, recent),
       attention: attention.map(wire),
       pendingReturns: returns.map(({ shipment, ...row }) => ({
         ...row,

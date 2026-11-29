@@ -1,3 +1,4 @@
+import { withTrackingNumberRetry } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
@@ -19,6 +20,11 @@ import {
   type Capability,
 } from './parcel-domain.js';
 import type { PageDto } from './parcel.dto.js';
+import {
+  presentHistory,
+  type HistoryActor,
+  type HistoryRow,
+} from './parcel-history.js';
 export type ParcelTransaction = Parameters<
   Parameters<PrismaService['db']['transaction']>[0]
 >[0];
@@ -100,6 +106,15 @@ export function wire<T extends { currency: string }>(row: T) {
   }
   return result;
 }
+/** Parcel view used for history change detection (FINAL_INCLUSIVE payable). */
+export function historyView(row: ParcelRow) {
+  const view = wire(row);
+  return {
+    ...view,
+    finalCustomerAmount:
+      row.pricingMode === 'FINAL_INCLUSIVE' ? view.expectedCustomerTotal : null,
+  };
+}
 export function page<T>(companyId: string, items: T[], query: PageDto) {
   return {
     companyId,
@@ -125,7 +140,7 @@ export class ParcelStore {
   ): Promise<T> {
     const companyId = company(actor, capability);
     try {
-      return await this.prisma.db.transaction(async (tx) => {
+      return await withTrackingNumberRetry(() => this.prisma.db.transaction(async (tx) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
@@ -157,7 +172,7 @@ export class ParcelStore {
           throw new ForbiddenException('Session context changed');
         company({ ...actor, role: user.role }, capability);
         return operation(tx, companyId);
-      });
+      }));
     } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
       if (
@@ -220,6 +235,30 @@ export class ParcelStore {
       });
       return resultId;
     });
+  }
+  /** Display name and role of company-scoped actors; unknown IDs are omitted. */
+  async actors(
+    companyId: string,
+    ids: readonly (string | null | undefined)[],
+  ): Promise<Map<string, HistoryActor>> {
+    const unique = [...new Set(ids.filter((id): id is string => !!id))];
+    if (!unique.length) return new Map();
+    const users = await this.orm.User.where({ companyId })
+      .where((user) => user.id.in(unique))
+      .select('id', 'fullName', 'role')
+      .all();
+    return new Map(
+      users.map((user) => [user.id, { name: user.fullName, role: user.role }]),
+    );
+  }
+  async history(companyId: string, rows: readonly HistoryRow[]) {
+    return presentHistory(
+      rows,
+      await this.actors(
+        companyId,
+        rows.map((row) => row.actorId),
+      ),
+    );
   }
   async event(
     tx: ParcelTransaction,

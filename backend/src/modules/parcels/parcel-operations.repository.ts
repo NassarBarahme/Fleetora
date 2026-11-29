@@ -1,3 +1,4 @@
+import { trackingSearchPattern } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
@@ -8,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { and, not, or } from '@prisma/orm-postgres/orm-client';
 import { shipmentFilter } from './parcel-filters.js';
-import { randomUUID } from 'node:crypto';
+import { generateTrackingNumber } from '../../common/tracking-number.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   assertActiveMerchant,
@@ -23,6 +24,7 @@ import {
 import {
   ParcelStore,
   dateRange,
+  historyView,
   instant,
   now,
   page,
@@ -33,6 +35,7 @@ import {
   RETURN_PARCEL_FIELDS,
 } from './parcel-store.js';
 import { ParcelLedger } from './parcel-ledger.js';
+import { editNote, presentHistory } from './parcel-history.js';
 import { companyCurrency } from './company-currency.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
@@ -238,7 +241,7 @@ export class ParcelOperationsRepository {
     if (q.search)
       query = query.where((s) =>
         or(
-          s.trackingNumber.ilike(pattern(q.search!)),
+          s.trackingNumber.ilike(trackingSearchPattern(q.search!, true)),
           s.recipientName.ilike(pattern(q.search!)),
           s.recipientPhone.ilike(pattern(q.search!)),
           s.merchantReference.ilike(pattern(q.search!)),
@@ -309,16 +312,23 @@ export class ParcelOperationsRepository {
               .first()
           : null,
       ]);
+    const actors = await this.store.actors(companyId, [
+      parcel.responsibleActorId,
+      ...events.map((event) => event.actorId),
+    ]);
     return {
       companyId,
       parcel: wire(parcel),
+      responsibleActor:
+        (parcel.responsibleActorId && actors.get(parcel.responsibleActorId)) ||
+        null,
       merchant: merchant ? merchantView(actor, merchant) : null,
       collection:
         capabilities(actor.role).viewFinance && collection
           ? collectionWire(collection)
           : null,
       returnRecord,
-      events,
+      events: presentHistory(events, actors),
       attempts,
       worker,
       allowedTransitions: (TRANSITIONS[parcel.status] ?? []).filter(
@@ -339,12 +349,15 @@ export class ParcelOperationsRepository {
       throw new NotFoundException('Parcel not found');
     return page(
       companyId,
-      await this.store.orm.ShipmentHistory.where({ shipmentId: id })
-        .where((h) => h.shipment.some((s) => s.companyId.eq(companyId)))
-        .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
-        .offset((q.page - 1) * q.pageSize)
-        .limit(q.pageSize + 1)
-        .all(),
+      await this.store.history(
+        companyId,
+        await this.store.orm.ShipmentHistory.where({ shipmentId: id })
+          .where((h) => h.shipment.some((s) => s.companyId.eq(companyId)))
+          .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
+          .offset((q.page - 1) * q.pageSize)
+          .limit(q.pageSize + 1)
+          .all(),
+      ),
       q,
     );
   }
@@ -490,7 +503,7 @@ export class ParcelOperationsRepository {
           parcel = await tx.orm.public.Shipment.create({
             companyId,
             requestedBy: actor.sub,
-            trackingNumber: `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`,
+            trackingNumber: generateTrackingNumber(),
             locationLabel: merchant.pickupAddress,
             locationSource: 'MERCHANT_ADDRESS',
             locationUpdatedAt: now(),
@@ -501,6 +514,7 @@ export class ParcelOperationsRepository {
           parcel,
           actor,
           old ? 'PARCEL_EDITED' : 'PARCEL_CREATED',
+          old ? editNote(historyView(old), historyView(parcel)) : undefined,
         );
         return parcel.id;
       },
