@@ -59,6 +59,7 @@ const queryFields = new Set([
   "direction",
   "reason",
   "collectable",
+  "tracking",
 ]);
 function valid(operation: Operation): boolean {
   if (

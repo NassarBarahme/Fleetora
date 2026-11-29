@@ -137,7 +137,7 @@ class _ParcelDetailsPageState extends ConsumerState<ParcelDetailsPage> {
       return PageBody(
         children: [
           SelectableText(
-            parcel.trackingNumber,
+            trackingNumberText(parcel.trackingNumber),
             textDirection: TextDirection.ltr,
             style: Theme.of(context).textTheme.headlineSmall,
           ),

@@ -1,3 +1,4 @@
+import { trackingSearchPattern } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
@@ -8,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { and, not, or } from '@prisma/orm-postgres/orm-client';
 import { shipmentFilter } from './parcel-filters.js';
-import { randomUUID } from 'node:crypto';
+import { generateTrackingNumber } from '../../common/tracking-number.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   assertActiveMerchant,
@@ -238,7 +239,7 @@ export class ParcelOperationsRepository {
     if (q.search)
       query = query.where((s) =>
         or(
-          s.trackingNumber.ilike(pattern(q.search!)),
+          s.trackingNumber.ilike(trackingSearchPattern(q.search!, true)),
           s.recipientName.ilike(pattern(q.search!)),
           s.recipientPhone.ilike(pattern(q.search!)),
           s.merchantReference.ilike(pattern(q.search!)),
@@ -490,7 +491,7 @@ export class ParcelOperationsRepository {
           parcel = await tx.orm.public.Shipment.create({
             companyId,
             requestedBy: actor.sub,
-            trackingNumber: `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`,
+            trackingNumber: generateTrackingNumber(),
             locationLabel: merchant.pickupAddress,
             locationSource: 'MERCHANT_ADDRESS',
             locationUpdatedAt: now(),

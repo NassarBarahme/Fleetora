@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as tracking from '../src/common/tracking-number.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import {
   ParcelStore,
@@ -190,6 +191,48 @@ describe('parcel operations on disposable PostgreSQL', () => {
     };
   }
   const warehouses = new Map<string, string>();
+  it('OD-27 creates immutable multi-piece identities and searches grouped, legacy and suffix references within the company', async () => {
+    const merchantId = await merchant();
+    const input = { ...(await priced(merchantId)), pieces: 3, recipientPhone: '059 123 4567' };
+    const created = (await ops.saveParcel(actor, input)).parcel;
+    const id = str(created.id), number = str(created.trackingNumber);
+    expect(tracking.isTrackingNumber(number)).toBe(true);
+    expect(number).toMatch(/^[1-9][0-9]{9}$/);
+    await ops.saveParcel(actor, { ...input, revision: Number(created.revision) }, id);
+    expect((await ops.details(actor, id)).parcel.trackingNumber).toBe(number);
+    const suffix = number.slice(-4);
+    const otherId = await parcel(await merchant(foreign), foreign);
+    await prisma.Shipment.where({ id: otherId }).update({ trackingNumber: `FL-${'A'.repeat(28)}${suffix}` });
+    for (const search of [number, `${number.slice(0,3)} ${number.slice(3,6)} ${number.slice(6)}`, suffix]) {
+      const result = await ops.parcels(actor, Object.assign(new PageDto(), { search }));
+      expect(result.items.map(row => row.id)).toContain(id);
+      expect(result.items.map(row => row.id)).not.toContain(otherId);
+    }
+    const lookup = new LookupRepository(prisma);
+    expect((await lookup.search(actor, { kind: 'parcels', search: input.recipientPhone })).items.map(row => row.id)).toContain(id);
+    expect((await lookup.search(actor, { kind: 'parcels', tracking: 'true', search: suffix })).items.map(row => row.id)).toContain(id);
+    expect((await lookup.search(actor, { kind: 'parcels', tracking: 'true', search: suffix })).items.map(row => row.id)).not.toContain(otherId);
+    await expect(lookup.search(actor, { kind: 'parcels', tracking: 'true', search: '4827391056' })).rejects.toMatchObject({ status: 400 });
+    const legacy = `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`;
+    await prisma.Shipment.where({ id }).update({ trackingNumber: legacy });
+    const current = (await ops.details(actor, id)).parcel;
+    await ops.saveParcel(actor, { ...input, revision: Number(current.revision) }, id);
+    expect((await ops.details(actor, id)).parcel.trackingNumber).toBe(legacy);
+    expect((await ops.parcels(actor, Object.assign(new PageDto(), { search: legacy }))).items.map(row => row.id)).toContain(id);
+  });
+  it('OD-27 retries a concurrent global collision across companies without duplicate creation events', async () => {
+    const ownInput = await priced(await merchant());
+    const otherInput = await priced(await merchant(foreign), '100.00', foreign);
+    const a = tracking.generateTrackingNumber(() => 482739105), b = tracking.generateTrackingNumber(() => 582739105);
+    let calls = 0;
+    const spy = vi.spyOn(tracking, 'generateTrackingNumber').mockImplementation(() => ++calls <= 2 ? a : b);
+    try {
+      const results = await Promise.all([ops.saveParcel(actor, ownInput), ops.saveParcel(foreign, otherInput)]);
+      expect(new Set(results.map(result => result.parcel.trackingNumber)).size).toBe(2);
+      expect(calls).toBe(3);
+      for (const result of results) expect(await prisma.db.orm.public.ShipmentHistory.where({ shipmentId: str(result.parcel.id), event: 'PARCEL_CREATED' }).all()).toHaveLength(1);
+    } finally { spy.mockRestore(); }
+  });
   it('lookup normalization, eligibility, limits and tenant boundaries', async () => {
     const lookup = new LookupRepository(prisma);
     const own = await merchant(), other = await merchant(foreign), pending = await pendingMerchant();

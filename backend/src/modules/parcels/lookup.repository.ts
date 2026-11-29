@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { isTrackingNumber, normalizeTrackingNumber, trackingSearchPattern } from '../../common/tracking-number.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { company } from './parcel-domain.js';
@@ -10,6 +11,9 @@ import { vehicleCatalog } from '../vehicles/vehicle-catalog.js';
 export class LookupRepository {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
   async search(actor: TokenPayload, q: LookupDto) {
+    const trackingInput = normalizeTrackingNumber(q.search ?? '');
+    if (q.tracking === 'true' && (q.kind !== 'parcels' || (trackingInput && !/^[0-9]{4}$/.test(trackingInput) && !/^FL-[A-Z0-9-]+$/i.test(trackingInput) && !isTrackingNumber(trackingInput))))
+      throw new BadRequestException('Invalid tracking number checksum');
     const companyId = company(
       actor,
       ['vehicles', 'vehicleBrands', 'vehicleModels'].includes(q.kind)
@@ -117,8 +121,11 @@ export class LookupRepository {
             AND NOT EXISTS (SELECT 1 FROM cod_collections c WHERE c."shipmentId"=s.id)
             AND (s."codMinor">0 OR (s."pricingMode"='LEGACY' AND s."feePayer"='CUSTOMER'))))
       ), matches AS (
-        SELECT *, strpos(lower(translate(regexp_replace(label || ' ' || detail,
-          '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0 AS matched
+        SELECT *, CASE WHEN ${q.kind}='parcels' THEN
+          (label ILIKE ${trackingSearchPattern(q.search ?? '', true)} OR (${q.tracking ?? ''}<>'true' AND strpos(lower(translate(regexp_replace(detail,
+          '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0))
+          ELSE strpos(lower(translate(regexp_replace(label || ' ' || detail,
+          '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0 END AS matched
         FROM candidates
       )
       SELECT id, label, detail, matched FROM matches
