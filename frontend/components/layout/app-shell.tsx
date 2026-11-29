@@ -297,7 +297,7 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
       </a>
       <DesktopSidebar user={user} accountActions={accountActions} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
+        <header className="flex h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
           <div className="flex w-full min-w-0 items-center gap-3">
             <h1 className={styles.headerTitle} title={pageTitle}>{pageTitle}</h1>
             <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">

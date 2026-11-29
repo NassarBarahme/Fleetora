@@ -271,9 +271,29 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
     await expect(chip.getByText(locale === "en" ? "Active" : "نشطة", { exact: true })).toBeVisible();
     const name = chip.getByTestId("company-chip-name");
     await expect(name).toHaveText(longName);
+    // The 64px header holds the chip vertically centred, with nothing clipped at either edge.
+    await expect(page.locator("header")).toHaveCSS("height", "64px");
+    const geometry = await page.locator("header").evaluate(header => {
+      const frame = header.getBoundingClientRect();
+      const chipBox = header.querySelector('[data-testid="company-chip"]')!.getBoundingClientRect();
+      const parts = Array.from(header.querySelectorAll('[data-testid="company-chip"] > *')).map(element => element.getBoundingClientRect());
+      return { top: chipBox.top - frame.top, bottom: frame.bottom - chipBox.bottom, inside: parts.every(part => part.top >= frame.top && part.bottom <= frame.bottom) };
+    });
+    expect(geometry.inside).toBe(true);
+    expect(geometry.top).toBeGreaterThanOrEqual(1);
+    expect(Math.abs(geometry.top - geometry.bottom)).toBeLessThanOrEqual(2);
     if (width === 1440) {
       // Desktop: the full name is visible, wrapped rather than clipped.
-      expect(await name.evaluate(element => ({ clipped: element.scrollWidth > element.clientWidth, overflow: getComputedStyle(element).textOverflow }))).toEqual({ clipped: false, overflow: "clip" });
+      // Every rendered line is visible (two at most) and glyphs are not cut by the clamp.
+      const fit = await name.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top))).size;
+        const style = getComputedStyle(element);
+        return { lines, wide: element.scrollWidth > element.clientWidth, overflow: style.textOverflow, clip: style.overflowY, margin: style.overflowClipMargin };
+      });
+      expect(fit).toMatchObject({ wide: false, overflow: "clip", clip: "clip", margin: "4px" });
+      expect(fit.lines).toBeLessThanOrEqual(2);
     }
     // No scrollable box (the old arrows) anywhere in the header company context.
     expect(await page.locator("header").evaluate(header => Array.from(header.querySelectorAll("*")).filter(element => element.checkVisibility() && ["auto", "scroll"].includes(getComputedStyle(element).overflowY)).map(element => `${element.tagName}.${element.className}`))).toEqual([]);
