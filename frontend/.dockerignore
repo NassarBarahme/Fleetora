@@ -1,9 +1,27 @@
+# Generated and installed output; rebuilt inside the image.
 node_modules
 .next
+*.tsbuildinfo
+coverage
+
+# Tests, test tooling, and their output are never part of the runtime image.
+tests
+**/*.spec.ts
+**/*.spec.tsx
+playwright.config.ts
+playwright.action.config.ts
 test-results
 playwright-report
+.playwright-mcp
+
+# Local tooling, documentation, and scratch work.
+.task-work
+.impeccable
+.git
+*.md
+*.log
+
+# Private configuration. No NEXT_PUBLIC_* or build-time value comes from env files.
 .env
 .env.*
 !.env.example
-*.tsbuildinfo
-*.log

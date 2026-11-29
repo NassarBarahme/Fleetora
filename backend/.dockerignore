@@ -1,11 +1,27 @@
+# Generated and installed output; rebuilt inside the image.
 node_modules
 dist
 coverage
+*.tsbuildinfo
+
+# Tests and their tooling (build excludes them via tsconfig.build.json).
+test
+**/*.spec.ts
+vitest.config*.ts
+.playwright-mcp
+
+# Local tooling, documentation, and scratch work.
+.task-work
+.git
+*.md
+*.pgerd
+*.pgerd.png
+*.log
+
+# Private configuration and key material.
 .env
 .env.*
 !.env.example
-*.tsbuildinfo
-*.log
 *.pem
 *.key
 *.crt
