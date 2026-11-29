@@ -1,6 +1,6 @@
 "use client";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LocalizedDateInput } from "@/components/ui/localized-date-input";
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -259,6 +259,8 @@ function PickupDialog({
     [pending, setPending] = useState(false),
     [feedback, setFeedback] = useState<PickupResult | null>(null);
   const result = usePickups(scope, { action: "detail", id }, version);
+  // OD-34: the window end must follow its start (both Hebron wall times).
+  const [windowStart, setWindowStart] = useState("");
   const [mode, setMode] = useState<
     "CONFIRM" | "PROPOSE" | "CANCEL" | "RECEIPTS"
   >(warehouseOnly ? "RECEIPTS" : "CONFIRM");
@@ -492,29 +494,29 @@ function PickupDialog({
                   </div>
                 ) : mode !== "CANCEL" ? (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3">
                       <div>
                         <Label htmlFor="pickup-from">
                           {c("Window start", "بداية الوقت")}
                         </Label>
-                        <LocalizedDateInput
+                        <DateTimePicker
                           id="pickup-from"
                           name="from"
-                          type="datetime-local"
                           required
                           disabled={pending}
+                          onValueChange={setWindowStart}
                         />
                       </div>
                       <div>
                         <Label htmlFor="pickup-to">
                           {c("Window end", "نهاية الوقت")}
                         </Label>
-                        <LocalizedDateInput
+                        <DateTimePicker
                           id="pickup-to"
                           name="to"
-                          type="datetime-local"
                           required
                           disabled={pending}
+                          after={windowStart}
                         />
                       </div>
                     </div>

@@ -675,19 +675,27 @@ test("parcel quote failure retries and rapid changes cannot show an obsolete quo
 });
 
 test("parcel quote timeout aborts the read and retry can acquire the session lock", async ({ page }) => {
-  let first = true;
+  // Stabilized: under full-suite load the real 10 s abort plus a fixed wait for the retried
+  // quote exceeded the budget. Drive the abort with the fake clock and wait for the real response.
+  await page.clock.install();
+  let first = true, held = false;
   await page.route("**/api/read", async route => {
     const body = route.request().postDataJSON();
     if (first && body.area === "operationalPricing" && body.operation.kind === "quote") {
       first = false;
+      held = true;
       return;
     }
     await route.continue();
   });
   const dialog = await openQuotedParcel(page);
-  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => held).toBe(true);
+  await page.clock.fastForward(10_000);
+  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  const retried = page.waitForResponse(response => response.url().endsWith("/api/read") && response.request().postDataJSON()?.operation?.kind === "quote");
   await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await retried;
   await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
 });
 
@@ -1161,7 +1169,10 @@ test("actual merchant payout has its own confirmation, amount and payment refere
     .fill("FICTIONAL-PAYMENT-RECEIPT");
   await dialog
     .getByLabel("Actual payment date", { exact: true })
-    .fill("21/10/2026 12:00 PM");
+    .fill("21/10/2026");
+  await dialog
+    .getByLabel("Time for Actual payment date", { exact: true })
+    .fill("12:00 PM");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(writes[0]).toMatchObject({
