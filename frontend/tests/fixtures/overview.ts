@@ -5,7 +5,7 @@ export function overviewFixture(companyId = "company-a"): OverviewStats {
   return {
     companyId,
     generatedAt: "2026-10-25T12:00:00.000Z",
-    timeZone: "UTC",
+    timeZone: "Asia/Hebron",
     kpis: {
       totalParcels: 10,
       inWarehouse: 2,

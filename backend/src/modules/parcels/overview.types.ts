@@ -8,7 +8,8 @@ export interface OverviewCurrencySnapshot {
 export interface OverviewResponse {
   companyId: string;
   generatedAt: string;
-  timeZone: 'UTC';
+  /** OD-29 business time zone of every date bucket. */
+  timeZone: 'Asia/Hebron';
   kpis: {
     totalParcels: number;
     inWarehouse: number;

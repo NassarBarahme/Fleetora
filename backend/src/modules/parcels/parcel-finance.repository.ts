@@ -61,7 +61,12 @@ export class ParcelFinanceRepository {
     if (q.currency) query = query.where({ currency: q.currency });
     query = query.where((c) =>
       c.shipment.some(
-        shipmentFilter(companyId, { ...q, from: undefined, to: undefined }),
+        shipmentFilter(companyId, {
+          ...q,
+          from: undefined,
+          to: undefined,
+          collectable: undefined,
+        }),
       ),
     );
     if (q.remitted !== undefined)

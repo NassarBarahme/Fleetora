@@ -115,7 +115,11 @@ export function historyView(row: ParcelRow) {
       row.pricingMode === 'FINAL_INCLUSIVE' ? view.expectedCustomerTotal : null,
   };
 }
-export function page<T>(companyId: string, items: T[], query: PageDto) {
+export function page<T>(
+  companyId: string,
+  items: T[],
+  query: Pick<PageDto, 'page' | 'pageSize'>,
+) {
   return {
     companyId,
     items: items.slice(0, query.pageSize),

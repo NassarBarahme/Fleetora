@@ -101,11 +101,11 @@ describe('Overview aggregation in isolated PostgreSQL', () => {
       extra.createdAt ?? '2026-10-25T08:00:00Z', extra.deliveredAt ?? null, extra.returnedAt ?? null,
     ]);
   }
-  it('returns honest zeros and seven UTC dates for an empty company', async () => {
+  it('OD-29 returns honest zeros and seven Asia/Hebron dates for an empty company', async () => {
     const result = await overview.getOverview(actor);
     expect(result.companyId).toBe(actor.orgId);
     expect(result.generatedAt).toBe('2026-10-25T12:00:00.000Z');
-    expect(result.timeZone).toBe('UTC');
+    expect(result.timeZone).toBe('Asia/Hebron');
     expect(result.kpis).toEqual({ totalParcels: 0, inWarehouse: 0, outForDelivery: 0,
       deliveredToday: 0, returnsCount: 0, pickupRequestsPending: 0, settlementsPending: 0 });
     expect(result.parcelsByStatus).toEqual([]);
@@ -126,29 +126,46 @@ describe('Overview aggregation in isolated PostgreSQL', () => {
     expect(result.parcelsByStatus.reduce((sum, row) => sum + row.count, 0)).toBe(12);
     expect(result.kpis.deliveredToday).toBe(0); // Legacy status alone is not dated delivery evidence.
   });
-  it('buckets actual event timestamps in UTC including boundaries and excludes future activity', async () => {
-    await shipment('before', 'CREATED', { createdAt: '2026-10-18T23:59:59.999Z' });
-    await shipment('start', 'DELIVERED', { createdAt: '2026-10-19T00:00:00Z', deliveredAt: '2026-10-25T00:00:00Z' });
-    await shipment('offset', 'DELIVERED', { createdAt: '2026-10-20T01:30:00+03:00', deliveredAt: '2026-10-25T01:00:00+03:00' });
-    await shipment('returned', 'RETURNED_TO_MERCHANT', { createdAt: '2026-10-01T00:00:00Z', returnedAt: '2026-10-25T12:00:00Z' });
-    await shipment('future-event', 'DELIVERED', { deliveredAt: '2026-10-25T12:00:00.001Z' });
-    await shipment('future-parcel', 'CREATED', { createdAt: '2026-10-25T12:00:00.001Z' });
+  it('OD-29 buckets event timestamps by Asia/Hebron days including boundaries and excludes future activity', async () => {
+    // 10:00Z is 12:00 in Hebron (UTC+2); the window is 23-29 Nov in Hebron.
+    vi.setSystemTime(new Date('2026-11-29T10:00:00Z'));
+    await shipment('before', 'CREATED', { createdAt: '2026-11-22T21:59:59.999Z' });
+    await shipment('start', 'DELIVERED', { createdAt: '2026-11-22T22:00:00Z', deliveredAt: '2026-11-28T22:00:00Z' });
+    await shipment('late-evening', 'DELIVERED', { createdAt: '2026-11-23T22:30:00Z', deliveredAt: '2026-11-28T21:59:59Z' });
+    await shipment('returned', 'RETURNED_TO_MERCHANT', { createdAt: '2026-10-01T00:00:00Z', returnedAt: '2026-11-29T10:00:00Z' });
+    await shipment('future-event', 'DELIVERED', { createdAt: '2026-11-29T09:00:00Z', deliveredAt: '2026-11-29T10:00:00.001Z' });
+    await shipment('future-parcel', 'CREATED', { createdAt: '2026-11-29T10:00:00.001Z' });
     const result = await overview.getOverview(actor);
     expect(result.kpis.totalParcels).toBe(5);
-    expect(result.parcelActivityLast7Days[0]).toEqual({ date: '2026-10-19', created: 2, delivered: 0, returned: 0 });
-    expect(result.parcelActivityLast7Days[5]).toEqual({ date: '2026-10-24', created: 0, delivered: 1, returned: 0 });
-    expect(result.parcelActivityLast7Days[6]).toEqual({ date: '2026-10-25', created: 1, delivered: 1, returned: 1 });
+    expect(result.parcelActivityLast7Days.map((day) => day.date)).toEqual([
+      '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29',
+    ]);
+    // 22:00Z on 22 Nov is midnight on 23 Nov in Hebron; 22:30Z on 23 Nov is already 24 Nov there.
+    expect(result.parcelActivityLast7Days[0]).toEqual({ date: '2026-11-23', created: 1, delivered: 0, returned: 0 });
+    expect(result.parcelActivityLast7Days[1]).toEqual({ date: '2026-11-24', created: 1, delivered: 0, returned: 0 });
+    expect(result.parcelActivityLast7Days[5]).toEqual({ date: '2026-11-28', created: 0, delivered: 1, returned: 0 });
+    expect(result.parcelActivityLast7Days[6]).toEqual({ date: '2026-11-29', created: 1, delivered: 1, returned: 1 });
     expect(result.kpis.deliveredToday).toBe(1);
   });
-  it('keeps UTC buckets when the database session uses another time zone', async () => {
+  it('OD-29 keeps Asia/Hebron buckets when the database session uses another time zone', async () => {
     for (const column of ['createdAt', 'deliveredAt', 'returnedAt'] as const) {
       expect(contractJson.storage.namespaces.public.entries.table.shipments.columns[column].nativeType).toBe('timestamptz');
     }
+    vi.setSystemTime(new Date('2026-11-29T10:00:00Z'));
     await db.exec("SET TIME ZONE 'America/Los_Angeles'");
-    await shipment('midnight', 'DELIVERED', { createdAt: '2026-10-19T00:00:00Z', deliveredAt: '2026-10-25T00:00:00Z' });
+    await shipment('midnight', 'DELIVERED', { createdAt: '2026-11-22T22:00:00Z', deliveredAt: '2026-11-28T22:00:00Z' });
     const result = await overview.getOverview(actor);
-    expect(result.parcelActivityLast7Days[0]).toEqual({ date: '2026-10-19', created: 1, delivered: 0, returned: 0 });
-    expect(result.parcelActivityLast7Days[6]).toEqual({ date: '2026-10-25', created: 0, delivered: 1, returned: 0 });
+    expect(result.parcelActivityLast7Days[0]).toEqual({ date: '2026-11-23', created: 1, delivered: 0, returned: 0 });
+    expect(result.parcelActivityLast7Days[6]).toEqual({ date: '2026-11-29', created: 0, delivered: 1, returned: 0 });
+    expect(result.kpis.deliveredToday).toBe(1);
+  });
+  it('OD-29 uses the Hebron date after local midnight even while UTC is still on the previous day', async () => {
+    vi.setSystemTime(new Date('2026-11-28T22:30:00Z'));
+    await shipment('just-after-midnight', 'DELIVERED', { createdAt: '2026-11-28T22:10:00Z', deliveredAt: '2026-11-28T22:20:00Z' });
+    await shipment('yesterday-evening', 'DELIVERED', { createdAt: '2026-11-28T21:00:00Z', deliveredAt: '2026-11-28T21:50:00Z' });
+    const result = await overview.getOverview(actor);
+    expect(result.parcelActivityLast7Days[6]).toEqual({ date: '2026-11-29', created: 1, delivered: 1, returned: 0 });
+    expect(result.parcelActivityLast7Days[5]).toEqual({ date: '2026-11-28', created: 1, delivered: 1, returned: 0 });
     expect(result.kpis.deliveredToday).toBe(1);
   });
   it('keeps monetary precision, currencies and signed net ledger balances without double-counting collections', async () => {

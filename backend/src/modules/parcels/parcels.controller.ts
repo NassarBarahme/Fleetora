@@ -27,11 +27,14 @@ import { expectedCompany, parcelValidation } from './parcel-http.js';
 import {
   AssignmentDto,
   AttemptDto,
+  BulkAssignmentDto,
   LocationDto,
   PageDto,
   ParcelEditDto,
   ParcelInputDto,
+  ParcelListDto,
   ParcelQuoteDto,
+  StatusCountsQueryDto,
   TransitionDto,
 } from './parcel.dto.js';
 import { ParcelOperationsRepository } from './parcel-operations.repository.js';
@@ -70,9 +73,23 @@ export class ParcelsController {
   }
   @Get() @Header('Cache-Control', 'private, no-store') list(
     @GetCurrentUser() actor: TokenPayload,
-    @Query() q: PageDto,
+    @Query() q: ParcelListDto,
   ) {
     return this.operations.parcels(actor, q);
+  }
+  @Get('status-counts') @Header('Cache-Control', 'private, no-store') statusCounts(
+    @GetCurrentUser() actor: TokenPayload,
+    @Query() q: StatusCountsQueryDto,
+  ) {
+    return this.operations.statusCounts(actor, q);
+  }
+  @Post('bulk-assignment') bulkAssignment(
+    @GetCurrentUser() actor: TokenPayload,
+    @Body() input: BulkAssignmentDto,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+  ) {
+    expectedCompany(actor, expected);
+    return this.operations.bulkAssignment(actor, input);
   }
   @Get(':id') @Header('Cache-Control', 'private, no-store') details(
     @GetCurrentUser() actor: TokenPayload,

@@ -106,7 +106,7 @@ export function OverviewStatistics({ data, loading, error, onRetry }: OverviewSt
         <div className="min-w-0">
           <h2 id={headingId} className="text-lg font-semibold leading-7 tracking-tight text-brand-navy">{t("Company snapshot")}</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("Parcels, collections and the work awaiting your team.")}</p>
-          {updated && <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Updated {time} · {zone}", { time: updated, zone: data?.timeZone ?? "UTC" })}</p>}
+          {updated && <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Updated {time}", { time: updated })}</p>}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {currencies.length > 1 && finance && (
@@ -150,7 +150,7 @@ export function OverviewStatistics({ data, loading, error, onRetry }: OverviewSt
             <MetricCard label="Total parcels" value={number.format(data.kpis.totalParcels)} description={data.kpis.totalParcels ? "All recorded parcels" : "No parcels yet."} icon={Package} />
             <MetricCard label="In warehouse" value={number.format(data.kpis.inWarehouse)} description={data.kpis.inWarehouse ? "Currently at the warehouse" : "No parcels in the warehouse"} icon={Warehouse} />
             <MetricCard label="Out for delivery" value={number.format(data.kpis.outForDelivery)} description={data.kpis.outForDelivery ? "Currently on delivery routes" : "No parcels out for delivery"} icon={Truck} />
-            <MetricCard label="Delivered today" value={number.format(data.kpis.deliveredToday)} description={data.kpis.deliveredToday ? "Confirmed deliveries today · UTC" : "No deliveries recorded today"} icon={CircleCheck} />
+            <MetricCard label="Delivered today" value={number.format(data.kpis.deliveredToday)} description={data.kpis.deliveredToday ? "Confirmed deliveries today" : "No deliveries recorded today"} icon={CircleCheck} />
             <MetricCard label="Returns / failed deliveries" value={number.format(data.kpis.returnsCount)} description={data.kpis.returnsCount ? "Current failed deliveries and return stages" : "No returns or failed deliveries"} icon={RotateCcw} />
             <MetricCard label="COD pending collection" value={money} description={codEmpty ? "No COD collections pending" : "Goods value awaiting collection"} icon={Banknote} money />
             <MetricCard label="Merchant settlements pending" value={number.format(data.kpis.settlementsPending)} description={data.kpis.settlementsPending ? "Draft and approved settlements awaiting payment" : "No settlements pending"} icon={ReceiptText} />

@@ -165,7 +165,8 @@ describe('parcel SQL tenant boundaries (offline, no database)', () => {
   });
   it('scopes every dashboard query and keeps all activity/attention lists bounded', async () => {
     expect((await dashboard.dashboard(actor)).counts.total).toBe(0);
-    expect(plans).toHaveLength(6);
+    // OD-26 adds the unassigned/pending-pickup attention query; each stays company-scoped.
+    expect(plans).toHaveLength(7);
     for (const plan of plans) {
       expect(
         plan.ast

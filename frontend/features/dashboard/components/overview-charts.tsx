@@ -133,7 +133,7 @@ function DailyActivity({ data }: { data: OverviewStats }) {
   const rtl = locale === "ar";
 
   return (
-    <ChartCard title="Daily parcel activity" description="Created and delivered over the last 7 days · UTC">
+    <ChartCard title="Daily parcel activity" description="Created and delivered over the last 7 days">
       <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs leading-5">
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-sm bg-brand-navy" />{t("Parcels created")}</span>
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-sm bg-success" />{t("Parcels delivered")}</span>
