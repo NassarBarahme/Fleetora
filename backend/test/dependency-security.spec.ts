@@ -14,10 +14,11 @@ const nestedAddress =
   'Recipient (x(y) <other@example.invalid>) <recipient@example.invalid>';
 
 describe('patched dependency compatibility (offline fixtures only)', () => {
+  // Cold dynamic import of the Nest/Express graph; exceeds 5s under full-suite parallel load.
   it('loads the Nest HTTP adapter against the installed Nest core', async () => {
     const { ExpressAdapter } = await import('@nestjs/platform-express');
     expect(new ExpressAdapter().getType()).toBe('express');
-  });
+  }, 30_000);
   it('keeps the intended SMTP envelope recipient through nested comments', async () => {
     const transport = nodemailer.createTransport({
       streamTransport: true,

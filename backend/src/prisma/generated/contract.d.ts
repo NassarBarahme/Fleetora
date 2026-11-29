@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c1cc3cc93a8d782d6855b05baf59d3f135515ee225fa0f23c3cb1e6d17c885a4'>;
+  StorageHashBase<'8b332775331752e4c599be006e8254f8a9bc2fe8345c85e795a0efaa5e5cb58e'>;
 export type ExecutionHash =
   ExecutionHashBase<'dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5'>;
 export type ProfileHash =
@@ -321,6 +321,9 @@ export type FieldOutputTypes = {
       readonly latitude: CodecTypes['pg/float8@1']['output'];
       readonly longitude: CodecTypes['pg/float8@1']['output'];
       readonly address: CodecTypes['pg/text@1']['output'] | null;
+      readonly locality: CodecTypes['pg/text@1']['output'] | null;
+      readonly street: CodecTypes['pg/text@1']['output'] | null;
+      readonly landmark: CodecTypes['pg/text@1']['output'] | null;
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -968,6 +971,9 @@ export type FieldInputTypes = {
       readonly latitude: CodecTypes['pg/float8@1']['input'];
       readonly longitude: CodecTypes['pg/float8@1']['input'];
       readonly address: CodecTypes['pg/text@1']['input'] | null;
+      readonly locality: CodecTypes['pg/text@1']['input'] | null;
+      readonly street: CodecTypes['pg/text@1']['input'] | null;
+      readonly landmark: CodecTypes['pg/text@1']['input'] | null;
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -1613,9 +1619,12 @@ export type StorageColumnTypes = {
     readonly company_headquarters: {
       readonly address: CodecTypes['pg/text@1']['output'] | null;
       readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly landmark: CodecTypes['pg/text@1']['output'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['output'];
+      readonly locality: CodecTypes['pg/text@1']['output'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['output'];
       readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly street: CodecTypes['pg/text@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly company_memberships: {
@@ -2260,9 +2269,12 @@ export type StorageColumnInputTypes = {
     readonly company_headquarters: {
       readonly address: CodecTypes['pg/text@1']['input'] | null;
       readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly landmark: CodecTypes['pg/text@1']['input'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['input'];
+      readonly locality: CodecTypes['pg/text@1']['input'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['input'];
       readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly street: CodecTypes['pg/text@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly company_memberships: {
@@ -3334,6 +3346,9 @@ export namespace Models {
     latitude: CodecTypes['pg/float8@1']['output'];
     longitude: CodecTypes['pg/float8@1']['output'];
     address: CodecTypes['pg/text@1']['output'] | null;
+    locality: CodecTypes['pg/text@1']['output'] | null;
+    street: CodecTypes['pg/text@1']['output'] | null;
+    landmark: CodecTypes['pg/text@1']['output'] | null;
     revision: CodecTypes['pg/int4@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     company: public_Company;
@@ -4571,6 +4586,21 @@ type ContractBase = Omit<
                   readonly nullable: false;
                 };
                 readonly address: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly locality: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly street: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly landmark: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -10675,6 +10705,18 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly locality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly street: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly landmark: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly revision: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -10709,6 +10751,9 @@ type ContractBase = Omit<
                 readonly latitude: { readonly column: 'latitude' };
                 readonly longitude: { readonly column: 'longitude' };
                 readonly address: { readonly column: 'address' };
+                readonly locality: { readonly column: 'locality' };
+                readonly street: { readonly column: 'street' };
+                readonly landmark: { readonly column: 'landmark' };
                 readonly revision: { readonly column: 'revision' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };

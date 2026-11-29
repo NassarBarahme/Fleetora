@@ -138,7 +138,7 @@ export function WarehouseEditor({
         </Button>
       </div>
       <form
-        noValidate
+        noValidate data-validation="custom"
         className="mt-6 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();

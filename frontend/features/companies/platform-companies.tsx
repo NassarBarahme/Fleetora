@@ -603,7 +603,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
             if (!busy) setCreate(open);
           }}
         >
-          <form onSubmit={createCompany} className="space-y-4">
+          <form noValidate onSubmit={createCompany} className="space-y-4">
             <fieldset disabled={busy} className="space-y-4">
               <CompanyFields />
               <div className="space-y-2">
@@ -670,7 +670,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
             if (!open && !busy) setConfirmAction(null);
           }}
         >
-          <form
+          <form noValidate
             key={`${confirmAction}:${details?.company.revision}`}
             onSubmit={(event) => {
               event.preventDefault();

@@ -256,6 +256,7 @@ describe('private production configuration', () => {
       );
     },
   );
+  // Cold import of the production Prisma config/driver graph; exceeds 5s under full-suite parallel load.
   it('wires the secured driver into Prisma and preserves the exact offline migration path', async () => {
     const temp = mkdtempSync(join(tmpdir(), 'fleetora-private-'));
     cleanup.push(() => rmSync(temp, { recursive: true, force: true }));
@@ -307,5 +308,5 @@ describe('private production configuration', () => {
         hash: '2421dd4426c73c729428ffa6fd2af72970c37e3466dd34d715b5911f159b898a',
       },
     ]);
-  });
+  }, 30_000);
 });

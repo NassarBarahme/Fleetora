@@ -35,7 +35,7 @@ export function ForgotPasswordForm() {
               <h1 id="forgot-password-title" className="text-[28px] font-semibold leading-9 tracking-tight">{t("Reset your password")}</h1>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{t("Enter the email associated with your Fleetora account. We'll send a reset link if an account matches.")}</p>
             </div>
-            <form action={action} aria-busy={pending} className="space-y-5">
+            <form noValidate action={action} aria-busy={pending} className="space-y-5">
               {state.status === "error" && state.message && <p role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm text-foreground`}>{tMessage(state.message)}</p>}
               <fieldset disabled={pending} className={`${authStyles["auth-fields"]} space-y-5`}>
                 <div className="space-y-2">

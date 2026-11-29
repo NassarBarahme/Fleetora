@@ -393,7 +393,7 @@ function ReviewDialog({
               </bdi>
             </p>
           )}
-          <form onSubmit={submit} className="mt-5 space-y-4">
+          <form noValidate onSubmit={submit} className="mt-5 space-y-4">
             <div>
               <Label htmlFor="review-decision">
                 {c("Explicit decision", "القرار الصريح")}

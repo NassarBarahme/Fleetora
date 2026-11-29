@@ -11,9 +11,9 @@ import { useFleet } from "../use-fleet";
 import { isDriverOnline } from "../fleet-state";
 import { fleetConnectionLabel } from "../fleet-display";
 import { visibleFleetError } from "../fleet-alert";
-import type { MapCoordinate } from "./fleet-map";
 import { DriverDetails, DriverPanel } from "./driver-panel";
-import { HeadquartersEditor } from "./headquarters-editor";
+import { HeadquartersDialog } from "@/features/company-hq/hq-dialog";
+import { publishHeadquartersSaved, readLatestHeadquarters } from "@/features/company-hq/hq-client";
 import { FleetIcon } from "./fleet-icons";
 import styles from "./fleet-map.module.css";
 
@@ -32,10 +32,8 @@ function LiveFleet({ user }: { user: SessionUser }) {
   const [following, setFollowing] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [focusRequest, setFocusRequest] = useState(0);
-  const [draftFocusRequest, setDraftFocusRequest] = useState(0);
   const [fitRequest, setFitRequest] = useState(0);
-  const [editor, setEditor] = useState<{ expectedRevision: number; address: string } | null>(null);
-  const [draft, setDraft] = useState<MapCoordinate | null>(null);
+  const [editor, setEditor] = useState(false);
   const [notice, setNotice] = useState("");
   const editButton = useRef<HTMLButtonElement>(null);
   const snapshot = fleet.snapshot;
@@ -47,12 +45,12 @@ function LiveFleet({ user }: { user: SessionUser }) {
   const canFollow = selected && connected && isDriverOnline(selected, fleet.now, freshSeconds);
   if (following && !canFollow) setFollowing(false);
   const activeFollow = following && Boolean(canFollow);
-  function editHeadquarters() { setSelectedId(null); setFollowing(false); setDraft(snapshot?.headquarters ?? null); setEditor({ expectedRevision: snapshot?.headquarters?.revision ?? 0, address: snapshot?.headquarters?.address ?? "" }); setNotice(""); }
-  function closeEditor() { setEditor(null); setDraft(null); requestAnimationFrame(() => editButton.current?.focus()); }
+  function editHeadquarters() { setSelectedId(null); setFollowing(false); setEditor(true); setNotice(""); }
+  function closeEditor() { setEditor(false); requestAnimationFrame(() => editButton.current?.focus()); }
   function selectDriver(id: string) { setSelectedId(id); setFollowing(false); setFocusRequest(value => value + 1); }
   return <div dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="relative isolate h-full min-h-0 w-full overflow-hidden bg-secondary" aria-label={t("Live Tracking")}>
     <div className={`${styles.mapViewport} ${panelOpen && !editor ? styles.withPanel : ""}`}>
-      <FleetMap drivers={drivers} headquarters={snapshot?.headquarters ?? null} companyName={user.company?.name ?? ""} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} selectedId={selectedId} follow={activeFollow} focusRequest={focusRequest} fitRequest={fitRequest} draftFocusRequest={draftFocusRequest} editing={editor !== null} draft={draft} onCoordinate={setDraft} onSelect={selectDriver} onManualMove={() => setFollowing(false)} onEditHeadquarters={snapshot ? editHeadquarters : undefined} />
+      <FleetMap drivers={drivers} headquarters={snapshot?.headquarters ?? null} companyName={user.company?.name ?? ""} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} selectedId={selectedId} follow={activeFollow} focusRequest={focusRequest} fitRequest={fitRequest} onSelect={selectDriver} onManualMove={() => setFollowing(false)} onEditHeadquarters={snapshot ? editHeadquarters : undefined} />
     </div>
     <div className={`${styles.mapActions} ${panelOpen && !editor ? styles.withPanelActions : ""}`}>
       <div className="flex flex-wrap justify-end gap-2">
@@ -69,13 +67,9 @@ function LiveFleet({ user }: { user: SessionUser }) {
     </div>
     {panelOpen && !editor && <DriverPanel drivers={drivers} now={fleet.now} freshnessSeconds={freshSeconds} selectedId={selectedId} loading={fleet.loading} available={Boolean(snapshot)} connected={connected} onSelect={selectDriver} onCollapse={() => setPanelOpen(false)} />}
     {selected && !editor && <DriverDetails driver={selected} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} following={activeFollow} onFollow={() => { setFollowing(!activeFollow); setFocusRequest(value => value + 1); }} onClose={() => { setSelectedId(null); setFollowing(false); }} />}
-    {editor && <HeadquartersEditor initial={draft} address={editor.address} onCoordinate={setDraft} onFocusLocation={coordinate => { setDraft(coordinate); setDraftFocusRequest(value => value + 1); }} onCancel={closeEditor} onSave={async coordinate => {
-      const result = await fleet.saveHeadquarters({ ...coordinate, expectedRevision: editor.expectedRevision });
-      if (result.status === "headquarters") { closeEditor(); setNotice(t("Location saved.")); setFitRequest(value => value + 1); return null; }
-      if (result.status === "conflict") return t("Headquarters changed in another session. Cancel and retry after refreshing the data.");
-      if (result.status === "invalid") return t("Check the location coordinates and address, then try again.");
-      if (result.status === "uncertain") return t("Could not confirm the save. Reload the data to verify the location before trying again.");
-      return t("Could not save headquarters. Check your connection and session, then try again.");
+    {editor && snapshot && <HeadquartersDialog headquarters={snapshot.headquarters} onSave={fleet.saveHeadquarters} loadLatest={() => readLatestHeadquarters(user)} onClose={closeEditor} onSaved={headquarters => {
+      if (user.company) publishHeadquartersSaved(user.company.id, headquarters);
+      closeEditor(); setNotice(t("Location saved.")); setFitRequest(value => value + 1);
     }} />}
     {notice && <p role="status" className="absolute bottom-10 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-success-border bg-surface px-5 py-3 text-sm text-success shadow-sm">{notice}</p>}
   </div>;

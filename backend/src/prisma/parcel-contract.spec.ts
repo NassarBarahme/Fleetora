@@ -33,6 +33,12 @@ describe('parcel persistence compatibility and invariants', () => {
           ...table.uniques,
           { columns: ['id', 'currency'] },
         ]);
+      } else if (name === 'company_headquarters') {
+        // OD-25 adds only nullable address labels to headquarters.
+        const { locality, street, landmark, ...columns } = tables.company_headquarters.columns;
+        for (const column of [locality, street, landmark])
+          expect(column).toMatchObject({ nativeType: 'text', nullable: true });
+        expect({ ...tables.company_headquarters, columns }).toEqual(table);
       } else if (name === 'workers') {
         const { offboardedAt, ...columns } = tables.workers.columns;
         expect(offboardedAt.nullable).toBe(true);

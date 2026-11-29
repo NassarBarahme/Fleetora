@@ -15,8 +15,8 @@ let malformed = false;
 let sessionStatus = 200;
 let requests: { method: string; path: string; body: unknown; context: string | undefined }[] = [];
 const scope = { userId: "admin", companyId: "company-a" };
-const headquarters = { latitude: 31, longitude: 35, address: null, revision: 1, updatedAt: "2026-10-17T10:00:00.000Z" };
-const input = { latitude: 31, longitude: 35, address: null, expectedRevision: 0 };
+const headquarters = { latitude: 31, longitude: 35, address: null, locality: null, street: null, landmark: null, revision: 1, updatedAt: "2026-10-17T10:00:00.000Z" };
+const input = { latitude: 31, longitude: 35, address: null, locality: "Ramallah", street: "Al-Irsal Street", landmark: "Opposite the municipality", expectedRevision: 0 };
 const jar = {
   get: (name: string) => name.includes("access") ? { value: "fixture-access" } : undefined,
   set: () => {}, delete: () => {},

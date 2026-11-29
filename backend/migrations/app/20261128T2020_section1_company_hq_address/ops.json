@@ -1,0 +1,128 @@
+[
+  {
+    "id": "column.public.company_headquarters.landmark",
+    "label": "Add column \"landmark\" to \"company_headquarters\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "landmark",
+        "table": "company_headquarters"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"landmark\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "landmark"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"landmark\"",
+        "sql": "ALTER TABLE \"public\".\"company_headquarters\" ADD COLUMN \"landmark\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"landmark\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "landmark"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.company_headquarters.locality",
+    "label": "Add column \"locality\" to \"company_headquarters\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "locality",
+        "table": "company_headquarters"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"locality\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "locality"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"locality\"",
+        "sql": "ALTER TABLE \"public\".\"company_headquarters\" ADD COLUMN \"locality\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"locality\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "locality"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.company_headquarters.street",
+    "label": "Add column \"street\" to \"company_headquarters\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "street",
+        "table": "company_headquarters"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"street\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "street"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"street\"",
+        "sql": "ALTER TABLE \"public\".\"company_headquarters\" ADD COLUMN \"street\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"street\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_headquarters",
+          "street"
+        ]
+      }
+    ]
+  }
+]

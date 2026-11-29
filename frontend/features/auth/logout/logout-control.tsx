@@ -51,7 +51,7 @@ export function LogoutControl({ className, tone = "sidebar", menuItem }: { class
   }
 
   return (
-    <form action={signOut} className={className}>
+    <form noValidate action={signOut} className={className}>
       <LogoutSubmitButton tone={tone} menuItem={menuItem} />
     </form>
   );

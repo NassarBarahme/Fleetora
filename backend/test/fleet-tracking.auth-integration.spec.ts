@@ -144,6 +144,41 @@ describe('fleet tracking on owned disposable PostgreSQL', () => {
       }),
     ).rejects.toMatchObject({ status: 409 });
   });
+  it('stores locality, street and landmark and keeps them optional', async () => {
+    const saved = await repository.saveHeadquarters(actor, {
+      latitude: 31.902345,
+      longitude: 35.206789,
+      address: null,
+      locality: 'Ramallah',
+      street: 'Al-Irsal Street',
+      landmark: 'Opposite the municipality',
+      expectedRevision: 0,
+    });
+    expect(saved.headquarters).toMatchObject({
+      locality: 'Ramallah',
+      street: 'Al-Irsal Street',
+      landmark: 'Opposite the municipality',
+      address: null,
+      revision: 1,
+    });
+    expect(
+      (await new FleetRepository(prisma).headquarters(actor)).headquarters,
+    ).toMatchObject({ locality: 'Ramallah', landmark: 'Opposite the municipality' });
+    const cleared = await repository.saveHeadquarters(actor, {
+      latitude: 31.9,
+      longitude: 35.2,
+      expectedRevision: 1,
+    });
+    expect(cleared.headquarters).toMatchObject({
+      locality: null,
+      street: null,
+      landmark: null,
+      revision: 2,
+    });
+    expect(
+      await prisma.CompanyHeadquarters.where({ companyId: foreignId }).first(),
+    ).toBeNull();
+  });
   it.each(['PLATFORM_ADMIN', 'MERCHANT', 'ACCOUNTANT'] as const)(
     'rejects %s',
     async (role) => {

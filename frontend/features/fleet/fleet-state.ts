@@ -20,16 +20,27 @@ function coordinatePrecision(value: number): boolean {
   return Math.max(0, (coefficient.split(".")[1]?.length ?? 0) - Number(exponent)) <= 7;
 }
 
+const boundedText = (value: unknown, max: number): value is string | null => nullableText(value) && (value === null || value.length <= max);
+/** Matches backend HeadquartersInput limits. */
+export const HEADQUARTERS_TEXT_LIMITS = { address: 300, locality: 120, street: 200, landmark: 200 } as const;
+
 export function validHeadquartersInput(value: unknown): value is HeadquartersInput {
   return record(value) && latitude(value.latitude) && longitude(value.longitude) &&
     coordinatePrecision(value.latitude) && coordinatePrecision(value.longitude) &&
-    nullableText(value.address) && (value.address === null || value.address.length <= 300) &&
+    boundedText(value.address, HEADQUARTERS_TEXT_LIMITS.address) &&
+    boundedText(value.locality, HEADQUARTERS_TEXT_LIMITS.locality) &&
+    boundedText(value.street, HEADQUARTERS_TEXT_LIMITS.street) &&
+    boundedText(value.landmark, HEADQUARTERS_TEXT_LIMITS.landmark) &&
     revision(value.expectedRevision) && value.expectedRevision <= 2147483646;
 }
+/** Address parts absent from an older backend read as null; present parts must be text. */
+const optionalText = (value: unknown): value is string | null | undefined => value === undefined || nullableText(value);
 export function parseHeadquarters(value: unknown): Headquarters | null {
   if (!record(value) || !latitude(value.latitude) || !longitude(value.longitude) ||
-    !nullableText(value.address) || !revision(value.revision) || !date(value.updatedAt)) return null;
+    !nullableText(value.address) || !optionalText(value.locality) || !optionalText(value.street) ||
+    !optionalText(value.landmark) || !revision(value.revision) || !date(value.updatedAt)) return null;
   return { latitude: value.latitude, longitude: value.longitude, address: value.address,
+    locality: value.locality ?? null, street: value.street ?? null, landmark: value.landmark ?? null,
     revision: value.revision, updatedAt: value.updatedAt };
 }
 function parseLocation(value: unknown): FleetLocation | null {

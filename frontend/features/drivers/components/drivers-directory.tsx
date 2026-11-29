@@ -86,7 +86,7 @@ function DriverList({
           </Button>
         </div>
       </div>
-      <form
+      <form noValidate
         role="search"
         className="my-6 flex min-w-0 flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4"
         onSubmit={(event) => { event.preventDefault(); searchState.apply(); }}

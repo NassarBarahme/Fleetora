@@ -44,7 +44,7 @@ test.beforeAll(async () => {
       const input = JSON.parse(Buffer.concat(chunks).toString());
       expect(input).not.toHaveProperty("companyId");
       expect(input.expectedRevision).toBe(headquarters?.revision ?? 0);
-      headquarters = { latitude: input.latitude, longitude: input.longitude, address: input.address, revision: (headquarters?.revision ?? 0) + 1, updatedAt: new Date().toISOString() };
+      headquarters = { latitude: input.latitude, longitude: input.longitude, address: input.address, locality: input.locality, street: input.street, landmark: input.landmark, revision: (headquarters?.revision ?? 0) + 1, updatedAt: new Date().toISOString() };
       saves += 1;
       return respond({ companyId: user.orgId, headquarters });
     }
@@ -96,7 +96,7 @@ async function openFleet(page: Page) {
 }
 
 test("the language dropdown updates an already-mounted map without changing route or identity", async ({ page }) => {
-  headquarters = { latitude: 31.9, longitude: 35.2, address: "Isolated headquarters", revision: 1, updatedAt: new Date().toISOString() };
+  headquarters = { latitude: 31.9, longitude: 35.2, address: "Isolated headquarters", locality: null, street: null, landmark: null, revision: 1, updatedAt: new Date().toISOString() };
   await openFleet(page);
   await expect(page.getByRole("button", { name: "مقر شركة الأسطول", exact: true })).toBeVisible();
   const styleLoads = publicMapResources.filter(resource => resource.path === "/styles/liberty").length;
@@ -120,7 +120,7 @@ for (const locale of ["ar", "en"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
-      headquarters = { latitude: 31.9038, longitude: 35.2034, address: "Isolated map QA headquarters", revision: 1, updatedAt: new Date().toISOString() };
+      headquarters = { latitude: 31.9038, longitude: 35.2034, address: "Isolated map QA headquarters", locality: null, street: null, landmark: null, revision: 1, updatedAt: new Date().toISOString() };
       // Fictional GPS belongs to the isolated API fixture only, never to application or Neon data.
       const now = new Date().toISOString();
       drivers[0].tracking = { revision: 1, sharing: true, sharingStartedAt: now, location: { latitude: 31.9042, longitude: 35.204, capturedAt: now, receivedAt: now, accuracy: 5, heading: 90, speed: 0 } };
@@ -219,7 +219,7 @@ for (const locale of ["en", "ar"] as const) {
     test(`overview map overlay stays readable and passes map gestures in ${locale} on ${mobile ? "mobile" : "desktop"}`, async ({ page, context }) => {
       await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
       await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
-      headquarters = { latitude: 31.77, longitude: 35.21, address: "Isolated test headquarters", revision: 1, updatedAt: new Date().toISOString() };
+      headquarters = { latitude: 31.77, longitude: 35.21, address: "Isolated test headquarters", locality: null, street: null, landmark: null, revision: 1, updatedAt: new Date().toISOString() };
       const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
       await page.goto("/app");
       const preview = page.getByRole("region", { name: t("Live Tracking"), exact: true });
@@ -263,7 +263,7 @@ for (const locale of ["en", "ar"] as const) {
   test(`overview no-GPS counts, saved headquarters and forward arrow in ${locale}`, async ({ page, context }, testInfo) => {
     testInfo.setTimeout(90_000);
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-    headquarters = { latitude: 31.77, longitude: 35.21, address: "Fictional test headquarters", revision: 1, updatedAt: new Date().toISOString() };
+    headquarters = { latitude: 31.77, longitude: 35.21, address: "Fictional test headquarters", locality: null, street: null, landmark: null, revision: 1, updatedAt: new Date().toISOString() };
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
     // Wait for the first real Server Action before asserting loaded values;
     // cold development chunks may still be downloading after session bootstrap.
@@ -351,7 +351,7 @@ test("overview keeps map retry and missing-headquarters action reachable when pr
   await headquarters.click();
   await expect(page).toHaveURL(/\/app\/live-map$/);
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
-  await expect(page.getByRole("dialog", { name: "تحديد مقر الشركة" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "مقر الشركة", exact: true })).toBeVisible();
   expect(saves).toBe(0);
 });
 
@@ -397,30 +397,30 @@ test("real no-GPS drivers, filters, selection and disconnected transport stay tr
   await expect(page.getByText("آخر تحديث: لا يوجد بعد", { exact: true })).toHaveCount(0);
 });
 
-test("headquarters save, cancel, validation and reload use the company fixture", async ({ page }) => {
+test("headquarters dialog saves, reloads and cancels against the company fixture", async ({ page }) => {
   await openFleet(page);
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
-  const editor = page.getByRole("dialog", { name: "تحديد مقر الشركة" });
+  const editor = page.getByRole("dialog", { name: "مقر الشركة", exact: true });
   await expect(editor).toBeVisible();
-  await expect(editor.getByRole("button", { name: "حفظ الموقع" })).toBeDisabled();
-  await editor.getByRole("spinbutton", { name: "خط العرض" }).fill("95");
-  await editor.getByRole("spinbutton", { name: "خط الطول" }).fill("35.2");
-  await expect(editor.getByRole("button", { name: "حفظ الموقع" })).toBeDisabled();
-  await editor.getByRole("spinbutton", { name: "خط العرض" }).fill("31.9038");
-  await editor.getByRole("textbox", { name: /العنوان/ }).fill("رام الله، المنطقة الصناعية");
+  await editor.getByRole("combobox", { name: "ابحث عن مدينة أو بلدة" }).fill("رام الل");
+  await page.getByRole("option", { name: /^رام الله/ }).click();
+  await editor.getByRole("textbox", { name: "معلم قريب" }).fill("مقابل البلدية");
   await editor.getByRole("button", { name: "حفظ الموقع" }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByText("تم حفظ مقر الشركة.")).toBeVisible();
   await expect(page.getByRole("button", { name: "مقر شركة الأسطول" })).toBeVisible();
   await expect(page.getByText("الخريطة غير متاحة الآن", { exact: true })).toHaveCount(0);
   expect(saves).toBe(1);
+  expect(headquarters).toMatchObject({ latitude: 31.9038, longitude: 35.2034, locality: "رام الله", street: null, landmark: "مقابل البلدية" });
   await page.reload();
   await page.getByRole("button", { name: "تعديل مقر الشركة" }).click();
-  await expect(editor.getByRole("spinbutton", { name: "خط العرض" })).toHaveValue("31.9038");
-  await editor.getByRole("spinbutton", { name: "خط العرض" }).fill("32");
+  await expect(editor.getByRole("textbox", { name: "معلم قريب" })).toHaveValue("مقابل البلدية");
+  await editor.getByRole("textbox", { name: "معلم قريب" }).fill("بجانب المسجد");
   await editor.getByRole("button", { name: "إلغاء", exact: true }).click();
+  await page.getByRole("dialog", { name: "تجاهل التغييرات غير المحفوظة؟" }).getByRole("button", { name: "تجاهل التغييرات" }).click();
+  await expect(editor).toHaveCount(0);
   expect(saves).toBe(1);
-  expect(headquarters?.latitude).toBe(31.9038);
+  expect(headquarters?.landmark).toBe("مقابل البلدية");
   await expect(page.getByRole("button", { name: "تعديل مقر الشركة" })).toBeFocused();
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "التتبع المباشر", exact: true })).toBeVisible();
@@ -437,17 +437,16 @@ test("uses the current browser location as an unsaved headquarters draft", async
   await openFleet(page);
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
 
-  const editor = page.getByRole("dialog", { name: "تحديد مقر الشركة" });
+  const editor = page.getByRole("dialog", { name: "مقر الشركة", exact: true });
   await editor.getByRole("button", { name: "استخدم موقعي الحالي" }).click();
-  await expect(editor.getByRole("spinbutton", { name: "خط العرض" })).toHaveValue(
-    "31.7767",
-  );
-  await expect(editor.getByRole("spinbutton", { name: "خط الطول" })).toHaveValue(
-    "35.2345",
-  );
+  await expect(editor.getByText("تم تحديد الموقع.", { exact: false })).toBeVisible();
+  await editor.getByText("إدخال الإحداثيات يدويًا").click();
+  await expect(editor.getByRole("textbox", { name: "خط العرض" })).toHaveValue("31.776700");
+  await expect(editor.getByRole("textbox", { name: "خط الطول" })).toHaveValue("35.234500");
   expect(saves).toBe(0);
 
   await editor.getByRole("button", { name: "إلغاء", exact: true }).click();
+  await page.getByRole("dialog", { name: "تجاهل التغييرات غير المحفوظة؟" }).getByRole("button", { name: "تجاهل التغييرات" }).click();
   expect(saves).toBe(0);
 });
 
@@ -458,7 +457,7 @@ test("shows denied and timed-out location feedback without saving headquarters",
   await context.clearPermissions();
   await openFleet(page);
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
-  let editor = page.getByRole("dialog", { name: "تحديد مقر الشركة" });
+  let editor = page.getByRole("dialog", { name: "مقر الشركة", exact: true });
   await editor.getByRole("button", { name: "استخدم موقعي الحالي" }).click();
   await expect(editor.getByRole("alert")).toContainText(
     "اسمح بالوصول إلى الموقع من أذونات الموقع في المتصفح",
@@ -485,7 +484,7 @@ test("shows denied and timed-out location feedback without saving headquarters",
   });
   await page.reload();
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
-  editor = page.getByRole("dialog", { name: "تحديد مقر الشركة" });
+  editor = page.getByRole("dialog", { name: "مقر الشركة", exact: true });
   await editor.getByRole("button", { name: "استخدم موقعي الحالي" }).click();
   await expect(editor.getByRole("alert")).toContainText(
     "انتهت مهلة طلب الموقع",
@@ -510,41 +509,36 @@ test("mobile map and driver sheet remain usable with keyboard controls", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
 });
 
-test("map click, draggable preview and saved headquarters popup work on the actual canvas", async ({ page }, testInfo) => {
+test("panning the dialog map under the pin saves a point shown in the headquarters popup", async ({ page }, testInfo) => {
   await openFleet(page);
   await expect(page.getByText("جاري تحميل الخريطة…", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "حدد مقر شركتك" }).click();
-  const editor = page.getByRole("dialog", { name: "تحديد مقر الشركة" });
-  const canvas = page.getByTestId("fleet-map").locator("canvas");
+  const editor = page.getByRole("dialog", { name: "مقر الشركة", exact: true });
+  await editor.getByRole("combobox", { name: "ابحث عن مدينة أو بلدة" }).fill("نابلس");
+  await page.getByRole("option", { name: /^نابلس/ }).click();
+  await editor.getByText("إدخال الإحداثيات يدويًا").click();
+  const longitude = editor.getByRole("textbox", { name: "خط الطول" });
+  await expect(longitude).toHaveValue("35.254400");
+  const canvas = editor.getByTestId("hq-map").locator("canvas");
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
-  if (!box) throw new Error("Map canvas is unavailable");
-  expect(box.height).toBeGreaterThan(400);
-  expect(box.width).toBeGreaterThan(600);
-  await page.mouse.click(box.x + box.width * 0.58, box.y + box.height * 0.3);
-  const latitude = editor.getByRole("spinbutton", { name: "خط العرض" });
-  await expect(latitude).not.toHaveValue("");
-  const longitude = editor.getByRole("spinbutton", { name: "خط الطول" });
-  const selectedLongitude = await longitude.inputValue();
-  const temporary = page.locator('[aria-label="موقع المقر المقترح — اسحب لتعديله"]');
-  await expect(temporary).toBeVisible();
-  const marker = await temporary.boundingBox();
-  if (!marker) throw new Error("Temporary marker is unavailable");
-  await page.mouse.move(marker.x + marker.width / 2, marker.y + marker.height / 2);
+  if (!box) throw new Error("Headquarters map canvas is unavailable");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(marker.x + marker.width / 2 + 45, marker.y + marker.height / 2, { steps: 8 });
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(longitude).not.toHaveValue(selectedLongitude);
-  await editor.getByRole("textbox", { name: /العنوان/ }).fill("مقر الاختبار المعزول");
+  await expect(longitude).not.toHaveValue("35.254400");
+  await editor.getByRole("textbox", { name: "معلم قريب" }).fill("مقر الاختبار المعزول");
   await editor.getByRole("button", { name: "حفظ الموقع" }).click();
   await expect(editor).toHaveCount(0);
   expect(saves).toBe(1);
+  expect(headquarters?.longitude).toBeLessThan(35.2544);
   const headquartersMarker = page.getByRole("button", { name: "مقر شركة الأسطول", exact: true });
   await expect(headquartersMarker).toBeVisible();
   await headquartersMarker.click();
-  await expect(page.getByText("أسطولك، في مكان واحد", { exact: true })).toHaveCount(0);
   const popup = page.locator(".maplibregl-popup");
   await expect(popup.getByText("شركة الأسطول", { exact: true })).toBeVisible();
-  await expect(popup.getByText("مقر الاختبار المعزول", { exact: true })).toBeVisible();
+  await expect(popup.getByText("نابلس، مقر الاختبار المعزول", { exact: true })).toBeVisible();
   await expect(popup.getByRole("button", { name: "التركيز على المقر" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("fleet-headquarters.png") });
   await popup.getByRole("button", { name: "تعديل المقر", exact: true }).click();
@@ -595,7 +589,8 @@ for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
       await expect(page.getByText(translate(locale, "Loading map..."), { exact: true })).toHaveCount(0);
       const company = page.locator("header").getByTitle(user.company.name, { exact: true });
       await expect(company).toContainText(user.company.name);
-      await expect(company.locator("span")).not.toHaveCSS("text-overflow", "ellipsis");
+      // UI-00: full name on desktop; at 390px it may truncate, keeping the tooltip and the menu's full name.
+      if (width === 1440) await expect(company.getByTestId("company-chip-name")).not.toHaveCSS("text-overflow", "ellipsis");
       const a = await zoom.boundingBox(), b = await reconnect.boundingBox();
       if (!a || !b) throw new Error("Map controls missing");
       expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);

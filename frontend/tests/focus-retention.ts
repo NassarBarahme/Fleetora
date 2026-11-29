@@ -6,6 +6,9 @@ export async function typeWithoutNavigation(
   input: Locator,
   text = "مح",
 ) {
+  // Mount-time reads (e.g. the header chip's headquarters read, serialized behind the
+  // session lock) must finish first; only requests caused by typing are under test.
+  await page.waitForLoadState("networkidle");
   const url = page.url();
   const original = await input.elementHandle();
   if (!original) throw new Error("Missing search input");

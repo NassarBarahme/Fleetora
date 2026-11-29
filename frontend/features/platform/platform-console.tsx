@@ -287,7 +287,7 @@ function Console() {
               <h2 className="mb-4 text-lg font-semibold">
                 {c("Invite platform staff", "دعوة موظف للمنصة")}
               </h2>
-              <form
+              <form noValidate
                 onSubmit={invite}
                 className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
               >
@@ -484,7 +484,7 @@ function Member({
   const [role, setRole] = useState(member.role),
     [active, setActive] = useState(member.active);
   return (
-    <form
+    <form noValidate
       aria-label={member.name}
       className="flex flex-wrap items-end gap-4 rounded-md border border-border p-4"
       onSubmit={(event) => {

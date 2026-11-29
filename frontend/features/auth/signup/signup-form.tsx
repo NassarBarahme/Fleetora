@@ -120,7 +120,7 @@ export function SignupForm() {
                   </p>
                 </div>
 
-              <form action={action} aria-busy={pending} className={`${styles["signup-form"]} space-y-5`}>
+              <form noValidate action={action} aria-busy={pending} className={`${styles["signup-form"]} space-y-5`}>
                 {state.status === "error" && state.message && (
                   <div role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-foreground`}>
                     {tMessage(state.message)}

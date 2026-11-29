@@ -171,7 +171,7 @@ function DriverActivationForm({
                 "اختر كلمة مرور لحساب السائق الذي دعتك إليه شركتك. عند نسيان كلمة المرور اطلب من مسؤول الشركة إعادة إصدار الدعوة.",
               )}
             </p>
-            <form className="space-y-4" onSubmit={submit} noValidate>
+            <form className="space-y-4" onSubmit={submit} noValidate data-validation="custom">
               <div className="space-y-2">
                 <Label htmlFor="driver-password">
                   {c("Password", "كلمة المرور")}

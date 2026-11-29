@@ -640,6 +640,9 @@ model CompanyHeadquarters {
   latitude Float
   longitude Float
   address String?
+  locality String?
+  street String?
+  landmark String?
   revision Int @default(1)
   updatedAt DateTime @default(now())
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)

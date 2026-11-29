@@ -59,7 +59,9 @@ export async function trackingForSession(jar: Jar, expected: FleetScope, operati
     if (operation.kind === "ticket" && !realtime) return { status: "unavailable" };
     const body = writing ? {
       latitude: operation.input.latitude, longitude: operation.input.longitude,
-      address: operation.input.address, expectedRevision: operation.input.expectedRevision,
+      address: operation.input.address, locality: operation.input.locality,
+      street: operation.input.street, landmark: operation.input.landmark,
+      expectedRevision: operation.input.expectedRevision,
     } : undefined;
     dispatched = true;
     const response = await requestBackend(endpoint, {

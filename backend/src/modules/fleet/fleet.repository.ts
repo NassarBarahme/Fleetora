@@ -74,6 +74,9 @@ export function publicHeadquarters(
         latitude: row.latitude,
         longitude: row.longitude,
         address: row.address,
+        locality: row.locality,
+        street: row.street,
+        landmark: row.landmark,
         revision: row.revision,
         updatedAt: timestamp(row.updatedAt),
       }
@@ -189,6 +192,9 @@ export class FleetRepository {
         latitude: input.latitude,
         longitude: input.longitude,
         address: input.address ?? null,
+        locality: input.locality ?? null,
+        street: input.street ?? null,
+        landmark: input.landmark ?? null,
         revision: (previous?.revision ?? 0) + 1,
         updatedAt: Temporal.Instant.fromEpochMilliseconds(Date.now()),
       };

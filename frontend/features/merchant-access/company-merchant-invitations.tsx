@@ -261,7 +261,7 @@ function InvitationPanel({
         {copy.title}
       </h3>
       <p className="mt-2 text-sm text-muted-foreground">{copy.intro}</p>
-      <form
+      <form noValidate
         onSubmit={issue}
         className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
       >

@@ -9,7 +9,6 @@
 .canvas :global(.maplibregl-ctrl-attrib a) { color: var(--foreground); }
 .headquarters { display: grid; place-items: center; width: var(--space-11); height: var(--space-11); border: 3px solid var(--surface); border-radius: var(--space-3); color: var(--sidebar-foreground); background: var(--brand-navy); box-shadow: 0 0 0 5px var(--primary-subtle), 0 var(--space-1) var(--space-3) var(--shadow-elevated-color); cursor: pointer; }
 .headquarters:focus-visible { outline: 3px solid var(--ring); outline-offset: 5px; }
-.temporary { color: var(--primary-foreground); background: var(--primary-hover); cursor: grab; }
 .canvas :global(.maplibregl-popup-content) { border-radius: var(--space-2-5); padding: var(--space-5); color: var(--foreground); border: 1px solid var(--border); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); }
 .popup { text-align: start; font: var(--type-sm)/1.8 var(--font-ui); min-width: var(--size-map-popup-min); }
 .popup:lang(ar) { font-family: var(--font-arabic); }
@@ -26,10 +25,9 @@
 }
 .panel { position: absolute; inset-inline-start: var(--space-5); top: var(--space-5); bottom: var(--space-6); width: var(--size-map-panel); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--space-3); background: var(--surface); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); z-index: 10; }
 .details { position: absolute; inset-inline-end: var(--space-5); bottom: var(--space-10); width: var(--size-map-panel); max-height: calc(100% - var(--size-map-details-reserve)); overflow-y: auto; z-index: 12; }
-.editor { position: absolute; inset-inline-end: var(--space-5); bottom: var(--space-10); margin: 0; width: var(--size-map-editor); max-height: calc(100% - var(--size-map-editor-reserve)); overflow-y: auto; z-index: 30; border: 1px solid var(--border); border-radius: var(--space-3); padding: 0; color: var(--foreground); background: var(--surface); box-shadow: 0 var(--space-1) var(--space-3) var(--shadow-color); }
 @media (min-width: 768px) { .withPanel { inset-inline-start: var(--size-map-editor); } }
 @media (max-width: 767px) {
   .panel { top: auto; inset-inline: var(--space-3); bottom: var(--space-8); width: auto; max-height: 43%; }
-  .details, .editor { inset-inline: var(--space-3); bottom: var(--space-8); width: auto; max-height: 70%; }
+  .details { inset-inline: var(--space-3); bottom: var(--space-8); width: auto; max-height: 70%; }
   .canvas :global(.maplibregl-ctrl-top-left) { top: var(--space-4); left: var(--space-0-5); }
 }

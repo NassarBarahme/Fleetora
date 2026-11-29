@@ -6,7 +6,7 @@ const now = Date.parse("2026-10-17T10:00:00.000Z");
 const location = { latitude: 31.5, longitude: 35.1, capturedAt: new Date(now - 10_000).toISOString(), receivedAt: new Date(now - 5000).toISOString(), accuracy: null, speed: 0, heading: null };
 const driver: FleetDriver = { id: "driver-a", name: "Driver", phone: "+97012345678", vehicle: null,
   tracking: { revision: 1, sharing: true, sharingStartedAt: new Date(now - 30_000).toISOString(), location } };
-const headquarters: Headquarters = { latitude: 31, longitude: 35, address: null, revision: 1, updatedAt: new Date(now).toISOString() };
+const headquarters: Headquarters = { latitude: 31, longitude: 35, address: null, locality: null, street: null, landmark: null, revision: 1, updatedAt: new Date(now).toISOString() };
 function snapshot(): FleetSnapshot {
   return { companyId: "company-a", serverTime: new Date(now).toISOString(), freshnessSeconds: 60, headquarters, drivers: [structuredClone(driver)] };
 }
@@ -98,8 +98,19 @@ test("validates realtime payloads and headquarters writes at the boundary", () =
   expect(parseTrackingEvent(event, "company-b")).toBeNull();
   expect(parseTrackingEvent({ ...event, tracking: { ...driver.tracking, revision: -1 } }, "company-a")).toBeNull();
   expect(parseHeadquartersEvent({ companyId: "company-a", headquarters }, "company-b")).toBeNull();
-  expect(validHeadquartersInput({ latitude: 31, longitude: 35, address: null, expectedRevision: 0 })).toBe(true);
-  expect(validHeadquartersInput({ latitude: 31, longitude: 181, address: null, expectedRevision: 0 })).toBe(false);
-  expect(validHeadquartersInput({ latitude: 31.12345678, longitude: 35, address: null, expectedRevision: 0 })).toBe(false);
-  expect(validHeadquartersInput({ latitude: 31, longitude: 35, address: "a".repeat(301), expectedRevision: 0 })).toBe(false);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 35, address: null, locality: null, street: null, landmark: null, expectedRevision: 0 })).toBe(true);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 181, address: null, locality: null, street: null, landmark: null, expectedRevision: 0 })).toBe(false);
+  expect(validHeadquartersInput({ latitude: 31.12345678, longitude: 35, address: null, locality: null, street: null, landmark: null, expectedRevision: 0 })).toBe(false);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 35, address: "a".repeat(301), locality: null, street: null, landmark: null, expectedRevision: 0 })).toBe(false);
+  const address = { address: null, locality: "Ramallah", street: "Al-Irsal Street", landmark: "Opposite the municipality" };
+  expect(validHeadquartersInput({ latitude: 31.902345, longitude: 35.206789, ...address, expectedRevision: 0 })).toBe(true);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 35, ...address, locality: "a".repeat(121), expectedRevision: 0 })).toBe(false);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 35, ...address, street: "a".repeat(201), expectedRevision: 0 })).toBe(false);
+  expect(validHeadquartersInput({ latitude: 31, longitude: 35, ...address, landmark: 7, expectedRevision: 0 })).toBe(false);
+  const saved = { latitude: 31.9, longitude: 35.2, address: null, revision: 2, updatedAt: "2026-11-28T10:00:00.000Z" };
+  expect(parseHeadquartersEvent({ companyId: "company-a", headquarters: { ...saved, locality: "Ramallah", street: null, landmark: "Near the clock tower" } }, "company-a")?.headquarters)
+    .toEqual({ ...saved, locality: "Ramallah", street: null, landmark: "Near the clock tower" });
+  // A backend without the address parts still parses, with the parts absent.
+  expect(parseHeadquartersEvent({ companyId: "company-a", headquarters: saved }, "company-a")?.headquarters).toEqual({ ...saved, locality: null, street: null, landmark: null });
+  expect(parseHeadquartersEvent({ companyId: "company-a", headquarters: { ...saved, locality: 5 } }, "company-a")).toBeNull();
 });
