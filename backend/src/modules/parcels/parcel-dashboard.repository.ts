@@ -1,4 +1,3 @@
-import { trackingSearchPattern } from '../../common/tracking-number.js';
 import { capabilities } from './parcel-domain.js';
 import { and, or, not } from '@prisma/orm-postgres/orm-client';
 import { Inject, Injectable } from '@nestjs/common';
@@ -6,13 +5,20 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import { amount, company, statusBuckets } from './parcel-domain.js';
 import {
   ParcelStore,
-  dateRange,
   now,
-  pattern,
   wire,
   RETURN_PARCEL_FIELDS,
 } from './parcel-store.js';
-import { shipmentFilter } from './parcel-filters.js';
+import { scopedShipmentsSql, shipmentFilter } from './parcel-filters.js';
+import { businessDateRange } from '../../common/business-time.js';
+import {
+  IMPORTANT_TARGET_STATUSES,
+  LEGACY_STATUSES,
+  PENDING_PICKUP_STATUSES,
+  REACHABLE_STATUSES,
+  UNASSIGNED_WAITING_STATUSES,
+  isImportantActivity,
+} from './parcel-stages.js';
 import { DashboardQueryDto } from './parcel.dto.js';
 @Injectable()
 export class ParcelDashboardRepository {
@@ -24,21 +30,12 @@ export class ParcelDashboardRepository {
     const companyId = company(actor),
       raw = this.store.prisma.db.raw,
       filter = shipmentFilter(companyId, q),
-      dates = dateRange(q);
-    const search = q.search ? pattern(q.search) : '';
-    const tracking = q.search ? trackingSearchPattern(q.search, true) : '';
-    const scoped =
-      raw.sql`SELECT s.* FROM shipments s WHERE s."companyId"=${companyId}
-      AND (${q.merchantId ?? ''}='' OR s."merchantId"=${q.merchantId ?? ''})
-      AND (${q.workerId ?? ''}='' OR s."workerId"=${q.workerId ?? ''})
-      AND (${q.city ?? ''}='' OR s.city=${q.city ?? ''})
-      AND (${q.status ?? ''}='' OR s.status=${q.status ?? ''})
-      AND (${q.currency ?? ''}='' OR s.currency=${q.currency ?? ''})
-      AND s."createdAt">=${dates.from?.toString() ?? '0001-01-01T00:00:00Z'}::timestamptz
-      AND s."createdAt"<=${dates.to?.toString() ?? '9999-12-31T23:59:59Z'}::timestamptz
-      AND (${search}='' OR s."trackingNumber" ILIKE ${tracking} OR s."recipientName" ILIKE ${search} OR s."recipientPhone" ILIKE ${search} OR s."merchantReference" ILIKE ${search} OR EXISTS(SELECT 1 FROM merchants m WHERE m.id=s."merchantId" AND m."companyId"=s."companyId" AND m."companyId"=${companyId} AND m.name ILIKE ${search}))
-    `.returnsRow({ id: 'pg/text@1' });
-    const [distribution, overdue, recent, attention, returns, totals] =
+      dates = businessDateRange(q),
+      can = capabilities(actor.role);
+    const scoped = scopedShipmentsSql(raw, companyId, q);
+    const unassignedStatuses = UNASSIGNED_WAITING_STATUSES.join(',');
+    const pickupStatuses = PENDING_PICKUP_STATUSES.join(',');
+    const [distribution, overdue, recent, attention, returns, totals, waiting] =
       await Promise.all([
         this.store.prisma.db
           .runtime()
@@ -55,8 +52,18 @@ export class ParcelDashboardRepository {
               .build(),
           ),
         this.store.orm.ShipmentHistory.where((e) => e.shipment.some(filter))
+          // OD-31 superset; isImportantActivity below decides exactly.
+          .where((e) =>
+            q.importantOnly
+              ? or(
+                  e.toStatus.in([...IMPORTANT_TARGET_STATUSES]),
+                  e.oldWorkerId.isNotNull(),
+                  e.newWorkerId.isNotNull(),
+                )
+              : e.id.isNotNull(),
+          )
           .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
-          .limit(20)
+          .limit(q.importantOnly ? 100 : 20)
           .all(),
         this.store.orm.Shipment.where(filter)
           .where((s) =>
@@ -96,7 +103,7 @@ export class ParcelDashboardRepository {
         WITH scoped AS (${scoped}), selected_ledger AS (
           SELECT e.* FROM merchant_ledger_entries e WHERE e."companyId"=${companyId} AND
           (EXISTS(SELECT 1 FROM scoped s WHERE s.id=e."shipmentId") OR
-            (e."shipmentId" IS NULL AND ${!!(q.workerId || q.city || q.status || q.search)}=false
+            (e."shipmentId" IS NULL AND ${!!(q.workerId || q.city || q.status || q.statuses || q.unassigned || q.search)}=false
               AND (${q.merchantId ?? ''}='' OR e."merchantId"=${q.merchantId ?? ''})
               AND (${q.currency ?? ''}='' OR e.currency=${q.currency ?? ''})
               AND e."createdAt">=${dates.from?.toString() ?? '0001-01-01T00:00:00Z'}::timestamptz
@@ -128,22 +135,67 @@ export class ParcelDashboardRepository {
             })
             .build(),
         ),
+        this.store.prisma.db.runtime().query(
+          raw.sql`WITH scoped AS (${scoped}) SELECT
+              count(*) FILTER (WHERE "workerId" IS NULL AND status::text=ANY(string_to_array(${unassignedStatuses},',')))::int AS unassigned,
+              (SELECT count(*)::int FROM pickup_requests p WHERE p."companyId"=${companyId}
+                AND p.status=ANY(string_to_array(${pickupStatuses},','))
+                AND (${q.merchantId ?? ''}='' OR p."merchantId"=${q.merchantId ?? ''})
+                AND p."createdAt">=${dates.from?.toString() ?? '0001-01-01T00:00:00Z'}::timestamptz
+                AND p."createdAt"<=${dates.to?.toString() ?? '9999-12-31T23:59:59Z'}::timestamptz) AS pickups
+            FROM scoped`
+            .returnsRow({ unassigned: 'pg/int4@1', pickups: 'pg/int4@1' })
+            .build(),
+        ),
       ]);
+    const buckets = statusBuckets(distribution);
+    const count = (status: string) =>
+      distribution.find((row) => row.status === status)?.count ?? 0;
+    const activityRows = (
+      q.importantOnly ? recent.filter(isImportantActivity) : recent
+    ).slice(0, 20);
+    const activityParcels = await this.activityParcels(
+      companyId,
+      activityRows.map((row) => row.shipmentId),
+    );
     return {
       companyId,
       counts: {
         total: distribution.reduce((sum, s) => sum + s.count, 0),
-        ...statusBuckets(distribution),
+        ...buckets,
         overdue: overdue[0]?.count ?? 0,
       },
       statusDistribution: distribution,
-      recentActivity: await this.store.history(companyId, recent),
+      /** OD-26 "Needs your attention"; pickups only for roles that see them. */
+      needsAttention: {
+        failedDeliveries: buckets.failedDeliveries,
+        unassigned: waiting[0]?.unassigned ?? 0,
+        pendingPickups: can.viewPickups ? (waiting[0]?.pickups ?? 0) : null,
+        pendingReturns: buckets.pendingReturns,
+      },
+      /** OD-26 pipeline in stage order; legacy rows are counted separately. */
+      pipeline: REACHABLE_STATUSES.map((status) => ({
+        status,
+        count: count(status),
+      })),
+      legacyCount: LEGACY_STATUSES.reduce((sum, status) => sum + count(status), 0),
+      recentActivity: (await this.store.history(companyId, activityRows)).map(
+        (item, index) => {
+          const parcel = activityParcels.get(item.shipmentId);
+          return {
+            ...item,
+            trackingNumber: parcel?.trackingNumber ?? null,
+            merchantName: parcel?.merchantName ?? null,
+            important: isImportantActivity(activityRows[index]),
+          };
+        },
+      ),
       attention: attention.map(wire),
       pendingReturns: returns.map(({ shipment, ...row }) => ({
         ...row,
         parcel: shipment ? wire(shipment) : null,
       })),
-      money: (capabilities(actor.role).viewFinance ? totals : []).map(
+      money: (can.viewFinance ? totals : []).map(
         (row) => ({
           currency: row.currency,
           expectedCod: amount(BigInt(row.expected), row.currency),
@@ -155,5 +207,33 @@ export class ParcelDashboardRepository {
         }),
       ),
     };
+  }
+  /** Tracking number and merchant name for activity rows, company-scoped. */
+  private async activityParcels(companyId: string, ids: readonly string[]) {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map<string, { trackingNumber: string; merchantName: string | null }>();
+    const parcels = await this.store.orm.Shipment.where({ companyId })
+      .where((s) => s.id.in(unique))
+      .select('id', 'trackingNumber', 'merchantId')
+      .all();
+    const merchantIds = [
+      ...new Set(parcels.map((p) => p.merchantId).filter((id): id is string => !!id)),
+    ];
+    const merchants = merchantIds.length
+      ? await this.store.orm.Merchant.where({ companyId })
+          .where((m) => m.id.in(merchantIds))
+          .select('id', 'name')
+          .all()
+      : [];
+    const names = new Map(merchants.map((m) => [m.id, m.name]));
+    return new Map(
+      parcels.map((p) => [
+        p.id,
+        {
+          trackingNumber: p.trackingNumber,
+          merchantName: (p.merchantId && names.get(p.merchantId)) || null,
+        },
+      ]),
+    );
   }
 }

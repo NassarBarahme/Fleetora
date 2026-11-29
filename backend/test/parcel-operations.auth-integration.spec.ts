@@ -1,3 +1,4 @@
+import { Temporal } from 'temporal-polyfill';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tracking from '../src/common/tracking-number.js';
@@ -13,7 +14,8 @@ import { ParcelLedger } from '../src/modules/parcels/parcel-ledger.js';
 import { ParcelOperationsRepository } from '../src/modules/parcels/parcel-operations.repository.js';
 import { ParcelFinanceRepository } from '../src/modules/parcels/parcel-finance.repository.js';
 import { ParcelDashboardRepository } from '../src/modules/parcels/parcel-dashboard.repository.js';
-import { PageDto } from '../src/modules/parcels/parcel.dto.js';
+import { PageDto, ParcelListDto, StatusCountsQueryDto } from '../src/modules/parcels/parcel.dto.js';
+import { REACHABLE_STATUSES } from '../src/modules/parcels/parcel-stages.js';
 import { money } from '../src/modules/parcels/parcel-domain.js';
 import { DriversRepository } from '../src/modules/drivers/drivers.repository.js';
 import { VehiclesRepository } from '../src/modules/vehicles/vehicles.repository.js';
@@ -490,6 +492,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
             h.shipment.some((s) => s.companyId.eq(companyId)),
           ).deleteAll();
           await prisma.Shipment.where({ companyId }).deleteAll();
+          await prisma.db.orm.public.PickupRequest.where({ companyId }).deleteAll();
           await prisma.db.orm.public.Merchant.where({ companyId }).deleteAll();
           await prisma.db.orm.public.PlanZoneTariff.where({
             companyId,
@@ -1592,5 +1595,213 @@ describe('parcel operations on disposable PostgreSQL', () => {
       (await finance.preview(actor, { merchantId, currency: 'ILS' })).preview
         .netPayable,
     ).toBe('-51.00');
+  });
+  const listQuery = (patch: Partial<ParcelListDto> = {}) =>
+    Object.assign(new ParcelListDto(), patch);
+  const countsQuery = (patch: Partial<StatusCountsQueryDto> = {}) =>
+    Object.assign(new StatusCountsQueryDto(), patch);
+  async function atWarehouse(merchantId: string, codAmount = '100.00') {
+    const id = await parcel(merchantId, actor, codAmount);
+    await transition(id, 'RECEIVED_FROM_MERCHANT');
+    await transition(id, 'AT_WAREHOUSE');
+    return id;
+  }
+  it('OD-26 list totals, multi-status/unassigned filters and status counts agree and stay in the company', async () => {
+    const merchantId = await merchant();
+    const created = await parcel(merchantId, actor, '30.00');
+    const received = await parcel(merchantId, actor, '10.00');
+    await transition(received, 'RECEIVED_FROM_MERCHANT');
+    const warehouse = await atWarehouse(merchantId, '20.00');
+    const assigned = await atWarehouse(merchantId, '40.00');
+    await ops.assignment(actor, assigned, { revision: await revision(assigned), workerId: driverId });
+    const legacy = await parcel(merchantId, actor, '50.00');
+    await prisma.Shipment.where({ id: legacy }).update({ status: 'ON_HOLD' });
+    const foreignMerchant = await merchant(foreign);
+    const foreignParcel = await parcel(foreignMerchant, foreign);
+
+    const all = await ops.parcels(actor, listQuery());
+    expect(all).toMatchObject({ total: 5, hasNext: false });
+    expect(all.items.map((row) => row.id)).not.toContain(foreignParcel);
+    const counts = await ops.statusCounts(actor, countsQuery());
+    expect(counts.total).toBe(5);
+    expect(counts.statuses.map((row) => row.status)).toEqual([...REACHABLE_STATUSES]);
+    expect(Object.fromEntries(counts.statuses.filter((row) => row.count).map((row) => [row.status, row.count]))).toEqual({
+      CREATED: 1, RECEIVED_FROM_MERCHANT: 1, AT_WAREHOUSE: 1, ASSIGNED: 1,
+    });
+    expect(counts.legacy).toEqual([{ status: 'ON_HOLD', count: 1 }]);
+    expect(counts.statuses.reduce((sum, row) => sum + row.count, 0) + counts.legacy.reduce((sum, row) => sum + row.count, 0)).toBe(counts.total);
+
+    const several = await ops.parcels(actor, listQuery({ statuses: ['AT_WAREHOUSE', 'ASSIGNED'] }));
+    expect(several.total).toBe(2);
+    expect(new Set(several.items.map((row) => row.id))).toEqual(new Set([warehouse, assigned]));
+    const unassigned = await ops.parcels(actor, listQuery({ unassigned: true }));
+    expect(unassigned.total).toBe(4);
+    expect(unassigned.items.map((row) => row.id)).not.toContain(assigned);
+    expect((await ops.statusCounts(actor, countsQuery({ unassigned: true }))).total).toBe(4);
+    await expect(ops.parcels(actor, listQuery({ unassigned: true, workerId: driverId }))).rejects.toMatchObject({ status: 400 });
+
+    const paged = await ops.parcels(actor, listQuery({ pageSize: 2, page: 3 }));
+    expect(paged).toMatchObject({ total: 5, hasNext: false });
+    expect(paged.items).toHaveLength(1);
+    const byCod = await ops.parcels(actor, listQuery({ sort: 'codMinor', direction: 'asc' }));
+    expect(byCod.items.map((row) => row.id)).toEqual([received, warehouse, created, assigned, legacy]);
+
+    const row = all.items.find((item) => item.id === assigned)!;
+    expect(row).toMatchObject({ merchantName: 'Fixture business', driverName: 'Fixture driver' });
+    expect(row.actions).toMatchObject({ assign: true, startReturn: true, transitions: ['OUT_FOR_DELIVERY', 'AT_WAREHOUSE'] });
+    const accountant = await ops.parcels({ ...actor, role: 'ACCOUNTANT' }, listQuery());
+    expect(accountant.items.every((item) => !item.actions.assign && !item.actions.startReturn && !item.actions.transitions.length)).toBe(true);
+
+    expect((await ops.parcels(actor, listQuery({ merchantId: foreignMerchant }))).total).toBe(0);
+    expect((await ops.statusCounts(actor, countsQuery({ merchantId: foreignMerchant }))).total).toBe(0);
+    expect((await ops.statusCounts(foreign, countsQuery())).total).toBe(1);
+    await expect(ops.statusCounts({ ...actor, role: 'MERCHANT' }, countsQuery())).rejects.toMatchObject({ status: 403 });
+    await expect(ops.statusCounts({ ...actor, orgId: '' }, countsQuery())).rejects.toMatchObject({ status: 403 });
+  });
+  it('OD-29 date-only list, count and dashboard filters use Asia/Hebron business days', async () => {
+    const merchantId = await merchant();
+    const lateNight = await parcel(merchantId);
+    const evening = await parcel(merchantId);
+    // 00:30 on 29 Nov in Hebron, but still 28 Nov in UTC.
+    await prisma.Shipment.where({ id: lateNight }).update({ createdAt: Temporal.Instant.from('2026-11-28T22:30:00Z') });
+    // 23:30 on 28 Nov in Hebron.
+    await prisma.Shipment.where({ id: evening }).update({ createdAt: Temporal.Instant.from('2026-11-28T21:30:00Z') });
+    const day29 = { from: '2026-11-29', to: '2026-11-29' };
+    expect((await ops.parcels(actor, listQuery(day29))).items.map((row) => row.id)).toEqual([lateNight]);
+    expect((await ops.parcels(actor, listQuery({ from: '2026-11-28', to: '2026-11-28' }))).items.map((row) => row.id)).toEqual([evening]);
+    expect((await ops.statusCounts(actor, countsQuery(day29))).total).toBe(1);
+    expect((await dashboard.dashboard(actor, day29)).counts.total).toBe(1);
+  });
+  it('BR-107 bulk assignment checks every parcel, reports partial failures and audits only successes', async () => {
+    const merchantId = await merchant();
+    const first = await atWarehouse(merchantId);
+    const received = await parcel(merchantId);
+    await transition(received, 'RECEIVED_FROM_MERCHANT');
+    const notReceived = await parcel(merchantId);
+    const stale = await atWarehouse(merchantId);
+    const foreignParcel = await parcel(await merchant(foreign), foreign);
+    const missing = randomUUID();
+    const items = [
+      { id: first, revision: await revision(first) },
+      { id: notReceived, revision: await revision(notReceived) },
+      { id: stale, revision: (await revision(stale)) - 1 },
+      { id: foreignParcel, revision: 1 },
+      { id: received, revision: await revision(received) },
+      { id: missing, revision: 1 },
+    ];
+    const result = await ops.bulkAssignment(actor, { workerId: driverId, items, note: 'Morning batch' });
+    expect(result).toMatchObject({ companyId: actor.orgId, workerId: driverId, succeeded: 2, failed: 4 });
+    expect(result.results.map((row) => [row.id, row.ok, row.ok ? row.status : row.error.statusCode])).toEqual([
+      [first, true, 'ASSIGNED'],
+      [notReceived, false, 409],
+      [stale, false, 409],
+      [foreignParcel, false, 404],
+      [received, true, 'ASSIGNED'],
+      [missing, false, 404],
+    ]);
+    for (const id of [first, received]) {
+      const details = await ops.details(actor, id);
+      expect(details.parcel).toMatchObject({ status: 'ASSIGNED', workerId: driverId });
+      expect(details.events.filter((event) => event.event === 'DRIVER_ASSIGNED')).toHaveLength(1);
+    }
+    for (const id of [notReceived, stale]) {
+      const details = await ops.details(actor, id);
+      expect(details.parcel.workerId).toBeNull();
+      expect(details.events.filter((event) => event.event === 'DRIVER_ASSIGNED')).toHaveLength(0);
+    }
+    expect((await ops.details(foreign, foreignParcel)).parcel.workerId).toBeNull();
+  });
+  it('BR-107 bulk assignment denies roles, foreign drivers and persisted downgrades without partial writes', async () => {
+    const merchantId = await merchant();
+    const id = await atWarehouse(merchantId);
+    const input = async (workerId = driverId) => ({ workerId, items: [{ id, revision: await revision(id) }] });
+    for (const role of ['WAREHOUSE', 'ACCOUNTANT', 'MERCHANT'] as const)
+      await expect(ops.bulkAssignment({ ...actor, role }, await input())).rejects.toMatchObject({ status: 403 });
+    await expect(ops.bulkAssignment(actor, await input(foreignDriverId))).rejects.toMatchObject({ status: 404 });
+    await prisma.User.where({ id: actor.sub }).update({ role: 'ACCOUNTANT' });
+    const downgraded = await ops.bulkAssignment(actor, await input());
+    expect(downgraded).toMatchObject({ succeeded: 0, failed: 1 });
+    expect(downgraded.results[0]).toMatchObject({ ok: false, error: { statusCode: 403 } });
+    await prisma.User.where({ id: actor.sub }).update({ role: 'COMPANY_ADMIN' });
+    expect((await ops.details(actor, id)).parcel.workerId).toBeNull();
+  });
+  it('BR-107 concurrent bulk assignments of the same parcels assign each parcel exactly once', async () => {
+    const merchantId = await merchant();
+    const ids = [await atWarehouse(merchantId), await atWarehouse(merchantId), await atWarehouse(merchantId)];
+    const secondDriver = (await prisma.Worker.create({ companyId: actor.orgId, fullName: 'Second driver', phone: '+000000002' })).id;
+    const items = await Promise.all(ids.map(async (id) => ({ id, revision: await revision(id) })));
+    const [a, b] = await Promise.all([
+      ops.bulkAssignment(actor, { workerId: driverId, items }),
+      ops.bulkAssignment(actor, { workerId: secondDriver, items }),
+    ]);
+    expect(a.succeeded + b.succeeded).toBe(3);
+    expect(a.failed + b.failed).toBe(3);
+    for (const row of [...a.results, ...b.results].filter((item) => !item.ok))
+      expect(row).toMatchObject({ error: { statusCode: 409 } });
+    for (const id of ids) {
+      const details = await ops.details(actor, id);
+      expect(details.events.filter((event) => event.event === 'DRIVER_ASSIGNED')).toHaveLength(1);
+      expect(details.parcel.revision).toBe(items.find((item) => item.id === id)!.revision + 1);
+    }
+  });
+  it("OD-26/OD-30/OD-31 Today's work: attention counts, stage pipeline and important activity stay scoped and role-aware", async () => {
+    const empty = await dashboard.dashboard(foreign);
+    expect(empty.needsAttention).toEqual({ failedDeliveries: 0, unassigned: 0, pendingPickups: 0, pendingReturns: 0 });
+    expect(empty.pipeline.every((row) => row.count === 0)).toBe(true);
+    const merchantId = await merchant();
+    const failed = await dispatched(merchantId);
+    await ops.attempt(actor, failed, { revision: await revision(failed), outcome: 'FAILED', reason: 'Recipient unreachable' });
+    await atWarehouse(merchantId);
+    const received = await parcel(merchantId);
+    await transition(received, 'RECEIVED_FROM_MERCHANT');
+    const returning = await atWarehouse(merchantId);
+    await ops.startReturn(actor, { parcelId: returning, revision: await revision(returning), reason: 'CUSTOMER_REFUSED' });
+    await parcel(merchantId);
+    const pickup = (companyId: string, merchant: string, status: string) =>
+      prisma.db.orm.public.PickupRequest.create({ companyId, merchantId: merchant, method: 'COMPANY_PICKUP', status, pickupAddress: 'Fixture pickup', createdBy: actor.sub });
+    for (const status of ['REQUESTED', 'PROPOSED', 'CONFIRMED', 'RECEIVED', 'CANCELLED']) await pickup(actor.orgId, merchantId, status);
+    await pickup(foreign.orgId, await merchant(foreign), 'REQUESTED');
+
+    const today = await dashboard.dashboard(actor);
+    expect(today.needsAttention).toEqual({ failedDeliveries: 1, unassigned: 2, pendingPickups: 2, pendingReturns: 1 });
+    expect(today.pipeline.map((row) => row.status)).toEqual([...REACHABLE_STATUSES]);
+    expect(today.pipeline.reduce((sum, row) => sum + row.count, 0) + today.legacyCount).toBe(today.counts.total);
+    expect(today.pipeline.find((row) => row.status === 'AT_WAREHOUSE')?.count).toBe(1);
+    expect((await dashboard.dashboard({ ...actor, role: 'ACCOUNTANT' })).needsAttention.pendingPickups).toBeNull();
+    expect((await dashboard.dashboard({ ...actor, role: 'WAREHOUSE' })).needsAttention.pendingPickups).toBe(2);
+
+    const activity = today.recentActivity;
+    expect(activity.every((row) => typeof row.trackingNumber === 'string' && row.merchantName === 'Fixture business')).toBe(true);
+    const important = (await dashboard.dashboard(actor, { importantOnly: true })).recentActivity;
+    expect(important.length).toBeGreaterThan(0);
+    expect(important.every((row) => row.important)).toBe(true);
+    expect(new Set(important.map((row) => row.toStatus))).toEqual(new Set(['ASSIGNED', 'FAILED_DELIVERY', 'RETURN_IN_PROGRESS']));
+    expect(important.find((row) => row.toStatus === 'FAILED_DELIVERY')).toMatchObject({ shipmentId: failed, reason: 'Recipient unreachable' });
+    expect(important.some((row) => row.toStatus === 'RECEIVED_FROM_MERCHANT')).toBe(false);
+    expect(activity.some((row) => row.toStatus === 'RECEIVED_FROM_MERCHANT' && !row.important)).toBe(true);
+    expect((await dashboard.dashboard(foreign, { importantOnly: true })).recentActivity).toEqual([]);
+  });
+  it('OD-29 collection, settlement and return list date filters use Asia/Hebron business days', async () => {
+    const merchantId = await merchant();
+    const { collectionId } = await remitted(merchantId);
+    const draft = await finance.draft(actor, await draftInput(merchantId));
+    const settlementId = str(draft.settlement.id);
+    const returning = await atWarehouse(merchantId);
+    await ops.startReturn(actor, { parcelId: returning, revision: await revision(returning), reason: 'CUSTOMER_REFUSED' });
+    // 00:30 on 29 Nov in Hebron while UTC is still 28 Nov.
+    const lateNight = Temporal.Instant.from('2026-11-28T22:30:00Z');
+    await prisma.db.orm.public.CodCollection.where({ id: collectionId }).update({ collectedAt: lateNight });
+    await prisma.db.orm.public.MerchantSettlement.where({ id: settlementId }).update({ createdAt: lateNight });
+    await prisma.db.orm.public.ParcelReturn.where({ shipmentId: returning }).update({ createdAt: lateNight });
+    const day = (date: string) => Object.assign(new PageDto(), { merchantId, from: date, to: date });
+    expect((await finance.collections(actor, day('2026-11-29'))).items.map((row) => row.id)).toEqual([collectionId]);
+    expect((await finance.collections(actor, day('2026-11-28'))).items).toEqual([]);
+    expect((await finance.settlements(actor, day('2026-11-29'))).items.map((row) => row.id)).toEqual([settlementId]);
+    expect((await finance.settlements(actor, day('2026-11-28'))).items).toEqual([]);
+    const returnsOn = async (date: string) =>
+      (await ops.returns(actor, Object.assign(new PageDto(), { from: date, to: date }))).items.map((row) => row.shipmentId);
+    expect(await returnsOn('2026-11-29')).toEqual([returning]);
+    expect(await returnsOn('2026-11-28')).toEqual([]);
+    expect((await finance.collections(foreign, day('2026-11-29'))).items).toEqual([]);
   });
 });

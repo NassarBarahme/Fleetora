@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import { formatTrackingNumber } from "@/lib/tracking-number";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
@@ -263,7 +264,7 @@ function Directory({
               },
               {
                 label: "Recorded at",
-                render: (row) => <DateTime value={row.createdAt} />,
+                render: (row) => <DateTime value={row.createdAt} timeZone={BUSINESS_TIME_ZONE} />,
               },
             ]
           : resource === "collections"
@@ -297,13 +298,13 @@ function Directory({
                 },
                 {
                   label: "Recorded at",
-                  render: (row) => <DateTime value={row.collectedAt} />,
+                  render: (row) => <DateTime value={row.collectedAt} timeZone={BUSINESS_TIME_ZONE} />,
                 },
               ]
             : [
                 {
                   label: "Recorded at",
-                  render: (row) => <DateTime value={row.createdAt} />,
+                  render: (row) => <DateTime value={row.createdAt} timeZone={BUSINESS_TIME_ZONE} />,
                 },
                 {
                   label: "Status",

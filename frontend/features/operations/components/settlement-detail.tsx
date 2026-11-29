@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -312,7 +313,7 @@ function DetailContent({
               >
                 <SettlementTotals row={data.settlement} />
                 <p className="mt-4 text-xs text-muted-foreground">
-                  <DateTime value={data.settlement.createdAt} />
+                  <DateTime value={data.settlement.createdAt} timeZone={BUSINESS_TIME_ZONE} />
                 </p>
                 <Button asChild variant="ghost" className="mt-3">
                   <Link
@@ -334,7 +335,7 @@ function DetailContent({
                   columns={[
                     {
                       label: "Actual payment date",
-                      render: (row) => <DateTime value={row.paidAt} />,
+                      render: (row) => <DateTime value={row.paidAt} timeZone={BUSINESS_TIME_ZONE} />,
                     },
                     {
                       label: "Amount",

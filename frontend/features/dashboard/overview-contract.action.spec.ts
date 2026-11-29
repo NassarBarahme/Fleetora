@@ -35,7 +35,7 @@ test("preserves exact currency precision and signed merchant balances without ro
 
 test("rejects foreign-company data and invalid envelope metadata", () => {
   const fixture = overviewFixture();
-  for (const data of [null, [], {}, { ...fixture, companyId: "company-b" }, { ...fixture, timeZone: "Asia/Hebron" }, { ...fixture, generatedAt: "2026-02-30T12:00:00.000Z" }]) {
+  for (const data of [null, [], {}, { ...fixture, companyId: "company-b" }, { ...fixture, timeZone: "UTC" }, { ...fixture, generatedAt: "2026-02-30T12:00:00.000Z" }]) {
     expect(parseOverviewStats(data, "company-a")).toBeNull();
   }
 });
