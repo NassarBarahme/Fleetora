@@ -18,6 +18,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { ParcelMobilePhone } from '../parcels/parcel-phone.js';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 export class MerchantParcelDto {
@@ -26,14 +27,10 @@ export class MerchantParcelDto {
   @MinLength(2)
   @MaxLength(150)
   recipientName!: string;
-  @Transform(trim)
-  @IsString()
-  @Matches(/^\+?[0-9 ()-]{6,30}$/)
+  @ParcelMobilePhone()
   recipientPhone!: string;
   @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @Matches(/^\+?[0-9 ()-]{6,30}$/)
+  @ParcelMobilePhone()
   secondaryPhone?: string;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) city!: string;
   @Transform(trim)

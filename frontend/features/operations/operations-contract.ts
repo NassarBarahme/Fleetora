@@ -41,7 +41,7 @@ export type Failure =
   | "unavailable"
   | "uncertain"
   | "unauthenticated";
-export type Result = { status: Failure } | { status: "ready"; data: Data };
+export type Result = { status: Failure; fieldErrors?: import("./parcel-validation").ParcelFieldErrors } | { status: "ready"; data: Data };
 export type Scalar = string | number | boolean | null;
 export type Row = { id: string; [field: string]: Scalar };
 export type Page = {

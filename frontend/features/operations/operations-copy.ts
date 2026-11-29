@@ -1,5 +1,20 @@
 // Feature vocabulary extends the existing shared locale provider.
 export const operationsArabic = {
+  "Enter a valid Palestinian or Israeli mobile number.": "أدخل رقم جوال فلسطيني أو إسرائيلي صالحاً.",
+  "Choose a record from the list.": "اختر سجلاً من القائمة.",
+  "Enter a non-negative amount with up to 14 whole digits and 3 decimal places.": "أدخل مبلغاً غير سالب لا يتجاوز 14 خانة صحيحة و3 خانات عشرية.",
+  "Enter a whole number of pieces from 1 to 1000.": "أدخل عدد قطع صحيحاً من 1 إلى 1000.",
+  "Enter a latitude from -90 to 90.": "أدخل خط عرض من -90 إلى 90.",
+  "Enter a longitude from -180 to 180.": "أدخل خط طول من -180 إلى 180.",
+  "Enter a weight from 0.001 to 100000.": "أدخل وزناً من 0.001 إلى 100000.",
+  "Choose a valid date and time.": "اختر تاريخاً ووقتاً صالحين.",
+  "Choose one of the available options.": "اختر أحد الخيارات المتاحة.",
+  "Enter text from 1 to 150 characters.": "أدخل نصاً من حرف واحد إلى 150 حرفاً.",
+  "Enter text from 1 to 500 characters.": "أدخل نصاً من حرف واحد إلى 500 حرف.",
+  "Use no more than 100 characters.": "استخدم 100 حرف كحد أقصى.",
+  "Use no more than 2000 characters.": "استخدم 2000 حرف كحد أقصى.",
+  "Use no more than 20 characters.": "استخدم 20 حرفاً كحد أقصى.",
+  "Wait for a current price quote before saving.": "اختر التاجر والمنطقة والمبلغ وانتظر عرض السعر الحالي قبل الحفظ.",
   "Clear selection": "مسح الاختيار",
   "No results": "لا توجد نتائج",
   "Advanced filters": "فلاتر متقدمة",
@@ -18,8 +33,8 @@ export const operationsArabic = {
   "Choose a merchant, zone and amount to see the price.":
     "اختر التاجر والمنطقة والمبلغ لعرض السعر.",
   "Calculating price...": "جارٍ حساب السعر...",
-  "No price is available for this merchant and zone. Check the merchant's plan.":
-    "لا يتوفر سعر لهذا التاجر وهذه المنطقة. تحقق من خطة التاجر.",
+  "The price could not be loaded. Retry, or check the merchant's plan and destination zone.":
+    "تعذّر تحميل السعر. أعد المحاولة، أو راجع خطة التاجر ومنطقة الوجهة.",
   "Price is calculated from the merchant's plan and the destination zone.":
     "يُحسب السعر من خطة التاجر ومنطقة الوجهة.",
   "The price changed. Review the updated quote and save again.":

@@ -184,7 +184,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     );
     return {
       recipientName: 'Fictional recipient',
-      recipientPhone: '+000000001',
+      recipientPhone: '+970591234561',
       city: 'Fixture city',
       destination: 'Fixture customer address',
       description: 'Fixture goods',
@@ -285,6 +285,86 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         phone: '+000000002',
       })
     ).id;
+  });
+  it('quotes the zone fallback fee and validates recipient phones independently from quote readiness', async () => {
+    await prisma.db.orm.public.DeliveryZone.where({
+      id: zoneId,
+      companyId,
+    }).update({
+      baseFeeMinor: 2500n,
+    });
+    expect(
+      await prisma.db.orm.public.PlanZoneTariff.where({
+        companyId,
+        planId,
+        zoneId,
+      }).all(),
+    ).toHaveLength(0);
+    const quote = entity(
+      await post('/parcels/quote', admin)
+        .send({ merchantId, zoneId, finalCustomerAmount: '150.00' })
+        .expect(201),
+      'quote',
+    );
+    expect(quote).toMatchObject({
+      deliveryFee: '25.00',
+      finalCustomerAmount: '150.00',
+      expectedMerchantProceeds: '125.00',
+    });
+    const input = {
+      merchantId,
+      zoneId,
+      finalCustomerAmount: '150.00',
+      recipientName: 'Quote regression recipient',
+      recipientPhone: '0591234567',
+      destination: 'Quote regression address',
+      description: 'Quote regression goods',
+      pieces: 1,
+      collectionMode: 'COD',
+      pricingVersion: text(quote.pricingVersion),
+    };
+    const missingVersion = await post('/parcels', admin)
+      .send({ ...input, pricingVersion: '' })
+      .expect(400);
+    expect(object(missingVersion.body).message).toEqual([
+      expect.stringMatching(/^pricingVersion /),
+    ]);
+    const invalidPhones = await post('/parcels', admin)
+      .send({
+        ...input,
+        recipientPhone: '+000000022',
+        secondaryPhone: '+000000023',
+      })
+      .expect(400);
+    expect(object(invalidPhones.body).message).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^recipientPhone /),
+        expect.stringMatching(/^secondaryPhone /),
+      ]),
+    );
+    for (const [
+      recipientPhone,
+      secondaryPhone,
+      expectedRecipient,
+      expectedSecondary,
+    ] of [
+      ['0591234567', '0561234567', '+970591234567', '+970561234567'],
+      ['+972521234567', '+970591234567', '+972521234567', '+970591234567'],
+    ]) {
+      const row = entity(
+        await post('/parcels', admin)
+          .send({ ...input, recipientPhone, secondaryPhone })
+          .expect(201),
+        'parcel',
+      );
+      expect(row).toMatchObject({
+        recipientPhone: expectedRecipient,
+        secondaryPhone: expectedSecondary,
+        deliveryFee: '25.00',
+        codAmount: '150.00',
+      });
+      await get(`/parcels/${text(row.id)}`, foreignAdmin).expect(404);
+    }
   });
   it('accepts an invitation, signs in through existing authentication and persists final150/fee15 visible only to the owning company and merchant', async () => {
     const input = await parcelInput();
@@ -558,7 +638,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     if (!sheet) throw new Error('Template sheet missing');
     sheet.addRow([
       'Fixture recipient',
-      '+000000003',
+      '+970591234563',
       '',
       'Fixture city',
       'Fixture delivery address',
@@ -570,7 +650,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     ]);
     sheet.addRow([
       '',
-      '+000000004',
+      '+970591234564',
       '',
       'Fixture city',
       'Fixture delivery address',
@@ -721,7 +801,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       ...(await parcelInput('150.00', employee)),
       revision: row.revision,
       destination: 'New fixture destination',
-      recipientPhone: '+000000009',
+      recipientPhone: '+970591234569',
       description: 'Updated fixture goods',
     };
     const edits = await Promise.all([
@@ -745,7 +825,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       description: row.description,
     });
     expect(object(changes.after)).toMatchObject({
-      recipientPhone: '+000000009',
+      recipientPhone: '+970591234569',
       description: 'Updated fixture goods',
     });
     expect(audit?.actorId).toBe(jwt.decode<{ sub: string }>(employee).sub);
@@ -1190,7 +1270,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         if (!sheet) throw new Error('Owned workbook template missing');
         sheet.addRow([
           'Android imported recipient',
-          '+000000005',
+          '+970591234565',
           '',
           'Fixture city',
           'Android isolated import destination',

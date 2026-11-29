@@ -12,6 +12,7 @@ let role: string;
 let sessionCompany: string;
 let responseCompany: string;
 let status: number;
+let validationMessages: string[] | null = null;
 let disconnect: boolean;
 let sessionStatus: number;
 let lookupSelected: Record<string, unknown> | null;
@@ -68,6 +69,7 @@ test.beforeAll(async () => {
       req.socket.destroy();
       return;
     }
+    if (validationMessages) return res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ message: validationMessages }));
     return res.writeHead(status, { "Content-Type": "application/json" }).end(
       JSON.stringify({
         success: true,
@@ -97,6 +99,7 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => backend.close(() => resolve()));
 });
 test.beforeEach(() => {
+  validationMessages = null;
   role = "COMPANY_ADMIN";
   sessionCompany = company;
   responseCompany = company;
@@ -105,6 +108,10 @@ test.beforeEach(() => {
   disconnect = false;
   requests = [];
   lookupSelected = null;
+});
+test("parcel backend 400 returns safe field errors for recognized validation messages", async () => {
+  validationMessages = ["recipientPhone private diagnostic", "secondaryPhone must be a phone", "pricingVersion must be longer", "companyId private diagnostic"];
+  expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: { recipientPhone: "+000000009" } })).toEqual({ status: "invalid", fieldErrors: { recipientPhone: "phone", secondaryPhone: "phone", pricingVersion: "quote" } });
 });
 test("OD-13/BR-093: forwards the ACTIVE merchant filter for operational pickers", async () => {
   const result = await operationsForSession(jar, scope, {

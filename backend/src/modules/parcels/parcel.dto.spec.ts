@@ -59,7 +59,7 @@ describe('parcel input contracts', () => {
         {
           merchantId: '71111111-1111-4111-8111-111111111111',
           recipientName: 'Recipient',
-          recipientPhone: '0000000',
+          recipientPhone: '+970591234567',
           city: 'City',
           destination: 'Address',
           description: 'Goods',
@@ -136,7 +136,7 @@ describe('parcel input contracts', () => {
       pricingVersion: 'a'.repeat(64),
       collectionMode: 'COD',
       recipientName: 'Recipient',
-      recipientPhone: '0000000',
+      recipientPhone: '+970591234567',
       destination: 'Address',
       description: 'Goods',
       pieces: 1,
