@@ -44,13 +44,14 @@ export function CompanyChip({ user }: { user: SessionUser }) {
   const avatar = <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{initials}</span>;
   const subline = <span className="flex min-w-0 items-center gap-1.5 text-xs text-sidebar-muted">
     {city && <><span data-testid="company-chip-city" className="min-w-0 truncate sm:whitespace-normal">{city}</span><span aria-hidden="true">·</span></>}
-    <StatusBadge value={status} className="px-2 py-0.5">{statusCopy[status][locale]}</StatusBadge>
+    <StatusBadge value={status} className="px-2 py-0">{statusCopy[status][locale]}</StatusBadge>
   </span>;
-  // Desktop shows the full name (wrapping); at 390px it may truncate, with the tooltip and
-  // the menu header carrying the full name.
-  const name = <span data-testid="company-chip-name" className="block min-w-0 truncate text-sm font-semibold leading-5 text-sidebar-foreground sm:overflow-visible sm:whitespace-normal sm:break-words sm:text-clip">{company.name}</span>;
-  const body = <>{avatar}<span className="flex min-w-0 flex-col gap-0.5 text-start">{name}{subline}</span></>;
-  const layout = "flex min-w-0 max-w-[min(48vw,var(--size-workspace-name-max))] items-center gap-2.5 rounded-lg py-0.5 ps-1 pe-2";
+  // Fits the 64px header: up to two lines on wider screens (a wider chip keeps typical long
+  // names whole), one line at 390px; the tooltip and the menu header carry the full name.
+  // overflow:clip with a clip margin hides extra lines without cutting tall Arabic glyphs.
+  const name = <span data-testid="company-chip-name" className="block min-w-0 truncate text-sm font-semibold leading-5 text-sidebar-foreground sm:line-clamp-2 sm:whitespace-normal sm:break-words sm:text-clip sm:[overflow:clip] sm:[overflow-clip-margin:var(--space-1)]">{company.name}</span>;
+  const body = <>{avatar}<span className="flex min-w-0 flex-col text-start">{name}{subline}</span></>;
+  const layout = "flex max-h-full min-w-0 max-w-[min(48vw,var(--size-workspace-name-max))] items-center gap-2.5 self-center rounded-lg ps-1 pe-2 lg:max-w-[min(36vw,calc(var(--size-workspace-name-max)+2*var(--space-24)))]";
 
   if (!canManage) return <div className={layout} title={company.name} data-testid="company-chip">{body}</div>;
 
