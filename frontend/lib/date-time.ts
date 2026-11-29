@@ -117,3 +117,26 @@ export function parseDateRangeInput(value: string): { from: string; to: string }
   const from = parseDateInput(first ?? ""), to = second === undefined ? from : parseDateInput(second);
   return from && to && from <= to ? { from, to } : null;
 }
+/** Parses a typed time: 12h with AM/PM or ص/م (minutes optional) or 24h HH:mm; Arabic digits allowed. */
+export function parseTimeInput(value: string): { hour: number; minute: number } | null {
+  const text = latinDigits(value.trim());
+  const twelve = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM|ص|م)$/i.exec(text);
+  if (twelve) {
+    const hour = Number(twelve[1]), minute = Number(twelve[2] ?? 0);
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    return { hour: (hour % 12) + (/^(PM|م)$/i.test(twelve[3]) ? 12 : 0), minute };
+  }
+  const day = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (!day) return null;
+  const hour = Number(day[1]), minute = Number(day[2]);
+  return hour <= 23 && minute <= 59 ? { hour, minute } : null;
+}
+/** Times of day in fixed steps, starting at midnight. */
+export function timeSteps(minutes: number): { hour: number; minute: number }[] {
+  return Array.from({ length: (24 * 60) / minutes }, (_, index) => ({ hour: Math.floor((index * minutes) / 60), minute: (index * minutes) % 60 }));
+}
+/** 12-hour clock text with AM/PM or ص/م and Latin digits (OD-21). */
+export function formatClock(hour: number, minute: number, locale: Locale): string {
+  const period = hour < 12 ? locale === "ar" ? "ص" : "AM" : locale === "ar" ? "م" : "PM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${period}`;
+}

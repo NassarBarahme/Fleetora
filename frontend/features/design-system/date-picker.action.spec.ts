@@ -8,6 +8,9 @@ import {
   parseDateRangeInput,
   parseDateTimeInput,
   shiftIsoDate,
+  parseTimeInput,
+  timeSteps,
+  formatClock,
 } from "@/lib/date-time";
 
 test("OD-29 business today is the Asia/Hebron calendar date", () => {
@@ -64,4 +67,19 @@ test("typed date-time and ranges accept Latin or Arabic digits and reject imposs
   expect(parseDateRangeInput("05/11/2026 - 01/11/2026")).toBeNull();
   expect(parseDateRangeInput("31/02/2026 - 01/03/2026")).toBeNull();
   expect(parseDateRangeInput("")).toEqual({ from: "", to: "" });
+});
+
+test("time typing accepts 12h AM/PM or ص/م, Arabic digits and 24h, and lists 15-minute steps", () => {
+  expect(parseTimeInput("9:30 AM")).toEqual({ hour: 9, minute: 30 });
+  expect(parseTimeInput("12:00 am")).toEqual({ hour: 0, minute: 0 });
+  expect(parseTimeInput("١٢:١٥ م")).toEqual({ hour: 12, minute: 15 });
+  expect(parseTimeInput("9 PM")).toEqual({ hour: 21, minute: 0 });
+  expect(parseTimeInput("21:45")).toEqual({ hour: 21, minute: 45 });
+  for (const value of ["", "13:00 PM", "9:60 AM", "24:00", "nine"]) expect(parseTimeInput(value)).toBeNull();
+  const steps = timeSteps(15);
+  expect(steps).toHaveLength(96);
+  expect(steps[0]).toEqual({ hour: 0, minute: 0 });
+  expect(steps[37]).toEqual({ hour: 9, minute: 15 });
+  expect(formatClock(0, 0, "en")).toBe("12:00 AM");
+  expect(formatClock(13, 5, "ar")).toBe("1:05 م");
 });

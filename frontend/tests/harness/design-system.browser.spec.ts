@@ -71,7 +71,8 @@ test("OD-21 inputs display Latin dd/MM/yyyy and localized periods, validate and 
     await page.goto("/test-design");
     const date = page.getByLabel("Calendar date", { exact: true }), time = page.getByLabel("Appointment", { exact: true });
     await expect(date).toHaveValue("28/11/2026");
-    await time.fill(`28/11/2026 1:05 ${locale === "ar" ? "م" : "PM"}`);
+    await time.fill("28/11/2026");
+    await page.getByLabel(locale === "ar" ? "وقت: Appointment" : "Time for Appointment", { exact: true }).fill(`1:05 ${locale === "ar" ? "م" : "PM"}`);
     await date.fill("31/02/2026");
     await date.press("Enter");
     await expect(page.getByLabel("Submitted values")).toHaveText("");
