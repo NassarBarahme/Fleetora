@@ -141,7 +141,10 @@ export type DemoBatch = {
   merchant: number;
   /** Driver index for pickup and delivery. */
   driver: number;
-  /** The batch is anchored this many days and hours before the company was created. */
+  /**
+   * Days before the seed's reference day (0 = today). Day-0 batches step back
+   * `hoursEarlier * 10` minutes and never cross midnight; older ones step back hours.
+   */
   daysAgo: number;
   hoursEarlier: number;
   pickup: DemoPickup | null;
@@ -201,7 +204,7 @@ const BATCHES: readonly BatchSpec[] = [
   ['B01', 0, 0, 0, 2, null, ['CREATED', 'CREATED', 'CANCELLED']],
   ['B02', 1, 1, 0, 3, COMPANY('REQUESTED'), ['CREATED', 'CREATED']],
   ['B03', 2, 2, 0, 4, COMPANY('PROPOSED'), ['CREATED', 'CREATED']],
-  ['B04', 3, 3, 0, 6, COMPANY('RECEIVED'), ['RECEIVED', 'RECEIVED', 'ASSIGNED']],
+  ['B04', 3, 3, 0, 6, COMPANY('RECEIVED'), ['RECEIVED', 'ASSIGNED', 'OUT', 'FAILED']],
   ['B05', 0, 0, 1, 3, DROPOFF('RECEIVED'), ['WAREHOUSE', 'WAREHOUSE', 'ASSIGNED', 'OUT']],
   ['B06', 1, 1, 1, 5, COMPANY('CONFIRMED'), ['CREATED', 'CREATED']],
   ['B07', 2, 2, 2, 4, COMPANY('RECEIVED'), ['OUT', 'OUT', 'DELIVERED', 'FAILED']],

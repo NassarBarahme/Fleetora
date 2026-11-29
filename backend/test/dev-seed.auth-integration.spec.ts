@@ -137,8 +137,19 @@ describe('dev seed on disposable PostgreSQL', () => {
 
   it('seeds DEMO-Company through domain services and is idempotent', async () => {
     first = await seeder().run({ platformEmail, password });
+    const timeline = () =>
+      query(
+        `SELECT (SELECT "createdAt"::text FROM companies WHERE id::text = $1) AS company,
+                (SELECT string_agg("createdAt"::text, ',' ORDER BY id) FROM shipments WHERE "companyId"::text = $1) AS parcels,
+                (SELECT string_agg(h."occurredAt"::text, ',' ORDER BY h.id) FROM shipment_history h
+                   JOIN shipments s ON s.id = h."shipmentId" WHERE s."companyId"::text = $1) AS events`,
+        [first.companyId],
+      );
+    const before = await timeline();
     second = await seeder().run({ platformEmail, password });
     expect(second).toEqual(first);
+    // A rerun moves nothing: every timestamp stays where the first run put it.
+    expect(await timeline()).toEqual(before);
     const company = await prisma.db.orm.public.Company.where({
       name: 'DEMO-Company',
     }).first();
@@ -201,36 +212,71 @@ describe('dev seed on disposable PostgreSQL', () => {
     expect(Number(counts!.cod) / first.parcels).toBeGreaterThan(0.75);
   });
 
-  it('backdates each parcel and its related rows together across the last 14 days', async () => {
-    const [company] = await query<{ created: Date }>(
-      `SELECT "createdAt" AS created FROM companies WHERE id::text = $1`,
+  it('places the tenant setup 16 days ago, before every merchant and parcel event', async () => {
+    const [timeline] = await query<Record<string, string | boolean>>(
+      `WITH ref AS (
+         SELECT min("createdAt") AS at FROM company_access_events
+          WHERE "companyId"::text = $1 AND action = 'COMPANY_CREATED'
+       ), company AS (SELECT "createdAt" AS at FROM companies WHERE id::text = $1),
+       first_parcel AS (SELECT min("createdAt") AS at FROM shipments WHERE "companyId"::text = $1)
+       SELECT
+         (SELECT at FROM company) = (SELECT at FROM ref) - interval '16 days' AS "sixteenDays",
+         (SELECT count(*) FROM shipments s JOIN merchants m ON m.id = s."merchantId"
+            WHERE s."companyId"::text = $1 AND (s."createdAt" < m."createdAt" OR s."createdAt" < (SELECT at FROM company))) AS "parcelBeforeOwner",
+         (SELECT count(*) FROM shipment_history h JOIN shipments s ON s.id = h."shipmentId" JOIN merchants m ON m.id = s."merchantId"
+            WHERE s."companyId"::text = $1 AND (h."occurredAt" < m."createdAt" OR h."occurredAt" < s."createdAt")) AS "eventBeforeOwner",
+         (SELECT count(*) FROM users WHERE "companyId"::text = $1
+            AND ("createdAt" < (SELECT at FROM company) OR "createdAt" >= (SELECT at FROM first_parcel))) AS users,
+         (SELECT count(*) FROM merchants WHERE "companyId"::text = $1
+            AND ("createdAt" < (SELECT at FROM company) OR "createdAt" >= (SELECT at FROM first_parcel)
+              OR "agreementAcceptedAt" >= (SELECT at FROM first_parcel))) AS merchants,
+         (SELECT count(*) FROM workers WHERE "companyId"::text = $1 AND "createdAt" >= (SELECT at FROM first_parcel)) AS workers,
+         (SELECT count(*) FROM vehicles WHERE "companyId"::text = $1 AND "createdAt" >= (SELECT at FROM first_parcel)) AS vehicles,
+         (SELECT count(*) FROM warehouses WHERE "companyId"::text = $1 AND "createdAt" >= (SELECT at FROM first_parcel)) AS warehouses,
+         (SELECT count(*) FROM merchant_invitations WHERE "companyId"::text = $1 AND "acceptedAt" IS NOT NULL
+            AND ("createdAt" >= (SELECT at FROM first_parcel) OR "acceptedAt" >= (SELECT at FROM first_parcel))) AS invitations,
+         (SELECT count(*) FROM staff_invitations WHERE "companyId"::text = $1 AND "acceptedAt" >= (SELECT at FROM first_parcel)) AS "staffInvitations"`,
       [companyId],
     );
-    const created = company!.created.getTime();
-    const parcels = await query<{ id: string; created: Date }>(
-      `SELECT id::text AS id, "createdAt" AS created FROM shipments WHERE "companyId"::text = $1`,
+    expect(timeline).toEqual({
+      sixteenDays: true,
+      parcelBeforeOwner: '0',
+      eventBeforeOwner: '0',
+      users: '0',
+      merchants: '0',
+      workers: '0',
+      vehicles: '0',
+      warehouses: '0',
+      invitations: '0',
+      staffInvitations: '0',
+    });
+  });
+
+  it('spreads parcels over the last 14 days including active work today', async () => {
+    const [reference] = await query<{ at: Date }>(
+      `SELECT min("createdAt") AS at FROM company_access_events WHERE "companyId"::text = $1 AND action = 'COMPANY_CREATED'`,
       [companyId],
     );
-    const days = new Set(parcels.map((p) => Math.floor((created - p.created.getTime()) / DAY)));
+    const ref = reference!.at.getTime();
+    const parcels = await query<{ created: Date; status: string; today: boolean }>(
+      `SELECT "createdAt" AS created, status::text AS status, "createdAt"::date = CURRENT_DATE AS today
+         FROM shipments WHERE "companyId"::text = $1`,
+      [companyId],
+    );
+    const days = new Set(parcels.map((p) => Math.floor((ref - p.created.getTime()) / DAY)));
     expect(days).toEqual(new Set(Array.from({ length: 14 }, (_, d) => d)));
-    for (const parcel of parcels) expect(parcel.created.getTime()).toBeLessThan(created);
-    // Order is preserved: no related event precedes its parcel or lands in the future.
-    const [bounds] = await query<{ early: string; late: string; history: string }>(
-      `SELECT
-        (SELECT count(*) FROM shipment_history h JOIN shipments s ON s.id = h."shipmentId"
-           WHERE s."companyId"::text = $1 AND h."occurredAt" < s."createdAt") AS early,
-        (SELECT count(*) FROM shipment_history h JOIN shipments s ON s.id = h."shipmentId"
-           WHERE s."companyId"::text = $1 AND h."occurredAt" > s."createdAt" + interval '1 hour') AS history,
-        (SELECT count(*) FROM parcel_attempts a JOIN shipments s ON s.id = a."shipmentId"
-           WHERE s."companyId"::text = $1 AND (a."createdAt" < s."createdAt" OR a."createdAt" > $2::timestamptz)) AS late`,
-      [companyId, new Date(created).toISOString()],
+    const planned = demoBatches()
+      .filter((b) => b.daysAgo === 0)
+      .reduce((n, b) => n + b.parcels.length, 0);
+    const today = parcels.filter((p) => p.today);
+    expect(today.length).toBeGreaterThanOrEqual(planned);
+    for (const status of ['CREATED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'FAILED_DELIVERY'])
+      expect(today.map((p) => p.status)).toContain(status);
+    const [pickup] = await query<{ count: string }>(
+      `SELECT count(*) FROM pickup_requests WHERE "companyId"::text = $1 AND status = 'REQUESTED' AND "createdAt"::date = CURRENT_DATE`,
+      [companyId],
     );
-    expect(bounds).toEqual({ early: '0', late: '0', history: '0' });
-    const [pickups] = await query<{ stale: string }>(
-      `SELECT count(*) AS stale FROM pickup_requests WHERE "companyId"::text = $1 AND "createdAt" >= $2::timestamptz`,
-      [companyId, new Date(created).toISOString()],
-    );
-    expect(pickups!.stale).toBe('0');
+    expect(Number(pickup!.count)).toBeGreaterThan(0);
     const [foreign] = await query<{ at: string }>(
       `SELECT "createdAt"::text AS at FROM shipments WHERE "companyId"::text <> $1 AND "recipientName" = 'Foreign recipient'`,
       [companyId],
@@ -238,7 +284,7 @@ describe('dev seed on disposable PostgreSQL', () => {
     expect(foreign!.at).toBe(foreignShipmentCreatedAt);
   });
 
-  it('shifts every timestamp column of the parcel-related tables', async () => {
+  it('keeps every event column of the parcel tables inside the company lifetime', async () => {
     const rows = await query<{ table: string; column: string }>(
       `SELECT table_name AS table, column_name AS column FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = ANY($1::text[])
@@ -247,31 +293,26 @@ describe('dev seed on disposable PostgreSQL', () => {
     );
     expect(rows.length).toBeGreaterThan(15);
     const ids = (
-      await query<{ id: string }>(
-        `SELECT id::text AS id FROM shipments WHERE "companyId"::text = $1`,
-        [companyId],
-      )
+      await query<{ id: string }>(`SELECT id::text AS id FROM shipments WHERE "companyId"::text = $1`, [companyId])
     ).map((r) => r.id);
     const pickups = (
-      await query<{ id: string }>(
-        `SELECT id::text AS id FROM pickup_requests WHERE "companyId"::text = $1`,
-        [companyId],
-      )
+      await query<{ id: string }>(`SELECT id::text AS id FROM pickup_requests WHERE "companyId"::text = $1`, [companyId])
     ).map((r) => r.id);
-    // Requested pickup windows are plans, not events; every event column must predate the company.
+    // Requested pickup windows are plans, not events.
     const windows = new Set(['preferredFrom', 'preferredTo', 'proposedFrom', 'proposedTo', 'confirmedFrom', 'confirmedTo']);
     const populated = new Set<string>();
     for (const { table, column } of rows) {
       if (windows.has(column)) continue;
       const scope = BACKDATED_TABLES.find((t) => t.table === table)!.match;
-      const [row] = await query<{ total: string; late: string }>(
+      const [row] = await query<{ total: string; outside: string }>(
         `SELECT count("${column}") AS total,
-                count(*) FILTER (WHERE "${column}" >= (SELECT "createdAt" FROM companies WHERE id::text = $1)) AS late
+                count(*) FILTER (WHERE "${column}" < (SELECT "createdAt" FROM companies WHERE id::text = $1)
+                                    OR "${column}" > now()) AS outside
            FROM "${table}" WHERE (${scope})
             AND cardinality($2::text[]) >= 0 AND cardinality($3::text[]) >= 0`,
         [companyId, ids, pickups],
       );
-      expect({ table, column, late: row!.late }).toEqual({ table, column, late: '0' });
+      expect({ table, column, outside: row!.outside }).toEqual({ table, column, outside: '0' });
       if (Number(row!.total) > 0) populated.add(table);
     }
     for (const table of ['shipments', 'shipment_history', 'parcel_attempts', 'parcel_returns', 'cod_collections', 'cash_remittances', 'merchant_ledger_entries', 'pickup_requests', 'pickup_parcels', 'merchant_access_events', 'monetary_requests'])

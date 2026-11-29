@@ -112,6 +112,17 @@ describe('demo dataset plan', () => {
     }
   });
 
+  it("puts today's active work in day 0", () => {
+    const today = batches.filter((b) => b.daysAgo === 0);
+    const statuses = new Set(
+      today.flatMap((b) => b.parcels.map((p) => finalStatus(parcelPath(b, p)))),
+    );
+    for (const status of ['CREATED', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'FAILED_DELIVERY'])
+      expect(statuses).toContain(status);
+    expect(today.some((b) => b.pickup?.stage === 'REQUESTED')).toBe(true);
+    expect(today.flatMap((b) => b.parcels).length).toBeGreaterThanOrEqual(8);
+  });
+
   it('includes pickup requests in several stages, failed deliveries and returns', () => {
     const stages = new Set(batches.map((b) => b.pickup?.stage).filter(Boolean));
     expect(stages).toEqual(
