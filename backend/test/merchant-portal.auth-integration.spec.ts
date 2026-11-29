@@ -13,7 +13,8 @@ import { Workbook } from 'exceljs';
 import * as bcrypt from 'bcrypt';
 import { verifyMerchantAndroid } from './merchant-android.js';
 import { configureMerchantImportBody } from '../src/modules/merchant-portal/merchant-import-body.js';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as tracking from '../src/common/tracking-number.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { PrismaModule } from '../src/modules/prisma/prisma.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
@@ -285,6 +286,32 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         phone: '+000000002',
       })
     ).id;
+  });
+  it('OD-27 merchant creation retries a real collision, remains idempotent and preserves legacy references on edit', async () => {
+    const existing = await createParcel();
+    const collision = tracking.generateTrackingNumber(() => 482739105);
+    await prisma.Shipment.where({ id: text(existing.id) }).update({ trackingNumber: collision });
+    const input = { ...(await parcelInput()), pieces: 4 };
+    const real = tracking.generateTrackingNumber;
+    let calls = 0;
+    const spy = vi.spyOn(tracking, 'generateTrackingNumber').mockImplementation(() => ++calls === 1 ? collision : real());
+    let row: Record<string, unknown> | undefined;
+    try {
+      row = entity(await post('/merchant/parcels').send(input).expect(201), 'parcel');
+      expect(tracking.isTrackingNumber(text(row.trackingNumber))).toBe(true);
+      expect(row.trackingNumber).not.toBe(collision);
+      expect(calls).toBe(2);
+      expect(entity(await post('/merchant/parcels').send(input).expect(201), 'parcel').id).toBe(row.id);
+      expect(calls).toBe(2);
+    } finally { spy.mockRestore(); }
+    if (!row) throw new Error('Merchant parcel was not created');
+    const id = text(row.id), legacy = `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`;
+    expect(await prisma.ShipmentHistory.where({ shipmentId: id, event: 'MERCHANT_PARCEL_CREATED' }).all()).toHaveLength(1);
+    await prisma.Shipment.where({ id }).update({ trackingNumber: legacy });
+    const update = await parcelInput();
+    await request(app.getHttpServer()).patch(`/merchant/parcels/${id}`).set('Authorization', `Bearer ${owner}`).send({ ...update, revision: row.revision }).expect(200);
+    expect(entity(await get(`/merchant/parcels/${id}`).expect(200), 'parcel').trackingNumber).toBe(legacy);
+    expect(data(await get(`/merchant/parcels?search=${legacy}`).expect(200)).items).toEqual(expect.arrayContaining([expect.objectContaining({ id, trackingNumber: legacy })]));
   });
   it('quotes the zone fallback fee and validates recipient phones independently from quote readiness', async () => {
     await prisma.db.orm.public.DeliveryZone.where({

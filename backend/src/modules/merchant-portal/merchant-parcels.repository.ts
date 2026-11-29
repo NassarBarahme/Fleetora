@@ -1,3 +1,4 @@
+import { trackingSearchPattern } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, or } from '@prisma/orm-postgres/orm-client';
-import { randomUUID } from 'node:crypto';
+import { generateTrackingNumber } from '../../common/tracking-number.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
 import {
   now,
@@ -60,7 +61,7 @@ export class MerchantParcelsRepository {
     if (q.search)
       query = query.where((s) =>
         or(
-          s.trackingNumber.ilike(pattern(q.search!)),
+          s.trackingNumber.ilike(trackingSearchPattern(q.search!, false)),
           s.recipientName.ilike(pattern(q.search!)),
           s.merchantReference.ilike(pattern(q.search!)),
         ),
@@ -176,7 +177,7 @@ export class MerchantParcelsRepository {
           companyId: context.companyId,
           merchantId: context.merchantId,
           requestedBy: context.userId,
-          trackingNumber: `FL-${randomUUID().replaceAll('-', '').toUpperCase()}`,
+          trackingNumber: generateTrackingNumber(),
           status: 'CREATED',
           custody: 'MERCHANT',
           locationLabel: merchant.pickupAddress,

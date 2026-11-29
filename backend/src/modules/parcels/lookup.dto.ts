@@ -18,5 +18,6 @@ export class LookupDto {
   @IsOptional() @IsIn(['ACTIVE']) activationStatus?: string;
   @IsOptional() @IsIn(['true']) active?: string;
   @IsOptional() @IsIn(['true']) collectable?: string;
+  @IsOptional() @IsIn(['true']) tracking?: string;
   @IsOptional() @IsString() @MaxLength(80) manufacturer?: string;
 }

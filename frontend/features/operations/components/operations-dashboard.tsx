@@ -1,4 +1,5 @@
 "use client";
+import { formatTrackingNumber } from "@/lib/tracking-number";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
 import { useProtectedSession } from "@/features/auth/session/session-context";
@@ -118,7 +119,7 @@ function Dashboard({
                           className="text-brand-navy-hover underline"
                         >
                           <bdi dir="ltr">
-                            {valueText(row, "trackingNumber")}
+                            <bdi dir="ltr">{formatTrackingNumber(valueText(row, "trackingNumber"))}</bdi>
                           </bdi>
                         </Link>
                       ),

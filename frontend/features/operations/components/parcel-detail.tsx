@@ -1,4 +1,5 @@
 "use client";
+import { formatTrackingNumber } from "@/lib/tracking-number";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -162,7 +163,7 @@ function ParcelContent({
             )}
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface p-5">
               <bdi dir="ltr" className="text-lg font-semibold">
-                {valueText(parcel, "trackingNumber") || "—"}
+                {formatTrackingNumber(valueText(parcel, "trackingNumber")) || "—"}
               </bdi>
               <StatusBadge value={status} />
             </div>

@@ -1,3 +1,4 @@
+import { withTrackingNumberRetry } from '../../common/tracking-number.js';
 import {
   BadRequestException,
   ConflictException,
@@ -125,7 +126,7 @@ export class ParcelStore {
   ): Promise<T> {
     const companyId = company(actor, capability);
     try {
-      return await this.prisma.db.transaction(async (tx) => {
+      return await withTrackingNumberRetry(() => this.prisma.db.transaction(async (tx) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
@@ -157,7 +158,7 @@ export class ParcelStore {
           throw new ForbiddenException('Session context changed');
         company({ ...actor, role: user.role }, capability);
         return operation(tx, companyId);
-      });
+      }));
     } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
       if (

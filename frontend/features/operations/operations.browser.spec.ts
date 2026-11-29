@@ -30,6 +30,7 @@ const capabilities = Object.fromEntries(
   ].map((key) => [key, true]),
 );
 let backend: Server;
+const lookupSearches: string[] = [];
 const merchantId = "10000000-0000-4000-8000-000000000010",
   parcelId = "10000000-0000-4000-8000-000000000011",
   driverId = "10000000-0000-4000-8000-000000000012",
@@ -191,6 +192,7 @@ test.beforeAll(async () => {
       );
     const url = new URL(req.url ?? "/", "http://fixture.invalid");
     if (url.pathname === "/operation-lookups") {
+      lookupSearches.push(url.searchParams.get("search") ?? "");
       const kind = url.searchParams.get("kind");
       const items = kind === "merchants" ? [{ id: merchantId, label: merchant.name, detail: merchant.phone }]
         : kind === "zones" ? [{ id: pricingZone.id, label: pricingZone.name, detail: pricingZone.city }]
@@ -884,6 +886,38 @@ test("collection picker selects a collectable parcel without a duplicate search 
   await expect(dialog.getByRole("searchbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(writes).toHaveLength(0);
+});
+
+test("OD-27 generic parcel lookup preserves formatted phone search", async ({ page }) => {
+  lookupSearches.length = 0;
+  await page.goto("/app/collections");
+  await page.getByRole("button", { name: "Record COD collection", exact: true }).click();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Parcels", exact: true }).fill("059 123 4567");
+  await expect.poll(() => lookupSearches.at(-1)).toBe("059 123 4567");
+});
+
+for (const locale of ["ar", "en"] as const) test(`OD-27 grouped display and manual checksum validation in ${locale}`, async ({ page, context }) => {
+  const old = parcel.trackingNumber;
+  parcel.trackingNumber = "4827391055";
+  try {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.goto(`/app/parcels/${parcelId}`);
+    await expect(page.getByText("482 739 1055", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("482 739 1055", { exact: true }).first()).toHaveAttribute("dir", "ltr");
+    await page.goto("/app/collections");
+    await page.getByRole("button", { name: translate(locale, "Record COD collection"), exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: locale === "ar" ? "البحث برقم التتبع فقط" : "Search by tracking number only", exact: true }).click();
+    const input = dialog.getByRole("combobox", { name: translate(locale, "Parcels"), exact: true });
+    await input.fill("4827391056");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText(locale === "ar" ? /رقم التتبع غير صالح/ : /Invalid tracking number/)).toBeVisible();
+    await input.fill("482 739 1055");
+    await expect(input).toHaveAttribute("aria-invalid", "false");
+    await dialog.getByRole("option", { name: /482 739 1055/ }).click();
+    await expect(dialog.locator('input[name="parcelId"]')).toHaveValue(parcelId);
+    expect(writes).toHaveLength(0);
+  } finally { parcel.trackingNumber = old; }
 });
 test("parcel details display persisted custody and timeline; return cancellation records nothing", async ({
   page,

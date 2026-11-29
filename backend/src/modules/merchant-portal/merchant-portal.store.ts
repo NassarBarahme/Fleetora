@@ -1,3 +1,4 @@
+import { withTrackingNumberRetry } from '../../common/tracking-number.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -31,7 +32,7 @@ export class MerchantPortalStore {
   ) {
     const initial = await this.access.resolve(actor, permission);
     try {
-      return await this.prisma.db.transaction(async (tx) => {
+      return await withTrackingNumberRetry(() => this.prisma.db.transaction(async (tx) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT id FROM companies WHERE id=${initial.companyId} FOR UPDATE`
@@ -45,7 +46,7 @@ export class MerchantPortalStore {
         )
           throw new ForbiddenException('Merchant context changed');
         return operation(tx, context);
-      });
+      }));
     } catch (error) {
       if (error instanceof HttpException) throw error;
       if (

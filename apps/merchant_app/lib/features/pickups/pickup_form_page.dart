@@ -1,3 +1,5 @@
+import '../../core/formatting/value_format.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -267,7 +269,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                       contentPadding: EdgeInsets.zero,
                       value: _selected.contains(parcel.id),
                       title: Text(
-                        parcel.trackingNumber,
+                        trackingNumberText(parcel.trackingNumber),
                         textDirection: TextDirection.ltr,
                       ),
                       subtitle: Text(

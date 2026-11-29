@@ -6,7 +6,7 @@ import { Check, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/lib/i18n";
 
-export type ComboboxOption = { value: string; label: string; detail?: string };
+export type ComboboxOption = { value: string; label: string; detail?: string; labelDir?: "ltr" };
 type Props = {
   id: string;
   name?: string;
@@ -18,6 +18,9 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   locale?: "ar" | "en";
+  inputDir?: "ltr";
+  invalidMessage?: string;
+  onDraftChange?: (value: string) => void;
   /** Status copy for lookups that are not operations records. */
   messages?: { loading?: string; empty?: string; error?: string };
 };
@@ -35,6 +38,9 @@ export function Combobox({
   disabled,
   locale: language,
   messages,
+  inputDir,
+  invalidMessage,
+  onDraftChange,
 }: Props) {
   const { locale, t } = useLocale();
   const dir = (language ?? locale) === "ar" ? "rtl" : "ltr";
@@ -54,8 +60,8 @@ export function Combobox({
   );
   useEffect(() => {
     // Shown by FormValidationGuard instead of a native bubble.
-    input.current?.setCustomValidity(required && !value ? (dir === "rtl" ? "اختر خيارًا من القائمة." : "Choose an option from the list.") : "");
-  }, [required, value, dir]);
+    input.current?.setCustomValidity(invalidMessage ?? (required && !value ? (dir === "rtl" ? "اختر خيارًا من القائمة." : "Choose an option from the list.") : ""));
+  }, [required, value, dir, invalidMessage]);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -83,6 +89,7 @@ export function Combobox({
     };
   }, [open, query, search]);
   const choose = (option: ComboboxOption | null) => {
+    onDraftChange?.(option?.label ?? "");
     setDraft(null);
     // Native form listeners (e.g. live price quote) must observe the chosen ID.
     if (hidden.current) {
@@ -113,10 +120,11 @@ export function Combobox({
         if (next) {
           setStatus("loading");
           setItems([]);
-        } else { setQuery(""); setDraft(null); }
+        } else { setQuery(""); setDraft(null); onDraftChange?.(value?.label ?? ""); }
       }}
       onInputValueChange={(text, details) => {
         if (details.reason === "input-change" || details.reason === "input-clear") {
+          onDraftChange?.(text);
           generation.current++;
           setDraft(text);
           setQuery(text);
@@ -136,6 +144,8 @@ export function Combobox({
       />
       <div ref={anchor} className="relative min-w-0" dir={dir}>
         <Primitive.Input
+          aria-invalid={Boolean(invalidMessage)}
+          dir={inputDir}
           ref={input}
           id={id}
           aria-label={label}
@@ -193,7 +203,7 @@ export function Combobox({
                   className="flex cursor-default items-center gap-2 rounded-sm px-3 py-2 text-start outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words">{option.label}</span>
+                    <bdi dir={option.labelDir ?? "auto"} className="block break-words">{option.label}</bdi>
                     {option.detail && (
                       <bdi className="block text-xs text-muted-foreground">
                         {option.detail}
