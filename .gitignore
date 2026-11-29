@@ -28,3 +28,6 @@
 # Local terminal captures, inspected and retained outside the source inventory
 /Fleetora
 /tore `
+
+# Local launcher build stamps
+.fleetora/
