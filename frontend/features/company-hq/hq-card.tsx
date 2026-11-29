@@ -18,7 +18,7 @@ const HeadquartersMap = dynamic(() => import("./hq-map"), { ssr: false });
 export function HeadquartersCard({ user }: { user: SessionUser }) {
   const { locale } = useLocale();
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
-  const { state, save, reload } = useCompanyHeadquarters(user);
+  const { state, save, reload, loadLatest } = useCompanyHeadquarters(user);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -65,6 +65,6 @@ export function HeadquartersCard({ user }: { user: SessionUser }) {
       </dl>
     </div>}
     {saved && <Toast onDismiss={() => setSaved(false)} dismissLabel={c("Dismiss", "إغلاق")}>{c("Headquarters saved.", "تم حفظ المقر.")}</Toast>}
-    {editing && state.status === "ready" && <HeadquartersDialog headquarters={headquarters} onSave={save} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); }} />}
+    {editing && state.status === "ready" && <HeadquartersDialog headquarters={headquarters} onSave={save} loadLatest={loadLatest} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); }} />}
   </section>;
 }

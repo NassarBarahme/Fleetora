@@ -13,7 +13,7 @@ import { findLocality, governorateLabel, localityLabel, nearestLocality, searchL
 import { HEADQUARTERS_TEXT_LIMITS } from "@/features/fleet/fleet-state";
 import type { FleetResult, Headquarters, HeadquartersInput } from "@/features/fleet/fleet.types";
 import { formatCoordinate, parseCoordinate, roundCoordinate, type CoordinateError } from "./coordinate-input";
-import { headquartersMessage } from "./hq-client";
+import { conflictUnreadableMessage, headquartersMessage } from "./hq-client";
 import { HQ_STREET_ZOOM, type Coordinate, type FlyRequest } from "./hq-map";
 import { geolocationErrorMessage, LOW_ACCURACY_METERS, useGeolocation } from "./use-geolocation";
 
@@ -36,9 +36,11 @@ const trimmed = (value: string) => value.trim() || null;
  * the device location, then describe the entrance Palestinian-style (town, area/street,
  * landmark). The pin's coordinates are the saved location; names are labels only.
  */
-export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
+export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onClose, loadLatest }: {
   headquarters: Headquarters | null;
   onSave: (input: HeadquartersInput) => Promise<FleetResult>;
+  /** Fresh read after a 409; undefined when the latest record cannot be read. */
+  loadLatest: () => Promise<Headquarters | null | undefined>;
   onSaved: (headquarters: Headquarters) => void;
   onClose: () => void;
 }) {
@@ -46,10 +48,11 @@ export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const ids = { title: useId(), description: useId(), latitude: useId(), longitude: useId(), locality: useId(), street: useId(), landmark: useId(), search: useId(), location: useId(), error: useId() };
   const dialog = useRef<HTMLDialogElement>(null);
+  // The record being edited. It changes only when a 409 loads the latest version into view;
+  // its revision is what a save is allowed to replace.
+  const [headquarters, setHeadquarters] = useState(opened);
   const initialCoordinate = useMemo<Coordinate | null>(() => headquarters ? { latitude: headquarters.latitude, longitude: headquarters.longitude } : null, [headquarters]);
   const [coordinate, setCoordinate] = useState<Coordinate | null>(initialCoordinate);
-  // Fixed at open: a newer save elsewhere keeps being refused (409) until the dialog is reopened.
-  const [expectedRevision] = useState(headquarters?.revision ?? 0);
   const [fly, setFly] = useState<FlyRequest | null>(null);
   const [search, setSearch] = useState<ComboboxOption | null>(null);
   const [locality, setLocality] = useState<string | null>(headquarters?.locality ?? null);
@@ -60,6 +63,7 @@ export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
   const [manualErrors, setManualErrors] = useState<{ latitude?: CoordinateError; longitude?: CoordinateError }>({});
   const [locationError, setLocationError] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [conflictLoaded, setConflictLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const flyId = useRef(0);
@@ -73,6 +77,15 @@ export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
     setLocationError(false);
     setSaveError(null);
     setFly({ id: ++flyId.current, coordinate: next, zoom });
+  }
+  function showLatest(latest: Headquarters | null) {
+    setHeadquarters(latest);
+    setLocality(latest?.locality ?? null);
+    setStreet(latest?.street ?? "");
+    setLandmark(latest?.landmark ?? "");
+    setSearch(null);
+    if (latest) moveTo({ latitude: latest.latitude, longitude: latest.longitude });
+    else { setCoordinate(null); setManual({ latitude: "", longitude: "" }); setManualErrors({}); }
   }
   const geolocation = useGeolocation(fix => moveTo({ latitude: roundCoordinate(fix.latitude), longitude: roundCoordinate(fix.longitude) }, 17));
 
@@ -138,13 +151,24 @@ export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
     if (!point) { setLocationError(true); requestAnimationFrame(() => document.getElementById(ids.location)?.focus()); return; }
     setBusy(true);
     setSaveError(null);
+    setConflictLoaded(false);
     const result = await onSave({
       latitude: roundCoordinate(point.latitude), longitude: roundCoordinate(point.longitude),
       address: headquarters?.address ?? null, locality: trimmed(locality ?? ""), street: trimmed(street), landmark: trimmed(landmark),
-      expectedRevision,
+      expectedRevision: headquarters?.revision ?? 0,
     });
+    if (result.status === "headquarters" && result.data.headquarters) { setBusy(false); onSaved(result.data.headquarters); return; }
+    if (result.status === "conflict") {
+      // Saving stays blocked (busy) until the latest record is on screen. Only then is its
+      // revision adopted; if it can't be read, the stale revision stays and a retry is refused.
+      const latest = await loadLatest();
+      setBusy(false);
+      if (latest === undefined) { setSaveError(conflictUnreadableMessage(locale)); return; }
+      showLatest(latest);
+      setConflictLoaded(true);
+      return;
+    }
     setBusy(false);
-    if (result.status === "headquarters" && result.data.headquarters) { onSaved(result.data.headquarters); return; }
     setSaveError(headquartersMessage(result.status, locale));
   }
 
@@ -226,6 +250,7 @@ export function HeadquartersDialog({ headquarters, onSave, onSaved, onClose }: {
             <p className="text-xs leading-5 text-muted-foreground sm:col-span-2">{c("Decimal degrees, rounded to 6 decimal places.", "درجات عشرية، مقرّبة إلى 6 منازل عشرية.")}</p>
           </div>
         </details>
+        {conflictLoaded && <p role="alert" className="rounded-md border border-warning-border bg-warning-background p-3 text-sm text-warning">{headquartersMessage("conflict", locale)}</p>}
         {saveError && <p id={ids.error} role="alert" className="rounded-md border border-danger-border bg-danger-background p-3 text-sm text-danger-foreground">{saveError}</p>}
       </fieldset>
       <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-border bg-secondary px-5 py-4">

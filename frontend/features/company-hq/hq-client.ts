@@ -71,7 +71,7 @@ export function useCompanyHeadquarters(user: SessionUser) {
     try {
       const result = await withSessionLock(() => trackingAction({ userId: user.id, companyId }, { kind: "save-headquarters", input }));
       if (result.status === "headquarters" && result.data.headquarters) publishHeadquartersSaved(companyId, result.data.headquarters);
-      else if (result.status === "conflict" || result.status === "uncertain") setAttempt(value => value + 1);
+      else if (result.status === "uncertain") setAttempt(value => value + 1);
       return result;
     } catch (error) {
       unstable_rethrow(error);
@@ -80,14 +80,39 @@ export function useCompanyHeadquarters(user: SessionUser) {
   }, [allowed, companyId, user.id]);
 
   const reload = useCallback(() => setAttempt(value => value + 1), []);
+  const loadLatest = useCallback(() => readLatestHeadquarters(user), [user]);
   // Partition during render so another identity never sees the previous company's HQ.
   const value: HeadquartersState = !allowed ? { status: "error", reason: "forbidden" } : state.key === key ? state.value : { status: "loading" };
-  return { state: value, save, reload, allowed };
+  return { state: value, save, reload, loadLatest, allowed };
+}
+
+/**
+ * Fresh read after a 409. The result is published so the header chip and settings card
+ * show it too. undefined means the latest record could not be read.
+ */
+export async function readLatestHeadquarters(user: SessionUser): Promise<Headquarters | null | undefined> {
+  const companyId = user.orgId;
+  if (user.role !== "COMPANY_ADMIN" || !companyId || user.company?.id !== companyId) return undefined;
+  try {
+    const result = await withSessionLock(() => trackingAction({ userId: user.id, companyId }, { kind: "headquarters" }));
+    if (result.status !== "headquarters") return undefined;
+    if (result.data.headquarters) publishHeadquartersSaved(companyId, result.data.headquarters);
+    return result.data.headquarters;
+  } catch (error) {
+    unstable_rethrow(error);
+    return undefined;
+  }
+}
+
+export function conflictUnreadableMessage(locale: "ar" | "en"): string {
+  return locale === "ar"
+    ? "تغيّر المقر من جلسة أخرى، وتعذّر تحميل أحدث موقع. لن يُحفظ هذا التعديل؛ أغلق النافذة وأعد فتحها."
+    : "Headquarters changed in another session and we couldn't load the latest location. This edit can't be saved; close the window and open it again.";
 }
 
 export function headquartersMessage(status: FleetResult["status"], locale: "ar" | "en"): string {
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
-  if (status === "conflict") return c("Headquarters changed in another session. Close this window and open it again to see the latest location.", "تغيّر المقر من جلسة أخرى. أغلق هذه النافذة وافتحها مرة أخرى لرؤية أحدث موقع.");
+  if (status === "conflict") return c("Headquarters changed in another session. The latest location is loaded; review it, then save.", "تغيّر المقر من جلسة أخرى. تم تحميل أحدث موقع؛ راجعه ثم احفظ.");
   if (status === "invalid") return c("Check the location and address fields, then try again.", "تحقّق من الموقع وحقول العنوان ثم حاول مرة أخرى.");
   if (status === "uncertain") return c("We couldn't confirm the save. Check the saved location before trying again.", "تعذّر تأكيد الحفظ. تحقّق من الموقع المحفوظ قبل المحاولة مرة أخرى.");
   if (status === "forbidden") return c("Only company administrators can change headquarters.", "يمكن لمديري الشركة فقط تغيير المقر.");

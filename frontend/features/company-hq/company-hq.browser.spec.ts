@@ -21,6 +21,9 @@ let headquarters: Headquarters | null;
 let patches: Record<string, unknown>[];
 let headquartersReads: number;
 let patchStatus: number;
+let readStatus: number;
+let readGate: Promise<void> | null;
+let releaseRead: () => void;
 const company = () => ({ id: companyId, name: companyName, phone: "0591234567", address: "Company address", approvalStatus: "ACTIVE", suspended: false, status: "ACTIVE", rejectionReason: null, currency: "ILS", plan: "TRIAL", revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z" });
 const saved = (overrides: Partial<Headquarters> = {}): Headquarters => ({ latitude: 31.9038, longitude: 35.2034, address: null, locality: "Ramallah", street: "Al-Irsal Street", landmark: "Opposite the municipality", revision: 1, updatedAt: "2026-11-28T10:00:00.000Z", ...overrides });
 
@@ -37,15 +40,19 @@ test.beforeAll(async () => {
     if (url.pathname === "/companies/me/headquarters" && request.method === "GET") {
       headquartersReads += 1;
       if (role !== "COMPANY_ADMIN") { response.writeHead(403).end("{}"); return; }
+      if (readGate) await readGate;
+      if (readStatus !== 200) { response.writeHead(readStatus).end("{}"); return; }
       return respond({ companyId, headquarters });
     }
     if (url.pathname === "/companies/me/headquarters" && request.method === "PATCH") {
       const body = JSON.parse(raw) as Record<string, unknown>;
       patches.push(body);
       if (patchStatus !== 200) {
-        // A 409 means another session saved first: the stored revision moves on.
-        if (patchStatus === 409 && headquarters) headquarters = { ...headquarters, revision: headquarters.revision + 1 };
+        // A 409 means another session saved first: the stored location and revision moved on.
+        if (patchStatus === 409 && headquarters) headquarters = { ...headquarters, latitude: 31.9100, longitude: 35.2160, locality: "Al-Bireh", street: null, landmark: "Changed in another session", revision: headquarters.revision + 1 };
         response.writeHead(patchStatus).end("{}");
+        // One conflict per request: the other session has finished saving.
+        patchStatus = 200;
         return;
       }
       headquarters = { latitude: Number(body.latitude), longitude: Number(body.longitude), address: body.address as string | null, locality: body.locality as string | null, street: body.street as string | null, landmark: body.landmark as string | null, revision: (headquarters?.revision ?? 0) + 1, updatedAt: new Date().toISOString() };
@@ -57,7 +64,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (server?.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
 test.beforeEach(async ({ context, page }) => {
-  role = "COMPANY_ADMIN"; companyName = "Fixture Logistics"; headquarters = null; patches = []; headquartersReads = 0; patchStatus = 200;
+  role = "COMPANY_ADMIN"; companyName = "Fixture Logistics"; headquarters = null; patches = []; headquartersReads = 0; patchStatus = 200; readStatus = 200; readGate = null;
   await context.addCookies([{ name: "fleetora_access", value: "hq-ui-fixture", url: "http://localhost:3100" }, { name: "fleetora_locale", value: "en", url: "http://localhost:3100" }]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://tiles.openfreemap.org/**", route => new URL(route.request().url()).pathname === "/styles/liberty"
@@ -203,18 +210,52 @@ test("panning the map under the fixed pin moves the saved point", async ({ page 
   expect(patches[0]).toMatchObject({ longitude: moved, expectedRevision: 1, locality: "Ramallah" });
 });
 
-test("a stale revision is refused with a reload-and-review message", async ({ page }) => {
+test("409: the latest headquarters is loaded into the dialog with a notice, and only that reviewed revision is saved", async ({ page }) => {
   headquarters = saved();
   patchStatus = 409;
   const dialog = await openDialog(page, "en", true);
+  readGate = new Promise(resolve => { releaseRead = resolve; });
   await dialog.getByRole("textbox", { name: copy.en.street }).fill("Main Street");
-  await dialog.getByRole("button", { name: copy.en.save, exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Headquarters changed in another session");
-  await expect(dialog).toBeVisible();
-  // Retrying from the same stale dialog still sends the revision it opened with.
-  await dialog.getByRole("button", { name: copy.en.save, exact: true }).click();
+  const save = dialog.getByRole("button", { name: copy.en.save, exact: true });
+  await save.click();
+  await expect.poll(() => patches.length).toBe(1);
+  // While the latest record is loading, a blind second save is impossible.
+  const submit = dialog.locator('button[type="submit"]');
+  await expect(submit).toBeDisabled();
+  await submit.click({ force: true });
+  releaseRead();
+  readGate = null;
+  const notice = dialog.getByRole("alert");
+  await expect(notice).toContainText("Headquarters changed in another session. The latest location is loaded; review it, then save.");
+  await expect(dialog.getByRole("textbox", { name: copy.en.landmark })).toHaveValue("Changed in another session");
+  await expect(dialog.getByRole("textbox", { name: copy.en.street })).toHaveValue("");
+  await expect(dialog.getByRole("combobox", { name: copy.en.city, exact: true })).toHaveValue("Al-Bireh");
+  await dialog.getByText(copy.en.manual).click();
+  await expect(dialog.getByRole("textbox", { name: copy.en.latitude })).toHaveValue("31.910000");
+  expect(patches).toHaveLength(1);
+  // After reviewing the loaded record the user saves on top of its revision.
+  await dialog.getByRole("textbox", { name: copy.en.street }).fill("Main Street");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(patches.map(patch => patch.expectedRevision)).toEqual([1, 2]);
+  expect(patches[1]).toMatchObject({ latitude: 31.91, longitude: 35.216, locality: "Al-Bireh", street: "Main Street", landmark: "Changed in another session" });
+});
+
+test("409 with the latest record unavailable keeps the stale revision, so a blind retry is refused again", async ({ page }) => {
+  headquarters = saved();
+  const dialog = await openDialog(page, "en", true);
+  patchStatus = 409;
+  readStatus = 503;
+  await dialog.getByRole("textbox", { name: copy.en.street }).fill("Main Street");
+  const save = dialog.getByRole("button", { name: copy.en.save, exact: true });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("couldn't load the latest location");
+  await expect(dialog.getByRole("textbox", { name: copy.en.street })).toHaveValue("Main Street");
+  patchStatus = 409;
+  await save.click();
   await expect.poll(() => patches.length).toBe(2);
   expect(patches.map(patch => patch.expectedRevision)).toEqual([1, 1]);
+  await expect(dialog).toBeVisible();
 });
 
 for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {

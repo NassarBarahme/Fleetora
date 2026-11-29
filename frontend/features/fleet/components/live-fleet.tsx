@@ -13,7 +13,7 @@ import { fleetConnectionLabel } from "../fleet-display";
 import { visibleFleetError } from "../fleet-alert";
 import { DriverDetails, DriverPanel } from "./driver-panel";
 import { HeadquartersDialog } from "@/features/company-hq/hq-dialog";
-import { publishHeadquartersSaved } from "@/features/company-hq/hq-client";
+import { publishHeadquartersSaved, readLatestHeadquarters } from "@/features/company-hq/hq-client";
 import { FleetIcon } from "./fleet-icons";
 import styles from "./fleet-map.module.css";
 
@@ -67,7 +67,7 @@ function LiveFleet({ user }: { user: SessionUser }) {
     </div>
     {panelOpen && !editor && <DriverPanel drivers={drivers} now={fleet.now} freshnessSeconds={freshSeconds} selectedId={selectedId} loading={fleet.loading} available={Boolean(snapshot)} connected={connected} onSelect={selectDriver} onCollapse={() => setPanelOpen(false)} />}
     {selected && !editor && <DriverDetails driver={selected} now={fleet.now} freshnessSeconds={freshSeconds} connected={connected} following={activeFollow} onFollow={() => { setFollowing(!activeFollow); setFocusRequest(value => value + 1); }} onClose={() => { setSelectedId(null); setFollowing(false); }} />}
-    {editor && snapshot && <HeadquartersDialog headquarters={snapshot.headquarters} onSave={fleet.saveHeadquarters} onClose={closeEditor} onSaved={headquarters => {
+    {editor && snapshot && <HeadquartersDialog headquarters={snapshot.headquarters} onSave={fleet.saveHeadquarters} loadLatest={() => readLatestHeadquarters(user)} onClose={closeEditor} onSaved={headquarters => {
       if (user.company) publishHeadquartersSaved(user.company.id, headquarters);
       closeEditor(); setNotice(t("Location saved.")); setFitRequest(value => value + 1);
     }} />}
