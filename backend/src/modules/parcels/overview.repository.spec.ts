@@ -202,7 +202,8 @@ describe('Overview aggregation in isolated PostgreSQL', () => {
       await db.query('INSERT INTO merchant_settlement_requests (id,"companyId",status) VALUES ($1,$2,$1)', [status, actor.orgId]);
     }
     const result = await overview.getOverview(actor);
-    expect(result.kpis).toMatchObject({ pickupRequestsPending: 3, settlementsPending: 2 });
+    // OD-30: REQUESTED + CONFIRMED; PROPOSED waits on the merchant.
+    expect(result.kpis).toMatchObject({ pickupRequestsPending: 2, settlementsPending: 2 });
     expect(result.financeSnapshot.settlementRequestsPending).toBe(1);
   });
   it('excludes every foreign-company aggregate and scopes collection joins to the shipment company', async () => {

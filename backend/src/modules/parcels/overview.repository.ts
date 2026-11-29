@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { amount, company, statusBuckets } from './parcel-domain.js';
 import type { OverviewResponse } from './overview.types.js';
+import { PENDING_PICKUP_STATUSES } from './parcel-stages.js';
 
 @Injectable()
 export class OverviewRepository {
@@ -23,6 +24,8 @@ export class OverviewRepository {
     const firstDate = addBusinessDays(today, -6);
     const from = businessDayStart(firstDate).toString();
     const zone = BUSINESS_TIME_ZONE;
+    // OD-30: the same pending-pickup definition as Today's work.
+    const pickupStatuses = PENDING_PICKUP_STATUSES.join(',');
     const raw = this.prisma.db.raw;
     const runtime = this.prisma.db.runtime();
 
@@ -73,7 +76,7 @@ export class OverviewRepository {
           raw.sql`
             SELECT
               (SELECT count(*)::int FROM pickup_requests
-                WHERE "companyId"=${companyId} AND status IN ('REQUESTED','PROPOSED','CONFIRMED')
+                WHERE "companyId"=${companyId} AND status=ANY(string_to_array(${pickupStatuses},','))
                 AND "createdAt"<=${generatedAt}::timestamptz) AS pickups,
               (SELECT count(*)::int FROM merchant_settlements
                 WHERE "companyId"=${companyId} AND status IN ('DRAFT','FINALIZED')

@@ -10,6 +10,10 @@ import {
 import { not, or } from '@prisma/orm-postgres/orm-client';
 import { scopedShipmentsSql, shipmentFilter } from './parcel-filters.js';
 import {
+  businessDateRange,
+  businessInstant,
+} from '../../common/business-time.js';
+import {
   ASSIGNABLE_STATUSES,
   LEGACY_STATUSES,
   REACHABLE_STATUSES,
@@ -29,7 +33,6 @@ import {
 } from './parcel-domain.js';
 import {
   ParcelStore,
-  dateRange,
   historyView,
   instant,
   now,
@@ -923,7 +926,7 @@ export class ParcelOperationsRepository {
   }
   async returns(actor: TokenPayload, q: PageDto) {
     const companyId = company(actor);
-    dateRange(q);
+    businessDateRange(q);
     let query = this.store.orm.ParcelReturn.where({ companyId });
     if (q.status) query = query.where({ status: q.status });
     if (q.reason) query = query.where({ reason: q.reason });
@@ -937,8 +940,8 @@ export class ParcelOperationsRepository {
         }),
       ),
     );
-    if (q.from) query = query.where((r) => r.createdAt.gte(instant(q.from!)));
-    if (q.to) query = query.where((r) => r.createdAt.lte(instant(q.to!, true)));
+    if (q.from) query = query.where((r) => r.createdAt.gte(businessInstant(q.from!)));
+    if (q.to) query = query.where((r) => r.createdAt.lte(businessInstant(q.to!, true)));
     const rows = await query
       .include('shipment', (s) =>
         s.where({ companyId }).select(...RETURN_PARCEL_FIELDS),

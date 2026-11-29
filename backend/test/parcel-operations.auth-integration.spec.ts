@@ -1781,4 +1781,27 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect(activity.some((row) => row.toStatus === 'RECEIVED_FROM_MERCHANT' && !row.important)).toBe(true);
     expect((await dashboard.dashboard(foreign, { importantOnly: true })).recentActivity).toEqual([]);
   });
+  it('OD-29 collection, settlement and return list date filters use Asia/Hebron business days', async () => {
+    const merchantId = await merchant();
+    const { collectionId } = await remitted(merchantId);
+    const draft = await finance.draft(actor, await draftInput(merchantId));
+    const settlementId = str(draft.settlement.id);
+    const returning = await atWarehouse(merchantId);
+    await ops.startReturn(actor, { parcelId: returning, revision: await revision(returning), reason: 'CUSTOMER_REFUSED' });
+    // 00:30 on 29 Nov in Hebron while UTC is still 28 Nov.
+    const lateNight = Temporal.Instant.from('2026-11-28T22:30:00Z');
+    await prisma.db.orm.public.CodCollection.where({ id: collectionId }).update({ collectedAt: lateNight });
+    await prisma.db.orm.public.MerchantSettlement.where({ id: settlementId }).update({ createdAt: lateNight });
+    await prisma.db.orm.public.ParcelReturn.where({ shipmentId: returning }).update({ createdAt: lateNight });
+    const day = (date: string) => Object.assign(new PageDto(), { merchantId, from: date, to: date });
+    expect((await finance.collections(actor, day('2026-11-29'))).items.map((row) => row.id)).toEqual([collectionId]);
+    expect((await finance.collections(actor, day('2026-11-28'))).items).toEqual([]);
+    expect((await finance.settlements(actor, day('2026-11-29'))).items.map((row) => row.id)).toEqual([settlementId]);
+    expect((await finance.settlements(actor, day('2026-11-28'))).items).toEqual([]);
+    const returnsOn = async (date: string) =>
+      (await ops.returns(actor, Object.assign(new PageDto(), { from: date, to: date }))).items.map((row) => row.shipmentId);
+    expect(await returnsOn('2026-11-29')).toEqual([returning]);
+    expect(await returnsOn('2026-11-28')).toEqual([]);
+    expect((await finance.collections(foreign, day('2026-11-29'))).items).toEqual([]);
+  });
 });

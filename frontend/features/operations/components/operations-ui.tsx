@@ -110,13 +110,14 @@ export function Money({
     </bdi>
   );
 }
-export function DateTime({ value }: { value: unknown }) {
+/** timeZone: pass BUSINESS_TIME_ZONE (OD-29) where business times are shown; default stays browser-local. */
+export function DateTime({ value, timeZone }: { value: unknown; timeZone?: string }) {
   const { locale } = useLocale();
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
     return <>—</>;
   return (
     <time dir="ltr" dateTime={value} className="tabular-nums">
-      {formatDateTime(value, locale)}
+      {formatDateTime(value, locale, timeZone)}
     </time>
   );
 }

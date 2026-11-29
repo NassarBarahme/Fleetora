@@ -9,6 +9,10 @@ import { createHash } from 'node:crypto';
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import { shipmentFilter } from './parcel-filters.js';
 import {
+  businessDateRange,
+  businessInstant,
+} from '../../common/business-time.js';
+import {
   ParcelStore,
   dateRange,
   instant,
@@ -54,7 +58,7 @@ export class ParcelFinanceRepository {
   ) {}
   async collections(actor: TokenPayload, q: PageDto) {
     const companyId = company(actor, 'viewFinance');
-    dateRange(q);
+    businessDateRange(q);
     let query = this.store.orm.CodCollection.where({ companyId });
     if (q.merchantId) query = query.where({ merchantId: q.merchantId });
     if (q.workerId) query = query.where({ workerId: q.workerId });
@@ -73,9 +77,9 @@ export class ParcelFinanceRepository {
       query = query.where((c) =>
         q.remitted ? c.remittance.some() : c.remittance.none(),
       );
-    if (q.from) query = query.where((c) => c.collectedAt.gte(instant(q.from!)));
+    if (q.from) query = query.where((c) => c.collectedAt.gte(businessInstant(q.from!)));
     if (q.to)
-      query = query.where((c) => c.collectedAt.lte(instant(q.to!, true)));
+      query = query.where((c) => c.collectedAt.lte(businessInstant(q.to!, true)));
     return page(
       companyId,
       (
@@ -462,7 +466,7 @@ export class ParcelFinanceRepository {
   }
   async settlements(actor: TokenPayload, q: PageDto) {
     const companyId = company(actor, 'viewFinance');
-    dateRange(q);
+    businessDateRange(q);
     let query = this.store.orm.MerchantSettlement.where({ companyId });
     if (q.merchantId) query = query.where({ merchantId: q.merchantId });
     if (q.status) query = query.where({ status: q.status });
@@ -472,8 +476,8 @@ export class ParcelFinanceRepository {
       !['DRAFT', 'FINALIZED', 'PAID', 'CANCELLED'].includes(q.status)
     )
       throw new BadRequestException('Invalid settlement status');
-    if (q.from) query = query.where((s) => s.createdAt.gte(instant(q.from!)));
-    if (q.to) query = query.where((s) => s.createdAt.lte(instant(q.to!, true)));
+    if (q.from) query = query.where((s) => s.createdAt.gte(businessInstant(q.from!)));
+    if (q.to) query = query.where((s) => s.createdAt.lte(businessInstant(q.to!, true)));
     if (q.search)
       query = query.where((s) =>
         or(
