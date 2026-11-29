@@ -47,6 +47,7 @@
 | OD-30 | Owner, 2026-11-29: "Pending pickups" = pickup requests in REQUESTED plus CONFIRMED (not yet received). PROPOSED is excluded because it waits on the merchant. | OD-26, BR-076 | Today's work attention card |
 | OD-31 | Owner, 2026-11-29: "Important only" activity = failed delivery, return started, cancellation, driver change. | OD-26, FR-SH-06 | Today's work activity feed |
 | OD-32 | Owner, 2026-11-29: Today's work shows no money totals; Overview keeps its parcels-by-status chart. | OD-26 | PR3 (Today's work UI) |
+| OD-34 | Owner, 2026-11-29: date-and-time inputs are interpreted and displayed in Asia/Hebron (parcel scheduledAt, pickup windows, settlement payment paidAt), consistent with OD-29. Pre-launch; no data conversion. (The owner's message also cited OD-33, which is not recorded in this file.) | OD-21, OD-29, UI-00 | feature/shared-date-picker |
 
 ### OD-15 PR 1 implementation and rollout
 

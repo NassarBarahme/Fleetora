@@ -24,7 +24,7 @@ fs.renameSync(path.join(target, 'next.config.ts'), path.join(target, 'next.confi
 fs.writeFileSync(path.join(target, 'next.config.ts'), `import base from './next.config.base';
 export default { ...base, turbopack: { ...base.turbopack, root: ${JSON.stringify(path.parse(target).root)} } };
 `, { flag: 'wx' });
-for (const [route, fixture] of [['app/app/test-child', 'protected-child'], ['app/test-ui', 'primitive-probe'], ['app/test-design', 'design-system-probe'], ['app/test-combobox', 'combobox-probe'], ['app/test-vehicle-brand', 'vehicle-brand-probe']]) {
+for (const [route, fixture] of [['app/app/test-child', 'protected-child'], ['app/test-ui', 'primitive-probe'], ['app/test-design', 'design-system-probe'], ['app/test-combobox', 'combobox-probe'], ['app/test-vehicle-brand', 'vehicle-brand-probe'], ['app/test-date-picker', 'date-picker-probe']]) {
   fs.mkdirSync(path.join(target, route), { recursive: true });
   fs.writeFileSync(path.join(target, route, 'page.tsx'), `export { default } from "@/tests/fixtures/${fixture}";\n`, { flag: 'wx' });
 }

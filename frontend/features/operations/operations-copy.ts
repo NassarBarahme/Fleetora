@@ -166,6 +166,7 @@ export const operationsArabic = {
   "Responsible staff": "الموظف المسؤول",
   "All statuses": "جميع الحالات",
   "All drivers": "جميع السائقين",
+  "Date range": "الفترة",
   "From date": "من تاريخ",
   "To date": "إلى تاريخ",
   "Sort by": "ترتيب حسب",
