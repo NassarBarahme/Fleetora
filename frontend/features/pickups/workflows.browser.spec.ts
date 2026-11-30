@@ -214,12 +214,10 @@ test("pickup cancellation of the dialog writes nothing, while explicit confirmat
   await page
     .getByRole("button", { name: "Review request", exact: true })
     .click();
-  await dialog
-    .getByLabel("Window start", { exact: true })
-    .fill("01/11/2026 10:00 AM");
-  await dialog
-    .getByLabel("Window end", { exact: true })
-    .fill("01/11/2026 12:00 PM");
+  await dialog.getByLabel("Window start", { exact: true }).fill("01/11/2026");
+  await dialog.getByLabel("Time for Window start", { exact: true }).fill("10:00 AM");
+  await dialog.getByLabel("Window end", { exact: true }).fill("01/11/2026");
+  await dialog.getByLabel("Time for Window end", { exact: true }).fill("12:00 PM");
   await dialog.getByRole("combobox", { name: "Drivers", exact: true }).click();
   await dialog.getByRole("option", { name: /Fixture pickup driver/ }).click();
   await dialog
