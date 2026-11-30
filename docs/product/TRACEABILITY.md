@@ -438,5 +438,5 @@ Activity polish verification: **51 focused action tests** and **18 isolated brow
 | Test | Seen | Notes |
 | --- | --- | --- |
 | `features/company-hq/company-hq.browser.spec.ts` "UI-00 every form in the company app is noValidate" | 2026-11-30, full isolated browser+harness run only (495/496); passed when rerun alone | Six cold page loads with `networkidle` under full-suite load; likely a timing/compile-time issue, not a product failure. |
-| Frontend action suite (Windows) | 2026-11-30, once, while other action tests were failing for a real contract change | Node printed `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\winsync.c` during teardown; it did not recur in later full runs (563 passed). Watch for recurrence. |
+| Frontend action suite (Windows) | 2026-11-30, once, while other action tests were failing for a real contract change | Node printed `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c` during teardown; it did not recur in later full runs (563 passed). Watch for recurrence. |
 
