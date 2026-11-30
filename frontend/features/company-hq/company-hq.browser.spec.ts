@@ -15,7 +15,7 @@ async function shot(page: Page, name: string) {
 const companyId = "company-hq-fixture";
 const longName = "شركة فلسطين المتقدمة للنقل والخدمات اللوجستية والتوزيع في جميع المحافظات";
 let server: Server;
-let role: "COMPANY_ADMIN" | "ACCOUNTANT";
+let role: "COMPANY_ADMIN" | "ACCOUNTANT" | "OPERATIONS" | "WAREHOUSE" | "MERCHANT";
 let companyName: string;
 let headquarters: Headquarters | null;
 let patches: Record<string, unknown>[];
@@ -39,12 +39,14 @@ test.beforeAll(async () => {
     if (url.pathname === "/company/profile") return respond({ company: company() });
     if (url.pathname === "/companies/me/headquarters" && request.method === "GET") {
       headquartersReads += 1;
-      if (role !== "COMPANY_ADMIN") { response.writeHead(403).end("{}"); return; }
+      // OD-38: every staff role reads HQ; merchants do not.
+      if (role === "MERCHANT") { response.writeHead(403).end("{}"); return; }
       if (readGate) await readGate;
       if (readStatus !== 200) { response.writeHead(readStatus).end("{}"); return; }
       return respond({ companyId, headquarters });
     }
     if (url.pathname === "/companies/me/headquarters" && request.method === "PATCH") {
+      if (role !== "COMPANY_ADMIN") { response.writeHead(403).end("{}"); return; }
       const body = JSON.parse(raw) as Record<string, unknown>;
       patches.push(body);
       if (patchStatus !== 200) {
@@ -320,15 +322,19 @@ test("the chip's Headquarters item opens the editor when already on Company sett
   await expect(page.getByRole("dialog", { name: copy.en.dialog })).toBeVisible();
 });
 
-test("non-admin staff see company context without a menu or a headquarters read", async ({ page }) => {
-  role = "ACCOUNTANT";
-  await page.goto("/app");
-  const chip = page.locator("header").getByTestId("company-chip");
-  await expect(chip).toContainText("Fixture Logistics");
-  await expect(chip.getByText("Active", { exact: true })).toBeVisible();
-  await expect(page.locator("header").getByRole("button", { name: copy.en.menu })).toHaveCount(0);
-  expect(headquartersReads).toBe(0);
-});
+for (const staff of ["ACCOUNTANT", "OPERATIONS", "WAREHOUSE"] as const) {
+  test(`OD-38 ${staff} reads the HQ city read-only, without a menu or any HQ write`, async ({ page }) => {
+    role = staff;
+    headquarters = saved();
+    await page.goto("/app");
+    const chip = page.locator("header").getByTestId("company-chip");
+    await expect(chip).toContainText("Fixture Logistics");
+    await expect(chip).toContainText("Ramallah");
+    await expect(page.locator("header").getByRole("button", { name: copy.en.menu })).toHaveCount(0);
+    expect(headquartersReads).toBeGreaterThanOrEqual(1);
+    expect(patches).toEqual([]);
+  });
+}
 
 test("UI-00 forms never show native bubbles: our own message, aria-invalid and focus on the first invalid field", async ({ page, context }) => {
   await context.clearCookies();

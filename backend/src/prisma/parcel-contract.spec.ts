@@ -47,6 +47,12 @@ describe('parcel persistence compatibility and invariants', () => {
         expect(current[name], name).toEqual(table);
     }
   });
+  it('OD-36 adds only nullable text destination address parts to shipments', () => {
+    const columns = tables.shipments.columns as Record<string, unknown>;
+    for (const name of ['destinationLocality', 'destinationArea', 'destinationLandmark'])
+      expect(columns[name], name).toMatchObject({ nativeType: 'text', nullable: true });
+    expect(columns.destination).toMatchObject({ nativeType: 'text', nullable: false });
+  });
   it('preserves each preexisting shipment/history column and keeps additions backward compatible', () => {
     for (const [name, column] of Object.entries(
       previous.storage.namespaces.public.entries.table.shipments.columns,

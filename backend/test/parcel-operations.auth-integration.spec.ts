@@ -1673,6 +1673,44 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect((await ops.statusCounts(actor, countsQuery(day29))).total).toBe(1);
     expect((await dashboard.dashboard(actor, day29)).counts.total).toBe(1);
   });
+  it('OD-36 stores structured destination parts, composes destination and clears parts on edit', async () => {
+    const merchantId = await merchant();
+    const input = await priced(merchantId);
+    const created = await ops.saveParcel(actor, {
+      ...input,
+      destination: 'client text is replaced',
+      destinationLocality: 'رام الله',
+      destinationArea: 'الماصيون',
+      destinationLandmark: 'مقابل البلدية',
+    });
+    const id = str(created.parcel.id);
+    const detail = await ops.details(actor, id);
+    // OD-37: details carry the server's own action rules for this role.
+    expect(detail.actions).toEqual({
+      transitions: ['RECEIVED_FROM_MERCHANT', 'CANCELLED'],
+      assign: false,
+      startReturn: false,
+      advanceReturn: false,
+    });
+    expect(detail.parcel).toMatchObject({
+      destination: 'الماصيون, مقابل البلدية, رام الله',
+      destinationLocality: 'رام الله',
+      destinationArea: 'الماصيون',
+      destinationLandmark: 'مقابل البلدية',
+    });
+    await ops.saveParcel(
+      actor,
+      { ...input, destination: 'Plain address', revision: await revision(id) },
+      id,
+    );
+    expect((await ops.details(actor, id)).parcel).toMatchObject({
+      destination: 'Plain address',
+      destinationLocality: null,
+      destinationArea: null,
+      destinationLandmark: null,
+    });
+    await expect(ops.details(foreign, id)).rejects.toMatchObject({ status: 404 });
+  });
   it('OD-33 statement, settlement range, fingerprint, saved period and date-only paidAt use Asia/Hebron days', async () => {
     const merchantId = await merchant();
     const entry = async (createdAt: string, amountMinor: bigint, who = actor, owner = merchantId) =>

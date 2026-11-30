@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'42423f78f368b58d8787c2f0f58a0a581f171ba0534946cc66b4f1321f8637f3'>;
+  StorageHashBase<'f6ab030ef645f5c71ff379a165f4aa7a95e3a7f6856ba5f5f7bdeed3679ce2c1'>;
 export type ExecutionHash =
   ExecutionHashBase<'dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5'>;
 export type ProfileHash =
@@ -785,6 +785,9 @@ export type FieldOutputTypes = {
         | 'RETURNED_TO_MERCHANT';
       readonly priority: 'NORMAL' | 'HIGH' | 'URGENT';
       readonly destination: CodecTypes['pg/text@1']['output'];
+      readonly destinationLocality: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -1435,6 +1438,9 @@ export type FieldInputTypes = {
         | 'RETURNED_TO_MERCHANT';
       readonly priority: 'NORMAL' | 'HIGH' | 'URGENT';
       readonly destination: CodecTypes['pg/text@1']['input'];
+      readonly destinationLocality: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -2052,6 +2058,9 @@ export type StorageColumnTypes = {
       readonly deliveryZoneId: CodecTypes['pg/text@1']['output'] | null;
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly destination: CodecTypes['pg/text@1']['output'];
+      readonly destinationArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLocality: CodecTypes['pg/text@1']['output'] | null;
       readonly discountMinor: CodecTypes['pg/int8@1']['output'] | null;
       readonly feePayer: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -2702,6 +2711,9 @@ export type StorageColumnInputTypes = {
       readonly deliveryZoneId: CodecTypes['pg/text@1']['input'] | null;
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly destination: CodecTypes['pg/text@1']['input'];
+      readonly destinationArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLocality: CodecTypes['pg/text@1']['input'] | null;
       readonly discountMinor: CodecTypes['pg/int8@1']['input'] | null;
       readonly feePayer: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -3264,6 +3276,9 @@ export namespace Models {
       | 'RETURNED_TO_MERCHANT';
     priority: 'NORMAL' | 'HIGH' | 'URGENT';
     destination: CodecTypes['pg/text@1']['output'];
+    destinationLocality: CodecTypes['pg/text@1']['output'] | null;
+    destinationArea: CodecTypes['pg/text@1']['output'] | null;
+    destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
     notes: CodecTypes['pg/text@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -8581,6 +8596,21 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly destinationLocality: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly destinationArea: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly destinationLandmark: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly notes: {
                   readonly nativeType: 'text';
@@ -14257,6 +14287,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly destinationLocality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly destinationArea: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly destinationLandmark: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly notes: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14526,6 +14568,9 @@ type ContractBase = Omit<
                 readonly status: { readonly column: 'status' };
                 readonly priority: { readonly column: 'priority' };
                 readonly destination: { readonly column: 'destination' };
+                readonly destinationLocality: { readonly column: 'destinationLocality' };
+                readonly destinationArea: { readonly column: 'destinationArea' };
+                readonly destinationLandmark: { readonly column: 'destinationLandmark' };
                 readonly notes: { readonly column: 'notes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };

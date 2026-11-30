@@ -11,10 +11,12 @@ import { driversArabic, driversEnglish } from "@/features/drivers/drivers-copy";
 import { warehousesArabic, warehousesEnglish } from "@/features/warehouses/warehouses-copy";
 import { parcelHistoryArabic, parcelHistoryEnglish } from "@/features/operations/parcel-history-copy";
 import { todayWorkArabic, todayWorkEnglish } from "@/features/operations/today-work-copy";
+import { parcelPageArabic, parcelPageEnglish } from "@/features/operations/parcel-page-copy";
 
 export type Locale = "en" | "ar";
 
 const english = {
+  ...parcelPageEnglish,
   ...todayWorkEnglish,
   ...operationsEnglish,
   ...overviewEnglish,
@@ -498,6 +500,7 @@ const english = {
 export type TranslationKey = keyof typeof english;
 
 const arabic: Record<TranslationKey, string> = {
+  ...parcelPageArabic,
   ...todayWorkArabic,
   ...overviewArabic,
   ...driversArabic,

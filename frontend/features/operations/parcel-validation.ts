@@ -24,6 +24,10 @@ export const parcelFieldErrorMessages = {
   text100: "Use no more than 100 characters.",
   text2000: "Use no more than 2000 characters.",
   text20: "Use no more than 20 characters.",
+  locality: "Choose a city or town from the list.",
+  text200: "Enter text from 1 to 200 characters.",
+  max200: "Use no more than 200 characters.",
+  max120: "Use no more than 120 characters.",
 } as const;
 export type ParcelFieldErrors = Record<string, keyof typeof parcelFieldErrorMessages>;
 const fieldCodes: ParcelFieldErrors = {
@@ -33,6 +37,7 @@ const fieldCodes: ParcelFieldErrors = {
   destination: "text500", latitude: "latitude", longitude: "longitude", instructions: "text2000",
   description: "text500", pieces: "pieces", weight: "weight", declaredValue: "text20",
   notes: "text2000", scheduledAt: "date", priority: "choice", customerNotes: "text2000",
+  destinationLocality: "max120", destinationArea: "max200", destinationLandmark: "max200",
 };
 export function parcelValidationErrors(body: unknown): ParcelFieldErrors {
   if (typeof body !== "object" || body === null || !("message" in body) || !Array.isArray(body.message)) return {};

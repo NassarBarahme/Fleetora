@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { EntityCombobox } from "./entity-combobox";
 import { Button } from "@/components/ui/button";
@@ -11,30 +11,23 @@ import { displayMoney } from "../money";
 import type { Field } from "./operations-ui";
 
 const amountPattern = /^\d{1,14}(?:\.\d{1,3})?$/;
-type QuoteState =
+export type QuoteState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "ready"; quote: Quote; key: string }
   | { status: "unavailable" };
 
 /**
- * Destination zone picker plus a live quote from the same pricing engine the
- * backend uses on save. The quote's version travels with the form so the save
- * is refused if prices changed in between.
+ * Live quote from the same pricing engine the backend uses on save. It reads
+ * merchant, zone and amount from the enclosing form; the quote's version
+ * travels with the form so the save is refused if prices changed in between.
  */
-export function PricingQuoteField({
-  scope,
-  field,
-  onReadyChange,
-  refresh,
-}: {
-  scope: Scope;
-  field: Field;
-  onReadyChange: (ready: boolean) => void;
-  refresh: number;
-}) {
-  const { t, locale } = useLocale();
-  const anchor = useRef<HTMLDivElement>(null);
+export function useParcelQuote(
+  scope: Scope,
+  anchor: RefObject<HTMLElement | null>,
+  onReadyChange: (ready: boolean) => void,
+  refresh: number,
+) {
   const [state, setState] = useState<QuoteState>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
   const { userId, companyId } = scope;
@@ -121,70 +114,90 @@ export function PricingQuoteField({
       form.removeEventListener("input", update);
       form.removeEventListener("change", update);
     };
-  }, [userId, companyId, attempt, refresh, onReadyChange]);
+  }, [anchor, userId, companyId, attempt, refresh, onReadyChange]);
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
+  return { state, retry };
+}
 
+/** Hidden quote values submitted with the form; empty until a current quote is ready. */
+export function QuoteInputs({ state }: { state: QuoteState }) {
+  return <>
+    <input type="hidden" name="_pricingQuoteKey" value={state.status === "ready" ? state.key : ""} />
+    <input type="hidden" name="pricingVersion" value={state.status === "ready" ? state.quote.pricingVersion : ""} />
+  </>;
+}
+
+/** Idle, loading, unavailable (with retry) and ready quote states. Values come only from the server. */
+export function QuoteSummary({ state, retry }: { state: QuoteState; retry: () => void }) {
+  const { t, locale } = useLocale();
   const money = (amount: string, currency: string) =>
     displayMoney(amount, currency, locale);
+  return <>
+    {state.status === "idle" && (
+      <p className="text-muted-foreground">
+        {t("Choose a merchant, zone and amount to see the price.")}
+      </p>
+    )}
+    {state.status === "loading" && (
+      <p role="status" className="text-muted-foreground">
+        {t("Calculating price...")}
+      </p>
+    )}
+    {state.status === "unavailable" && (
+      <div className="space-y-2">
+        <p role="alert" className="text-danger-foreground">
+          {t(
+            "The price could not be loaded. Retry, or check the merchant's plan and destination zone.",
+          )}
+        </p>
+        <Button type="button" variant="outline" onClick={retry}>{t("Retry")}</Button>
+      </div>
+    )}
+    {state.status === "ready" && (
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
+        <dt>{t("Delivery fee (merchant pays)")}</dt>
+        <dd className="text-end font-medium tabular-nums">
+          <bdi>{money(state.quote.deliveryFee, state.quote.currency)}</bdi>
+        </dd>
+        <dt>{t("Final amount to collect")}</dt>
+        <dd className="text-end font-semibold tabular-nums">
+          <bdi>{money(state.quote.finalCustomerAmount, state.quote.currency)}</bdi>
+        </dd>
+        <dt className="text-muted-foreground">{t("Merchant receives")}</dt>
+        <dd className="text-end tabular-nums text-muted-foreground">
+          <bdi>{money(state.quote.expectedMerchantProceeds, state.quote.currency)}</bdi>
+        </dd>
+      </dl>
+    )}
+  </>;
+}
+
+/** Destination zone picker plus the live quote, for dialog forms. */
+export function PricingQuoteField({
+  scope,
+  field,
+  onReadyChange,
+  refresh,
+}: {
+  scope: Scope;
+  field: Field;
+  onReadyChange: (ready: boolean) => void;
+  refresh: number;
+}) {
+  const { t } = useLocale();
+  const anchor = useRef<HTMLDivElement>(null);
+  const { state, retry } = useParcelQuote(scope, anchor, onReadyChange, refresh);
   return (
     <div ref={anchor} className="space-y-3">
       <EntityCombobox scope={scope} kind="zones" name="zoneId" label="Destination zone"
         placeholder="Choose zone" required initialValue={typeof field.value === "string" ? field.value : ""} />
-      <input
-        type="hidden" name="_pricingQuoteKey" value={state.status === "ready" ? state.key : ""}
-      />
-      <input
-        type="hidden"
-        name="pricingVersion"
-        value={state.status === "ready" ? state.quote.pricingVersion : ""}
-      />
+      <QuoteInputs state={state} />
       <section
         aria-label={t("Price quote")}
         aria-live="polite"
         className="rounded-md border bg-surface-secondary p-4 text-sm"
       >
-        {state.status === "idle" && (
-          <p className="text-muted-foreground">
-            {t("Choose a merchant, zone and amount to see the price.")}
-          </p>
-        )}
-        {state.status === "loading" && (
-          <p role="status" className="text-muted-foreground">
-            {t("Calculating price...")}
-          </p>
-        )}
-        {state.status === "unavailable" && (
-          <div className="space-y-2">
-          <p role="alert" className="text-danger-foreground">
-            {t(
-              "The price could not be loaded. Retry, or check the merchant's plan and destination zone.",
-            )}
-          </p>
-          <Button type="button" variant="outline" onClick={() => setAttempt(value => value + 1)}>{t("Retry")}</Button>
-          </div>
-        )}
-        {state.status === "ready" && (
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
-            <dt>{t("Delivery fee (merchant pays)")}</dt>
-            <dd className="text-end font-medium tabular-nums">
-              <bdi>{money(state.quote.deliveryFee, state.quote.currency)}</bdi>
-            </dd>
-            <dt>{t("Final amount to collect")}</dt>
-            <dd className="text-end font-semibold tabular-nums">
-              <bdi>
-                {money(state.quote.finalCustomerAmount, state.quote.currency)}
-              </bdi>
-            </dd>
-            <dt className="text-muted-foreground">{t("Merchant receives")}</dt>
-            <dd className="text-end tabular-nums text-muted-foreground">
-              <bdi>
-                {money(
-                  state.quote.expectedMerchantProceeds,
-                  state.quote.currency,
-                )}
-              </bdi>
-            </dd>
-          </dl>
-        )}
+        <QuoteSummary state={state} retry={retry} />
       </section>
     </div>
   );

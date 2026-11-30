@@ -7,6 +7,14 @@ describe('BR-045/047/068 additive company lifecycle storage', () => {
     for (const [name, old] of Object.entries(
       previous.storage.namespaces.public.entries.table,
     )) {
+      if (name === 'shipments') {
+        // OD-36 adds only nullable destination address parts; everything else stays.
+        const { destinationLocality, destinationArea, destinationLandmark, ...columns } = tables.shipments.columns;
+        for (const column of [destinationLocality, destinationArea, destinationLandmark])
+          expect(column).toMatchObject({ nativeType: 'text', nullable: true });
+        expect({ ...tables.shipments, columns }).toEqual(old);
+        continue;
+      }
       if (name === 'company_headquarters') {
         // OD-25 adds only nullable address labels; every existing column/constraint stays.
         const { locality, street, landmark, ...columns } = tables.company_headquarters.columns;

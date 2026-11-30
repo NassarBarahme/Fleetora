@@ -21,9 +21,8 @@ import { useOperations } from "../use-operations";
 import type { Scope } from "../operations-contract";
 import { todayRanges, SELECTED_CHIP_CLASS_NAME } from "../today-work";
 import { OperationsWorkspace, type Permissions } from "./operations-workspace";
-import { OperationDialog, ReadState } from "./operations-ui";
+import { ReadState } from "./operations-ui";
 import { EntityCombobox } from "./entity-combobox";
-import { parcelFields } from "./operation-forms";
 import { Attention, Pipeline, Activity } from "./today-work-sections";
 
 export function OperationsDashboard({
@@ -71,7 +70,6 @@ function Dashboard({
   });
   const [custom, setCustom] = useState(Boolean(query.from || query.to));
   const [important, setImportant] = useState(false);
-  const [create, setCreate] = useState(false);
   const [filterReset, setFilterReset] = useState(0);
   // Open work is a backlog: date chips only scope pipeline and activity.
   const backlogFilters: Record<string, string> = {};
@@ -119,7 +117,7 @@ function Dashboard({
     searchState.setText("");
   };
   const newParcel = permissions.manageParcels ? (
-    <Button variant="primary" onClick={() => setCreate(true)}>
+    <Button variant="primary" onClick={() => router.push("/app/parcels/new")}>
       {t("+ New parcel")}
     </Button>
   ) : undefined;
@@ -321,7 +319,7 @@ function Dashboard({
                         {t("Clear filters")}
                       </Button>
                     ) : permissions.manageParcels ? (
-                      <Button variant="outline" onClick={() => setCreate(true)}>
+                      <Button variant="outline" onClick={() => router.push("/app/parcels/new")}>
                         {t("Create parcel")}
                       </Button>
                     ) : (
@@ -368,26 +366,6 @@ function Dashboard({
           ) : null
         }
       </ReadState>
-      {create && (
-        <OperationDialog
-          title="Create parcel"
-          description="Price is calculated from the merchant's plan and the destination zone."
-          scope={scope}
-          operation={{ resource: "parcels", action: "create" }}
-          fields={parcelFields()}
-          messages={{
-            conflict:
-              "The price changed. Review the updated quote and save again.",
-          }}
-          onClose={() => setCreate(false)}
-          onSaved={(data) => {
-            setCreate(false);
-            if (data.kind === "saved" && data.id)
-              router.push(`/app/parcels/${data.id}`);
-            else refresh();
-          }}
-        />
-      )}
     </>
   );
 }

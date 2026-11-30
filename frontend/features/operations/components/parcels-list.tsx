@@ -31,7 +31,7 @@ import { OperationsWorkspace, PageIntro, type Permissions } from "./operations-w
 import { ReadState, OperationDialog, StatusBadge, valueNumber, valueText, type Field } from "./operations-ui";
 import { EntityCombobox } from "./entity-combobox";
 import { ParcelStatusTabs } from "./parcel-status-tabs";
-import { assignmentFields, parcelFields, returnFields, statusChangeFields } from "./operation-forms";
+import { assignmentFields, returnFields, statusChangeFields } from "./operation-forms";
 
 const PATH = "/app/parcels";
 type Dialog = {
@@ -89,13 +89,7 @@ function ParcelsListContent({ scope, permissions }: { scope: Scope; permissions:
   const [now] = useState(() => Date.now());
   const countData = counts.result?.status === "ready" && counts.result.data.kind === "statusCounts" ? counts.result.data : null;
   const filtered = Boolean(search || filters.statuses.length || filters.unassigned || filters.merchantId || filters.workerId || filters.city || filters.from || filters.to);
-  const openCreate = () => setDialog({
-    title: "Create parcel",
-    description: "Price is calculated from the merchant's plan and the destination zone.",
-    operation: { resource: "parcels", action: "create" },
-    fields: parcelFields(),
-    messages: { conflict: "The price changed. Review the updated quote and save again." },
-  });
+  const openCreate = () => router.push(`${PATH}/new`);
   const clearFilters = () => {
     searchState.setText("");
     window.history.pushState(null, "", PATH);
@@ -110,10 +104,6 @@ function ParcelsListContent({ scope, permissions }: { scope: Scope; permissions:
       setBulk({ succeeded: data.succeeded, failed: data.failed, results: data.results.map((result) => ({ ...result, tracking: tracking(result.id) })) });
       setSelection({ key: listKey, items: {} });
       refresh();
-      return;
-    }
-    if (data.kind === "saved" && data.id && dialog?.operation.action === "create" && dialog.operation.resource === "parcels") {
-      router.push(`${PATH}/${data.id}`);
       return;
     }
     setSaved(true);
@@ -131,7 +121,7 @@ function ParcelsListContent({ scope, permissions }: { scope: Scope; permissions:
     if (actions.startReturn)
       items.push({ label: "Initiate return", run: () => setDialog({ title: "Initiate return", description: "Explanation required for Other.", operation: { resource: "returns", action: "create", input: { parcelId: row.id, revision } }, fields: returnFields() }) });
     if (actions.advanceReturn)
-      items.push({ label: "Continue return", run: () => router.push(`${PATH}/${row.id}`) });
+      items.push({ label: "Continue return", run: () => router.push(`${PATH}/${row.id}?continueReturn=1`) });
     if (!items.length) return null;
     return (
       <DropdownMenu>

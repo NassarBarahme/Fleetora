@@ -120,6 +120,8 @@ export type Data =
       events: Row[];
       attempts: Row[];
       allowedTransitions: string[];
+      /** OD-37: server action rules for this parcel and role. */
+      actions: ParcelRowActions;
     }
   | { kind: "settlement"; settlement: Row; lines: Row[]; payments: Row[] }
   | { kind: "preview"; preview: Row; lines: Row[] }
@@ -186,6 +188,9 @@ const parcelFields = [
   "secondaryPhone",
   "city",
   "destination",
+  "destinationLocality",
+  "destinationArea",
+  "destinationLandmark",
   "latitude",
   "longitude",
   "instructions",
@@ -850,7 +855,9 @@ export function parseData(
         value.collection === null ? null : readFinancial(value.collection),
       returnRecord =
         value.returnRecord === null ? null : readFinancial(value.returnRecord);
+    const actions = readRowActions(value.actions);
     return parcel &&
+      actions &&
       parcel.id === operation.id &&
       events &&
       attempts &&
@@ -867,6 +874,7 @@ export function parseData(
           events,
           attempts,
           allowedTransitions: value.allowedTransitions,
+          actions,
         }
       : null;
   }
@@ -912,6 +920,9 @@ const parcelWrites = [
   "pricingVersion",
   "collectionMode",
   "destination",
+  "destinationLocality",
+  "destinationArea",
+  "destinationLandmark",
   "latitude",
   "longitude",
   "instructions",

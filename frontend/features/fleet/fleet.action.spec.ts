@@ -76,6 +76,35 @@ for (const denied of ["PLATFORM_ADMIN", "MERCHANT", "ACCOUNTANT"]) {
     expect(requests).toHaveLength(1);
   });
 }
+for (const staff of ["ACCOUNTANT", "OPERATIONS", "WAREHOUSE"]) {
+  test(`OD-38 lets ${staff} read its company HQ but never save it or read live fleet`, async () => {
+    role = staff;
+    expect((await trackingForSession(jar, scope, { kind: "headquarters" })).status).toBe("headquarters");
+    expect(requests[1]).toMatchObject({ method: "GET", path: "/companies/me/headquarters", context: "company-a" });
+    const sent = requests.length;
+    expect(await trackingForSession(jar, scope, { kind: "save-headquarters", input })).toEqual({ status: "forbidden" });
+    expect(await trackingForSession(jar, scope, { kind: "snapshot" })).toEqual({ status: "forbidden" });
+    // Each refused call only resolved the session; nothing reached the HQ write or fleet routes.
+    expect(requests.slice(sent).map(request => request.path)).toEqual(["/auth/session", "/auth/session"]);
+  });
+}
+for (const denied of ["PLATFORM_ADMIN", "MERCHANT"]) {
+  test(`OD-38 denies ${denied} HQ reads before dispatch`, async () => {
+    role = denied;
+    expect(await trackingForSession(jar, scope, { kind: "headquarters" })).toEqual({ status: "forbidden" });
+    expect(requests).toHaveLength(1);
+  });
+}
+test("OD-38 a driver identity never reaches the HQ read", async () => {
+  role = "DRIVER";
+  expect((await trackingForSession(jar, scope, { kind: "headquarters" })).status).not.toBe("headquarters");
+  expect(requests.map(request => request.path)).toEqual(["/auth/session"]);
+});
+test("OD-38 rejects a staff HQ read whose response belongs to another company", async () => {
+  role = "OPERATIONS";
+  responseCompany = "company-b";
+  expect(await trackingForSession(jar, scope, { kind: "headquarters" })).toEqual({ status: "changed" });
+});
 test("revalidates stale user and company scopes before dispatch", async () => {
   company = "company-b";
   expect(await trackingForSession(jar, scope, { kind: "save-headquarters", input })).toEqual({ status: "changed" });

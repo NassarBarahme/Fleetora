@@ -235,7 +235,8 @@ test("OD-26/30/32/35 action cards and ordered pipeline link to filtered lists; o
   });
   await expect(create).toHaveCSS("background-color", "rgb(245, 165, 36)");
   await create.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  // OD-36: parcel creation is a full page, not a dialog.
+  await expect(page).toHaveURL(/\/app\/parcels\/new$/, { timeout: 30_000 });
 });
 test("OD-21/27/29/31 activity has day groups, identity, actor, failure reason, relative time and important server filter", async ({
   page,
