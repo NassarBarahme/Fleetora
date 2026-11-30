@@ -235,6 +235,7 @@ function detailActions(status: string, custody: string) {
 }
 let writeValidationMessages: string[] | null = null;
 let writes: { path: string; body: Record<string, unknown> }[];
+let headquartersReads: string[] = [];
 test.beforeAll(async () => {
   backend = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -251,6 +252,12 @@ test.beforeAll(async () => {
           },
         }),
       );
+    if (req.url === "/companies/me/headquarters" && req.method === "GET") {
+      headquartersReads.push(activeRole);
+      // OD-38: the real backend lets every company staff role read its own HQ.
+      if (!["COMPANY_ADMIN", "ACCOUNTANT", "OPERATIONS", "WAREHOUSE"].includes(activeRole)) { res.statusCode = 403; return res.end("{}"); }
+      return res.end(JSON.stringify({ success: true, data: { companyId, headquarters: { latitude: 31.9038, longitude: 35.2034, address: null, locality: "Ramallah", street: null, landmark: null, revision: 1, updatedAt: timestamp } } }));
+    }
     if (req.url === "/parcels/config")
       return res.end(
         JSON.stringify({
@@ -485,6 +492,7 @@ test.beforeEach(async ({ context }) => {
   parcelOverride = {};
   returnedFixture = null;
   activeRole = "COMPANY_ADMIN";
+  headquartersReads = [];
   status = 200;
   empty = false;
   delay = 0;
@@ -572,7 +580,7 @@ async function fillParcel(form: Locator, page: Page, values: { name?: string; ph
   await form.getByLabel("Recipient phone", { exact: true }).fill(values.phone ?? "0591234567");
   await form.getByRole("combobox", { name: "City or town", exact: true }).click();
   await page.getByRole("option", { name: /^Ramallah/ }).first().click();
-  await form.getByLabel("Area or street", { exact: true }).fill("Al-Masyoun");
+  await form.getByRole("textbox", { name: /^Area or street/ }).fill("Al-Masyoun");
   await form.getByLabel("Parcel description", { exact: true }).fill("Fixture goods");
 }
 test("OD-36 parcel creation is a full page with sections and submits structured address parts", async ({
@@ -628,6 +636,57 @@ test("OD-36 parcel creation is a full page with sections and submits structured 
   expect(writes[0].body).not.toHaveProperty("destination");
   expect(writes[0].body).not.toHaveProperty("companyId");
   expect(writes[0].body).not.toHaveProperty("codAmount");
+});
+for (const locale of ["en", "ar"] as const) {
+  test(`OD-39 staff address requires the town only; area and landmark are optional (${locale})`, async ({ page }) => {
+    const copy = {
+      en: { town: "City or town", area: "Area or street", landmark: "Nearby landmark", optional: "(Optional)", hint: "A landmark helps the driver find addresses without street names." },
+      ar: { town: "المدينة أو البلدة", area: "المنطقة أو الشارع", landmark: "معلم قريب", optional: "(اختياري)", hint: "المعلم القريب يساعد السائق في الوصول إلى العناوين التي لا تحمل أسماء شوارع." },
+    }[locale];
+    await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.goto("/app/parcels/new");
+    const form = page.locator("form");
+    await expect(form.getByRole("combobox", { name: copy.town, exact: true })).toBeVisible();
+    await expect(form.locator("label", { hasText: copy.town })).not.toContainText(copy.optional);
+    const area = form.getByRole("textbox", { name: new RegExp(`^${copy.area}`) });
+    await expect(area).not.toHaveAttribute("required");
+    await expect(form.locator("label", { hasText: copy.area })).toContainText(copy.optional);
+    const landmark = form.getByRole("textbox", { name: new RegExp(`^${copy.landmark}`) });
+    await expect(landmark).not.toHaveAttribute("required");
+    await expect(landmark).toHaveAccessibleDescription(copy.hint);
+  });
+}
+test("OD-39 a parcel saves with town and landmark but no area or street", async ({ page }) => {
+  await page.goto("/app/parcels/new");
+  const form = page.locator("form");
+  await form.getByLabel("Merchants", { exact: true }).click();
+  await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+  await form.getByLabel("Recipient name", { exact: true }).fill("Fictional camp recipient");
+  await form.getByLabel("Recipient phone", { exact: true }).fill("0591234567");
+  await form.getByLabel("Parcel description", { exact: true }).fill("Fixture goods");
+  await form.getByLabel("Destination zone", { exact: true }).click();
+  await page.getByRole("option", { name: /Fixture zone/ }).click();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await expect(page.getByRole("region", { name: "Price summary" })).toContainText("135.00");
+  // Without a town the browser blocks the submit and nothing is written.
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  expect(writes).toHaveLength(0);
+  await form.getByRole("combobox", { name: "City or town", exact: true }).click();
+  await page.getByRole("option", { name: /^Ramallah/ }).first().click();
+  await form.getByRole("textbox", { name: /^Nearby landmark/ }).fill("Next to the camp school");
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toMatchObject({ destinationLocality: "Ramallah", destinationArea: null, destinationLandmark: "Next to the camp school" });
+  expect(writes[0].body).not.toHaveProperty("destination");
+});
+test("OD-38 an Operations user's parcel map reads company HQ to frame it, without placing a pin", async ({ page }) => {
+  activeRole = "OPERATIONS";
+  await page.goto("/app/parcels/new");
+  await expect(page.getByTestId("hq-map")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => headquartersReads).toContain("OPERATIONS");
+  await expect(page.getByTestId("parcel-nearest")).toHaveText("Move the map to place the pin");
+  await expect(page.locator('input[name="latitude"]')).toHaveValue("");
 });
 test("parcel quote survives duplicate change after choosing amount before merchant and zone", async ({ page }) => {
   await page.goto("/app/parcels/new");
@@ -794,7 +853,7 @@ for (const locale of ["en", "ar"] as const) test(`parcel backend validation iden
   await form.getByLabel(t("Recipient phone"), { exact: true }).fill("0591234567");
   await form.getByRole("combobox", { name: t("parcelPage.locality"), exact: true }).click();
   await page.getByRole("option", { name: locale === "ar" ? /^رام الله/ : /^Ramallah/ }).first().click();
-  await form.getByLabel(t("parcelPage.area"), { exact: true }).fill("Fixture area");
+  await form.getByRole("textbox", { name: new RegExp(`^${t("parcelPage.area")}`) }).fill("Fixture area");
   await form.getByLabel(t("Parcel description"), { exact: true }).fill("Fixture goods");
   const save = page.getByRole("button", { name: t("parcelPage.create"), exact: true });
   await expect(save).toBeEnabled();
@@ -964,7 +1023,7 @@ test("parcel edit resolves the prefilled zone and quotes without any field inter
   await expect(form.getByRole("combobox", { name: "Destination zone", exact: true })).toHaveValue(pricingZone.name);
   await expect(form.locator('input[name="zoneId"]')).toHaveValue(pricingZone.id);
   // A parcel saved before OD-36 keeps its free-text address as the area to edit.
-  await expect(form.getByLabel("Area or street", { exact: true })).toHaveValue("Fictional destination");
+  await expect(form.getByRole("textbox", { name: /^Area or street/ })).toHaveValue("Fictional destination");
   await expect(page.getByRole("region", { name: "Price summary" })).toContainText("100.00");
   await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeEnabled();
   expect(quotes).toEqual([{ merchantId, zoneId: pricingZone.id, finalCustomerAmount: "100.00" }]);

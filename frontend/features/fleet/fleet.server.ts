@@ -4,6 +4,12 @@ import { accessCookie, refreshCookie, clearSessionCookies, setSessionTokens } fr
 import { resolveSession } from "@/lib/auth/session.server";
 import { parseHeadquarters, parseSnapshot, record, validHeadquartersInput } from "./fleet-state";
 import type { FleetOperation, FleetResult, FleetScope } from "./fleet.types";
+import { staffRoles } from "@/features/staff/staff.types";
+
+/** OD-38: any company staff role reads its own HQ; saving, live fleet and tickets stay admin-only. */
+function allowedRole(role: string, operation: FleetOperation): boolean {
+  return operation.kind === "headquarters" ? staffRoles.some(staff => staff === role) : role === "COMPANY_ADMIN";
+}
 
 type Jar = Parameters<typeof setSessionTokens>[0] & Parameters<typeof clearSessionCookies>[0] & {
   get(name: string): { value: string } | undefined;
@@ -44,7 +50,7 @@ export async function trackingForSession(jar: Jar, expected: FleetScope, operati
   if (session.status === "refresh-rejected") return { status: "changed" };
   if (session.tokens) setSessionTokens(jar, session.tokens);
   if (session.status !== "ready") return { status: "unavailable" };
-  if (session.user.role !== "COMPANY_ADMIN" || !session.user.company) return { status: "forbidden" };
+  if (!allowedRole(session.user.role, operation) || !session.user.company) return { status: "forbidden" };
   if (!expected || expected.userId !== session.user.id || expected.companyId !== session.user.orgId) return { status: "changed" };
   const bearer = session.tokens?.accessToken ?? access;
   if (!bearer) return { status: "unavailable" };

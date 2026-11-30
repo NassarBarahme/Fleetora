@@ -5,6 +5,7 @@ import type { SessionUser } from "@/lib/auth/session.types";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { trackingAction } from "@/features/fleet/fleet.action";
 import type { FleetResult, Headquarters, HeadquartersInput } from "@/features/fleet/fleet.types";
+import { staffRoles } from "@/features/staff/staff.types";
 
 type Listener = (event: { companyId: string; headquarters: Headquarters }) => void;
 const listeners = new Set<Listener>();
@@ -35,12 +36,15 @@ export type HeadquartersState =
   | { status: "error"; reason: "forbidden" | "unavailable" };
 
 /**
- * Company-admin HQ read/write through the existing fleet server action. Other roles
- * are refused by the server action and the backend; the hook never asks for them.
+ * HQ through the existing fleet server action. OD-38: every company staff role reads it;
+ * only company admins save it. Other roles are refused by the server action and the
+ * backend; the hook never asks for them.
  */
 export function useCompanyHeadquarters(user: SessionUser) {
   const companyId = user.orgId;
-  const allowed = user.role === "COMPANY_ADMIN" && !!companyId && user.company?.id === companyId;
+  const inCompany = !!companyId && user.company?.id === companyId;
+  const allowed = inCompany && staffRoles.some(role => role === user.role);
+  const editable = inCompany && user.role === "COMPANY_ADMIN";
   const key = `${user.id}:${companyId}`;
   const [state, setState] = useState<{ key: string; value: HeadquartersState }>({ key, value: { status: "loading" } });
   const [attempt, setAttempt] = useState(0);
@@ -67,7 +71,7 @@ export function useCompanyHeadquarters(user: SessionUser) {
   }, [allowed, companyId, key, user.id, attempt]);
 
   const save = useCallback(async (input: HeadquartersInput): Promise<FleetResult> => {
-    if (!allowed || !companyId) return { status: "forbidden" };
+    if (!editable || !companyId) return { status: "forbidden" };
     try {
       const result = await withSessionLock(() => trackingAction({ userId: user.id, companyId }, { kind: "save-headquarters", input }));
       if (result.status === "headquarters" && result.data.headquarters) publishHeadquartersSaved(companyId, result.data.headquarters);
@@ -77,13 +81,13 @@ export function useCompanyHeadquarters(user: SessionUser) {
       unstable_rethrow(error);
       return { status: "uncertain" };
     }
-  }, [allowed, companyId, user.id]);
+  }, [editable, companyId, user.id]);
 
   const reload = useCallback(() => setAttempt(value => value + 1), []);
   const loadLatest = useCallback(() => readLatestHeadquarters(user), [user]);
   // Partition during render so another identity never sees the previous company's HQ.
   const value: HeadquartersState = !allowed ? { status: "error", reason: "forbidden" } : state.key === key ? state.value : { status: "loading" };
-  return { state: value, save, reload, loadLatest, allowed };
+  return { state: value, save, reload, loadLatest, allowed, editable };
 }
 
 /**
@@ -92,7 +96,7 @@ export function useCompanyHeadquarters(user: SessionUser) {
  */
 export async function readLatestHeadquarters(user: SessionUser): Promise<Headquarters | null | undefined> {
   const companyId = user.orgId;
-  if (user.role !== "COMPANY_ADMIN" || !companyId || user.company?.id !== companyId) return undefined;
+  if (!staffRoles.some(role => role === user.role) || !companyId || user.company?.id !== companyId) return undefined;
   try {
     const result = await withSessionLock(() => trackingAction({ userId: user.id, companyId }, { kind: "headquarters" }));
     if (result.status !== "headquarters") return undefined;

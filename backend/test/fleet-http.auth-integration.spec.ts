@@ -179,7 +179,7 @@ describe('fleet REST with actual JWT strategy and disposable PostgreSQL', () => 
       .set('x-fleetora-company-context', foreignId)
       .expect(403);
   });
-  it.each(['PLATFORM_ADMIN', 'MERCHANT', 'ACCOUNTANT'] as const)(
+  it.each(['PLATFORM_ADMIN', 'MERCHANT'] as const)(
     'denies persisted %s role on reads and writes',
     async (role) => {
       await prisma.User.where({ id: userId }).update({
@@ -202,6 +202,63 @@ describe('fleet REST with actual JWT strategy and disposable PostgreSQL', () => 
         .expect(403);
     },
   );
+  it.each(['ACCOUNTANT', 'OPERATIONS', 'WAREHOUSE'] as const)(
+    'OD-38 lets persisted %s read only its own company HQ; edit and live fleet stay admin-only',
+    async (role) => {
+      for (const [id, address] of [
+        [companyId, 'Own fictional HQ'],
+        [foreignId, 'Foreign fictional HQ'],
+      ] as const)
+        await prisma.CompanyHeadquarters.create({
+          companyId: id,
+          latitude: 31.9,
+          longitude: 35.2,
+          address,
+        });
+      await prisma.User.where({ id: userId }).update({ role });
+      const read = await api()
+        .get('/companies/me/headquarters')
+        .set('Authorization', bearer)
+        .expect(200);
+      expect(read.headers['cache-control']).toContain('no-store');
+      expect(read.body.data).toMatchObject({
+        companyId,
+        headquarters: { address: 'Own fictional HQ' },
+      });
+      await api()
+        .patch('/companies/me/headquarters')
+        .set('Authorization', bearer)
+        .set('x-fleetora-company-context', companyId)
+        .send({ latitude: 31, longitude: 35, expectedRevision: 1 })
+        .expect(403);
+      await api()
+        .get('/fleet/locations')
+        .set('Authorization', bearer)
+        .expect(403);
+      expect(
+        (await prisma.CompanyHeadquarters.where({ companyId }).first())
+          ?.latitude,
+      ).toBe(31.9);
+    },
+  );
+  it('OD-38 keeps HQ closed to a driver session', async () => {
+    await prisma.User.where({ id: userId }).update({ role: 'DRIVER' });
+    const response = await api()
+      .get('/companies/me/headquarters')
+      .set('Authorization', bearer);
+    expect([401, 403]).toContain(response.status);
+    expect(response.body.data?.headquarters).toBeUndefined();
+  });
+  it('OD-38 denies HQ reads to an inactive staff member', async () => {
+    await prisma.User.where({ id: userId }).update({
+      role: 'OPERATIONS',
+      isActive: false,
+    });
+    const status = (
+      await api().get('/companies/me/headquarters').set('Authorization', bearer)
+    ).status;
+    expect([401, 403]).toContain(status);
+  });
   it('does not register an unsafe driver ingestion route', async () => {
     await api()
       .post('/drivers/me/location')

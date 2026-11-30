@@ -47,7 +47,7 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
   const { user } = useProtectedSession();
   const headquarters = useCompanyHeadquarters(user).state;
   const hq = headquarters.status === "ready" ? headquarters.headquarters : null;
-  // OD-23: without a pin, frame the company headquarters when it is known (company admins can read it).
+  // OD-23/OD-38: without a pin, frame the company headquarters when it is known (all staff can read it).
   const [framed, setFramed] = useState(false);
   if (!framed && hq && !initial.coordinate) {
     setFramed(true);
@@ -135,13 +135,16 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
 
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="space-y-2">
-        <Label htmlFor={ids.area}>{t("parcelPage.area")}</Label>
-        <Input id={ids.area} name="destinationArea" required maxLength={200} defaultValue={initial.area} placeholder={t("parcelPage.areaPlaceholder")} {...describe("destinationArea", ids.area)} />
+        <Label htmlFor={ids.area}>{t("parcelPage.area")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></Label>
+        <Input id={ids.area} name="destinationArea" maxLength={200} defaultValue={initial.area} placeholder={t("parcelPage.areaPlaceholder")} {...describe("destinationArea", ids.area)} />
         {error("destinationArea") && <p id={`${ids.area}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error("destinationArea")])}</p>}
       </div>
       <div className="space-y-2">
         <Label htmlFor={ids.landmark}>{t("parcelPage.landmark")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></Label>
-        <Input id={ids.landmark} name="destinationLandmark" maxLength={200} defaultValue={initial.landmark} placeholder={t("parcelPage.landmarkPlaceholder")} {...describe("destinationLandmark", ids.landmark)} />
+        <Input id={ids.landmark} name="destinationLandmark" maxLength={200} defaultValue={initial.landmark} placeholder={t("parcelPage.landmarkPlaceholder")}
+          aria-describedby={[`${ids.landmark}-hint`, error("destinationLandmark") && `${ids.landmark}-error`].filter(Boolean).join(" ")}
+          aria-invalid={error("destinationLandmark") ? true : undefined} />
+        <p id={`${ids.landmark}-hint`} className="text-xs leading-5 text-muted-foreground">{t("parcelPage.landmarkHint")}</p>
         {error("destinationLandmark") && <p id={`${ids.landmark}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error("destinationLandmark")])}</p>}
       </div>
     </div>
