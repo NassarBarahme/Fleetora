@@ -53,8 +53,8 @@ export type Receipts = {
   }[];
 };
 export type PickupOperation =
-  | { action: "list"; page: number; status?: PickupStatus }
-  | { action: "counts" }
+  | { action: "list"; page: number; status?: PickupStatus; search?: string }
+  | { action: "counts"; search?: string }
   | { action: "detail"; id: string }
   | { action: "review"; id: string; input: Review }
   | { action: "receipts"; id: string; input: Receipts };

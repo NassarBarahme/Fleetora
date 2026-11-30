@@ -135,7 +135,8 @@ export function isReadRequest(value: unknown): value is ReadRequest {
         ? typeof q.page === "number" &&
             (q.search === undefined || text(q.search)) &&
             (q.status === undefined || (typeof q.status === "string" && isPickupStatus(q.status)))
-        : q.action === "counts" || (q.action === "detail" && text(q.id));
+        : (q.action === "counts" && (q.search === undefined || text(q.search))) ||
+            (q.action === "detail" && text(q.id));
     case "operationalPricing":
       return (
         q.kind === "quote" &&

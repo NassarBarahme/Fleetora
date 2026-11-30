@@ -80,6 +80,10 @@ export const PICKUP_STATUSES = ['REQUESTED', 'PROPOSED', 'CONFIRMED', 'RECEIVED'
 export class CompanyPickupListDto extends MerchantPageDto {
   @IsOptional() @IsIn(PICKUP_STATUSES) override status?: string = undefined;
 }
+/** Tab counts use the same search as the list (UI-00 list pattern). */
+export class CompanyPickupCountsDto {
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(100) search?: string;
+}
 export class PickupCreateDto {
   @IsArray()
   @ArrayMinSize(1)

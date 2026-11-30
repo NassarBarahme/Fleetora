@@ -1428,7 +1428,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     });
     return jwt.signAsync({ sub: user.id, orgId: companyId, role, email: user.email, typ: 'access' });
   }
-  async function requestPickup(parcelIds: unknown[]) {
+  async function requestPickup(parcelIds: unknown[], pickupAddress = 'List fixture address') {
     return entity(
       await post('/merchant/pickups')
         .send({
@@ -1436,7 +1436,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
           method: 'COMPANY_PICKUP',
           preferredFrom: '2026-10-23T08:00:00Z',
           preferredTo: '2026-10-23T10:00:00Z',
-          pickupAddress: 'List fixture address',
+          pickupAddress,
           idempotencyKey: randomUUID(),
         })
         .expect(201),
@@ -1483,6 +1483,24 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     // Another company sees none of these pickups, names or counts.
     expect(items(await get('/pickups', foreignAdmin).expect(200))).toEqual([]);
     expect(data(await get('/pickups/counts', foreignAdmin).expect(200))).toMatchObject({ total: 0 });
+  });
+  it('UI-00 company pickup search matches merchant name or pickup address server-side with Arabic normalization, and counts use the same search', async () => {
+    const camp = await requestPickup([(await createParcel()).id], 'مخيم الأمعري، قرب المدرسة');
+    const other = await requestPickup([(await createParcel()).id]);
+    const ids = async (query: string, token = admin) =>
+      items(await get(`/pickups?${query}`, token).expect(200)).map((row) => row.id);
+    // Hamza and diacritic variants fold together; the address matches.
+    expect(await ids(`search=${encodeURIComponent('الامعري')}`)).toEqual([camp.id]);
+    expect(data(await get(`/pickups/counts?search=${encodeURIComponent('الامعري')}`, admin).expect(200))).toMatchObject({ total: 1, counts: { REQUESTED: 1 } });
+    // Merchant name: ى and ي fold together.
+    await prisma.db.orm.public.Merchant.where({ id: merchantId, companyId }).update({ name: 'متجر الهدى' });
+    expect((await ids(`search=${encodeURIComponent('متجر الهدي')}`)).sort()).toEqual([camp.id, other.id].sort());
+    expect(await ids(`search=${encodeURIComponent('الامعري')}&status=CONFIRMED`)).toEqual([]);
+    // LIKE wildcards are literal text, not patterns.
+    expect(await ids('search=%25')).toEqual([]);
+    expect(await ids(`search=${encodeURIComponent('الامعري')}`, foreignAdmin)).toEqual([]);
+    expect(data(await get(`/pickups/counts?search=${encodeURIComponent('الامعري')}`, foreignAdmin).expect(200))).toMatchObject({ total: 0 });
+    await get(`/pickups/counts?search=${'x'.repeat(101)}`, admin).expect(400);
   });
   it('merchant request queues report their pending total with merchant name and tracking number, scoped by company and role', async () => {
     const created = await createParcel();

@@ -31,7 +31,7 @@ let sessionRole: string;
 // flight from a previous test's page must not be attributed to the current one.
 let requested: { path: string; bearer: string }[];
 let accessToken: string;
-let statusQueries: (string | null)[];
+let statusQueries: (string | null)[], searchQueries: (string | null)[], countSearches: (string | null)[];
 function pickup() {
   return {
     id,
@@ -105,11 +105,19 @@ test.beforeAll(async () => {
         .end(
           JSON.stringify({ message: "private diagnostic must stay private" }),
         );
-    if (url.pathname === "/pickups/counts")
+    if (url.pathname === "/pickups/counts") {
+      countSearches.push(url.searchParams.get("search"));
+      if (url.searchParams.get("search") === "no match")
+        return end({ companyId, total: 0, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0 } });
       return end({ companyId, total: empty ? 0 : 1, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0, ...(empty ? {} : { [status]: 1 }) } });
+    }
     if (url.pathname === "/pickups") {
       const wanted = url.searchParams.get("status");
       statusQueries.push(wanted);
+      const term = url.searchParams.get("search");
+      searchQueries.push(term);
+      if (term && !"Fixture Merchant Store Fixture pickup address".toLowerCase().includes(term.toLowerCase()))
+        return end({ companyId, items: [], hasNext: false });
       const { parcels: _parcels, ...row } = pickup();
       void _parcels;
       return end({
@@ -198,6 +206,8 @@ test.beforeEach(async ({ context }) => {
   sessionRole = "COMPANY_ADMIN";
   requested = [];
   statusQueries = [];
+  searchQueries = [];
+  countSearches = [];
   accessToken = `workflow-fixture-${randomUUID()}`;
   status = "REQUESTED";
   error = false;
@@ -548,4 +558,25 @@ test("Arabic 390px pickup and request lists fit without horizontal page scroll",
   await page.goto("/app/requests");
   await expect(page.getByRole("tab", { name: "التعديل والإلغاء 1", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("UI-00 pickup search updates results as you type, server-side, without changing the URL", async ({ page }) => {
+  await page.goto("/app/pickups");
+  const table = page.getByRole("region", { name: "Pickup requests", exact: true });
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search pickups", exact: true });
+  await expect(page.getByRole("button", { name: /^Search$/ })).toHaveCount(0);
+  await typeWithoutNavigation(page, search, "مح");
+  await search.fill("no match");
+  await expect(page.getByText("No pickups match this search.")).toBeVisible();
+  await expect.poll(() => searchQueries.at(-1)).toBe("no match");
+  await expect.poll(() => countSearches.at(-1)).toBe("no match");
+  await expect(page.getByRole("navigation", { name: "Pickup status", exact: true }).getByRole("button", { name: "All 0", exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.has("search")).toBe(false);
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  await search.fill("pickup address");
+  await expect.poll(() => searchQueries.at(-1)).toBe("pickup address");
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
 });

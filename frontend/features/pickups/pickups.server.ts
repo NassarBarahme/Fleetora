@@ -163,7 +163,10 @@ export async function pickupsForSession(
       (!Number.isInteger(operation.page) ||
         operation.page < 1 ||
         operation.page > 100000 ||
-        (operation.status !== undefined && !isPickupStatus(operation.status))))
+        (operation.status !== undefined && !isPickupStatus(operation.status)))) ||
+    ((operation.action === "list" || operation.action === "counts") &&
+      operation.search !== undefined &&
+      (typeof operation.search !== "string" || operation.search.trim().length > 100))
   )
     return { status: "invalid" };
   const session = await resolveSession({
@@ -193,11 +196,16 @@ export async function pickupsForSession(
   if (!token) return { status: "unauthenticated" };
   const writing =
     operation.action === "review" || operation.action === "receipts";
+  // UI-00: the search term goes to the server for the list and its counts alike.
+  const search =
+    (operation.action === "list" || operation.action === "counts") && operation.search?.trim()
+      ? encodeURIComponent(operation.search.trim())
+      : "";
   const path =
     operation.action === "list"
-      ? `/pickups?page=${operation.page}&pageSize=25${operation.status ? `&status=${operation.status}` : ""}`
+      ? `/pickups?page=${operation.page}&pageSize=25${operation.status ? `&status=${operation.status}` : ""}${search ? `&search=${search}` : ""}`
       : operation.action === "counts"
-        ? "/pickups/counts"
+        ? `/pickups/counts${search ? `?search=${search}` : ""}`
         : `/pickups/${operation.id}${operation.action === "review" ? "/review" : operation.action === "receipts" ? "/receipts" : ""}`;
   const endpoint = getBackendEndpoint(path);
   if (!endpoint) return { status: "unavailable" };

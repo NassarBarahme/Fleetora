@@ -23,6 +23,7 @@ import {
 } from './merchant-portal.domain.js';
 import {
   PICKUP_STATUSES,
+  type CompanyPickupCountsDto,
   type CompanyPickupListDto,
   type MerchantPageDto,
   type MerchantPickupActionDto,
@@ -32,6 +33,7 @@ import {
 } from './merchant-portal.dto.js';
 import { not } from '@prisma/orm-postgres/orm-client';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
+import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 const OPEN_PICKUP = ['REQUESTED', 'PROPOSED', 'CONFIRMED'];
 @Injectable()
 export class MerchantPickupsService {
@@ -272,7 +274,9 @@ export class MerchantPickupsService {
       actor,
       'viewPickups',
       async (tx, companyId) => {
-        const page = await this.scopedList({ companyId }, q);
+        const page = q.search
+          ? await this.searchList(companyId, q)
+          : await this.scopedList({ companyId }, q);
         // write() has already matched the persisted role to actor.role.
         const can = capabilities(actor.role);
         const merchantIds = [...new Set(page.items.map((p) => p.merchantId))];
@@ -323,14 +327,52 @@ export class MerchantPickupsService {
     );
   }
   /** OD-42 tab counts: one row per pickup status for the caller's company. */
-  async companyCounts(actor: TokenPayload) {
+  /**
+   * UI-00 list search: merchant name or pickup address, folded like LookupRepository
+   * (hamza/ta marbuta/alef maqsura, diacritics, tatweel, case). strpos keeps
+   * LIKE wildcards literal. The page keeps the scopedList order.
+   */
+  private async searchList(companyId: string, q: CompanyPickupListDto) {
+    const raw = this.companyStore.prisma.db.raw;
+    const term = normalizeLookupSearch(q.search ?? ''),
+      status = q.status ?? '';
+    const ids = await this.companyStore.prisma.db.runtime().query(
+      raw.sql`SELECT p.id FROM pickup_requests p JOIN merchants m ON m.id=p."merchantId" AND m."companyId"=p."companyId"
+      WHERE p."companyId"=${companyId} AND (${status}='' OR p.status=${status})
+      AND strpos(lower(translate(regexp_replace(m.name || ' ' || p."pickupAddress", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      ORDER BY p."createdAt" DESC, p.id DESC LIMIT ${q.pageSize + 1} OFFSET ${(q.page - 1) * q.pageSize}`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    const found = ids.length
+      ? await this.store.orm.PickupRequest.where({ companyId })
+          .where((p) => p.id.in(ids.map((row) => row.id)))
+          .all()
+      : [];
+    const byId = new Map(found.map((row) => [row.id, row]));
+    const rows = ids.flatMap((row) => {
+      const pickup = byId.get(row.id);
+      return pickup ? [pickup] : [];
+    });
+    return {
+      companyId,
+      items: rows.slice(0, q.pageSize),
+      page: q.page,
+      pageSize: q.pageSize,
+      hasNext: ids.length > q.pageSize,
+    };
+  }
+  async companyCounts(actor: TokenPayload, q: CompanyPickupCountsDto) {
     return this.companyStore.write(
       actor,
       'viewPickups',
       async (_tx, companyId) => {
         const raw = this.companyStore.prisma.db.raw;
         const rows = await this.companyStore.prisma.db.runtime().query(
-          raw.sql`SELECT status, count(*)::int AS count FROM pickup_requests WHERE "companyId"=${companyId} GROUP BY status`
+          raw.sql`SELECT p.status, count(*)::int AS count FROM pickup_requests p JOIN merchants m ON m.id=p."merchantId" AND m."companyId"=p."companyId"
+          WHERE p."companyId"=${companyId}
+          AND strpos(lower(translate(regexp_replace(m.name || ' ' || p."pickupAddress", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${normalizeLookupSearch(q.search ?? '')})>0
+          GROUP BY p.status`
             .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
             .build(),
         );

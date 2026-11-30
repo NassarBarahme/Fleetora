@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table } from "@/components/ui/table";
 import { formatCompactWindow } from "@/lib/date-time";
+import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,12 +132,16 @@ function PickupDirectory({ scope }: { scope: Scope }) {
   const { locale } = useLocale();
   const params = useSearchParams();
   const status = readStatus(new URLSearchParams(params.toString()));
-  const [page, setPage] = useState({ status, value: 1 });
-  const current = page.status === status ? page.value : 1;
+  // UX-01: the search draft stays local and never enters the URL.
+  const searchState = useDebouncedSearch();
+  const search = searchState.search;
+  const [page, setPage] = useState({ status, search, value: 1 });
+  const current = page.status === status && page.search === search ? page.value : 1;
+  const goTo = (value: number) => setPage({ status, search, value });
   const [version, setVersion] = useState(0),
     [opened, setOpened] = useState<Opened | null>(null);
-  const result = usePickups(scope, { action: "list", page: current, ...(status ? { status } : {}) }, version);
-  const counts = usePickups(scope, { action: "counts" }, version);
+  const result = usePickups(scope, { action: "list", page: current, ...(status ? { status } : {}), ...(search ? { search } : {}) }, version);
+  const counts = usePickups(scope, { action: "counts", ...(search ? { search } : {}) }, version);
   const countData = counts?.status === "counts" ? counts : null;
   const refresh = () => setVersion((v) => v + 1);
   const choose = (next: PickupStatus | null) => {
@@ -147,7 +152,7 @@ function PickupDirectory({ scope }: { scope: Scope }) {
   };
   const tab = PICKUP_TABS.find((item) => item.status === status) ?? PICKUP_TABS[0];
   const empty = result?.status === "ready" && result.items.length === 0;
-  const emptyFirstPage = empty && current === 1 && !status;
+  const emptyFirstPage = empty && current === 1 && !status && !search;
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
@@ -182,16 +187,28 @@ function PickupDirectory({ scope }: { scope: Scope }) {
           })}
         </ul>
       </nav>
+      <form noValidate role="search" className="mb-4 min-w-0 rounded-lg border bg-surface p-4" onSubmit={(event) => { event.preventDefault(); searchState.apply(); }}>
+        <Label htmlFor="pickup-search">{c("Search pickups", "البحث في طلبات الاستلام")}</Label>
+        <Input id="pickup-search" name="search" type="search" maxLength={100} className="mt-2" value={searchState.text}
+          onChange={(event) => searchState.setText(event.target.value)}
+          placeholder={c("Merchant name or pickup address", "اسم التاجر أو عنوان الاستلام")} />
+      </form>
       {!result && <LoadingState>{c("Loading pickup requests…", "تحميل طلبات الاستلام…")}</LoadingState>}
       {result && result.status !== "ready" && (
         <ErrorState status={result.status === "detail" || result.status === "counts" ? "unavailable" : result.status} retry={refresh} />
       )}
       {result?.status === "ready" && result.items.length === 0 && (
-        current > 1 ? (
+        search && current === 1 ? (
+          <EmptyState
+            title={c("No pickups match this search.", "لا توجد طلبات استلام تطابق البحث.")}
+            hint={c("Check the merchant name or address, or clear the search.", "تحقق من اسم التاجر أو العنوان، أو امسح البحث.")}
+            action={<Button variant="outline" onClick={() => searchState.setText("")}>{c("Clear search", "مسح البحث")}</Button>}
+          />
+        ) : current > 1 ? (
           <EmptyState
             title={c("No pickup requests on this page.", "لا توجد طلبات استلام في هذه الصفحة.")}
             hint={c("Go back to the first page.", "ارجع إلى الصفحة الأولى.")}
-            action={<Button variant="outline" onClick={() => setPage({ status, value: 1 })}>{c("First page", "الصفحة الأولى")}</Button>}
+            action={<Button variant="outline" onClick={() => goTo(1)}>{c("First page", "الصفحة الأولى")}</Button>}
           />
         ) : status ? (
           <EmptyState
@@ -262,11 +279,11 @@ function PickupDirectory({ scope }: { scope: Scope }) {
       )}
       {result?.status === "ready" && (current > 1 || result.hasNext) && (
         <nav aria-label={c("Pagination", "التنقل بين الصفحات")} className="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3">
-          <Button variant="outline" disabled={current === 1} onClick={() => setPage({ status, value: current - 1 })}>
+          <Button variant="outline" disabled={current === 1} onClick={() => goTo(current - 1)}>
             {c("Previous", "السابق")}
           </Button>
           <span className="text-xs tabular-nums text-muted-foreground">{c("Page", "صفحة")} {current}</span>
-          <Button variant="outline" disabled={!result.hasNext} onClick={() => setPage({ status, value: current + 1 })}>
+          <Button variant="outline" disabled={!result.hasNext} onClick={() => goTo(current + 1)}>
             {c("Next", "التالي")}
           </Button>
         </nav>

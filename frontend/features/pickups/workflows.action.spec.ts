@@ -102,6 +102,16 @@ test("reads allowlisted pickup data without credentials or private upstream fiel
     { method: "GET", path: "/pickups?page=1&pageSize=25", body: null },
   ]);
 });
+test("UI-00 pickup search is sent encoded and bounded to the list and the counts", async () => {
+  await pickupsForSession(jar, scope, { action: "list", page: 1, status: "REQUESTED", search: " الأمعري & co " });
+  expect(requests.at(-1)?.path).toBe(`/pickups?page=1&pageSize=25&status=REQUESTED&search=${encodeURIComponent("الأمعري & co")}`);
+  body = { companyId, total: 0, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0 } };
+  await pickupsForSession(jar, scope, { action: "counts", search: "الأمعري" });
+  expect(requests.at(-1)?.path).toBe(`/pickups/counts?search=${encodeURIComponent("الأمعري")}`);
+  expect(await pickupsForSession(jar, scope, { action: "list", page: 1, search: "x".repeat(101) })).toEqual({ status: "invalid" });
+  expect(await pickupsForSession(jar, scope, { action: "counts", search: "x".repeat(101) })).toEqual({ status: "invalid" });
+  expect(requests).toHaveLength(2);
+});
 test("OD-42 sends only an allowlisted status filter and reads status counts", async () => {
   await pickupsForSession(jar, scope, { action: "list", page: 1, status: "CONFIRMED" });
   expect(requests.at(-1)?.path).toBe("/pickups?page=1&pageSize=25&status=CONFIRMED");
