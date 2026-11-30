@@ -43,6 +43,10 @@ export function displayMoney(
   return `${negative ? "-" : ""}${formatter.format(BigInt(whole))}${decimal}${tail} ${currency}`;
 }
 const currencySymbols: Record<string, string> = { ILS: "₪", USD: "$", EUR: "€", JOD: "JOD" };
+/** Display symbol for a company currency (OD-02), e.g. "₪" for ILS. */
+export function currencySymbol(currency: string): string {
+  return currencySymbols[currency] ?? currency;
+}
 /**
  * Compact list amount: Latin digits in both locales, whole amounts without a
  * zero fraction, currency symbol after the number (e.g. "45 ₪").

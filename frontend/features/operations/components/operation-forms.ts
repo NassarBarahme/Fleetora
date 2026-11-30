@@ -85,6 +85,10 @@ export function merchantFields(row: Row | null | undefined, currency: string): F
     },
   ];
 }
+/**
+ * Parcel create/edit fields shown on the full-page form. The OD-36 address
+ * (town, pin, area/street, landmark) is rendered by ParcelAddressFields.
+ */
 export function parcelFields(
   row?: Row | null,
   merchantName?: string,
@@ -131,11 +135,6 @@ export function parcelFields(
       value: row?.deliveryZoneId ?? "",
       span: true,
     },
-    {
-      ...text("destination", "Delivery address", row, true),
-      type: "textarea",
-      span: true,
-    },
     { ...text("description", "Parcel description", row, true), span: true },
     {
       name: "pieces",
@@ -169,18 +168,6 @@ export function parcelFields(
       type: "datetime-local",
       // OD-34: the picker shows the stored instant in Asia/Hebron wall time.
       value: valueText(row ?? { id: "" }, "scheduledAt"),
-    },
-    {
-      ...text("latitude", "Destination latitude", row),
-      type: "number",
-      min: -90,
-      max: 90,
-    },
-    {
-      ...text("longitude", "Destination longitude", row),
-      type: "number",
-      min: -180,
-      max: 180,
     },
     {
       ...text("customerNotes", "Customer notes", row),
@@ -287,6 +274,50 @@ export function assignmentFields(workerId?: string | null, workerName?: string):
       lookupLabel: workerName,
       span: true,
     },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+export function attemptFields(): Field[] {
+  return [
+    {
+      name: "outcome",
+      label: "Attempt outcome",
+      required: true,
+      options: [
+        { value: "DELIVERED", label: "Successful delivery" },
+        { value: "FAILED", label: "Failed attempt" },
+      ],
+    },
+    { name: "reason", label: "Reason" },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+/** Custody targets the backend accepts for this role. */
+export function locationFields(custody: string, manageParcels: boolean): Field[] {
+  return [
+    {
+      name: "custody",
+      label: "Custody",
+      required: true,
+      value: custody === "MERCHANT" ? "COMPANY" : custody,
+      options: [
+        ...(manageParcels ? [{ value: "COMPANY", label: "Company custody" }] : []),
+        { value: "WAREHOUSE", label: "Warehouse custody" },
+        { value: "DRIVER", label: "Driver custody" },
+      ],
+    },
+    {
+      name: "locationSource",
+      label: "Location source",
+      required: true,
+      value: "MANUAL_HANDOFF",
+      options: [
+        { value: "MANUAL_HANDOFF", label: "Manual handoff" },
+        { value: "WAREHOUSE", label: "Warehouse" },
+        { value: "HEADQUARTERS", label: "Company headquarters" },
+      ],
+    },
+    { name: "locationLabel", label: "Location description", required: true, span: true },
     { name: "note", label: "Note", type: "textarea", span: true },
   ];
 }

@@ -44,7 +44,6 @@ import {
 } from "./operations-ui";
 import {
   merchantFields,
-  parcelFields,
   paymentFields,
   returnReasonOptions,
 } from "./operation-forms";
@@ -352,22 +351,8 @@ function Directory({
           </Button>
         )}
         {resource === "parcels" && permissions.manageParcels && (
-          <Button variant="primary"
-            onClick={() =>
-              setDialog({
-                title: "Create parcel",
-                description:
-                  "Price is calculated from the merchant's plan and the destination zone.",
-                operation: { resource, action: "create" },
-                fields: parcelFields(),
-                messages: {
-                  conflict:
-                    "The price changed. Review the updated quote and save again.",
-                },
-              })
-            }
-          >
-            {t("Create parcel")}
+          <Button asChild variant="primary">
+            <Link href="/app/parcels/new">{t("Create parcel")}</Link>
           </Button>
         )}
         {resource === "collections" && permissions.collect && (

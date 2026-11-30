@@ -71,6 +71,48 @@ describe('parcel input contracts', () => {
       ),
     ).rejects.toMatchObject({ status: 400 });
   });
+  it('OD-36 accepts structured address parts and derives the required destination from a locality', async () => {
+    const base = {
+      merchantId: '71111111-1111-4111-8111-111111111111',
+      zoneId: '71111111-1111-4111-8111-111111111112',
+      finalCustomerAmount: '10.00',
+      pricingVersion: 'a'.repeat(64),
+      collectionMode: 'COD',
+      recipientName: 'Recipient',
+      recipientPhone: '0591234567',
+      description: 'Goods',
+      pieces: 1,
+    };
+    const parsed = await parcelValidation.transform(
+      {
+        ...base,
+        destinationLocality: ' Ramallah ',
+        destinationArea: ' ',
+        destinationLandmark: ' Opposite the municipality ',
+      },
+      { type: 'body', metatype: ParcelInputDto },
+    );
+    expect(parsed).toMatchObject({
+      destinationLocality: 'Ramallah',
+      destinationArea: null,
+      destinationLandmark: 'Opposite the municipality',
+    });
+    // Without a locality the free-text destination stays required.
+    await expect(
+      parcelValidation.transform(base, { type: 'body', metatype: ParcelInputDto }),
+    ).rejects.toMatchObject({ status: 400 });
+    for (const [field, length] of [
+      ['destinationLocality', 121],
+      ['destinationArea', 201],
+      ['destinationLandmark', 201],
+    ] as const)
+      await expect(
+        parcelValidation.transform(
+          { ...base, destination: 'Address', [field]: 'x'.repeat(length) },
+          { type: 'body', metatype: ParcelInputDto },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+  });
   it.each([0, -1, 101, 100000000])(
     'rejects oversized or invalid list page size %s',
     async (size) => {

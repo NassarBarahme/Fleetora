@@ -25,6 +25,8 @@ import { TRANSITIONS } from './parcel-domain.js';
 import { ParcelMobilePhone } from './parcel-phone.js';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+const trimToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || null : value;
 export class PageDto {
   @IsOptional() @IsIn(['createdAt', 'trackingNumber', 'scheduledAt']) sort:
     'createdAt' | 'trackingNumber' | 'scheduledAt' = 'createdAt';
@@ -147,11 +149,21 @@ export class ParcelInputDto {
   finalCustomerAmount!: string;
   @IsString() @Matches(/^[a-f0-9]{64}$/) pricingVersion!: string;
   @IsIn(['COD', 'PREPAID']) collectionMode!: 'COD' | 'PREPAID';
+  /** Required unless a locality is given; then the server composes it (OD-36). */
+  @ValidateIf((o: { destinationLocality?: string | null }) => !o.destinationLocality)
   @Transform(trim)
   @IsString()
   @MinLength(1)
   @MaxLength(500)
-  destination!: string;
+  destination?: string;
+  // OD-36: Palestinian-style address parts. The locality is a label from the
+  // OD-25 list; coordinates remain the authoritative location.
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(120)
+  destinationLocality?: string | null;
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(200)
+  destinationArea?: string | null;
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(200)
+  destinationLandmark?: string | null;
   @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(-90)
