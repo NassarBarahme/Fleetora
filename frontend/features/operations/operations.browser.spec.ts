@@ -915,7 +915,7 @@ test("UX-01 collection parcel picker keeps Arabic typing focus", async ({ page }
   await expect(page.getByRole("option")).not.toHaveCount(0);
 });
 
-test("parcel advanced filters keep main search visible and submit the selected merchant", async ({ page }) => {
+test("parcel advanced filters keep main search visible and auto-apply the selected merchant", async ({ page }) => {
   await page.goto("/app/parcels");
   await expect(page.getByLabel("Search parcels", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Status", { exact: true })).toBeVisible();
@@ -924,7 +924,8 @@ test("parcel advanced filters keep main search visible and submit the selected m
   await page.getByText("Advanced filters", { exact: true }).click();
   await merchant.click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+  // OD-26: parcel filters apply on selection, without an Apply button.
+  await expect(page.getByRole("button", { name: "Apply filters", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`merchantId=${merchantId}`));
   await expect(page.getByRole("combobox", { name: "Merchants", exact: true })).toHaveValue("Fictional Parcel Merchant");
 });
@@ -1438,10 +1439,10 @@ test.describe("shared DatePicker in operations", () => {
     await range.click();
     await page.getByRole("button", { name: "Last 7 days", exact: true }).click();
     await expect(range).toHaveValue("23/11/2026 – 29/11/2026");
-    await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+    // OD-26: the parcel list applies the range on selection.
     await expect(page).toHaveURL(/from=2026-11-23/);
     await expect(page).toHaveURL(/to=2026-11-29/);
-    await page.getByText("Advanced filters", { exact: true }).click();
+    await page.reload();
     await expect(page.getByLabel("Date range", { exact: true })).toHaveValue("23/11/2026 – 29/11/2026");
   });
 });

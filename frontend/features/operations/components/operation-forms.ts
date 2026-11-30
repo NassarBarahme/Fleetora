@@ -254,3 +254,45 @@ export function paymentFields(amount?: string, payout = false): Field[] {
       : []),
   ];
 }
+const transitionLabels: Record<string, Field["label"]> = {
+  RECEIVED_FROM_MERCHANT: "Received from merchant",
+  AT_WAREHOUSE: "At warehouse",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  FAILED_DELIVERY: "Delivery failed",
+  CANCELLED: "Cancelled",
+};
+/** Plain status change; targets come from the server (allowed transitions or row actions). */
+export function statusChangeFields(transitions: string[]): Field[] {
+  return [
+    {
+      name: "status",
+      label: "Next status",
+      required: true,
+      options: transitions.map((value) => ({ value, label: transitionLabels[value] ?? "Not recorded" })),
+    },
+    { name: "warehouseId", label: "Receiving warehouse", type: "warehouse", required: true, span: true },
+    { name: "note", label: "Note", type: "textarea", required: false, span: true },
+  ];
+}
+export function assignmentFields(workerId?: string | null, workerName?: string): Field[] {
+  return [
+    {
+      name: "workerId",
+      label: "Drivers",
+      lookup: "drivers",
+      lookupQuery: { active: "true" },
+      required: true,
+      value: workerId ?? null,
+      lookupLabel: workerName,
+      span: true,
+    },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+export function returnFields(): Field[] {
+  return [
+    { name: "reason", label: "Return reason", required: true, options: returnReasonOptions },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
