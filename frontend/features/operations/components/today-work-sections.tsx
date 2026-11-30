@@ -152,11 +152,15 @@ export function Pipeline({ data, filters, search }: FilterProps) {
             href={parcelHref(filters, search, {
               statuses: group.statuses.join(","),
             })}
-            className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-md border bg-muted px-4 py-3 text-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+            className="group flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-3 rounded-md border bg-muted px-4 py-3 text-sm transition-colors hover:border-brand-navy hover:bg-primary-subtle focus-visible:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 motion-reduce:transition-none"
           >
             <span>{t(group.label)}</span>
-            <span className="text-xl font-semibold tabular-nums">
+            <span className="flex items-center gap-2 text-xl font-semibold tabular-nums">
               {groupCount(group, data.pipeline)}
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground group-hover:text-brand-navy rtl:rotate-180"
+              />
             </span>
           </Link>
         ))}

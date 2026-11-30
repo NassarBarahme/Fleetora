@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { businessToday, shiftIsoDate } from "@/lib/date-time";
 
 const companyId = "10000000-0000-4000-8000-000000000001";
 const parcelId = "10000000-0000-4000-8000-000000000004";
@@ -70,6 +71,31 @@ test.beforeAll(async () => {
         return res
           .writeHead(503)
           .end(JSON.stringify({ message: "private diagnostic" }));
+      if (mode === "backlog") {
+        // A currently failed parcel created three business days ago: the API's
+        // existing createdAt date filter removes it from dated dashboard reads.
+        const created = shiftIsoDate(businessToday(), -3);
+        const from = url.searchParams.get("from"),
+          to = url.searchParams.get("to");
+        const count =
+          (!from || created >= from) && (!to || created <= to) ? 1 : 0;
+        return send({
+          counts: { total: count },
+          needsAttention: {
+            failedDeliveries: count,
+            unassigned: count,
+            pendingPickups: count,
+            pendingReturns: count,
+          },
+          pipeline: [{ status: "FAILED_DELIVERY", count }],
+          legacyCount: 0,
+          statusDistribution: [],
+          recentActivity: [],
+          money: [],
+          attention: [],
+          pendingReturns: [],
+        });
+      }
       const empty = mode === "empty" || mode === "pickups-only",
         clear = mode === "clear" || empty;
       const important = url.searchParams.get("importantOnly") === "true";
@@ -308,6 +334,45 @@ test("OD-30 pending pickups remain actionable when no parcels match", async ({
       .locator('a[href="/app/pickups"]'),
   ).toContainText("4");
 });
+test("OD-26 open backlog includes a failed delivery from three days ago with Today selected", async ({
+  page,
+}) => {
+  mode = "backlog";
+  await page.goto("/app/operations");
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  const attention = page.getByRole("region", {
+    name: "Needs your attention",
+    exact: true,
+  });
+  await expect(
+    attention.locator('a[href*="statuses=FAILED_DELIVERY"]'),
+  ).toContainText("1");
+  await expect(attention.getByRole("link")).toHaveCount(4);
+  for (const link of await attention.getByRole("link").all()) {
+    await expect(link).toContainText("1");
+    const href = await link.getAttribute("href");
+    expect(href).not.toMatch(/[?&](from|to)=/);
+  }
+  const pipeline = page.getByRole("navigation", { name: "Parcel pipeline" });
+  await expect(pipeline.getByRole("link").nth(1)).toHaveText(/Delivery.*0/);
+  await expect
+    .poll(() =>
+      queries.some(
+        (query) =>
+          query.get("from") === businessToday() &&
+          query.get("to") === businessToday(),
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Yesterday", exact: true }).click();
+  await expect(pipeline.getByRole("link").nth(1)).toHaveText(/Delivery.*0/);
+  await expect(
+    attention.locator('a[href*="statuses=FAILED_DELIVERY"]'),
+  ).toContainText("1");
+  expect(
+    queries.filter((query) => !query.has("from") && !query.has("to")),
+  ).toHaveLength(1);
+});
 for (const locale of ["en", "ar"])
   for (const width of [1280, 390]) {
     test(`UI-00/OD-26 ${locale} ${width}px keyboard, overflow and screenshot`, async ({
@@ -332,6 +397,44 @@ for (const locale of ["en", "ar"])
           exact: true,
         }),
       ).toBeVisible();
+      const today = page.getByRole("button", {
+        name: locale === "ar" ? "اليوم" : "Today",
+        exact: true,
+      });
+      await expect(today).toHaveAttribute("aria-pressed", "true");
+      await expect(today).toHaveCSS("background-color", "rgb(11, 31, 51)");
+      await expect(today).toHaveCSS("color", "rgb(255, 255, 255)");
+      const search = page.getByLabel(
+        locale === "ar" ? "البحث عن طرد" : "Search parcels",
+        { exact: true },
+      );
+      const dateBox = await today.boundingBox(),
+        searchBox = await search.boundingBox();
+      expect(dateBox && searchBox).toBeTruthy();
+      if (!dateBox || !searchBox) throw new Error("Missing toolbar controls");
+      if (width === 390)
+        expect(searchBox.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height);
+      else
+        expect(
+          Math.abs(dateBox.y + dateBox.height - searchBox.y - searchBox.height),
+        ).toBeLessThanOrEqual(2);
+      await expect(page.locator("main details")).not.toHaveAttribute("open");
+      const pipeline = page.getByRole("navigation", {
+        name: locale === "ar" ? "مراحل الطرود" : "Parcel pipeline",
+      });
+      const stage = pipeline.getByRole("link").first();
+      await expect(stage).toHaveCSS("cursor", "pointer");
+      await expect(stage.locator("svg")).toHaveCount(1);
+      const beforeHover = await stage.evaluate(
+        (node) => getComputedStyle(node).backgroundColor,
+      );
+      await stage.hover();
+      await expect(stage).not.toHaveCSS("background-color", beforeHover);
+      await stage.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(stage).toBeFocused();
+      await expect(stage).toHaveCSS("outline-style", "solid");
       await expect(
         page.getByText(
           locale === "ar" ? "تحتاج انتباهك" : "Needs your attention",
@@ -380,6 +483,13 @@ for (const locale of ["en", "ar"])
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      const destination = await stage.getAttribute("href");
+      if (!destination) throw new Error("Pipeline stage has no destination");
+      await stage.focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(
+        new URL(destination, "http://localhost:3100").href,
+      );
       expect(runtimeErrors).toEqual([]);
     });
   }
