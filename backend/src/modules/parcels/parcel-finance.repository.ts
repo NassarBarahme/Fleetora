@@ -11,11 +11,10 @@ import { shipmentFilter } from './parcel-filters.js';
 import {
   businessDateRange,
   businessInstant,
+  businessPaidAt,
 } from '../../common/business-time.js';
 import {
   ParcelStore,
-  dateRange,
-  instant,
   now,
   page,
   pattern,
@@ -236,14 +235,14 @@ export class ParcelFinanceRepository {
         .first())
     )
       throw new NotFoundException('Merchant not found');
-    dateRange(q);
+    businessDateRange(q);
     let query = this.store.orm.MerchantLedgerEntry.where({
       companyId,
       merchantId,
     });
     if (q.currency) query = query.where({ currency: q.currency });
-    if (q.from) query = query.where((e) => e.createdAt.gte(instant(q.from!)));
-    if (q.to) query = query.where((e) => e.createdAt.lte(instant(q.to!, true)));
+    if (q.from) query = query.where((e) => e.createdAt.gte(businessInstant(q.from!)));
+    if (q.to) query = query.where((e) => e.createdAt.lte(businessInstant(q.to!, true)));
     const entries = await query
       .include('allocation', (a) => a.where({ companyId }))
       .include('collection', (c) =>
@@ -380,7 +379,7 @@ export class ParcelFinanceRepository {
     companyId: string,
     input: CurrencyPreview,
   ) {
-    const dates = dateRange(input);
+    const dates = businessDateRange(input);
     if (
       !(await tx.orm.public.Merchant.where({ companyId, id: input.merchantId })
         .select('id')
@@ -418,7 +417,7 @@ export class ParcelFinanceRepository {
     input: CurrencyPreview,
     rows: readonly { id: string; amountMinor: bigint }[],
   ) {
-    const dates = dateRange(input);
+    const dates = businessDateRange(input);
     return createHash('sha256')
       .update(
         JSON.stringify({
@@ -582,8 +581,8 @@ export class ParcelFinanceRepository {
           returnFeesMinor: totals.returnFees,
           adjustmentsMinor: totals.adjustments,
           netPayableMinor: totals.netPayable,
-          from: input.from ? instant(input.from) : null,
-          to: input.to ? instant(input.to, true) : null,
+          from: input.from ? businessInstant(input.from) : null,
+          to: input.to ? businessInstant(input.to, true) : null,
         });
         await tx.orm.public.MerchantSettlementLine.createAll(
           rows.map((row) => ({
@@ -712,8 +711,7 @@ export class ParcelFinanceRepository {
           money(input.amount, settlement.currency),
           settlement.netPayableMinor,
         );
-        if (Date.parse(input.paidAt) > Date.now() + 60000)
-          throw new BadRequestException('Payment date cannot be in the future');
+        const paidAt = businessPaidAt(input.paidAt);
         await tx.orm.public.SettlementPayment.create({
           companyId,
           settlementId: id,
@@ -721,7 +719,7 @@ export class ParcelFinanceRepository {
           amountMinor: settlement.netPayableMinor,
           method: input.method,
           reference: input.reference,
-          paidAt: instant(input.paidAt),
+          paidAt,
           recordedBy: actor.sub,
         });
         await tx.orm.public.MerchantSettlement.where({
@@ -730,7 +728,7 @@ export class ParcelFinanceRepository {
           revision: settlement.revision,
         }).update({
           status: 'PAID',
-          paidAt: instant(input.paidAt),
+          paidAt,
           revision: settlement.revision + 1,
         });
         return id;

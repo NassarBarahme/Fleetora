@@ -373,3 +373,9 @@ Follow-up verification: **1,119 backend unit**, **65 disposable-PostgreSQL integ
 Follow-up (parcel details section): the list's "Continue return" action opens parcel details, because list rows carry no return record ID; owner accepted this for now (2026-11-30).
 
 Verification: **536 frontend action** and **63 isolated-runner browser** tests (operations + parcels list) passed, plus date-picker/design-system harness; typecheck and lint clean. Browser checks use a mocked backend; live integration with the PR1 endpoints is covered by the backend PostgreSQL suites, not re-run here. Screenshots under `.task-work/parcels-list/`.
+
+## OD-33 money business dates (2026-11-30)
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-33 | Merchant statement date filter, settlement preview/draft range and fingerprint, saved settlement period (`from`/`to`) and date-only payment `paidAt` use Asia/Hebron calendar days via `businessInstant`/`businessDateRange`; `businessPaidAt` rejects a date after today in Hebron (timestamps keep the one-minute skew rule). The UTC `dateRange` helper is removed. Pre-launch: no data conversion; previews computed before deploy no longer match and return the existing stale-preview error (preview again); saved dev drafts keep their stored bounds and allocations. | `common/business-time.ts` (`businessPaidAt`), `parcels/parcel-finance.repository.ts`, `parcels/parcel-store.ts` | `business-time.spec.ts` (date-only paidAt at 00:30 Hebron / 22:30Z, future and timestamp skew); `it/parcel-operations…` "OD-33 statement, settlement range…" (failed before the change; Hebron-day statement/preview, identical fingerprint for equivalent instants, unchanged same-day totals, saved period bounds, date-only payment, foreign merchant 404 and excluded). |
