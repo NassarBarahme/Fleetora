@@ -12,11 +12,15 @@ import {
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
 import { object } from "@/features/operations/operations-contract";
-import type {
-  Pickup,
-  PickupOperation,
-  PickupResult,
-  Scope,
+import {
+  PICKUP_STATUSES,
+  isPickupStatus,
+  type Pickup,
+  type PickupOperation,
+  type PickupResult,
+  type PickupRow,
+  type PickupStatus,
+  type Scope,
 } from "./pickups.types";
 type Jar = Parameters<typeof setSessionTokens>[0] &
   Parameters<typeof clearSessionCookies>[0] & {
@@ -33,9 +37,7 @@ export function parsePickup(value: unknown, companyId: string): Pickup | null {
     typeof value.merchantId !== "string" ||
     !uuid.test(value.merchantId) ||
     !["COMPANY_PICKUP", "WAREHOUSE_DROPOFF"].includes(String(value.method)) ||
-    !["REQUESTED", "PROPOSED", "CONFIRMED", "RECEIVED", "CANCELLED"].includes(
-      String(value.status),
-    ) ||
+    !isPickupStatus(String(value.status)) ||
     typeof value.revision !== "number" ||
     !Number.isInteger(value.revision) ||
     typeof value.pickupAddress !== "string"
@@ -90,16 +92,7 @@ export function parsePickup(value: unknown, companyId: string): Pickup | null {
   // Explicit enum narrowing follows the allowlist checks above.
   const method =
     value.method === "COMPANY_PICKUP" ? "COMPANY_PICKUP" : "WAREHOUSE_DROPOFF";
-  const status =
-    value.status === "REQUESTED"
-      ? "REQUESTED"
-      : value.status === "PROPOSED"
-        ? "PROPOSED"
-        : value.status === "CONFIRMED"
-          ? "CONFIRMED"
-          : value.status === "RECEIVED"
-            ? "RECEIVED"
-            : "CANCELLED";
+  const status = PICKUP_STATUSES.find((item) => item === value.status) ?? "CANCELLED";
   return {
     id: value.id,
     companyId,
@@ -120,6 +113,43 @@ export function parsePickup(value: unknown, companyId: string): Pickup | null {
     ...(value.parcels !== undefined ? { parcels } : {}),
   };
 }
+/** OD-42 list row: the pickup plus names, parcel count and server-allowed actions. */
+export function parsePickupRow(value: unknown, companyId: string): PickupRow | null {
+  const pickup = parsePickup(value, companyId);
+  if (!pickup || !object(value)) return null;
+  const actions = value.actions;
+  const name = (key: "merchantName" | "driverName") =>
+    value[key] == null ? null : typeof value[key] === "string" ? value[key] : undefined;
+  const merchantName = name("merchantName"), driverName = name("driverName");
+  if (
+    merchantName === undefined ||
+    driverName === undefined ||
+    typeof value.parcelCount !== "number" ||
+    !Number.isInteger(value.parcelCount) ||
+    value.parcelCount < 0 ||
+    !object(actions) ||
+    typeof actions.review !== "boolean" ||
+    typeof actions.receive !== "boolean"
+  )
+    return null;
+  return {
+    ...pickup,
+    merchantName,
+    driverName,
+    parcelCount: value.parcelCount,
+    actions: { review: actions.review, receive: actions.receive },
+  };
+}
+function parseCounts(value: unknown): Record<PickupStatus, number> | null {
+  if (!object(value)) return null;
+  const counts: Partial<Record<PickupStatus, number>> = {};
+  for (const status of PICKUP_STATUSES) {
+    const count = value[status];
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return null;
+    counts[status] = count;
+  }
+  return { REQUESTED: counts.REQUESTED ?? 0, PROPOSED: counts.PROPOSED ?? 0, CONFIRMED: counts.CONFIRMED ?? 0, RECEIVED: counts.RECEIVED ?? 0, CANCELLED: counts.CANCELLED ?? 0 };
+}
 export async function pickupsForSession(
   jar: Jar,
   scope: Scope,
@@ -127,12 +157,13 @@ export async function pickupsForSession(
 ): Promise<PickupResult> {
   if (
     !object(operation) ||
-    !["list", "detail", "review", "receipts"].includes(operation.action) ||
-    (operation.action !== "list" && !uuid.test(operation.id)) ||
+    !["list", "counts", "detail", "review", "receipts"].includes(operation.action) ||
+    (operation.action !== "list" && operation.action !== "counts" && !uuid.test(operation.id)) ||
     (operation.action === "list" &&
       (!Number.isInteger(operation.page) ||
         operation.page < 1 ||
-        operation.page > 100000))
+        operation.page > 100000 ||
+        (operation.status !== undefined && !isPickupStatus(operation.status))))
   )
     return { status: "invalid" };
   const session = await resolveSession({
@@ -164,8 +195,10 @@ export async function pickupsForSession(
     operation.action === "review" || operation.action === "receipts";
   const path =
     operation.action === "list"
-      ? `/pickups?page=${operation.page}&pageSize=25`
-      : `/pickups/${operation.id}${operation.action === "review" ? "/review" : operation.action === "receipts" ? "/receipts" : ""}`;
+      ? `/pickups?page=${operation.page}&pageSize=25${operation.status ? `&status=${operation.status}` : ""}`
+      : operation.action === "counts"
+        ? "/pickups/counts"
+        : `/pickups/${operation.id}${operation.action === "review" ? "/review" : operation.action === "receipts" ? "/receipts" : ""}`;
   const endpoint = getBackendEndpoint(path);
   if (!endpoint) return { status: "unavailable" };
   try {
@@ -200,13 +233,19 @@ export async function pickupsForSession(
         typeof data.hasNext !== "boolean"
       )
         return { status: "unavailable" };
-      const items: Pickup[] = [];
+      const items: PickupRow[] = [];
       for (const value of data.items) {
-        const row = parsePickup(value, scope.companyId);
+        const row = parsePickupRow(value, scope.companyId);
         if (!row) return { status: "changed" };
         items.push(row);
       }
       return { status: "ready", items, hasNext: data.hasNext };
+    }
+    if (operation.action === "counts") {
+      const counts = parseCounts(data.counts);
+      return counts && typeof data.total === "number" && Number.isInteger(data.total)
+        ? { status: "counts", total: data.total, counts }
+        : { status: "unavailable" };
     }
     const pickup = parsePickup(data.pickup, scope.companyId);
     return pickup && pickup.id === operation.id

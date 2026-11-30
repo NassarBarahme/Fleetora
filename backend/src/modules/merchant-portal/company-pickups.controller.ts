@@ -17,7 +17,7 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import { MerchantPickupsService } from './merchant-pickups.service.js';
 import { merchantValidation } from './merchant-portal.controller.js';
 import {
-  MerchantPageDto,
+  CompanyPickupListDto,
   PickupReceiptDto,
   PickupReviewDto,
 } from './merchant-portal.dto.js';
@@ -31,9 +31,15 @@ export class CompanyPickupsController {
   ) {}
   @Get() @Header('Cache-Control', 'private, no-store') list(
     @GetCurrentUser() actor: TokenPayload,
-    @Query() q: MerchantPageDto,
+    @Query() q: CompanyPickupListDto,
   ) {
     return this.pickups.companyList(actor, q);
+  }
+  // Declared before ':id' so the static path is matched first.
+  @Get('counts') @Header('Cache-Control', 'private, no-store') counts(
+    @GetCurrentUser() actor: TokenPayload,
+  ) {
+    return this.pickups.companyCounts(actor);
   }
   @Get(':id') @Header('Cache-Control', 'private, no-store') details(
     @GetCurrentUser() actor: TokenPayload,

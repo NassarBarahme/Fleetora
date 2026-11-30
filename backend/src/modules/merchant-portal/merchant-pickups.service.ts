@@ -13,7 +13,7 @@ import {
   now,
   type ParcelTransaction,
 } from '../parcels/parcel-store.js';
-import { assertRevision } from '../parcels/parcel-domain.js';
+import { assertRevision, capabilities } from '../parcels/parcel-domain.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
 import {
   MerchantWorkflowError,
@@ -21,15 +21,18 @@ import {
   requireUnreceived,
   requireWindow,
 } from './merchant-portal.domain.js';
-import type {
-  MerchantPageDto,
-  MerchantPickupActionDto,
-  PickupCreateDto,
-  PickupReceiptDto,
-  PickupReviewDto,
+import {
+  PICKUP_STATUSES,
+  type CompanyPickupListDto,
+  type MerchantPageDto,
+  type MerchantPickupActionDto,
+  type PickupCreateDto,
+  type PickupReceiptDto,
+  type PickupReviewDto,
 } from './merchant-portal.dto.js';
 import { not } from '@prisma/orm-postgres/orm-client';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
+const OPEN_PICKUP = ['REQUESTED', 'PROPOSED', 'CONFIRMED'];
 @Injectable()
 export class MerchantPickupsService {
   constructor(
@@ -260,11 +263,85 @@ export class MerchantPickupsService {
       details: { pickupId },
     });
   }
-  async companyList(actor: TokenPayload, q: MerchantPageDto) {
+  /**
+   * Company pickup list: human names and parcel counts instead of internal ids,
+   * plus the actions this persisted role may take on each row's status.
+   */
+  async companyList(actor: TokenPayload, q: CompanyPickupListDto) {
     return this.companyStore.write(
       actor,
       'viewPickups',
-      async (_tx, companyId) => this.scopedList({ companyId }, q),
+      async (tx, companyId) => {
+        const page = await this.scopedList({ companyId }, q);
+        // write() has already matched the persisted role to actor.role.
+        const can = capabilities(actor.role);
+        const merchantIds = [...new Set(page.items.map((p) => p.merchantId))];
+        const workerIds = [
+          ...new Set(page.items.flatMap((p) => (p.workerId ? [p.workerId] : []))),
+        ];
+        const pickupIds = page.items.map((p) => p.id);
+        const [merchants, workers, links] = await Promise.all([
+          merchantIds.length
+            ? tx.orm.public.Merchant.where({ companyId })
+                .where((m) => m.id.in(merchantIds))
+                .select('id', 'name')
+                .all()
+            : [],
+          workerIds.length
+            ? tx.orm.public.Worker.where({ companyId })
+                .where((w) => w.id.in(workerIds))
+                .select('id', 'fullName')
+                .all()
+            : [],
+          pickupIds.length
+            ? tx.orm.public.PickupParcel.where({ companyId })
+                .where((l) => l.pickupId.in(pickupIds))
+                .select('pickupId')
+                .all()
+            : [],
+        ]);
+        const merchantName = new Map(merchants.map((m) => [m.id, m.name]));
+        const driverName = new Map(workers.map((w) => [w.id, w.fullName]));
+        const parcelCount = new Map<string, number>();
+        for (const link of links)
+          parcelCount.set(link.pickupId, (parcelCount.get(link.pickupId) ?? 0) + 1);
+        return {
+          ...page,
+          items: page.items.map((pickup) => ({
+            ...pickup,
+            merchantName: merchantName.get(pickup.merchantId) ?? null,
+            driverName: pickup.workerId ? (driverName.get(pickup.workerId) ?? null) : null,
+            parcelCount: parcelCount.get(pickup.id) ?? 0,
+            actions: {
+              // Mirrors review() and receive(): closed pickups accept neither.
+              review: can.reviewPickups && OPEN_PICKUP.includes(pickup.status),
+              receive: can.receivePickups && pickup.status === 'CONFIRMED',
+            },
+          })),
+        };
+      },
+    );
+  }
+  /** OD-42 tab counts: one row per pickup status for the caller's company. */
+  async companyCounts(actor: TokenPayload) {
+    return this.companyStore.write(
+      actor,
+      'viewPickups',
+      async (_tx, companyId) => {
+        const raw = this.companyStore.prisma.db.raw;
+        const rows = await this.companyStore.prisma.db.runtime().query(
+          raw.sql`SELECT status, count(*)::int AS count FROM pickup_requests WHERE "companyId"=${companyId} GROUP BY status`
+            .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
+            .build(),
+        );
+        const counts = Object.fromEntries(
+          PICKUP_STATUSES.map((status) => [
+            status,
+            rows.find((row) => row.status === status)?.count ?? 0,
+          ]),
+        );
+        return { companyId, total: rows.reduce((sum, row) => sum + row.count, 0), counts };
+      },
     );
   }
   async companyDetails(actor: TokenPayload, id: string) {

@@ -75,6 +75,11 @@ export class MerchantPageDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(100) search?: string;
   @IsOptional() @IsString() @MaxLength(40) status?: string;
 }
+export const PICKUP_STATUSES = ['REQUESTED', 'PROPOSED', 'CONFIRMED', 'RECEIVED', 'CANCELLED'] as const;
+/** OD-42: each company pickup tab is exactly one status; "All" sends none. */
+export class CompanyPickupListDto extends MerchantPageDto {
+  @IsOptional() @IsIn(PICKUP_STATUSES) override status?: string = undefined;
+}
 export class PickupCreateDto {
   @IsArray()
   @ArrayMinSize(1)
