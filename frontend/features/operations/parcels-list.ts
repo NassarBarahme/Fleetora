@@ -35,6 +35,7 @@ export type ParcelListFilters = {
   sort: ParcelListSort;
   direction: "asc" | "desc";
   page: number;
+  unassigned?: boolean;
 };
 
 const textFilters = ["merchantId", "workerId", "city", "from", "to"] as const;
@@ -45,7 +46,7 @@ const isSort = (value: string): value is ParcelListSort =>
 
 export function readParcelListFilters(params: URLSearchParams): ParcelListFilters {
   const statuses = [
-    ...new Set((params.get("statuses") ?? "").split(",").map((value) => value.trim()).filter(isStatus)),
+    ...new Set((params.get("statuses") ?? params.get("status") ?? "").split(",").map((value) => value.trim()).filter(isStatus)),
   ];
   const sort = params.get("sort") ?? "";
   const page = Number(params.get("page") ?? "1");
@@ -59,6 +60,7 @@ export function readParcelListFilters(params: URLSearchParams): ParcelListFilter
     sort: isSort(sort) ? sort : "createdAt",
     direction: params.get("direction") === "asc" ? "asc" : "desc",
     page: Number.isInteger(page) && page > 0 && page <= 100000 ? page : 1,
+    ...(params.get("unassigned") === "true" ? { unassigned: true } : {}),
   };
   for (const key of textFilters) filters[key] = (params.get(key) ?? "").trim().slice(0, 100);
   return filters;
@@ -68,6 +70,7 @@ function sharedQuery(filters: ParcelListFilters, search: string) {
   const query: Record<string, string> = {};
   for (const key of textFilters) if (filters[key]) query[key] = filters[key];
   if (search) query.search = search;
+  if (filters.unassigned) query.unassigned = "true";
   return query;
 }
 /** Backend list query (GET /parcels). */
@@ -90,6 +93,7 @@ export function countsQuery(filters: ParcelListFilters, search: string): Record<
 export function parcelListHref(path: string, filters: ParcelListFilters, search: string): string {
   const params = new URLSearchParams();
   if (search) params.set("search", search);
+  if (filters.unassigned) params.set("unassigned", "true");
   if (filters.statuses.length) params.set("statuses", filters.statuses.join(","));
   for (const key of textFilters) if (filters[key]) params.set(key, filters[key]);
   if (filters.sort !== "createdAt") params.set("sort", filters.sort);

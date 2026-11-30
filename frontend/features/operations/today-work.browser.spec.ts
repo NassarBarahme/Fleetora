@@ -1,0 +1,385 @@
+import { createServer, type Server } from "node:http";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const companyId = "10000000-0000-4000-8000-000000000001";
+const parcelId = "10000000-0000-4000-8000-000000000004";
+let server: Server;
+let role = "COMPANY_ADMIN",
+  mode = "normal";
+let queries: URLSearchParams[] = [];
+let delay = 0;
+const capabilities = [
+  "view",
+  "manageMerchants",
+  "manageParcels",
+  "manageReturns",
+  "advanceReturns",
+  "warehouseOperations",
+  "collect",
+  "remit",
+  "viewFinance",
+  "createSettlements",
+  "approveSettlements",
+  "paySettlements",
+];
+test.beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    const url = new URL(req.url ?? "/", "http://fixture.invalid");
+    const send = (data: Record<string, unknown>) =>
+      res.end(JSON.stringify({ success: true, data: { companyId, ...data } }));
+    if (url.pathname === "/auth/session")
+      return res.end(
+        JSON.stringify({
+          success: true,
+          data: {
+            id: "10000000-0000-4000-8000-000000000002",
+            name: "Fixture Admin",
+            email: null,
+            role,
+            orgId: companyId,
+            company: {
+              id: companyId,
+              name: "Fixture Company",
+              currency: "ILS",
+            },
+          },
+        }),
+      );
+    if (url.pathname === "/parcels/config")
+      return send({
+        capabilities: Object.fromEntries(
+          capabilities.map((key) => [
+            key,
+            key === "view" || role === "COMPANY_ADMIN",
+          ]),
+        ),
+        transitions: {},
+        currencies: ["ILS"],
+      });
+    if (url.pathname === "/operation-lookups")
+      return send({
+        items: [{ id: parcelId, label: "Fixture Merchant", detail: "" }],
+        selected: null,
+      });
+    if (url.pathname === "/parcel-operations/dashboard") {
+      queries.push(url.searchParams);
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (mode === "error")
+        return res
+          .writeHead(503)
+          .end(JSON.stringify({ message: "private diagnostic" }));
+      const empty = mode === "empty" || mode === "pickups-only",
+        clear = mode === "clear" || empty;
+      const important = url.searchParams.get("importantOnly") === "true";
+      const activity = Array.from(
+        { length: important ? 3 : 12 },
+        (_, index) => ({
+          id: `10000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}`,
+          shipmentId: parcelId,
+          event: index === 1 ? "DRIVER_ASSIGNED" : "STATUS_CHANGED",
+          occurredAt:
+            index < 4 ? "2026-11-29T22:30:00Z" : "2026-11-29T18:00:00Z",
+          fromStatus: "OUT_FOR_DELIVERY",
+          toStatus: "FAILED_DELIVERY",
+          actor: { name: "Fixture Operator", role: "OPERATIONS" },
+          reason: "UNREACHABLE",
+          note: null,
+          changes: [],
+          oldWorkerName: "Old Driver",
+          newWorkerName: "New Driver",
+          trackingNumber: "1234567897",
+          merchantName: "Fixture Merchant",
+          important: true,
+        }),
+      );
+      return send({
+        counts: { total: empty ? 0 : 22 },
+        needsAttention: {
+          failedDeliveries: clear ? 0 : 2,
+          unassigned: clear ? 0 : 3,
+          pendingPickups:
+            role === "ACCOUNTANT"
+              ? null
+              : mode === "pickups-only"
+                ? 4
+                : clear
+                  ? 0
+                  : 4,
+          pendingReturns: clear ? 0 : 1,
+        },
+        pipeline: [
+          { status: "CREATED", count: empty ? 0 : 5 },
+          { status: "OUT_FOR_DELIVERY", count: empty ? 0 : 7 },
+          { status: "FAILED_DELIVERY", count: empty ? 0 : 2 },
+          { status: "RETURN_IN_PROGRESS", count: empty ? 0 : 1 },
+        ],
+        legacyCount: 0,
+        statusDistribution: [],
+        recentActivity: clear ? [] : activity,
+        money: [],
+        attention: [],
+        pendingReturns: [],
+      });
+    }
+    return send({ items: [], page: 1, pageSize: 25, hasNext: false });
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(3101, "127.0.0.1", resolve),
+  );
+});
+test.afterAll(async () => {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+test.beforeEach(async ({ context }) => {
+  role = "COMPANY_ADMIN";
+  mode = "normal";
+  queries = [];
+  delay = 0;
+  await context.addCookies([
+    {
+      name: "fleetora_access",
+      value: "isolated-today-fixture",
+      url: "http://localhost:3100",
+      httpOnly: true,
+    },
+  ]);
+  await context.addCookies([
+    { name: "fleetora_locale", value: "en", url: "http://localhost:3100" },
+  ]);
+});
+
+test("OD-26/30/32/35 action cards and ordered pipeline link to filtered lists; one primary action", async ({
+  page,
+}) => {
+  await page.goto("/app/operations");
+  await expect(
+    page.getByRole("heading", { name: "Today's work", level: 2, exact: true }),
+  ).toBeVisible();
+  const attention = page.getByRole("region", {
+    name: "Needs your attention",
+    exact: true,
+  });
+  await expect(attention.getByRole("link")).toHaveCount(4);
+  await expect(
+    attention.locator('a[href*="statuses=FAILED_DELIVERY"]'),
+  ).toContainText("2");
+  await expect(attention.locator('a[href*="unassigned=true"]')).toContainText(
+    "3",
+  );
+  await expect(attention.locator('a[href="/app/pickups"]')).toContainText("4");
+  await expect(attention.locator('a[href="/app/returns"]')).toContainText("1");
+  const pipeline = page.getByRole("navigation", { name: "Parcel pipeline" });
+  await expect(pipeline.getByRole("link")).toHaveText([
+    /Intake.*5/,
+    /Delivery.*9/,
+    /Returns.*1/,
+    /Closed.*0/,
+  ]);
+  await expect(pipeline.getByRole("link").nth(1)).toHaveAttribute(
+    "href",
+    /statuses=ASSIGNED%2COUT_FOR_DELIVERY%2CFAILED_DELIVERY/,
+  );
+  await expect(
+    page.getByText("Status distribution", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Balances by currency", { exact: true }),
+  ).toHaveCount(0);
+  const create = page.getByRole("button", {
+    name: "+ New parcel",
+    exact: true,
+  });
+  await expect(create).toHaveCSS("background-color", "rgb(245, 165, 36)");
+  await create.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+test("OD-21/27/29/31 activity has day groups, identity, actor, failure reason, relative time and important server filter", async ({
+  page,
+}) => {
+  await page.goto("/app/operations");
+  const feed = page.getByRole("region", {
+    name: "Recent activity",
+    exact: true,
+  });
+  await expect(feed.getByRole("link")).toHaveCount(8);
+  await expect(feed.getByRole("heading", { name: "30/11/2026" })).toBeVisible();
+  await expect(feed.getByRole("heading", { name: "29/11/2026" })).toBeVisible();
+  const first = feed.getByRole("link").first();
+  await expect(first).toContainText("123 456 7897");
+  await expect(first).toContainText("Fixture Merchant");
+  await expect(first).toContainText("Fixture Operator");
+  await expect(first).toContainText("Operations staff");
+  await expect(first).toContainText("Customer unreachable");
+  await expect(first.locator("time")).toHaveAttribute("title", /30\/11\/2026/);
+  await expect(first).toHaveAttribute("href", `/app/parcels/${parcelId}`);
+  await page.getByRole("button", { name: "View all", exact: true }).click();
+  await expect(feed.getByRole("link")).toHaveCount(12);
+  await page.getByRole("checkbox", { name: "Important only" }).check();
+  await expect.poll(() => queries.at(-1)?.get("importantOnly")).toBe("true");
+  await expect(feed.getByRole("link")).toHaveCount(3);
+});
+test("UX-01/OD-29 quick dates and collapsed record filters update in place without search focus loss", async ({
+  page,
+}) => {
+  await page.goto("/app/operations");
+  const search = page.getByLabel("Search parcels", { exact: true });
+  await search.fill("تجربة");
+  await expect.poll(() => queries.at(-1)?.get("search")).toBe("تجربة");
+  await expect(search).toBeFocused();
+  await expect(page).toHaveURL(/\/app\/operations$/);
+  await expect(
+    page.getByRole("combobox", { name: "Merchants", exact: true }),
+  ).toBeHidden();
+  await page.getByText("Filters (0)", { exact: true }).click();
+  const picker = page.getByRole("combobox", { name: "Merchants", exact: true });
+  await picker.fill("Fixture");
+  await page
+    .getByRole("option", { name: "Fixture Merchant", exact: true })
+    .click();
+  await expect.poll(() => queries.at(-1)?.get("merchantId")).toBe(parcelId);
+  await expect(page.getByText("Filters (1)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Yesterday", exact: true }).click();
+  await expect.poll(() => queries.at(-1)?.get("from")).not.toBeNull();
+  await page.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Date range", exact: true }),
+  ).toBeVisible();
+});
+test("OD-26 zero, all clear, loading, error and role-dependent states", async ({
+  page,
+}) => {
+  mode = "empty";
+  await page.goto("/app/operations");
+  await expect(
+    page.getByRole("heading", {
+      name: "Create your first parcel",
+      exact: true,
+    }),
+  ).toBeVisible();
+  mode = "clear";
+  await page.reload();
+  await expect(page.getByText("All clear", { exact: true })).toBeVisible();
+  mode = "error";
+  delay = 800;
+  await page.reload();
+  await expect(
+    page.getByText("Loading operations...", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Operations are temporarily unavailable. Try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("private diagnostic")).toHaveCount(0);
+  mode = "normal";
+  delay = 0;
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(
+    page.getByText("Needs your attention", { exact: true }),
+  ).toBeVisible();
+  role = "ACCOUNTANT";
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Needs your attention", exact: true })
+      .getByRole("link"),
+  ).toHaveCount(3);
+  await expect(
+    page.getByRole("button", { name: "+ New parcel", exact: true }),
+  ).toHaveCount(0);
+});
+test("OD-30 pending pickups remain actionable when no parcels match", async ({
+  page,
+}) => {
+  mode = "pickups-only";
+  await page.goto("/app/operations");
+  await expect(
+    page.getByRole("heading", {
+      name: "Create your first parcel",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Needs your attention", exact: true })
+      .locator('a[href="/app/pickups"]'),
+  ).toContainText("4");
+});
+for (const locale of ["en", "ar"])
+  for (const width of [1280, 390]) {
+    test(`UI-00/OD-26 ${locale} ${width}px keyboard, overflow and screenshot`, async ({
+      page,
+      context,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const runtimeErrors: string[] = [];
+      page.on("pageerror", (error) => runtimeErrors.push(error.message));
+      await context.addCookies([
+        {
+          name: "fleetora_locale",
+          value: locale,
+          url: "http://localhost:3100",
+        },
+      ]);
+      await page.goto("/app/operations");
+      await expect(
+        page.getByRole("heading", {
+          name: locale === "ar" ? "شغل اليوم" : "Today's work",
+          level: 2,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          locale === "ar" ? "تحتاج انتباهك" : "Needs your attention",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: path.join(
+          process.env.INIT_CWD ?? testInfo.config.rootDir,
+          "../.task-work/today-work",
+          `${locale}-${width}.png`,
+        ),
+        fullPage: true,
+      });
+      const summary = page.locator("main summary");
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      const merchant = page.getByRole("combobox", {
+        name: locale === "ar" ? "التجار" : "Merchants",
+        exact: true,
+      });
+      await expect(merchant).toBeVisible();
+      await merchant.fill("Fixture");
+      await expect(page.getByRole("option")).toHaveCount(1);
+      await merchant.press("Escape");
+      await expect(merchant).toBeFocused();
+      await page
+        .getByRole("button", {
+          name: locale === "ar" ? "مخصص" : "Custom",
+          exact: true,
+        })
+        .click();
+      const open = page.getByRole("button", {
+        name:
+          locale === "ar"
+            ? "فتح التقويم: الفترة"
+            : "Open calendar for Date range",
+        exact: true,
+      });
+      await open.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(runtimeErrors).toEqual([]);
+    });
+  }
