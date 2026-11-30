@@ -20,14 +20,6 @@ export const PARCEL_LIST_STATUSES = [
 ] as const;
 export type ParcelListStatus = (typeof PARCEL_LIST_STATUSES)[number];
 
-/** Presentation grouping of the status filter by operational stage. */
-export const PARCEL_STATUS_GROUPS: { label: TranslationKey; statuses: ParcelListStatus[] }[] = [
-  { label: "Intake", statuses: ["CREATED", "RECEIVED_FROM_MERCHANT", "AT_WAREHOUSE"] },
-  { label: "Delivery", statuses: ["ASSIGNED", "OUT_FOR_DELIVERY", "FAILED_DELIVERY", "DELIVERED"] },
-  { label: "Returns", statuses: ["RETURN_IN_PROGRESS", "RETURNED_TO_WAREHOUSE", "RETURNED_TO_MERCHANT"] },
-  { label: "Closed", statuses: ["CANCELLED"] },
-];
-
 /** Sort keys the backend list accepts that the table exposes. */
 export const PARCEL_LIST_SORTS = ["createdAt", "trackingNumber", "city", "status"] as const;
 export type ParcelListSort = (typeof PARCEL_LIST_SORTS)[number];

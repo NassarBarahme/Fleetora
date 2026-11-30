@@ -48,6 +48,7 @@
 | OD-31 | Owner, 2026-11-29: "Important only" activity = failed delivery, return started, cancellation, driver change. | OD-26, FR-SH-06 | Today's work activity feed |
 | OD-32 | Owner, 2026-11-29: Today's work shows no money totals; Overview keeps its parcels-by-status chart. | OD-26 | PR3 (Today's work UI) |
 | OD-34 | Owner, 2026-11-29: date-and-time inputs are interpreted and displayed in Asia/Hebron (parcel scheduledAt, pickup windows, settlement payment paidAt), consistent with OD-29. Pre-launch; no data conversion. (The owner's message also cited OD-33, which is not recorded in this file.) | OD-21, OD-29, UI-00 | feature/shared-date-picker |
+| OD-35 | Owner, 2026-11-30: one shared stage grouping of reachable parcel statuses, used by the Parcels list status filter and the Today's work pipeline. Intake = CREATED, RECEIVED_FROM_MERCHANT, AT_WAREHOUSE; Delivery = ASSIGNED, OUT_FOR_DELIVERY, FAILED_DELIVERY; Returns = RETURN_IN_PROGRESS, RETURNED_TO_WAREHOUSE; Closed = DELIVERED, RETURNED_TO_MERCHANT, CANCELLED. All 11 reachable statuses fit; legacy statuses are not grouped. Presentation only; transitions and permissions are unchanged. | OD-26, UI-00 | Parcels list (PR2); Today's work pipeline (PR3) |
 
 ### OD-15 PR 1 implementation and rollout
 

@@ -4,7 +4,6 @@ import { operationsForSession } from "./operations.server";
 import { parseData } from "./operations-contract";
 import {
   PARCEL_LIST_STATUSES,
-  PARCEL_STATUS_GROUPS,
   bulkFailureReason,
   countsQuery,
   listQuery,
@@ -12,6 +11,7 @@ import {
   readParcelListFilters,
 } from "./parcels-list";
 import { displayCod } from "./money";
+import { PARCEL_STATUS_GROUPS } from "./parcel-stage-groups";
 import { formatRelativeAge } from "@/lib/date-time";
 import { isReadRequest } from "@/lib/api/read-contract";
 
@@ -155,4 +155,14 @@ test("OD-21 COD and age display with Latin digits in both locales", () => {
 test("OD-26 the browser read route accepts status counts but never a bulk write", () => {
   expect(isReadRequest({ area: "operations", scope, operation: { resource: "statusCounts", query: { search: "x" } } })).toBe(true);
   expect(isReadRequest({ area: "operations", scope, operation: { resource: "parcels", action: "bulkAssignment" } })).toBe(false);
+});
+test("OD-35 one shared stage grouping covers every reachable status exactly once", () => {
+  expect(PARCEL_STATUS_GROUPS.map((group) => [group.label, group.statuses])).toEqual([
+    ["Intake", ["CREATED", "RECEIVED_FROM_MERCHANT", "AT_WAREHOUSE"]],
+    ["Delivery", ["ASSIGNED", "OUT_FOR_DELIVERY", "FAILED_DELIVERY"]],
+    ["Returns", ["RETURN_IN_PROGRESS", "RETURNED_TO_WAREHOUSE"]],
+    ["Closed", ["DELIVERED", "RETURNED_TO_MERCHANT", "CANCELLED"]],
+  ]);
+  const grouped = PARCEL_STATUS_GROUPS.flatMap((group) => group.statuses);
+  expect(new Set(grouped).size).toBe(grouped.length);
 });

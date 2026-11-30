@@ -6,7 +6,8 @@ import { useNarrow } from "@/components/ui/use-narrow";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { stateLabels } from "../state-labels";
-import { PARCEL_STATUS_GROUPS, type ParcelListStatus } from "../parcels-list";
+import type { ParcelListStatus } from "../parcels-list";
+import { PARCEL_STATUS_GROUPS } from "../parcel-stage-groups";
 
 const iconButton =
   "inline-flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
