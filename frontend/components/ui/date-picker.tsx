@@ -5,6 +5,7 @@ import { DayPicker, type Matcher } from "react-day-picker";
 import { ar } from "react-day-picker/locale";
 import { CalendarDays, Clock, X } from "lucide-react";
 import { Input } from "./input";
+import { useNarrow } from "./use-narrow";
 import { clearFieldValidation } from "@/components/shared/form-validation-guard";
 import { cn } from "@/lib/utils";
 import { useLocale, type Locale } from "@/lib/i18n";
@@ -82,14 +83,6 @@ let keyboardNavigation = false;
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", event => { if (event.key === "Tab") keyboardNavigation = true; }, true);
   window.addEventListener("pointerdown", () => { keyboardNavigation = false; }, true);
-}
-const narrowQuery = "(max-width: 639px)";
-function useNarrow() {
-  return useSyncExternalStore(
-    callback => { const media = window.matchMedia(narrowQuery); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); },
-    () => window.matchMedia(narrowQuery).matches,
-    () => false,
-  );
 }
 /** The visible <label for=id> text names popups and buttons without changing call sites. */
 function useFieldLabel(id: string) {
@@ -371,9 +364,13 @@ export function DateTimePicker({ id, name, defaultValue = "", required, min, max
   </div>;
 }
 
-type RangeProps = FieldProps & { fromName: string; toName: string; defaultFrom?: string; defaultTo?: string };
+type RangeProps = FieldProps & {
+  fromName: string; toName: string; defaultFrom?: string; defaultTo?: string;
+  /** Called with ISO dates when the field holds a new valid range ("" when cleared), for auto-applied filters. */
+  onValueChange?: (from: string, to: string) => void;
+};
 /** One field for from/to filters: pick start then end, or a Hebron-day preset (OD-29). */
-export function DateRangePicker({ fromName, toName, defaultFrom = "", defaultTo = "", min, max, required, ...props }: RangeProps) {
+export function DateRangePicker({ fromName, toName, defaultFrom = "", defaultTo = "", min, max, required, onValueChange, ...props }: RangeProps) {
   const { locale } = useLocale();
   const copy = COPY[locale];
   const format = useCallback((from: string, to: string) => !from && !to ? "" : `${formatDate(from || to, locale)}${RANGE_SEPARATOR}${formatDate(to || from, locale)}`, [locale]);
@@ -388,6 +385,14 @@ export function DateRangePicker({ fromName, toName, defaultFrom = "", defaultTo 
   const valid = Boolean(range && inBounds && (range.from || !required));
   const error = range && !inBounds ? boundsMessage(locale, min, max) : copy.invalidRange;
   const selected = start ? { from: toDate(start), to: undefined } : range?.from ? { from: toDate(range.from), to: toDate(range.to) } : undefined;
+  const committed = valid && !start ? `${range?.from ?? ""}|${range?.to ?? ""}` : null;
+  const notified = useRef(`${defaultFrom.slice(0, 10)}|${defaultTo.slice(0, 10)}`);
+  useEffect(() => {
+    if (!onValueChange || committed === null || committed === notified.current) return;
+    notified.current = committed;
+    const [from, to] = committed.split("|");
+    onValueChange(from, to);
+  }, [committed, onValueChange]);
   return <span ref={fieldRef} className="contents">
     <PickerShell {...props} required={required} text={text} setText={value => { setStart(null); setText(value); }}
       valid={valid} error={error} placeholder={copy.pickRange} hint={copy.rangeHint} icon={<CalendarDays aria-hidden="true" className="size-4" />}

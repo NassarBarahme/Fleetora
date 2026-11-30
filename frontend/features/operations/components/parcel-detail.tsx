@@ -32,7 +32,9 @@ import {
 import {
   parcelFields,
   paymentFields,
-  returnReasonOptions,
+  assignmentFields,
+  returnFields,
+  statusChangeFields,
 } from "./operation-forms";
 
 type Dialog = {
@@ -411,31 +413,7 @@ function ParcelContent({
                 {transitions.length > 0 && (
                   <Button
                     onClick={() =>
-                      operate("Change status", "transition", [
-                        {
-                          name: "status",
-                          label: "Next status",
-                          required: true,
-                          options: transitions.map((value) => ({
-                            value,
-                            label: statusTranslation(value),
-                          })),
-                        },
-                        {
-                          name: "warehouseId",
-                          label: "Receiving warehouse",
-                          type: "warehouse",
-                          required: true,
-                          span: true,
-                        },
-                        {
-                          name: "note",
-                          label: "Note",
-                          type: "textarea",
-                          required: false,
-                          span: true,
-                        },
-                      ])
+                      operate("Change status", "transition", statusChangeFields(transitions))
                     }
                   >
                     {t("Change status")}
@@ -449,24 +427,7 @@ function ParcelContent({
                     <Button
                       variant="outline"
                       onClick={() =>
-                        operate("Assign parcel", "assignment", [
-                          {
-                            name: "workerId",
-                            label: "Drivers",
-                            lookup: "drivers",
-                            lookupQuery: { active: "true" },
-                            required: true,
-                            value: parcel.workerId,
-                            lookupLabel: valueText(parcel, "workerName"),
-                            span: true,
-                          },
-                          {
-                            name: "note",
-                            label: "Note",
-                            type: "textarea",
-                            span: true,
-                          },
-                        ])
+                        operate("Assign parcel", "assignment", assignmentFields(typeof parcel.workerId === "string" ? parcel.workerId : null, valueText(parcel, "workerName")))
                       }
                     >
                       {t("Assign parcel")}
@@ -574,20 +535,7 @@ function ParcelContent({
                             action: "create",
                             input: { parcelId: id, revision },
                           },
-                          fields: [
-                            {
-                              name: "reason",
-                              label: "Return reason",
-                              required: true,
-                              options: returnReasonOptions,
-                            },
-                            {
-                              name: "note",
-                              label: "Note",
-                              type: "textarea",
-                              span: true,
-                            },
-                          ],
+                          fields: returnFields(),
                         })
                       }
                     >
@@ -740,17 +688,6 @@ function ParcelContent({
       }}
     </ReadState>
   );
-}
-function statusTranslation(value: string): TranslationKey {
-  const map: Record<string, TranslationKey> = {
-    RECEIVED_FROM_MERCHANT: "Received from merchant",
-    AT_WAREHOUSE: "At warehouse",
-    OUT_FOR_DELIVERY: "Out for delivery",
-    DELIVERED: "Delivered",
-    FAILED_DELIVERY: "Delivery failed",
-    CANCELLED: "Cancelled",
-  };
-  return map[value] ?? "Not recorded";
 }
 function ParcelTimeline({
   id,

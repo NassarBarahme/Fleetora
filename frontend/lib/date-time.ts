@@ -117,6 +117,18 @@ export function parseDateRangeInput(value: string): { from: string; to: string }
   const from = parseDateInput(first ?? ""), to = second === undefined ? from : parseDateInput(second);
   return from && to && from <= to ? { from, to } : null;
 }
+/** Relative age ("2 days ago"), Latin digits in both locales (OD-21); "—" when invalid. */
+export function formatRelativeAge(value: DateValue, now: number, locale: Locale): string {
+  const date = validDate(value);
+  if (!date) return "—";
+  const seconds = Math.max(0, Math.floor((now - date.getTime()) / 1000));
+  const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
+  if (seconds < 60) return format.format(0, "second");
+  if (seconds < 3600) return format.format(-Math.floor(seconds / 60), "minute");
+  if (seconds < 86400) return format.format(-Math.floor(seconds / 3600), "hour");
+  const days = Math.floor(seconds / 86400);
+  return days < 60 ? format.format(-days, "day") : format.format(-Math.floor(days / 30), "month");
+}
 /** Parses a typed time: 12h with AM/PM or ص/م (minutes optional) or 24h HH:mm; Arabic digits allowed. */
 export function parseTimeInput(value: string): { hour: number; minute: number } | null {
   const text = latinDigits(value.trim());
