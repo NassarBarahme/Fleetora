@@ -19,15 +19,12 @@ import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { useLocale } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
 import type { Scope } from "../operations-contract";
-import { todayRanges } from "../today-work";
+import { todayRanges, SELECTED_CHIP_CLASS_NAME } from "../today-work";
 import { OperationsWorkspace, type Permissions } from "./operations-workspace";
 import { OperationDialog, ReadState } from "./operations-ui";
 import { EntityCombobox } from "./entity-combobox";
 import { parcelFields } from "./operation-forms";
 import { Attention, Pipeline, Activity } from "./today-work-sections";
-
-const selectedChip =
-  "border-brand-navy bg-brand-navy text-sidebar-foreground hover:border-brand-navy-hover hover:bg-brand-navy-hover hover:text-sidebar-foreground";
 
 export function OperationsDashboard({
   query,
@@ -190,7 +187,7 @@ function Dashboard({
                   !custom &&
                   filters.from === range.from &&
                   filters.to === range.to
-                    ? selectedChip
+                    ? SELECTED_CHIP_CLASS_NAME
                     : undefined
                 }
                 aria-pressed={
@@ -208,7 +205,7 @@ function Dashboard({
             ))}
             <Button
               variant="outline"
-              className={custom ? selectedChip : undefined}
+              className={custom ? SELECTED_CHIP_CLASS_NAME : undefined}
               aria-pressed={custom}
               onClick={() => setCustom(true)}
             >

@@ -59,6 +59,15 @@ export function shiftIsoDate(iso: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+/** OD-21/29: compact label for a business calendar day; older dates retain the year. */
+export function formatBusinessDayHeading(day: string, now: Date, locale: Locale): string {
+  const date = formatDate(day, locale);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || date === "—") return "—";
+  const today = businessToday(now);
+  const label = day === today ? locale === "ar" ? "اليوم" : "Today"
+    : day === shiftIsoDate(today, -1) ? locale === "ar" ? "أمس" : "Yesterday" : "";
+  return label ? `${label} · ${date.slice(0, 5)}` : date;
+}
 function monthBounds(iso: string, offset: number) {
   const [year, month] = iso.split("-").map(Number);
   const first = new Date(Date.UTC(year, month - 1 + offset, 1));

@@ -104,14 +104,29 @@ test.beforeAll(async () => {
         (_, index) => ({
           id: `10000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}`,
           shipmentId: parcelId,
-          event: index === 1 ? "DRIVER_ASSIGNED" : "STATUS_CHANGED",
+          event:
+            index === 1
+              ? "DRIVER_ASSIGNED"
+              : index === 4
+                ? "PARCEL_EDITED"
+                : "STATUS_CHANGED",
           occurredAt:
             index < 4 ? "2026-11-29T22:30:00Z" : "2026-11-29T18:00:00Z",
           fromStatus: "OUT_FOR_DELIVERY",
-          toStatus: "FAILED_DELIVERY",
+          toStatus:
+            index === 2
+              ? "CANCELLED"
+              : index === 3 || index === 4
+                ? "DELIVERED"
+                : "FAILED_DELIVERY",
           actor: { name: "Fixture Operator", role: "OPERATIONS" },
           reason: "UNREACHABLE",
-          note: null,
+          note:
+            index === 6
+              ? "A long delivery explanation that must remain readable in full on a narrow screen. ".repeat(
+                  3,
+                )
+              : null,
           changes: [],
           oldWorkerName: "Old Driver",
           newWorkerName: "New Driver",
@@ -225,14 +240,19 @@ test("OD-26/30/32/35 action cards and ordered pipeline link to filtered lists; o
 test("OD-21/27/29/31 activity has day groups, identity, actor, failure reason, relative time and important server filter", async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date("2026-11-30T08:00:00Z"));
   await page.goto("/app/operations");
   const feed = page.getByRole("region", {
     name: "Recent activity",
     exact: true,
   });
   await expect(feed.getByRole("link")).toHaveCount(8);
-  await expect(feed.getByRole("heading", { name: "30/11/2026" })).toBeVisible();
-  await expect(feed.getByRole("heading", { name: "29/11/2026" })).toBeVisible();
+  await expect(
+    feed.getByRole("heading", { name: "Today · 30/11" }),
+  ).toBeVisible();
+  await expect(
+    feed.getByRole("heading", { name: "Yesterday · 29/11" }),
+  ).toBeVisible();
   const first = feed.getByRole("link").first();
   await expect(first).toContainText("123 456 7897");
   await expect(first).toContainText("Fixture Merchant");
@@ -243,9 +263,17 @@ test("OD-21/27/29/31 activity has day groups, identity, actor, failure reason, r
   await expect(first).toHaveAttribute("href", `/app/parcels/${parcelId}`);
   await page.getByRole("button", { name: "View all", exact: true }).click();
   await expect(feed.getByRole("link")).toHaveCount(12);
-  await page.getByRole("checkbox", { name: "Important only" }).check();
+  await page.getByRole("button", { name: "Important", exact: true }).click();
   await expect.poll(() => queries.at(-1)?.get("importantOnly")).toBe("true");
   await expect(feed.getByRole("link")).toHaveCount(3);
+  await expect(
+    feed.getByRole("button", { name: "Important", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await feed.getByRole("button", { name: "All", exact: true }).click();
+  await expect.poll(() => queries.at(-1)?.has("importantOnly")).toBe(false);
+  await expect(
+    feed.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 test("UX-01/OD-29 quick dates and collapsed record filters update in place without search focus loss", async ({
   page,
@@ -380,6 +408,7 @@ for (const locale of ["en", "ar"])
       context,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
+      await page.clock.setFixedTime(new Date("2026-11-30T08:00:00Z"));
       const runtimeErrors: string[] = [];
       page.on("pageerror", (error) => runtimeErrors.push(error.message));
       await context.addCookies([
@@ -435,6 +464,65 @@ for (const locale of ["en", "ar"])
       await page.keyboard.press("Shift+Tab");
       await expect(stage).toBeFocused();
       await expect(stage).toHaveCSS("outline-style", "solid");
+      const feed = page.getByRole("region", {
+        name: locale === "ar" ? "الأحداث الأخيرة" : "Recent activity",
+        exact: true,
+      });
+      await expect(
+        feed.getByRole("heading", {
+          name: locale === "ar" ? "اليوم · 30/11" : "Today · 30/11",
+        }),
+      ).toBeVisible();
+      await expect(feed.getByRole("checkbox")).toHaveCount(0);
+      const allActivity = feed.getByRole("button", {
+        name: locale === "ar" ? "الكل" : "All",
+        exact: true,
+      });
+      await expect(allActivity).toHaveAttribute("aria-pressed", "true");
+      await expect(allActivity).toHaveCSS(
+        "background-color",
+        "rgb(11, 31, 51)",
+      );
+      const rows = feed.getByRole("link");
+      const colors = [
+        "rgb(180, 35, 50)",
+        "rgb(30, 64, 175)",
+        "rgb(180, 35, 50)",
+        "rgb(22, 101, 52)",
+        "rgb(82, 101, 121)",
+      ];
+      for (let index = 0; index < colors.length; index++) {
+        const icon = rows.nth(index).locator("svg").first();
+        await expect(icon).toHaveAttribute("aria-hidden", "true");
+        await expect(icon).toHaveCSS("color", colors[index]);
+      }
+      const firstRow = rows.first();
+      const tracking = await firstRow.locator("bdi").first().boundingBox();
+      const badge = await firstRow.locator("[data-status]").boundingBox();
+      const sentence = firstRow.locator("p").first();
+      const sentenceBox = await sentence.boundingBox();
+      const timeBox = await firstRow.locator("time").boundingBox();
+      if (!tracking || !badge || !sentenceBox || !timeBox)
+        throw new Error("Missing compact activity content");
+      expect(
+        Math.abs(tracking.y + tracking.height / 2 - badge.y - badge.height / 2),
+      ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(
+          sentenceBox.y +
+            sentenceBox.height / 2 -
+            timeBox.y -
+            timeBox.height / 2,
+        ),
+      ).toBeLessThanOrEqual(4);
+      expect(sentenceBox.height).toBeLessThanOrEqual(24);
+      expect((await firstRow.boundingBox())?.height).toBeLessThanOrEqual(88);
+      await expect(sentence).toContainText(
+        locale === "ar" ? "السبب:" : "Reason:",
+      );
+      await expect(rows.nth(6)).toContainText(
+        "A long delivery explanation that must remain readable in full on a narrow screen.",
+      );
       await expect(
         page.getByText(
           locale === "ar" ? "تحتاج انتباهك" : "Needs your attention",

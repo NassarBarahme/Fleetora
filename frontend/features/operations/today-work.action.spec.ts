@@ -5,7 +5,8 @@ import {
   listQuery,
   parcelListHref,
 } from "./parcels-list";
-import { todayRanges } from "./today-work";
+import { todayRanges, activityTone } from "./today-work";
+import { formatBusinessDayHeading } from "@/lib/date-time";
 
 const event = {
   id: "10000000-0000-4000-8000-000000000003",
@@ -85,4 +86,34 @@ test("OD-26 attention deep links keep unassigned and legacy status through list 
   expect(parcelListHref("/app/parcels", filters, "")).toContain(
     "unassigned=true",
   );
+});
+
+test("UI-00 event tones reflect the event rather than an unrelated parcel status", () => {
+  for (const [kind, status, expected] of [
+    ["STATUS_CHANGED", "FAILED_DELIVERY", "danger"],
+    ["STATUS_CHANGED", "CANCELLED", "danger"],
+    ["MERCHANT_PARCEL_CANCELLED", "CANCELLED", "danger"],
+    ["DRIVER_ASSIGNED", "FAILED_DELIVERY", "info"],
+    ["STATUS_CHANGED", "ASSIGNED", "info"],
+    ["STATUS_CHANGED", "DELIVERED", "success"],
+    ["PARCEL_EDITED", "DELIVERED", "neutral"],
+    ["STATUS_CHANGED", "RETURN_IN_PROGRESS", "neutral"],
+    ["FUTURE_EVENT", "FAILED_DELIVERY", "neutral"],
+  ])
+    expect(activityTone({ event: kind, toStatus: status })).toBe(expected);
+});
+test("OD-21/29 day headings use Hebron Today/Yesterday and full older dates with Latin digits", () => {
+  const now = new Date("2026-11-29T22:30:00Z");
+  for (const locale of ["en", "ar"] as const) {
+    expect(formatBusinessDayHeading("2026-11-30", now, locale)).toBe(
+      locale === "ar" ? "اليوم · 30/11" : "Today · 30/11",
+    );
+    expect(formatBusinessDayHeading("2026-11-29", now, locale)).toBe(
+      locale === "ar" ? "أمس · 29/11" : "Yesterday · 29/11",
+    );
+    expect(formatBusinessDayHeading("2026-11-28", now, locale)).toBe(
+      "28/11/2026",
+    );
+    expect(formatBusinessDayHeading("invalid", now, locale)).toBe("—");
+  }
 });

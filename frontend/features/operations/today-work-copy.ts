@@ -1,4 +1,6 @@
 export const todayWorkArabic = {
+  "Important": "المهم",
+  "Activity filter": "تصفية الأحداث",
   Today: "اليوم",
   Yesterday: "أمس",
   "Today's work": "شغل اليوم",

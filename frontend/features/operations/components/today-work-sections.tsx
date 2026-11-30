@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { STATUS_TONE_FOREGROUNDS } from "@/components/ui/status-map";
 import {
   BUSINESS_TIME_ZONE,
   businessToday,
   formatDate,
+  formatBusinessDayHeading,
   formatDateTime,
   formatRelativeAge,
 } from "@/lib/date-time";
@@ -26,6 +28,7 @@ import type { Data } from "../operations-contract";
 import { PARCEL_STATUS_GROUPS, groupCount } from "../parcel-stage-groups";
 import { describeHistory } from "../parcel-history";
 import { StatusBadge } from "./operations-ui";
+import { activityTone, SELECTED_CHIP_CLASS_NAME } from "../today-work";
 
 type DashboardData = Extract<Data, { kind: "dashboard" }>;
 type FilterProps = {
@@ -197,15 +200,28 @@ export function Activity({
     <Card aria-label={t("Recent activity")}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold">{t("Recent activity")}</h3>
-        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-brand-navy focus-visible:outline-2 focus-visible:outline-ring"
-            checked={important}
-            onChange={(event) => onImportant(event.target.checked)}
-          />
-          {t("Important only")}
-        </label>
+        <div
+          role="group"
+          aria-label={t("Activity filter")}
+          className="inline-flex gap-1 rounded-lg border bg-muted p-1"
+        >
+          <Button
+            variant="outline"
+            aria-pressed={!important}
+            className={!important ? SELECTED_CHIP_CLASS_NAME : undefined}
+            onClick={() => onImportant(false)}
+          >
+            {t("All")}
+          </Button>
+          <Button
+            variant="outline"
+            aria-pressed={important}
+            className={important ? SELECTED_CHIP_CLASS_NAME : undefined}
+            onClick={() => onImportant(true)}
+          >
+            {t("Important")}
+          </Button>
+        </div>
       </div>
       {!visible.length && (
         <p className="py-4 text-sm text-muted-foreground">
@@ -215,8 +231,8 @@ export function Activity({
       {[...groups].map(([day, events]) => (
         <div key={day} className="mt-4">
           <h4 className="mb-2 text-xs font-semibold text-muted-foreground">
-            <time dir="ltr" dateTime={day}>
-              {formatDate(day, locale)}
+            <time dateTime={day} title={formatDate(day, locale)}>
+              <bdi>{formatBusinessDayHeading(day, new Date(now), locale)}</bdi>
             </time>
           </h4>
           <ol className="divide-y divide-border">
@@ -226,39 +242,58 @@ export function Activity({
                 locale,
                 user.company?.currency ?? "ILS",
               );
+              const tone = activityTone(event);
+              const failureDetails =
+                event.toStatus === "FAILED_DELIVERY"
+                  ? line.details.join(" · ")
+                  : "";
+              const inlineReason =
+                failureDetails.length <= 80 ? failureDetails : "";
+              const sentence = `${line.sentence}${inlineReason ? ` · ${inlineReason}` : ""}`;
+              const tracking = event.trackingNumber
+                ? formatTrackingNumber(event.trackingNumber)
+                : t("Parcel details");
               const Icon =
-                event.event === "DRIVER_ASSIGNED"
+                event.event === "DRIVER_ASSIGNED" ||
+                (event.event === "STATUS_CHANGED" &&
+                  event.toStatus === "ASSIGNED")
                   ? UserRound
-                  : event.toStatus === "FAILED_DELIVERY"
+                  : tone === "danger"
                     ? AlertCircle
-                    : event.toStatus?.startsWith("RETURN")
+                    : event.event === "STATUS_CHANGED" &&
+                        event.toStatus?.startsWith("RETURN")
                       ? RotateCcw
-                      : event.toStatus === "CANCELLED"
-                        ? AlertCircle
-                        : event.toStatus === "DELIVERED"
-                          ? CheckCircle2
-                          : event.toStatus === "OUT_FOR_DELIVERY"
-                            ? Truck
-                            : Package;
+                      : tone === "success"
+                        ? CheckCircle2
+                        : event.event === "STATUS_CHANGED" &&
+                            event.toStatus === "OUT_FOR_DELIVERY"
+                          ? Truck
+                          : Package;
               return (
                 <li key={event.id}>
                   <Link
                     href={`/app/parcels/${event.shipmentId}`}
-                    className="flex min-w-0 items-start gap-3 rounded-md py-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                    className="flex min-w-0 items-start gap-3 rounded-md py-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                   >
                     <Icon
                       aria-hidden="true"
-                      className="mt-1 size-5 shrink-0 text-muted-foreground"
+                      data-tone={tone}
+                      className={`mt-1 size-4 shrink-0 ${STATUS_TONE_FOREGROUNDS[tone]}`}
                     />
-                    <div className="min-w-0 flex-1 space-y-2 text-sm">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <bdi dir="ltr" className="font-semibold">
-                          {event.trackingNumber
-                            ? formatTrackingNumber(event.trackingNumber)
-                            : t("Parcel details")}
+                    <div className="min-w-0 flex-1 space-y-1 text-sm">
+                      <div className="flex min-w-0 items-center gap-2 [&>[data-status]]:shrink-0 [&>[data-status]]:whitespace-nowrap">
+                        <bdi
+                          dir="ltr"
+                          title={tracking}
+                          className="min-w-0 truncate font-semibold"
+                        >
+                          {tracking}
                         </bdi>
                         {event.merchantName && (
-                          <bdi className="break-words text-muted-foreground">
+                          <bdi
+                            title={event.merchantName}
+                            className="min-w-0 flex-1 truncate text-muted-foreground"
+                          >
                             {event.merchantName}
                           </bdi>
                         )}
@@ -266,24 +301,36 @@ export function Activity({
                           <StatusBadge value={event.toStatus} />
                         )}
                       </div>
-                      <p className="break-words leading-6">{line.sentence}</p>
-                      {event.toStatus === "FAILED_DELIVERY" &&
-                        (event.reason || event.note) && (
-                          <p className="break-words text-danger-foreground">
-                            {line.details.join(" · ")}
-                          </p>
-                        )}
-                      <time
-                        dateTime={event.occurredAt ?? undefined}
-                        title={formatDateTime(
-                          event.occurredAt,
-                          locale,
-                          BUSINESS_TIME_ZONE,
-                        )}
-                        className="text-xs text-muted-foreground"
-                      >
-                        {formatRelativeAge(event.occurredAt, now, locale)}
-                      </time>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <p
+                          title={sentence}
+                          className="min-w-0 flex-1 truncate leading-6"
+                        >
+                          {line.sentence}
+                          {inlineReason && (
+                            <span className="text-danger-foreground">
+                              {" "}
+                              · {inlineReason}
+                            </span>
+                          )}
+                        </p>
+                        <time
+                          dateTime={event.occurredAt ?? undefined}
+                          title={formatDateTime(
+                            event.occurredAt,
+                            locale,
+                            BUSINESS_TIME_ZONE,
+                          )}
+                          className="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+                        >
+                          {formatRelativeAge(event.occurredAt, now, locale)}
+                        </time>
+                      </div>
+                      {failureDetails && !inlineReason && (
+                        <p className="break-words leading-6 text-danger-foreground">
+                          {failureDetails}
+                        </p>
+                      )}
                     </div>
                   </Link>
                 </li>

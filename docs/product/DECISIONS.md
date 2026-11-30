@@ -1,6 +1,7 @@
 # Fleetora — Owner Decisions
 
 - **Approved:** 2026-11-25 by the product owner.
+- **OD-21 / OD-29 activity-heading clarification (owner, 2026-11-30):** Today's work uses "اليوم · 30/11" / "Today · 30/11" and "أمس · 29/11" / "Yesterday · 29/11" for Hebron today/yesterday; older day groups keep dd/MM/yyyy. This is a heading-only compact display; Latin digits, absolute timestamp tooltips and API date contracts stay unchanged. The activity filter is the All/Important segmented control; OD-31's definition of important is unchanged.
 - **UX-01: one searchable Combobox pattern for all record pickers (owner, 2026-11-27).** Draft text stays inside the shared `components/ui/combobox`; typing does not apply/clear a selection, navigate, refresh the route or remount the input. Suggestions use approximately 250 ms debounced, authenticated route-handler/fetch reads, server-side Arabic normalization and trusted tenant context. Click/Enter selects; explicit clear clears. List searches update results in place. Short status/action/role enums and free-form creation/contact/address fields are not record pickers.
 
 - **Phase 1 clarification approved:** 2026-11-26 by the product owner: OD-13 also blocks adjustments for PENDING merchants (no money of any kind before ACTIVE); OD-02 company currency changes remain blocked, with the controlled transition deferred.
