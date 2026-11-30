@@ -64,6 +64,7 @@ const queryFields = new Set([
   "tracking",
   "statuses",
   "unassigned",
+  "importantOnly",
 ]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** BR-107: 1-100 unique parcels, each with a positive revision. */

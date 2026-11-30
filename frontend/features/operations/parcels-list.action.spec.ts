@@ -96,6 +96,18 @@ test("OD-26 status counts are forwarded with filters and parsed with legacy coun
   response = { total: 1, statuses: [{ status: "AT_WAREHOUSE", count: "1" }], legacy: [] };
   expect((await operationsForSession(jar, scope, { resource: "statusCounts" })).status).toBe("unavailable");
 });
+
+test("OD-26/31 dashboard forwards important-only through the authenticated read layer", async () => {
+  response = { counts: { total: 0 }, needsAttention: { failedDeliveries: 0, unassigned: 0, pendingPickups: null, pendingReturns: 0 },
+    pipeline: [], legacyCount: 0, statusDistribution: [], money: [], attention: [], pendingReturns: [], recentActivity: [] };
+  const result = await operationsForSession(jar, scope, { resource: "dashboard", query: { importantOnly: "true", from: "2026-11-29", to: "2026-11-30" } });
+  expect(result).toMatchObject({ status: "ready", data: { kind: "dashboard", needsAttention: { pendingPickups: null } } });
+  expect(requests[1]).toMatchObject({ path: "/parcel-operations/dashboard", method: "GET", context: company });
+  expect(requests[1].search).toContain("importantOnly=true");
+  const before = requests.length;
+  expect(await operationsForSession(jar, { ...scope, companyId: driverId }, { resource: "dashboard", query: { importantOnly: "true" } })).toEqual({ status: "changed" });
+  expect(requests.slice(before).map(request => request.path)).toEqual(["/auth/session"]);
+});
 test("OD-26 the list forwards multiple statuses within the query limits", async () => {
   response = { items: [], page: 1, pageSize: 25, hasNext: false, total: 0 };
   const statuses = PARCEL_LIST_STATUSES.join(",");

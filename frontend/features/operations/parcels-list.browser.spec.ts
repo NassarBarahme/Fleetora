@@ -91,6 +91,16 @@ async function openList(page: Page, query = "") {
 const marker = (page: Page) => page.evaluate(() => (window as unknown as Record<string, boolean>).__parcelsMarker === true);
 
 const amber = "rgb(245, 165, 36)";
+test("OD-26 Today's work attention links retain unassigned filters through sorting", async ({ page }) => {
+  await openList(page, "?unassigned=true&statuses=RECEIVED_FROM_MERCHANT,AT_WAREHOUSE");
+  await expect.poll(() => listRequests.at(-1)?.get("unassigned")).toBe("true");
+  await expect.poll(() => listRequests.at(-1)?.get("statuses")).toBe("RECEIVED_FROM_MERCHANT,AT_WAREHOUSE");
+  await page.getByRole("button", { name: "Tracking", exact: true }).click();
+  await expect.poll(() => listRequests.at(-1)?.get("unassigned")).toBe("true");
+  await expect(page).toHaveURL(/unassigned=true/);
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect.poll(() => listRequests.at(-1)?.has("unassigned")).toBe(false);
+});
 test("OD-26/OD-35 stage tabs with counts and attention, columns and legacy rows", async ({ page }) => {
   await openList(page);
   const tabs = page.getByRole("navigation", { name: "Parcel status" });

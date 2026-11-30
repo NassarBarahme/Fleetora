@@ -1,4 +1,5 @@
 import { validMoneyInput } from "./money";
+import type { AttentionCounts, DashboardActivity } from "./today-work";
 import { PARCEL_LIST_STATUSES, bulkFailureReason, type BulkFailureReason } from "./parcels-list";
 export type Scope = { userId: string; companyId: string };
 export type Resource =
@@ -126,7 +127,10 @@ export type Data =
       kind: "dashboard";
       counts: Record<string, number>;
       money: Row[];
-      recentActivity: Row[];
+      recentActivity: DashboardActivity[];
+      needsAttention: AttentionCounts;
+      pipeline: Record<string, number>;
+      legacyCount: number;
       attention: Row[];
       pendingReturns: Row[];
       statusDistribution: Record<string, number>;
@@ -651,6 +655,36 @@ export function parseData(
     };
   }
   if (operation.resource === "dashboard") {
+    const attentionCounts = value.needsAttention;
+    if (
+      !object(attentionCounts) ||
+      !["failedDeliveries", "unassigned", "pendingReturns"].every(key => countValue(attentionCounts[key])) ||
+      !(attentionCounts.pendingPickups === null || countValue(attentionCounts.pendingPickups)) ||
+      !countValue(value.legacyCount) || !Array.isArray(value.pipeline)
+    ) return null;
+    const pipeline: Record<string, number> = {};
+    for (const item of value.pipeline) {
+      if (!object(item) || typeof item.status !== "string" || !countValue(item.count) || item.status in pipeline) return null;
+      pipeline[item.status] = item.count;
+    }
+    if (!Array.isArray(value.recentActivity) || value.recentActivity.length > 20) return null;
+    const recentActivity: DashboardActivity[] = [];
+    for (const item of value.recentActivity) {
+      const event = readHistoryEvent(item);
+      if (
+        !event || !object(item) || typeof item.shipmentId !== "string" || !uuid.test(item.shipmentId) ||
+        !event.occurredAt || !Number.isFinite(Date.parse(event.occurredAt)) ||
+        optionalText(item.trackingNumber) === undefined || optionalText(item.merchantName) === undefined ||
+        typeof item.important !== "boolean"
+      ) return null;
+      recentActivity.push({
+        ...event,
+        shipmentId: item.shipmentId,
+        trackingNumber: optionalText(item.trackingNumber) ?? null,
+        merchantName: optionalText(item.merchantName) ?? null,
+        important: item.important,
+      });
+    }
     const counts = numbers(value.counts);
     const statusDistribution: Record<string, number> = {};
     if (!Array.isArray(value.statusDistribution)) return null;
@@ -667,8 +701,7 @@ export function parseData(
     const money = rows(value.money, (item) =>
       readRow(item, financialFields, false),
     );
-    const recentActivity = rows(value.recentActivity, readEvent),
-      attention = rows(value.attention, parseParcel),
+    const attention = rows(value.attention, parseParcel),
       pendingReturns = rows(value.pendingReturns, readFinancial);
     return counts &&
       statusDistribution &&
@@ -678,6 +711,14 @@ export function parseData(
       pendingReturns
       ? {
           kind: "dashboard",
+          needsAttention: {
+            failedDeliveries: Number(attentionCounts.failedDeliveries),
+            unassigned: Number(attentionCounts.unassigned),
+            pendingReturns: Number(attentionCounts.pendingReturns),
+            pendingPickups: attentionCounts.pendingPickups === null ? null : Number(attentionCounts.pendingPickups),
+          },
+          pipeline,
+          legacyCount: value.legacyCount,
           counts,
           statusDistribution,
           money,
