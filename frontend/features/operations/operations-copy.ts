@@ -337,10 +337,6 @@ export const operationsArabic = {
   "Age": "العمر",
   "No collection": "بدون تحصيل",
   "Parcel status": "حالة الطرد",
-  "Filter by status": "تصفية حسب الحالة",
-  "Close status filter": "إغلاق تصفية الحالة",
-  "Clear status filter": "مسح تصفية الحالة",
-  "{count} statuses": "{count} حالات",
   "Clear filters": "مسح الفلاتر",
   "Assign to driver": "إسناد إلى سائق",
   "Assign parcels": "إسناد الطرود",
@@ -363,6 +359,8 @@ export const operationsArabic = {
   "Actions": "الإجراءات",
   "Parcels appear here once they are created.": "تظهر الطرود هنا بعد إنشائها.",
   "Change the search or filters, or refresh the list.": "غيّر البحث أو الفلاتر، أو حدّث القائمة.",
+  "All in group": "كل المجموعة",
+  "Statuses in group": "حالات المجموعة",
 } as const;
 export const operationsEnglish = Object.fromEntries(
   Object.keys(operationsArabic).map((key) => [key, key]),

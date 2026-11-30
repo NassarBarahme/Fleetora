@@ -19,7 +19,6 @@ import { useOperations } from "../use-operations";
 import { displayCod } from "../money";
 import type { BulkAssignmentResult, Data, Failure, Operation, ParcelRowActions, Row, Scope } from "../operations-contract";
 import {
-  PARCEL_LIST_STATUSES,
   bulkFailureMessages,
   countsQuery,
   listQuery,
@@ -28,11 +27,10 @@ import {
   type ParcelListFilters,
   type ParcelListSort,
 } from "../parcels-list";
-import { stateLabels } from "../state-labels";
 import { OperationsWorkspace, PageIntro, type Permissions } from "./operations-workspace";
 import { ReadState, OperationDialog, StatusBadge, valueNumber, valueText, type Field } from "./operations-ui";
 import { EntityCombobox } from "./entity-combobox";
-import { ParcelStatusFilter } from "./parcel-status-filter";
+import { ParcelStatusTabs } from "./parcel-status-tabs";
 import { assignmentFields, parcelFields, returnFields, statusChangeFields } from "./operation-forms";
 
 const PATH = "/app/parcels";
@@ -164,41 +162,14 @@ function ParcelsListContent({ scope, permissions }: { scope: Scope; permissions:
       {saved && <p role="status" className="mb-5 rounded-md border border-success-border bg-success-subtle p-3 text-sm">{t("Saved successfully.")}</p>}
       {bulk && <BulkResults outcome={bulk} onDismiss={() => setBulk(null)} />}
 
-      <nav aria-label={t("Parcel status")} className="mb-4 min-w-0">
-        <ul className="flex gap-1 overflow-x-auto border-b pb-px [scrollbar-width:thin]">
-          {[null, ...PARCEL_LIST_STATUSES].map((status) => {
-            const active = status === null ? filters.statuses.length === 0 : filters.statuses.length === 1 && filters.statuses[0] === status;
-            const count = countData ? (status === null ? countData.total : countData.counts[status] ?? 0) : null;
-            return (
-              <li key={status ?? "all"} className="shrink-0">
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => apply({ statuses: status === null ? [] : [status] })}
-                  className={cn(
-                    "-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    active ? "border-brand-navy font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {status === null ? t("All") : t(stateLabels[status] ?? "Not recorded")}
-                  {count !== null && <span className={cn("rounded-full px-2 text-xs tabular-nums", active ? "bg-primary-soft" : "bg-muted")}>{count.toLocaleString("en")}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <ParcelStatusTabs value={filters.statuses} counts={countData?.counts ?? null} total={countData?.total ?? null} onChange={(statuses) => apply({ statuses })} />
 
       <form noValidate role="search" className="mb-4 min-w-0 rounded-lg border bg-surface" onSubmit={(event) => { event.preventDefault(); searchState.apply(); }}>
-        <div className="grid min-w-0 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="space-y-2 sm:col-span-2">
+        <div className="min-w-0 p-4">
+          <div className="space-y-2">
             <Label htmlFor="operation-search">{t("Search parcels")}</Label>
             <Input id="operation-search" name="search" type="search" maxLength={100} value={searchState.text}
               onChange={(event) => searchState.setText(event.target.value)} placeholder={t("Tracking, recipient, phone or order reference")} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="filter-status">{t("Status")}</Label>
-            <ParcelStatusFilter id="filter-status" value={filters.statuses} counts={countData?.counts ?? null} onChange={(statuses) => apply({ statuses })} />
           </div>
         </div>
         <details open={Boolean(filters.merchantId || filters.workerId || filters.city || filters.from || filters.to)} className="border-t">

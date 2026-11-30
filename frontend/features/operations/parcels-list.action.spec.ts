@@ -11,7 +11,7 @@ import {
   readParcelListFilters,
 } from "./parcels-list";
 import { displayCod } from "./money";
-import { PARCEL_STATUS_GROUPS } from "./parcel-stage-groups";
+import { PARCEL_STATUS_GROUPS, activeStatusGroup, groupCount, groupNeedsAttention, toggleGroupStatus } from "./parcel-stage-groups";
 import { formatRelativeAge } from "@/lib/date-time";
 import { isReadRequest } from "@/lib/api/read-contract";
 
@@ -165,4 +165,22 @@ test("OD-35 one shared stage grouping covers every reachable status exactly once
   ]);
   const grouped = PARCEL_STATUS_GROUPS.flatMap((group) => group.statuses);
   expect(new Set(grouped).size).toBe(grouped.length);
+});
+test("OD-35 group tabs: active group, chip toggling and attention", () => {
+  const [intake, delivery, returns, closed] = PARCEL_STATUS_GROUPS;
+  expect(activeStatusGroup([])).toBeNull();
+  expect(activeStatusGroup(["OUT_FOR_DELIVERY", "FAILED_DELIVERY"])).toBe(delivery);
+  expect(activeStatusGroup(["AT_WAREHOUSE", "DELIVERED"])).toBeUndefined();
+  // From "All in group", a chip narrows to that status; toggling the last one off returns to the whole group.
+  expect(toggleGroupStatus(delivery, [...delivery.statuses], "FAILED_DELIVERY")).toEqual(["FAILED_DELIVERY"]);
+  expect(toggleGroupStatus(delivery, ["FAILED_DELIVERY"], "ASSIGNED")).toEqual(["ASSIGNED", "FAILED_DELIVERY"]);
+  expect(toggleGroupStatus(delivery, ["FAILED_DELIVERY"], "FAILED_DELIVERY")).toEqual([...delivery.statuses]);
+  const counts = Object.fromEntries(PARCEL_STATUS_GROUPS.flatMap((group) => group.statuses).map((status) => [status, 0]));
+  expect(PARCEL_STATUS_GROUPS.map((group) => groupNeedsAttention(group, counts))).toEqual([false, false, false, false]);
+  expect(groupNeedsAttention(delivery, { ...counts, FAILED_DELIVERY: 2 })).toBe(true);
+  expect(groupNeedsAttention(returns, { ...counts, RETURN_IN_PROGRESS: 1 })).toBe(true);
+  // Cancellation is terminal: it never flags Closed as needing action.
+  expect(groupNeedsAttention(closed, { ...counts, CANCELLED: 9 })).toBe(false);
+  expect(groupNeedsAttention(intake, { ...counts, CREATED: 9 })).toBe(false);
+  expect(groupCount(delivery, { ...counts, ASSIGNED: 4, FAILED_DELIVERY: 2 })).toBe(6);
 });

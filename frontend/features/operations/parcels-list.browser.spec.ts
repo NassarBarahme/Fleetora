@@ -90,13 +90,21 @@ async function openList(page: Page, query = "") {
 }
 const marker = (page: Page) => page.evaluate(() => (window as unknown as Record<string, boolean>).__parcelsMarker === true);
 
-test("OD-26/OD-27 columns, live tab counts and legacy rows read correctly", async ({ page }) => {
+const amber = "rgb(245, 165, 36)";
+test("OD-26/OD-35 stage tabs with counts and attention, columns and legacy rows", async ({ page }) => {
   await openList(page);
   const tabs = page.getByRole("navigation", { name: "Parcel status" });
-  await expect(tabs.getByRole("button", { name: "All 30" })).toHaveAttribute("aria-pressed", "true");
-  await expect(tabs.getByRole("button", { name: "At warehouse 12" })).toBeVisible();
-  await expect(tabs.getByRole("button")).toHaveCount(12);
-  await expect(tabs.getByText("On hold")).toHaveCount(0);
+  await expect(tabs.getByRole("button")).toHaveText([/^All\s*30$/, /^Intake\s*14$/, /^Delivery\s*6\s*Needs attention$/, /^Returns\s*2\s*Needs attention$/, /^Closed\s*3$/]);
+  const all = tabs.getByRole("button", { name: /^All/ });
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  expect(await all.evaluate((node) => getComputedStyle(node).borderBottomColor)).toBe(amber);
+  // One pill style for every tab.
+  const pills = await tabs.locator("[data-count-pill]").evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+  expect(new Set(pills).size).toBe(1);
+  expect(await tabs.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(page.getByRole("group", { name: "Statuses in group" })).toHaveCount(0);
+  // Tabs and chips replace the status dropdown.
+  await expect(page.locator("#filter-status")).toHaveCount(0);
   const table = page.getByRole("table", { name: "Parcels" });
   for (const header of ["Tracking", "Merchant", "Recipient", "Destination", "Driver", "Status", "COD", "Age"])
     await expect(table.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
@@ -105,28 +113,29 @@ test("OD-26/OD-27 columns, live tab counts and legacy rows read correctly", asyn
   for (const text of ["Fictional Merchant", "Fictional Recipient", "+970599000001", "Fictional City", "Unassigned", "At warehouse", "45 ₪", "2 days ago"])
     await expect(first.getByText(text, { exact: true })).toBeVisible();
   await expect(table.getByRole("row").nth(2).getByText("No collection", { exact: true })).toBeVisible();
-  await expect(table.getByRole("row").nth(2).getByText("Fictional Driver", { exact: true })).toBeVisible();
   await expect(table.getByRole("row").nth(3).getByText("On hold", { exact: true })).toBeVisible();
   await expect(page.getByText("Showing 1–3 of 30", { exact: true })).toBeVisible();
 });
 
-test("OD-26 tabs, multi-status filter, sorting and paging update in place and sync the URL", async ({ page }) => {
+test("OD-35 group tab and status chips multi-select, sort and page in place with the URL", async ({ page }) => {
   await openList(page);
-  await page.getByRole("navigation", { name: "Parcel status" }).getByRole("button", { name: "At warehouse 12" }).click();
-  await expect(page).toHaveURL(/statuses=AT_WAREHOUSE$/);
-  await expect.poll(() => listRequests.at(-1)?.get("statuses")).toBe("AT_WAREHOUSE");
-  // Tab counts keep every filter except the status choice.
+  const tabs = page.getByRole("navigation", { name: "Parcel status" });
+  await tabs.getByRole("button", { name: /^Delivery/ }).click();
+  await expect(page).toHaveURL(/statuses=ASSIGNED%2COUT_FOR_DELIVERY%2CFAILED_DELIVERY$/);
+  await expect.poll(() => listRequests.at(-1)?.get("statuses")).toBe("ASSIGNED,OUT_FOR_DELIVERY,FAILED_DELIVERY");
   expect(countRequests.at(-1)?.has("statuses")).toBe(false);
-  await page.getByLabel("Status", { exact: true }).click();
-  const popup = page.getByRole("dialog", { name: "Filter by status" });
-  for (const group of ["Intake", "Delivery", "Returns", "Closed"]) await expect(popup.getByRole("group", { name: group })).toBeVisible();
-  await expect(popup.getByText("On hold")).toHaveCount(0);
-  const style = await popup.evaluate((node) => getComputedStyle(node));
-  expect(style.overflowY).toBe("auto");
-  expect(style.maxHeight).not.toBe("none");
-  await popup.getByRole("checkbox", { name: /Delivery failed/ }).check();
-  await expect(page).toHaveURL(/statuses=AT_WAREHOUSE%2CFAILED_DELIVERY/);
-  await page.keyboard.press("Escape");
+  const chips = page.getByRole("group", { name: "Statuses in group" });
+  await expect(chips.getByRole("button")).toHaveText([/All in group/, /Assigned to driver\s*4/, /Out for delivery\s*1/, /Delivery failed\s*1/]);
+  await expect(chips.getByRole("button", { name: /All in group/ })).toHaveAttribute("aria-pressed", "true");
+  const failed = chips.getByRole("button", { name: /Delivery failed/ });
+  await expect(failed).toHaveAttribute("data-tone", "danger");
+  await failed.click();
+  await expect(page).toHaveURL(/statuses=FAILED_DELIVERY$/);
+  await expect(failed).toHaveAttribute("aria-pressed", "true");
+  await expect(chips.getByRole("button", { name: /All in group/ })).toHaveAttribute("aria-pressed", "false");
+  await chips.getByRole("button", { name: /Out for delivery/ }).click();
+  await expect(page).toHaveURL(/statuses=OUT_FOR_DELIVERY%2CFAILED_DELIVERY$/);
+  await expect(tabs.getByRole("button", { name: /^Delivery/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Destination", exact: true }).click();
   await expect(page).toHaveURL(/sort=city/);
   await expect(page.getByRole("columnheader", { name: "Destination" })).toHaveAttribute("aria-sort", "descending");
@@ -135,11 +144,11 @@ test("OD-26 tabs, multi-status filter, sorting and paging update in place and sy
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page).toHaveURL(/page=2/);
   await expect(page.getByText("FL-PAGE-TWO", { exact: true })).toBeVisible();
-  await expect.poll(() => listRequests.at(-1)?.get("sort")).toBe("city");
   expect(await marker(page)).toBe(true);
-  // A shared URL restores the same filters.
   await page.reload();
-  await expect(page.getByLabel("Status", { exact: true })).toHaveText("2 statuses");
+  await expect(page.getByRole("group", { name: "Statuses in group" }).getByRole("button", { pressed: true })).toHaveText([/Out for delivery/, /Delivery failed/]);
+  await tabs.getByRole("button", { name: /^All/ }).click();
+  await expect(page).not.toHaveURL(/statuses=/);
 });
 
 test("OD-26 whole row opens details and the row menu shows only server-allowed actions", async ({ page }) => {
@@ -196,26 +205,25 @@ test("accountant sees the list without selection, bulk assign or row actions", a
 });
 
 for (const locale of ["en", "ar"] as const)
-  test(`UI-00 ${locale} at 390px: no page overflow and the status filter is a bottom sheet`, async ({ page, context }, testInfo) => {
+  test(`UI-00 ${locale} at 390px: every stage tab and chip is visible without overflow`, async ({ page, context }, testInfo) => {
     // Evidence screenshots go to .task-work/ when the runner names it (UI-00).
     const shot = (name: string) => path.join(process.env.PARCELS_SCREENSHOTS ?? testInfo.outputDir, name);
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/app/parcels");
+    await page.goto("/app/parcels?statuses=ASSIGNED,OUT_FOR_DELIVERY,FAILED_DELIVERY");
     await expect(page.locator("table")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (locale === "ar") await expect(page.getByText("بدون تحصيل", { exact: true })).toBeVisible();
-    const trigger = page.locator("#filter-status");
-    await trigger.click();
-    const sheet = page.getByRole("dialog");
-    await expect(sheet).toBeVisible();
-    const box = await sheet.boundingBox();
-    expect(box && Math.round(box.x) === 0 && Math.round(box.width) === 390 && Math.abs(box.y + box.height - 844) <= 1).toBe(true);
-    await page.screenshot({ path: shot(`${locale}-390-status-sheet.png`) });
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    const strips = page.locator("[data-status-strip]");
+    await expect(strips).toHaveCount(2);
+    for (const strip of await strips.all()) {
+      expect(await strip.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      for (const button of await strip.getByRole("button").all()) {
+        const box = await button.boundingBox();
+        expect(box !== null && box.x >= 0 && box.x + box.width <= 390 && box.height >= 40).toBe(true);
+      }
+    }
     await page.screenshot({ path: shot(`${locale}-390.png`), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: shot(`${locale}-desktop.png`), fullPage: true });

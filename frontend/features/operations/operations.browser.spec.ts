@@ -926,7 +926,7 @@ test("UX-01 collection parcel picker keeps Arabic typing focus", async ({ page }
 test("parcel advanced filters keep main search visible and auto-apply the selected merchant", async ({ page }) => {
   await page.goto("/app/parcels");
   await expect(page.getByLabel("Search parcels", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Status", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Parcel status" })).toBeVisible();
   const merchant = page.getByRole("combobox", { name: "Merchants", exact: true });
   await expect(merchant).not.toBeVisible();
   await page.getByText("Advanced filters", { exact: true }).click();
