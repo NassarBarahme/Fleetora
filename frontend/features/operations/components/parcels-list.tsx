@@ -88,7 +88,7 @@ function ParcelsListContent({ scope, permissions }: { scope: Scope; permissions:
   const [bulk, setBulk] = useState<BulkOutcome | null>(null);
   const [now] = useState(() => Date.now());
   const countData = counts.result?.status === "ready" && counts.result.data.kind === "statusCounts" ? counts.result.data : null;
-  const filtered = Boolean(search || filters.statuses.length || filters.merchantId || filters.workerId || filters.city || filters.from || filters.to);
+  const filtered = Boolean(search || filters.statuses.length || filters.unassigned || filters.merchantId || filters.workerId || filters.city || filters.from || filters.to);
   const openCreate = () => setDialog({
     title: "Create parcel",
     description: "Price is calculated from the merchant's plan and the destination zone.",

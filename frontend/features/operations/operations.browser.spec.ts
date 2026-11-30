@@ -409,6 +409,9 @@ test.beforeAll(async () => {
           overdue: 0,
         },
         statusDistribution: [{ status: "OUT_FOR_DELIVERY", count: 1 }],
+        needsAttention: { failedDeliveries: 0, unassigned: 0, pendingPickups: 0, pendingReturns: 0 },
+        pipeline: [{ status: "OUT_FOR_DELIVERY", count: 1 }],
+        legacyCount: 0,
         recentActivity: [],
         attention: [],
         pendingReturns: [],
@@ -842,6 +845,7 @@ test("UX-01 parcel list search updates in place and retains focus", async ({ pag
 test("UX-01 operations dashboard search and record filters update without navigation", async ({ page }) => {
   await page.goto("/app/operations");
   await typeWithoutNavigation(page, page.locator("#operation-search"));
+  await page.getByText("Filters (0)", { exact: true }).click();
   const merchantInput = page.getByRole("combobox", { name: "Merchants", exact: true });
   await typeWithoutNavigation(page, merchantInput);
   await expect(page.getByRole("option")).not.toHaveCount(0);

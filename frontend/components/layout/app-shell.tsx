@@ -24,7 +24,7 @@ type NavigationItem = {
 const navigation: NavigationItem[] = [
   { href: "/app", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
   { href: "/app/live-map", label: "Live Tracking", icon: MapPin, group: "Workspace" },
-  { href: "/app/operations", label: "Operations dashboard", icon: ClipboardList, group: "Parcel operations" },
+  { href: "/app/operations", label: "Today's work", icon: ClipboardList, group: "Parcel operations" },
   { href: "/app/parcels", label: "Parcels", icon: Package, group: "Parcel operations" },
   { href: "/app/pickups", label: "Pickup requests", icon: Truck, group: "Parcel operations" },
   { href: "/app/requests", label: "Merchant requests", icon: ReceiptText, group: "Parcel operations" },
