@@ -8,14 +8,13 @@ import {
   assertFullAmount,
   settlementTotals,
 } from './parcel-domain.js';
-import { instant, dateRange } from './parcel-store.js';
+import { instant } from './parcel-store.js';
 describe('parcel financial and lifecycle invariants', () => {
   it('normalizes inclusive date-only bounds at PostgreSQL microsecond precision and rejects reversed/invalid dates', () => {
     expect(instant('2026-10-21').toString()).toBe('2026-10-21T00:00:00Z');
     expect(instant('2026-10-21', true).toString()).toBe(
       '2026-10-21T23:59:59.999999Z',
     );
-    expect(() => dateRange({ from: '2026-10-22', to: '2026-10-21' })).toThrow();
     expect(() => instant('2026-02-30')).toThrow();
   });
   it('keeps exact decimal arithmetic including three-digit currencies', () => {

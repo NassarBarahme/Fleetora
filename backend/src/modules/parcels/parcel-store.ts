@@ -55,13 +55,6 @@ export function instant(value: string, endOfDay = false) {
     throw new BadRequestException('Invalid date');
   }
 }
-export function dateRange(input: { from?: string; to?: string }) {
-  const from = input.from ? instant(input.from) : undefined,
-    to = input.to ? instant(input.to, true) : undefined;
-  if (from && to && Temporal.Instant.compare(from, to) > 0)
-    throw new BadRequestException('Invalid date range');
-  return { from, to };
-}
 export function wire<T extends { currency: string }>(row: T) {
   const names: Record<string, string> = {
     codMinor: 'codAmount',
