@@ -16,6 +16,7 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
+import { legacyPlanVersionId } from '../platform-plans/legacy-plan.js';
 import type {
   CompanyPageDto,
   CompanyProfileDto,
@@ -29,7 +30,9 @@ type Company = NonNullable<
   Awaited<ReturnType<PrismaService['Company']['first']>>
 >;
 type InvitationInput = { tokenHash: string; expiresAt: Temporal.Instant };
-function profile(company: Company) {
+/** OD-56: the linked platform plan version, shown read-only instead of the deprecated enum. */
+type LinkedPlan = { nameAr: string; nameEn: string; version: number };
+function profile(company: Company, platformPlan: LinkedPlan | null) {
   return {
     id: company.id,
     name: company.name,
@@ -40,7 +43,7 @@ function profile(company: Company) {
     status: company.suspended ? 'SUSPENDED' : company.approvalStatus,
     rejectionReason: company.rejectionReason,
     currency: company.currency,
-    plan: company.plan,
+    platformPlan,
     revision: company.revision,
     createdAt: company.createdAt.toString(),
     updatedAt: company.updatedAt.toString(),
@@ -54,6 +57,32 @@ export class CompaniesRepository {
   ) {}
   authorize(actor: TokenPayload, tx?: Transaction) {
     return this.platform.identity(actor, tx);
+  }
+  private async linkedPlans(companies: Company[], tx?: Transaction) {
+    const orm = tx?.orm.public ?? this.prisma.db.orm.public;
+    const ids = [
+      ...new Set(
+        companies.flatMap((c) =>
+          c.platformPlanVersionId ? [c.platformPlanVersionId] : [],
+        ),
+      ),
+    ];
+    const versions = ids.length
+      ? await orm.PlatformPlanVersion.where((v) => v.id.in(ids)).all()
+      : [];
+    return new Map<string, LinkedPlan>(
+      versions.map((v) => [
+        v.id,
+        { nameAr: v.nameAr, nameEn: v.nameEn, version: v.version },
+      ]),
+    );
+  }
+  private async view(company: Company, tx?: Transaction) {
+    const plans = await this.linkedPlans([company], tx);
+    return profile(
+      company,
+      plans.get(company.platformPlanVersionId ?? '') ?? null,
+    );
   }
   private async transaction<T>(operation: (tx: Transaction) => Promise<T>) {
     try {
@@ -143,7 +172,13 @@ export class CompaniesRepository {
           c.id.in(ids.map((row) => row.id)),
         ).all()
       : [];
-    const byId = new Map(rows.map((row) => [row.id, profile(row)]));
+    const plans = await this.linkedPlans(rows);
+    const byId = new Map(
+      rows.map((row) => [
+        row.id,
+        profile(row, plans.get(row.platformPlanVersionId ?? '') ?? null),
+      ]),
+    );
     return {
       items: ids.slice(0, query.pageSize).flatMap((row) => {
         const item = byId.get(row.id);
@@ -173,7 +208,7 @@ export class CompaniesRepository {
       .limit(50)
       .all();
     return {
-      company: profile(company),
+      company: await this.view(company),
       primaryAdminId: company.primaryAdminId,
       admins: admins.map((u) => ({
         id: u.id,
@@ -199,7 +234,7 @@ export class CompaniesRepository {
     await this.owner(actor, company, undefined, activeOnly);
     if (activeOnly && !companyOperable(company))
       throw new ForbiddenException('Company approval required');
-    return { company: profile(company) };
+    return { company: await this.view(company) };
   }
   async save(actor: TokenPayload, input: CompanyProfileDto, resubmit: boolean) {
     if (!actor.orgId) throw new ForbiddenException('Company context required');
@@ -239,7 +274,7 @@ export class CompaniesRepository {
         resubmit ? 'COMPANY_RESUBMITTED' : 'COMPANY_PROFILE_CHANGED',
         { revision: updated.revision },
       );
-      return { company: profile(updated) };
+      return { company: await this.view(updated, tx) };
     });
   }
   async transition(
@@ -262,6 +297,10 @@ export class CompaniesRepository {
       const updated = await tx.orm.public.Company.where({ id }).update({
         ...change,
         revision: company.revision + 1,
+        // OD-57: approving a company that has no plan link links Legacy v1.
+        ...(input.action === 'approve' && !company.platformPlanVersionId
+          ? { platformPlanVersionId: await legacyPlanVersionId(tx) }
+          : {}),
         ...(revokeSessions ? { accessVersion: company.accessVersion + 1 } : {}),
       });
       if (!updated)
@@ -288,7 +327,7 @@ export class CompaniesRepository {
         suspended: updated.suspended,
         reason: input.reason?.trim() || null,
       });
-      return { company: profile(updated) };
+      return { company: await this.view(updated, tx) };
     });
   }
   async create(
@@ -313,6 +352,7 @@ export class CompaniesRepository {
         currency: input.currency,
         approvalStatus: 'ACTIVE',
         suspended: false,
+        platformPlanVersionId: await legacyPlanVersionId(tx),
       });
       const admin = await tx.orm.public.User.create({
         companyId: company.id,
@@ -336,7 +376,7 @@ export class CompaniesRepository {
         primaryAdminId: admin.id,
       });
       return {
-        company: profile(company),
+        company: await this.view(company, tx),
         invitationId: row.id,
         email: admin.email!,
         name: admin.fullName,
@@ -376,7 +416,7 @@ export class CompaniesRepository {
       });
       await this.audit(tx, actor.sub, id, 'COMPANY_ADMIN_INVITED', {});
       return {
-        company: profile(company),
+        company: await this.view(company, tx),
         invitationId: row.id,
         email: user.email,
         name: user.fullName,

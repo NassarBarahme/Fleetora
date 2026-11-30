@@ -144,6 +144,18 @@
       "model": "PlatformInvitation",
       "namespace": "public"
     },
+    "platform_plan_events": {
+      "model": "PlatformPlanEvent",
+      "namespace": "public"
+    },
+    "platform_plan_versions": {
+      "model": "PlatformPlanVersion",
+      "namespace": "public"
+    },
+    "platform_plans": {
+      "model": "PlatformPlan",
+      "namespace": "public"
+    },
     "platform_staff": {
       "model": "PlatformStaff",
       "namespace": "public"
@@ -354,6 +366,19 @@
               {
                 "name": "REVOKED",
                 "value": "REVOKED"
+              }
+            ]
+          },
+          "PlatformPlanStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ACTIVE",
+                "value": "ACTIVE"
+              },
+              {
+                "name": "ARCHIVED",
+                "value": "ARCHIVED"
               }
             ]
           },
@@ -1147,6 +1172,13 @@
                   "plane": "domain"
                 }
               },
+              "platformPlanVersionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "primaryAdminId": {
                 "nullable": true,
                 "type": {
@@ -1713,6 +1745,22 @@
                   "namespace": "public"
                 }
               },
+              "platformPlanVersion": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "platformPlanVersionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              },
               "primaryAdmin": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -1910,6 +1958,9 @@
                 },
                 "plan": {
                   "column": "plan"
+                },
+                "platformPlanVersionId": {
+                  "column": "platformPlanVersionId"
                 },
                 "primaryAdminId": {
                   "column": "primaryAdminId"
@@ -7092,6 +7143,436 @@
               "table": "platform_invitations"
             }
           },
+          "PlatformPlan": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "currentVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PlatformPlanStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "systemKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "events": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "planId"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanEvent",
+                  "namespace": "public"
+                }
+              },
+              "versions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "planId"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "currentVersion": {
+                  "column": "currentVersion"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "systemKey": {
+                  "column": "systemKey"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "platform_plans"
+            }
+          },
+          "PlatformPlanEvent": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "details": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "planId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "versionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "plan": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "planId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlan",
+                  "namespace": "public"
+                }
+              },
+              "version": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "versionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "actorId": {
+                  "column": "actorId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "details": {
+                  "column": "details"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "planId": {
+                  "column": "planId"
+                },
+                "versionId": {
+                  "column": "versionId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "platform_plan_events"
+            }
+          },
+          "PlatformPlanVersion": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "descriptionAr": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "descriptionEn": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "maxDrivers": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "maxMerchants": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "maxParcelsPerMonth": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "maxStaffUsers": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameAr": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameEn": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "planId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "companies": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "platformPlanVersionId"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "events": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "versionId"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanEvent",
+                  "namespace": "public"
+                }
+              },
+              "plan": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "planId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlan",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "descriptionAr": {
+                  "column": "descriptionAr"
+                },
+                "descriptionEn": {
+                  "column": "descriptionEn"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "maxDrivers": {
+                  "column": "maxDrivers"
+                },
+                "maxMerchants": {
+                  "column": "maxMerchants"
+                },
+                "maxParcelsPerMonth": {
+                  "column": "maxParcelsPerMonth"
+                },
+                "maxStaffUsers": {
+                  "column": "maxStaffUsers"
+                },
+                "nameAr": {
+                  "column": "nameAr"
+                },
+                "nameEn": {
+                  "column": "nameEn"
+                },
+                "planId": {
+                  "column": "planId"
+                },
+                "version": {
+                  "column": "version"
+                }
+              },
+              "namespaceId": "public",
+              "table": "platform_plan_versions"
+            }
+          },
           "PlatformStaff": {
             "fields": {
               "createdAt": {
@@ -10413,6 +10894,11 @@
                     "plane": "storage"
                   }
                 },
+                "platformPlanVersionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "primaryAdminId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -10466,9 +10952,34 @@
                     "namespaceId": "public",
                     "tableName": "users"
                   }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "platformPlanVersionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_versions"
+                  }
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "platformPlanVersionId"
+                  ],
+                  "name": "companies_platformPlanVersionId_idx_b0a1c1b3",
+                  "prefix": "companies_platformPlanVersionId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "primaryAdminId",
@@ -15245,6 +15756,342 @@
                 }
               ]
             },
+            "platform_plan_events": {
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "details": {
+                  "codecId": "pg/json@1",
+                  "nativeType": "json",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "planId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "versionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "planId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_events"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plans"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "versionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_events"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_versions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "planId",
+                    "createdAt"
+                  ],
+                  "name": "platform_plan_events_planId_createdAt_idx_02f351bc",
+                  "prefix": "platform_plan_events_planId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "planId"
+                  ],
+                  "name": "platform_plan_events_planId_idx_5b32079a",
+                  "prefix": "platform_plan_events_planId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "versionId"
+                  ],
+                  "name": "platform_plan_events_versionId_idx_ef8aa804",
+                  "prefix": "platform_plan_events_versionId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "platform_plan_versions": {
+              "checks": [
+                {
+                  "expression": "\"version\" > 0 AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND (\"descriptionAr\" IS NULL OR length(\"descriptionAr\") <= 500) AND (\"descriptionEn\" IS NULL OR length(\"descriptionEn\") <= 500) AND (\"maxDrivers\" IS NULL OR \"maxDrivers\" >= 0) AND (\"maxStaffUsers\" IS NULL OR \"maxStaffUsers\" >= 0) AND (\"maxMerchants\" IS NULL OR \"maxMerchants\" >= 0) AND (\"maxParcelsPerMonth\" IS NULL OR \"maxParcelsPerMonth\" >= 0)",
+                  "name": "platform_plan_version_terms_608d23d4",
+                  "prefix": "platform_plan_version_terms"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "descriptionAr": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "descriptionEn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "maxDrivers": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "maxMerchants": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "maxParcelsPerMonth": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "maxStaffUsers": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "nameAr": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "nameEn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "planId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "planId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plans"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "planId"
+                  ],
+                  "name": "platform_plan_versions_planId_idx_5b32079a",
+                  "prefix": "platform_plan_versions_planId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "planId",
+                    "version"
+                  ]
+                }
+              ]
+            },
+            "platform_plans": {
+              "checks": [
+                {
+                  "expression": "\"revision\" > 0 AND \"currentVersion\" > 0 AND (\"systemKey\" IS NULL OR \"systemKey\" = 'LEGACY')",
+                  "name": "platform_plan_terms_bdd7aaf7",
+                  "prefix": "platform_plan_terms"
+                },
+                {
+                  "expression": "\"status\" IN ('ACTIVE', 'ARCHIVED')",
+                  "name": "platform_plans_status_check_aef30f3b",
+                  "prefix": "platform_plans_status_check"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "currentVersion": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ACTIVE"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PlatformPlanStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "systemKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "platform_plans_status_createdAt_idx_58610442",
+                  "prefix": "platform_plans_status_createdAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "systemKey"
+                  ]
+                }
+              ]
+            },
             "platform_staff": {
               "checks": [
                 {
@@ -17314,6 +18161,13 @@
                 "REVOKED"
               ]
             },
+            "PlatformPlanStatus": {
+              "kind": "valueSet",
+              "values": [
+                "ACTIVE",
+                "ARCHIVED"
+              ]
+            },
             "PlatformRole": {
               "kind": "valueSet",
               "values": [
@@ -17385,10 +18239,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "42423f78f368b58d8787c2f0f58a0a581f171ba0534946cc66b4f1321f8637f3"
+    "storageHash": "2564a57b80c98f7d25a558ca594428554cb90673b2fe91aa52dcf45d379a16c7"
   },
   "execution": {
-    "executionHash": "dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5",
+    "executionHash": "b6650a63d28baaf30640fc02a3e7563914f67f3af0ce9f8a96fb6ca0729942e8",
     "mutations": {
       "defaults": [
         {
@@ -17887,6 +18741,54 @@
             "column": "id",
             "namespace": "public",
             "table": "platform_invitations"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "platform_plan_events"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "platform_plan_versions"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "platform_plans"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "updatedAt",
+            "namespace": "public",
+            "table": "platform_plans"
           }
         },
         {

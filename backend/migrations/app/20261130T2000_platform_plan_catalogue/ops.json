@@ -1,0 +1,685 @@
+[
+  {
+    "id": "table.platform_plan_events",
+    "label": "Create table \"platform_plan_events\"",
+    "summary": "Creates table \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"platform_plan_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"platform_plan_events\"",
+        "sql": "CREATE TABLE \"public\".\"platform_plan_events\" (\n  \"action\" text NOT NULL,\n  \"actorId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"details\" json NOT NULL,\n  \"id\" text NOT NULL,\n  \"planId\" text NOT NULL,\n  \"versionId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"platform_plan_events\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.platform_plan_versions",
+    "label": "Create table \"platform_plan_versions\"",
+    "summary": "Creates table \"platform_plan_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_plan_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"platform_plan_versions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"platform_plan_versions\"",
+        "sql": "CREATE TABLE \"public\".\"platform_plan_versions\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdById\" text,\n  \"descriptionAr\" text,\n  \"descriptionEn\" text,\n  \"id\" text NOT NULL,\n  \"maxDrivers\" int4,\n  \"maxMerchants\" int4,\n  \"maxParcelsPerMonth\" int4,\n  \"maxStaffUsers\" int4,\n  \"nameAr\" text NOT NULL,\n  \"nameEn\" text NOT NULL,\n  \"planId\" text NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"platform_plan_version_terms_608d23d4\" CHECK (\"version\" > 0 AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND (\"descriptionAr\" IS NULL OR length(\"descriptionAr\") <= 500) AND (\"descriptionEn\" IS NULL OR length(\"descriptionEn\") <= 500) AND (\"maxDrivers\" IS NULL OR \"maxDrivers\" >= 0) AND (\"maxStaffUsers\" IS NULL OR \"maxStaffUsers\" >= 0) AND (\"maxMerchants\" IS NULL OR \"maxMerchants\" >= 0) AND (\"maxParcelsPerMonth\" IS NULL OR \"maxParcelsPerMonth\" >= 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"platform_plan_versions\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.platform_plans",
+    "label": "Create table \"platform_plans\"",
+    "summary": "Creates table \"platform_plans\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_plans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"platform_plans\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plans\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"platform_plans\"",
+        "sql": "CREATE TABLE \"public\".\"platform_plans\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdById\" text,\n  \"currentVersion\" int4 DEFAULT 1 NOT NULL,\n  \"id\" text NOT NULL,\n  \"revision\" int4 DEFAULT 1 NOT NULL,\n  \"status\" text DEFAULT 'ACTIVE' NOT NULL,\n  \"systemKey\" text,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"platform_plan_terms_bdd7aaf7\" CHECK (\"revision\" > 0 AND \"currentVersion\" > 0 AND (\"systemKey\" IS NULL OR \"systemKey\" = 'LEGACY')),\n  CONSTRAINT \"platform_plans_status_check_aef30f3b\" CHECK (\"status\" IN ('ACTIVE', 'ARCHIVED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"platform_plans\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plans\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.companies.platformPlanVersionId",
+    "label": "Add column \"platformPlanVersionId\" to \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "platformPlanVersionId",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"platformPlanVersionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "platformPlanVersionId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"platformPlanVersionId\"",
+        "sql": "ALTER TABLE \"public\".\"companies\" ADD COLUMN \"platformPlanVersionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"platformPlanVersionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "platformPlanVersionId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.platform_plan_versions.platform_plan_versions_planId_version_key",
+    "label": "Add unique constraint on \"platform_plan_versions\" (planId, version)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "platform_plan_versions_planId_version_key",
+        "table": "platform_plan_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_plan_versions_planId_version_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_versions_planId_version_key",
+          "public",
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"platform_plan_versions_planId_version_key\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plan_versions\" ADD CONSTRAINT \"platform_plan_versions_planId_version_key\" UNIQUE (\"planId\", \"version\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_plan_versions_planId_version_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_versions_planId_version_key",
+          "public",
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.platform_plans.platform_plans_systemKey_key",
+    "label": "Add unique constraint on \"platform_plans\" (systemKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "platform_plans_systemKey_key",
+        "table": "platform_plans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"platform_plans_systemKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plans_systemKey_key",
+          "public",
+          "\"public\".\"platform_plans\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"platform_plans_systemKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plans\" ADD CONSTRAINT \"platform_plans_systemKey_key\" UNIQUE (\"systemKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"platform_plans_systemKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plans_systemKey_key",
+          "public",
+          "\"public\".\"platform_plans\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.companies.companies_platformPlanVersionId_idx_b0a1c1b3",
+    "label": "Create index \"companies_platformPlanVersionId_idx_b0a1c1b3\" on \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "companies_platformPlanVersionId_idx_b0a1c1b3",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"companies_platformPlanVersionId_idx_b0a1c1b3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"companies_platformPlanVersionId_idx_b0a1c1b3\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"companies_platformPlanVersionId_idx_b0a1c1b3\"",
+        "sql": "CREATE INDEX \"companies_platformPlanVersionId_idx_b0a1c1b3\" ON \"public\".\"companies\" (\"platformPlanVersionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"companies_platformPlanVersionId_idx_b0a1c1b3\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"companies_platformPlanVersionId_idx_b0a1c1b3\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plan_events.platform_plan_events_planId_createdAt_idx_02f351bc",
+    "label": "Create index \"platform_plan_events_planId_createdAt_idx_02f351bc\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plan_events_planId_createdAt_idx_02f351bc",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plan_events_planId_createdAt_idx_02f351bc\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_planId_createdAt_idx_02f351bc\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plan_events_planId_createdAt_idx_02f351bc\"",
+        "sql": "CREATE INDEX \"platform_plan_events_planId_createdAt_idx_02f351bc\" ON \"public\".\"platform_plan_events\" (\"planId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plan_events_planId_createdAt_idx_02f351bc\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_planId_createdAt_idx_02f351bc\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plan_events.platform_plan_events_planId_idx_5b32079a",
+    "label": "Create index \"platform_plan_events_planId_idx_5b32079a\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plan_events_planId_idx_5b32079a",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plan_events_planId_idx_5b32079a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_planId_idx_5b32079a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plan_events_planId_idx_5b32079a\"",
+        "sql": "CREATE INDEX \"platform_plan_events_planId_idx_5b32079a\" ON \"public\".\"platform_plan_events\" (\"planId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plan_events_planId_idx_5b32079a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_planId_idx_5b32079a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plan_events.platform_plan_events_versionId_idx_ef8aa804",
+    "label": "Create index \"platform_plan_events_versionId_idx_ef8aa804\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plan_events_versionId_idx_ef8aa804",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plan_events_versionId_idx_ef8aa804\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_versionId_idx_ef8aa804\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plan_events_versionId_idx_ef8aa804\"",
+        "sql": "CREATE INDEX \"platform_plan_events_versionId_idx_ef8aa804\" ON \"public\".\"platform_plan_events\" (\"versionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plan_events_versionId_idx_ef8aa804\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_versionId_idx_ef8aa804\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plan_versions.platform_plan_versions_planId_idx_5b32079a",
+    "label": "Create index \"platform_plan_versions_planId_idx_5b32079a\" on \"platform_plan_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plan_versions_planId_idx_5b32079a",
+        "table": "platform_plan_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plan_versions_planId_idx_5b32079a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_versions_planId_idx_5b32079a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plan_versions_planId_idx_5b32079a\"",
+        "sql": "CREATE INDEX \"platform_plan_versions_planId_idx_5b32079a\" ON \"public\".\"platform_plan_versions\" (\"planId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plan_versions_planId_idx_5b32079a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_versions_planId_idx_5b32079a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plans.platform_plans_status_createdAt_idx_58610442",
+    "label": "Create index \"platform_plans_status_createdAt_idx_58610442\" on \"platform_plans\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plans_status_createdAt_idx_58610442",
+        "table": "platform_plans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plans_status_createdAt_idx_58610442\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plans_status_createdAt_idx_58610442\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plans_status_createdAt_idx_58610442\"",
+        "sql": "CREATE INDEX \"platform_plans_status_createdAt_idx_58610442\" ON \"public\".\"platform_plans\" (\"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plans_status_createdAt_idx_58610442\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plans_status_createdAt_idx_58610442\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.platform_plan_events.platform_plan_events_planId_fkey",
+    "label": "Add foreign key \"platform_plan_events_planId_fkey\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "platform_plan_events_planId_fkey",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"platform_plan_events_planId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_events_planId_fkey",
+          "public",
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"platform_plan_events_planId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plan_events\"\nADD CONSTRAINT \"platform_plan_events_planId_fkey\"\nFOREIGN KEY (\"planId\")\nREFERENCES \"public\".\"platform_plans\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"platform_plan_events_planId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_events_planId_fkey",
+          "public",
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.platform_plan_events.platform_plan_events_versionId_fkey",
+    "label": "Add foreign key \"platform_plan_events_versionId_fkey\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "platform_plan_events_versionId_fkey",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"platform_plan_events_versionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_events_versionId_fkey",
+          "public",
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"platform_plan_events_versionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plan_events\"\nADD CONSTRAINT \"platform_plan_events_versionId_fkey\"\nFOREIGN KEY (\"versionId\")\nREFERENCES \"public\".\"platform_plan_versions\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"platform_plan_events_versionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_events_versionId_fkey",
+          "public",
+          "\"public\".\"platform_plan_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.platform_plan_versions.platform_plan_versions_planId_fkey",
+    "label": "Add foreign key \"platform_plan_versions_planId_fkey\" on \"platform_plan_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "platform_plan_versions_planId_fkey",
+        "table": "platform_plan_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"platform_plan_versions_planId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_versions_planId_fkey",
+          "public",
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"platform_plan_versions_planId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plan_versions\"\nADD CONSTRAINT \"platform_plan_versions_planId_fkey\"\nFOREIGN KEY (\"planId\")\nREFERENCES \"public\".\"platform_plans\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"platform_plan_versions_planId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "platform_plan_versions_planId_fkey",
+          "public",
+          "\"public\".\"platform_plan_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.companies.companies_platformPlanVersionId_fkey",
+    "label": "Add foreign key \"companies_platformPlanVersionId_fkey\" on \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "companies_platformPlanVersionId_fkey",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"companies_platformPlanVersionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "companies_platformPlanVersionId_fkey",
+          "public",
+          "\"public\".\"companies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"companies_platformPlanVersionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"companies\"\nADD CONSTRAINT \"companies_platformPlanVersionId_fkey\"\nFOREIGN KEY (\"platformPlanVersionId\")\nREFERENCES \"public\".\"platform_plan_versions\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"companies_platformPlanVersionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "companies_platformPlanVersionId_fkey",
+          "public",
+          "\"public\".\"companies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.platform_plans.legacy_baseline",
+    "label": "Create the Legacy plan and link every company to Legacy v1 (OD-17, OD-57)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_plans"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create the Legacy plan once",
+        "sql": "INSERT INTO \"public\".\"platform_plans\" (\"id\",\"status\",\"systemKey\",\"revision\",\"currentVersion\",\"createdAt\",\"updatedAt\")\nVALUES (gen_random_uuid()::text,'ACTIVE','LEGACY',1,1,now(),now())\nON CONFLICT (\"systemKey\") DO NOTHING",
+        "params": []
+      },
+      {
+        "description": "create Legacy version 1 once (all limits unlimited)",
+        "sql": "INSERT INTO \"public\".\"platform_plan_versions\" (\"id\",\"planId\",\"version\",\"nameAr\",\"nameEn\",\"descriptionAr\",\"descriptionEn\",\"createdAt\")\nSELECT gen_random_uuid()::text,p.\"id\",1,'الباقة القديمة','Legacy','باقة الشركات الحالية: بلا حدود وبلا انتهاء.','Plan for existing companies: unlimited, no expiry.',now()\nFROM \"public\".\"platform_plans\" p WHERE p.\"systemKey\" = 'LEGACY'\nON CONFLICT (\"planId\",\"version\") DO NOTHING",
+        "params": []
+      },
+      {
+        "description": "link every unlinked company to Legacy v1",
+        "sql": "UPDATE \"public\".\"companies\" c SET \"platformPlanVersionId\" = v.\"id\"\nFROM \"public\".\"platform_plan_versions\" v JOIN \"public\".\"platform_plans\" p ON p.\"id\" = v.\"planId\"\nWHERE p.\"systemKey\" = 'LEGACY' AND v.\"version\" = 1 AND c.\"platformPlanVersionId\" IS NULL",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure one unlimited Legacy v1 exists and every company is linked",
+        "sql": "SELECT (SELECT count(*) FROM \"public\".\"platform_plans\" p JOIN \"public\".\"platform_plan_versions\" v ON v.\"planId\" = p.\"id\" WHERE p.\"systemKey\" = 'LEGACY' AND p.\"status\" = 'ACTIVE' AND p.\"currentVersion\" = 1 AND v.\"version\" = 1 AND v.\"maxDrivers\" IS NULL AND v.\"maxStaffUsers\" IS NULL AND v.\"maxMerchants\" IS NULL AND v.\"maxParcelsPerMonth\" IS NULL) = 1 AND NOT EXISTS (SELECT 1 FROM \"public\".\"companies\" WHERE \"platformPlanVersionId\" IS NULL) AS \"result\"",
+        "params": []
+      }
+    ]
+  }
+]

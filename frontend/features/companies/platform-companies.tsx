@@ -31,6 +31,7 @@ import {
   isCompanyDetails,
   type Company,
   type CompanyDetails,
+  companyPlanName,
 } from "./company-contract";
 import { CompanyFields, basicCompanyInput } from "./company-fields";
 import { companyErrors, companyStatuses, companyEvents } from "./company-copy";
@@ -422,7 +423,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                   [c("Phone", "الهاتف"), details.company.phone],
                   [c("Address", "العنوان"), details.company.address],
                   [c("Currency", "العملة"), details.company.currency],
-                  [c("Plan", "الخطة"), details.company.plan],
+                  [c("Plan", "الباقة"), companyPlanName(details.company.platformPlan, locale)],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-sm text-muted-foreground">{label}</dt>

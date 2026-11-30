@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { legacyPlanVersionId } from '../platform-plans/legacy-plan.js';
 import { dateToInstant, instantToMs } from '../../common/utils/temporal.js';
 import { matchesOneTimeTokenVerifier } from './token/one-time-token.js';
 
@@ -257,7 +258,8 @@ export class AuthRepository {
       return await this.prisma.db.transaction(async (tx) => {
         const company = await tx.orm.public.Company.create({
           name: name ? `${name}'s Company` : `User's Company`,
-          plan: 'TRIAL',
+          // OD-56/OD-57: the deprecated enum keeps its column default; link Legacy v1.
+          platformPlanVersionId: await legacyPlanVersionId(tx),
           suspended: false,
           approvalStatus: 'PENDING',
           currency,

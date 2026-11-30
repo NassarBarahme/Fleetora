@@ -107,6 +107,69 @@ model PlatformInvitation {
   @@map("platform_invitations")
 }
 
+// OD-17/OD-60: platform plan catalogue, fully separate from company MerchantPlan.
+// OD-56: the Plan enum above is deprecated; companies link a PlatformPlanVersion instead.
+enum PlatformPlanStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model PlatformPlan {
+  id String @id @default(uuid())
+  status PlatformPlanStatus @default(ACTIVE)
+  // OD-58: only the locked Legacy plan has a system key.
+  systemKey String? @unique
+  revision Int @default(1)
+  currentVersion Int @default(1)
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt temporal.updatedAt()
+  versions PlatformPlanVersion[]
+  events PlatformPlanEvent[]
+  @@check(expression: "\"revision\" > 0 AND \"currentVersion\" > 0 AND (\"systemKey\" IS NULL OR \"systemKey\" = 'LEGACY')", name: "platform_plan_terms")
+  @@index([status, createdAt])
+  @@map("platform_plans")
+}
+
+// OD-60: immutable; an edit inserts the next version and linked companies keep theirs.
+model PlatformPlanVersion {
+  id String @id @default(uuid())
+  planId String
+  version Int
+  nameAr String
+  nameEn String
+  descriptionAr String?
+  descriptionEn String?
+  // NULL = unlimited.
+  maxDrivers Int?
+  maxStaffUsers Int?
+  maxMerchants Int?
+  maxParcelsPerMonth Int?
+  createdById String?
+  createdAt DateTime @default(now())
+  plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  companies Company[]
+  events PlatformPlanEvent[]
+  @@unique([planId, version])
+  @@check(expression: "\"version\" > 0 AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND (\"descriptionAr\" IS NULL OR length(\"descriptionAr\") <= 500) AND (\"descriptionEn\" IS NULL OR length(\"descriptionEn\") <= 500) AND (\"maxDrivers\" IS NULL OR \"maxDrivers\" >= 0) AND (\"maxStaffUsers\" IS NULL OR \"maxStaffUsers\" >= 0) AND (\"maxMerchants\" IS NULL OR \"maxMerchants\" >= 0) AND (\"maxParcelsPerMonth\" IS NULL OR \"maxParcelsPerMonth\" >= 0)", name: "platform_plan_version_terms")
+  @@map("platform_plan_versions")
+}
+
+// BR-053/OD-60: every catalogue change is audited with its actor.
+model PlatformPlanEvent {
+  id String @id @default(uuid())
+  planId String
+  versionId String
+  actorId String
+  action String
+  details Json
+  createdAt DateTime @default(now())
+  plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  version PlatformPlanVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  @@index([planId, createdAt])
+  @@map("platform_plan_events")
+}
+
 model PlatformAccessEvent {
   id String @id @default(uuid())
   actorId String?
@@ -216,7 +279,11 @@ model Company {
 
   id        String   @id @default(uuid())
   name      String
+  // OD-56: deprecated; kept for existing data, never read or returned.
   plan      Plan     @default(TRIAL)
+  // OD-57: nullable only for additive rollout; every creation path links Legacy v1.
+  platformPlanVersionId String?
+  platformPlanVersion PlatformPlanVersion? @relation(fields: [platformPlanVersionId], references: [id], onDelete: Restrict)
   suspended Boolean  @default(false)
   // OD-02/BR-066/FR-PL-06: one operating currency per company; no FX.
   currency  String   @default("ILS")
