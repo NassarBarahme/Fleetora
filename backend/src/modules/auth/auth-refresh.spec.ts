@@ -193,9 +193,26 @@ describe('real JWT authentication HTTP contracts (in-memory persistence)', () =>
     const login = await signin();
     await request(app.getHttpServer()).post('/auth/logout').set('Authorization', `Bearer ${login.body.data.accessToken}`).expect(200);
     expect(user.refreshToken).toBeNull();
-    await refresh(login.body.data.refreshToken).expect(403);
+    await refresh(login.body.data.refreshToken).expect(401);
     await signin();
     await refresh(login.body.data.refreshToken).expect(403);
+  });
+
+  it('OD-61: a cleared stored session (logout elsewhere) answers 401 Session expired without rotating', async () => {
+    const login = await signin();
+    user.refreshToken = null;
+    const response = await refresh(login.body.data.refreshToken).expect(401);
+    expect(response.body.message).toBe('Access Denied: Session expired');
+    expect(user.refreshToken).toBeNull();
+  });
+
+  it('OD-61: a token that does not match the stored session stays 403 Token mismatch', async () => {
+    const first = await signin();
+    await signin();
+    const stored = user.refreshToken;
+    const response = await refresh(first.body.data.refreshToken).expect(403);
+    expect(response.body.message).toBe('Access Denied: Token mismatch');
+    expect(user.refreshToken).toBe(stored);
   });
 
   it('rejects legacy bcrypt refresh state with the approved reauthentication response', async () => {

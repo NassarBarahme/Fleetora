@@ -1,6 +1,6 @@
 "use server";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect.server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { checkDriverPhoneForSession, readDriversForSession, writeDriverForSession } from "./drivers.server";
 import type { DriverRequest, DriverScope, DriverWrite } from "./drivers.types";
 
@@ -13,7 +13,7 @@ export async function readDriversAction(
     expected,
     request,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }
 
@@ -26,7 +26,7 @@ export async function checkDriverPhoneAction(
     expected,
     input,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }
 
@@ -39,6 +39,6 @@ export async function writeDriverAction(
     expected,
     operation,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }

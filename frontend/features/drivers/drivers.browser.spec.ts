@@ -428,7 +428,7 @@ test("redirects missing credentials and removes stale tenant data after identity
 }) => {
   await context.clearCookies();
   await page.goto("/app/drivers");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp%2Fdrivers");
   await context.addCookies([
     {
       name: "fleetora_access",
@@ -454,7 +454,7 @@ test("handles API authentication rejection without retaining driver data", async
   page.on("pageerror", (error) => errors.push(error.message));
   status = 401;
   await page.goto("/app/drivers");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp%2Fdrivers");
   expect(
     (await context.cookies()).filter((cookie) =>
       ["fleetora_access", "fleetora_refresh"].includes(cookie.name),

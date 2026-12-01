@@ -460,7 +460,7 @@ test("redirects an expired session to Login without rendering identity", async (
 
   await page.goto("/app");
 
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp");
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
 });
 
@@ -497,21 +497,19 @@ test("shows a safe retry state for session service failures", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 });
 
-test("offers a retry when another request has rotated the session", async ({ page }) => {
-  let allowRecovery = false;
+test("OD-61: retries once when another request has rotated the session", async ({ page }) => {
+  let checks = 0;
   await page.route("**/api/auth/session", (route) => {
-    // Keep the conflict visible until the user chooses to retry.
-    return route.fulfill(allowRecovery
+    // The first check races another tab's rotation; the single retry sees the settled session.
+    return route.fulfill(++checks > 1
       ? { status: 200, contentType: "application/json", body: JSON.stringify({ user: companyUser }) }
       : { status: 409, contentType: "application/json", body: JSON.stringify({ message: "Session changed." }) });
   });
 
   await page.goto("/app");
 
-  await expect(page.getByText("Your session changed while it was being checked. Please try again.")).toBeVisible();
-  allowRecovery = true;
-  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  expect(checks).toBe(2);
 });
 
 test("adapts at supported viewport widths and keeps long identities from overflowing", async ({ page }) => {
