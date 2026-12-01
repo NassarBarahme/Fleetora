@@ -59,6 +59,15 @@ export function shiftIsoDate(iso: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+/** OD-21/29: compact label for a business calendar day; older dates retain the year. */
+export function formatBusinessDayHeading(day: string, now: Date, locale: Locale): string {
+  const date = formatDate(day, locale);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || date === "—") return "—";
+  const today = businessToday(now);
+  const label = day === today ? locale === "ar" ? "اليوم" : "Today"
+    : day === shiftIsoDate(today, -1) ? locale === "ar" ? "أمس" : "Yesterday" : "";
+  return label ? `${label} · ${date.slice(0, 5)}` : date;
+}
 function monthBounds(iso: string, offset: number) {
   const [year, month] = iso.split("-").map(Number);
   const first = new Date(Date.UTC(year, month - 1 + offset, 1));
@@ -116,4 +125,61 @@ export function parseDateRangeInput(value: string): { from: string; to: string }
   if (extra !== undefined) return null;
   const from = parseDateInput(first ?? ""), to = second === undefined ? from : parseDateInput(second);
   return from && to && from <= to ? { from, to } : null;
+}
+/** Relative age ("2 days ago"), Latin digits in both locales (OD-21); "—" when invalid. */
+export function formatRelativeAge(value: DateValue, now: number, locale: Locale): string {
+  const date = validDate(value);
+  if (!date) return "—";
+  const seconds = Math.max(0, Math.floor((now - date.getTime()) / 1000));
+  const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
+  if (seconds < 60) return format.format(0, "second");
+  if (seconds < 3600) return format.format(-Math.floor(seconds / 60), "minute");
+  if (seconds < 86400) return format.format(-Math.floor(seconds / 3600), "hour");
+  const days = Math.floor(seconds / 86400);
+  return days < 60 ? format.format(-days, "day") : format.format(-Math.floor(days / 30), "month");
+}
+/** Parses a typed time: 12h with AM/PM or ص/م (minutes optional) or 24h HH:mm; Arabic digits allowed. */
+export function parseTimeInput(value: string): { hour: number; minute: number } | null {
+  const text = latinDigits(value.trim());
+  const twelve = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM|ص|م)$/i.exec(text);
+  if (twelve) {
+    const hour = Number(twelve[1]), minute = Number(twelve[2] ?? 0);
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    return { hour: (hour % 12) + (/^(PM|م)$/i.test(twelve[3]) ? 12 : 0), minute };
+  }
+  const day = /^(\d{1,2}):(\d{2})$/.exec(text);
+  if (!day) return null;
+  const hour = Number(day[1]), minute = Number(day[2]);
+  return hour <= 23 && minute <= 59 ? { hour, minute } : null;
+}
+/** Times of day in fixed steps, starting at midnight. */
+export function timeSteps(minutes: number): { hour: number; minute: number }[] {
+  return Array.from({ length: (24 * 60) / minutes }, (_, index) => ({ hour: Math.floor((index * minutes) / 60), minute: (index * minutes) % 60 }));
+}
+/**
+ * OD-41: compact Hebron time window for table cells. Same day: "29/11 · 9:26–11:26 ص"
+ * (the period is repeated only when it changes); across days both dates are shown.
+ * Absolute dates with the year stay available through formatDateTime.
+ */
+export function formatCompactWindow(from: DateValue, to: DateValue, locale: Locale): string {
+  const wall = (value: DateValue) => {
+    const date = validDate(value);
+    return date ? businessWallTime(date.toISOString()) : null;
+  };
+  const start = wall(from), end = wall(to);
+  const day = (value: { date: string }) => value.date.slice(8, 10) + "/" + value.date.slice(5, 7);
+  const clock = (value: { hour: number; minute: number }) => formatClock(value.hour, value.minute, locale);
+  if (!start || !end) {
+    const only = start ?? end;
+    return only ? `${day(only)} · ${clock(only)}` : "—";
+  }
+  if (start.date !== end.date) return `${day(start)} · ${clock(start)} – ${day(end)} · ${clock(end)}`;
+  const first = clock(start), last = clock(end);
+  const samePeriod = (start.hour < 12) === (end.hour < 12);
+  return `${day(start)} · ${samePeriod ? first.replace(/ \S+$/, "") : first}–${last}`;
+}
+/** 12-hour clock text with AM/PM or ص/م and Latin digits (OD-21). */
+export function formatClock(hour: number, minute: number, locale: Locale): string {
+  const period = hour < 12 ? locale === "ar" ? "ص" : "AM" : locale === "ar" ? "م" : "PM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${period}`;
 }

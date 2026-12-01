@@ -2,6 +2,7 @@ import { Temporal } from 'temporal-polyfill';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tracking from '../src/common/tracking-number.js';
+import { businessDate, businessDayStart } from '../src/common/business-time.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import {
   ParcelStore,
@@ -1671,6 +1672,126 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect((await ops.parcels(actor, listQuery({ from: '2026-11-28', to: '2026-11-28' }))).items.map((row) => row.id)).toEqual([evening]);
     expect((await ops.statusCounts(actor, countsQuery(day29))).total).toBe(1);
     expect((await dashboard.dashboard(actor, day29)).counts.total).toBe(1);
+  });
+  it('OD-36 stores structured destination parts, composes destination and clears parts on edit', async () => {
+    const merchantId = await merchant();
+    const input = await priced(merchantId);
+    const created = await ops.saveParcel(actor, {
+      ...input,
+      destination: 'client text is replaced',
+      destinationLocality: 'رام الله',
+      destinationArea: 'الماصيون',
+      destinationLandmark: 'مقابل البلدية',
+    });
+    const id = str(created.parcel.id);
+    const detail = await ops.details(actor, id);
+    // OD-37: details carry the server's own action rules for this role.
+    expect(detail.actions).toEqual({
+      transitions: ['RECEIVED_FROM_MERCHANT', 'CANCELLED'],
+      assign: false,
+      startReturn: false,
+      advanceReturn: false,
+    });
+    expect(detail.parcel).toMatchObject({
+      destination: 'الماصيون, مقابل البلدية, رام الله',
+      destinationLocality: 'رام الله',
+      destinationArea: 'الماصيون',
+      destinationLandmark: 'مقابل البلدية',
+    });
+    await ops.saveParcel(
+      actor,
+      { ...input, destination: 'Plain address', revision: await revision(id) },
+      id,
+    );
+    expect((await ops.details(actor, id)).parcel).toMatchObject({
+      destination: 'Plain address',
+      destinationLocality: null,
+      destinationArea: null,
+      destinationLandmark: null,
+    });
+    await expect(ops.details(foreign, id)).rejects.toMatchObject({ status: 404 });
+  });
+  it('OD-33 statement, settlement range, fingerprint, saved period and date-only paidAt use Asia/Hebron days', async () => {
+    const merchantId = await merchant();
+    const entry = async (createdAt: string, amountMinor: bigint, who = actor, owner = merchantId) =>
+      (
+        await prisma.db.orm.public.MerchantLedgerEntry.create({
+          companyId: who.orgId,
+          merchantId: owner,
+          currency: 'ILS',
+          kind: 'ADJUSTMENT',
+          amountMinor,
+          reason: 'OD-33 boundary fixture',
+          actorId: who.sub,
+          postingKey: key(),
+          createdAt: Temporal.Instant.from(createdAt),
+        })
+      ).id;
+    // 00:30 on 29 Nov in Hebron, while UTC is still 28 Nov.
+    const lateNight = await entry('2026-11-28T22:30:00Z', 1000n);
+    // 23:30 on 28 Nov in Hebron.
+    const evening = await entry('2026-11-28T21:30:00Z', 700n);
+    const day29 = { from: '2026-11-29', to: '2026-11-29' };
+    const statement = (range: { from: string; to: string }) =>
+      finance.statement(actor, merchantId, Object.assign(new PageDto(), range));
+    expect((await statement(day29)).items.map((row) => row.id)).toEqual([lateNight]);
+    expect(
+      (await statement({ from: '2026-11-28', to: '2026-11-28' })).items.map((row) => row.id),
+    ).toEqual([evening]);
+    const scoped = { merchantId, currency: 'ILS', ...day29 };
+    const preview = (await finance.preview(actor, scoped)).preview;
+    expect((preview.lines as { ledgerEntryId: string }[]).map((line) => line.ledgerEntryId)).toEqual([lateNight]);
+    expect(preview.netPayable).toBe('10.00');
+    // The fingerprint binds the Hebron-day instants, not the UTC calendar day.
+    const exact = (
+      await finance.preview(actor, {
+        merchantId,
+        currency: 'ILS',
+        from: '2026-11-28T22:00:00Z',
+        to: '2026-11-29T21:59:59.999999Z',
+      })
+    ).preview;
+    expect(exact.previewHash).toBe(preview.previewHash);
+    // Same-day data: totals are unchanged by the zone.
+    expect(
+      (await finance.preview(actor, { merchantId, currency: 'ILS', from: '2026-11-28', to: '2026-11-29' })).preview
+        .netPayable,
+    ).toBe('17.00');
+    expect((await finance.preview(actor, { merchantId, currency: 'ILS' })).preview.netPayable).toBe('17.00');
+    const draft = await finance.draft(actor, {
+      ...scoped,
+      expectedPreviewHash: str(preview.previewHash),
+      idempotencyKey: key(),
+    });
+    const settlementId = str(draft.settlement.id);
+    const saved = await prisma.db.orm.public.MerchantSettlement.where({ id: settlementId }).first();
+    expect(saved?.from?.toString()).toBe('2026-11-28T22:00:00Z');
+    expect(saved?.to?.toString()).toBe('2026-11-29T21:59:59.999999Z');
+    expect(saved?.netPayableMinor).toBe(1000n);
+    await finance.finalize(actor, settlementId, { revision: 1, idempotencyKey: key() });
+    const today = businessDate(Temporal.Now.instant());
+    await finance.pay(actor, settlementId, {
+      revision: 2,
+      amount: '10.00',
+      method: 'CASH',
+      reference: 'OD-33 date-only payment',
+      paidAt: today,
+      idempotencyKey: key(),
+    });
+    const payment = await prisma.db.orm.public.SettlementPayment.where({ settlementId }).first();
+    expect(payment?.paidAt.toString()).toBe(businessDayStart(today).toString());
+    // Tenant isolation: another company's same-instant entries never appear.
+    const foreignMerchant = await merchant(foreign);
+    await entry('2026-11-28T22:30:00Z', 5000n, foreign, foreignMerchant);
+    await expect(
+      finance.preview(actor, { merchantId: foreignMerchant, currency: 'ILS', ...day29 }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      finance.statement(actor, foreignMerchant, Object.assign(new PageDto(), day29)),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      (await finance.preview(foreign, { merchantId: foreignMerchant, currency: 'ILS', ...day29 })).preview.netPayable,
+    ).toBe('50.00');
   });
   it('BR-107 bulk assignment checks every parcel, reports partial failures and audits only successes', async () => {
     const merchantId = await merchant();

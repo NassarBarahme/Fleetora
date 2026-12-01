@@ -25,9 +25,10 @@ import type {
   PricingOperation,
   PricingResult,
 } from "@/features/merchant-pricing/pricing-contract";
-import type {
-  PickupOperation,
-  PickupResult,
+import {
+  isPickupStatus,
+  type PickupOperation,
+  type PickupResult,
 } from "@/features/pickups/pickups.types";
 import type { DriverAccessResult } from "@/features/drivers/driver-access.types";
 
@@ -38,7 +39,7 @@ export type ReadOperations = {
   merchants: MerchantRequest;
   warehouses: WarehouseQuery;
   pricing: Extract<PricingOperation, { kind: "zones" | "plans" | "plan" }>;
-  pickups: Extract<PickupOperation, { action: "list" | "detail" }>;
+  pickups: Extract<PickupOperation, { action: "list" | "detail" | "counts" }>;
   operationalPricing: Extract<PricingOperation, { kind: "quote" }>;
   driverPhone: { phone: string; excludeId?: string };
   driverAccess: { kind: "read"; id: string };
@@ -106,6 +107,7 @@ export function isReadRequest(value: unknown): value is ReadRequest {
           "statement",
           "events",
           "adjustments",
+          "statusCounts",
         ].includes(String(q.resource)) &&
         (q.id === undefined || text(q.id)) &&
         (q.query === undefined || stringQuery(q.query))
@@ -131,8 +133,10 @@ export function isReadRequest(value: unknown): value is ReadRequest {
     case "pickups":
       return q.action === "list"
         ? typeof q.page === "number" &&
-            (q.search === undefined || text(q.search))
-        : q.action === "detail" && text(q.id);
+            (q.search === undefined || text(q.search)) &&
+            (q.status === undefined || (typeof q.status === "string" && isPickupStatus(q.status)))
+        : (q.action === "counts" && (q.search === undefined || text(q.search))) ||
+            (q.action === "detail" && text(q.id));
     case "operationalPricing":
       return (
         q.kind === "quote" &&

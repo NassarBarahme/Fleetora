@@ -1,6 +1,6 @@
 import { chooseSelect } from "@/tests/select-option";
 import { createServer, type Server } from "node:http";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { translate } from "@/lib/i18n";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
 
@@ -224,8 +224,18 @@ const pricingZone = {
   baseFee: "15.00",
 };
 let quotes: Record<string, unknown>[] = [];
+/** Admin view of backend rowActions for the statuses these fixtures use. */
+function detailActions(status: string, custody: string) {
+  const none = { transitions: [] as string[], assign: false, startReturn: false, advanceReturn: false };
+  if (status === "CREATED") return { ...none, transitions: ["RECEIVED_FROM_MERCHANT", "CANCELLED"] };
+  if (status === "AT_WAREHOUSE") return { ...none, assign: custody !== "DRIVER", startReturn: true };
+  if (status === "OUT_FOR_DELIVERY") return { ...none, transitions: ["DELIVERED", "FAILED_DELIVERY"], startReturn: true };
+  if (status === "RETURN_IN_PROGRESS" || status === "RETURNED_TO_WAREHOUSE") return { ...none, advanceReturn: true };
+  return none;
+}
 let writeValidationMessages: string[] | null = null;
 let writes: { path: string; body: Record<string, unknown> }[];
+let headquartersReads: string[] = [];
 test.beforeAll(async () => {
   backend = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -242,6 +252,12 @@ test.beforeAll(async () => {
           },
         }),
       );
+    if (req.url === "/companies/me/headquarters" && req.method === "GET") {
+      headquartersReads.push(activeRole);
+      // OD-38: the real backend lets every company staff role read its own HQ.
+      if (!["COMPANY_ADMIN", "ACCOUNTANT", "OPERATIONS", "WAREHOUSE"].includes(activeRole)) { res.statusCode = 403; return res.end("{}"); }
+      return res.end(JSON.stringify({ success: true, data: { companyId, headquarters: { latitude: 31.9038, longitude: 35.2034, address: null, locality: "Ramallah", street: null, landmark: null, revision: 1, updatedAt: timestamp } } }));
+    }
     if (req.url === "/parcels/config")
       return res.end(
         JSON.stringify({
@@ -376,12 +392,13 @@ test.beforeAll(async () => {
         parcel: { ...parcel, ...parcelOverride },
         responsibleActor: { name: "Fictional Operator", role: "OPERATIONS" },
         merchant,
-        worker: {
+        worker: parcelOverride.workerId === null ? null : {
           id: driverId,
           fullName: "Fictional Driver",
           phone: "+000000003",
           status: "ACTIVE",
         },
+        actions: detailActions(String(parcelOverride.status ?? parcel.status), String(parcelOverride.custody ?? parcel.custody)),
         collection: null,
         returnRecord: returnedFixture,
         events: [],
@@ -409,6 +426,9 @@ test.beforeAll(async () => {
           overdue: 0,
         },
         statusDistribution: [{ status: "OUT_FOR_DELIVERY", count: 1 }],
+        needsAttention: { failedDeliveries: 0, unassigned: 0, pendingPickups: 0, pendingReturns: 0 },
+        pipeline: [{ status: "OUT_FOR_DELIVERY", count: 1 }],
+        legacyCount: 0,
         recentActivity: [],
         attention: [],
         pendingReturns: [],
@@ -472,6 +492,7 @@ test.beforeEach(async ({ context }) => {
   parcelOverride = {};
   returnedFixture = null;
   activeRole = "COMPANY_ADMIN";
+  headquartersReads = [];
   status = 200;
   empty = false;
   delay = 0;
@@ -554,50 +575,45 @@ test("merchant form submits real contact and commercial fields without tenant ow
   });
   expect(writes[0].body).not.toHaveProperty("companyId");
 });
-test("parcel creation submits recipient, merchant and customer notes", async ({
+async function fillParcel(form: Locator, page: Page, values: { name?: string; phone?: string } = {}) {
+  await form.getByLabel("Recipient name", { exact: true }).fill(values.name ?? "Fixture recipient");
+  await form.getByLabel("Recipient phone", { exact: true }).fill(values.phone ?? "0591234567");
+  await form.getByRole("combobox", { name: "City or town", exact: true }).click();
+  await page.getByRole("option", { name: /^Ramallah/ }).first().click();
+  await form.getByRole("textbox", { name: /^Area or street/ }).fill("Al-Masyoun");
+  await form.getByLabel("Parcel description", { exact: true }).fill("Fixture goods");
+}
+test("OD-36 parcel creation is a full page with sections and submits structured address parts", async ({
   page,
 }) => {
   await page.goto("/app/parcels");
-  await page
-    .getByRole("button", { name: "Create parcel", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Create parcel",
-    exact: true,
-  });
-  await dialog
-    .getByLabel("Merchants", { exact: true })
-    .click();
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  // The first visit compiles the new route in the development server.
+  await expect(page).toHaveURL(/\/app\/parcels\/new$/, { timeout: 30_000 });
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+  await expect(crumbs.getByRole("link", { name: "Parcels", exact: true })).toHaveAttribute("href", "/app/parcels");
+  await expect(crumbs.getByText("New parcel", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const form = page.locator("form");
+  for (const section of ["Merchant", "Recipient", "Address", "Parcel", "Money", "Schedule", "Reference and notes"])
+    await expect(form.getByRole("group", { name: section, exact: true })).toBeVisible();
+  await form.getByLabel("Merchants", { exact: true }).click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  for (const [label, value] of [
-    ["Recipient name", "Fictional UI recipient"],
-    ["Recipient phone", "0591234567"],
-    ["Delivery address", "Fictional recipient address"],
-    ["Parcel description", "Fictional goods"],
-  ])
-    await dialog.getByLabel(label, { exact: true }).fill(value);
-  await dialog
-    .getByRole("textbox", { name: /^Customer notes/ })
-    .fill("Call on arrival");
-  await expect(dialog.getByLabel("COD goods amount", { exact: true })).toHaveCount(0);
-  await expect(dialog.getByLabel("City / region", { exact: true })).toHaveCount(0);
-  await dialog
-    .getByLabel("Destination zone", { exact: true })
-    .click();
+  await fillParcel(form, page, { name: "Fictional UI recipient" });
+  await form.getByLabel("Nearby landmark").fill("Opposite the municipality");
+  await form.getByRole("textbox", { name: /^Customer notes/ }).fill("Call on arrival");
+  await expect(form.getByLabel("Delivery address", { exact: true })).toHaveCount(0);
+  await expect(form.getByLabel("Latitude", { exact: true })).toBeHidden();
+  await form.getByLabel("Destination zone", { exact: true }).click();
   await page.getByRole("option", { name: /Fixture zone/ }).click();
-  await dialog
-    .getByLabel("Final amount to collect", { exact: true })
-    .fill("150.00");
-  const quote = dialog.getByRole("region", { name: "Price quote" });
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await expect(form.getByText("Currency: ₪", { exact: true })).toBeVisible();
+  const quote = page.getByRole("region", { name: "Price summary" });
   await expect(quote).toContainText("15.00");
   await expect(quote).toContainText("150.00");
   await expect(quote).toContainText("135.00");
-  expect(quotes.at(-1)).toMatchObject({
-    merchantId,
-    zoneId: pricingZone.id,
-    finalCustomerAmount: "150.00",
-  });
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  expect(quotes.at(-1)).toMatchObject({ merchantId, zoneId: pricingZone.id, finalCustomerAmount: "150.00" });
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
@@ -605,7 +621,11 @@ test("parcel creation submits recipient, merchant and customer notes", async ({
     body: {
       merchantId,
       recipientName: "Fictional UI recipient",
+      recipientPhone: "+970591234567",
       customerNotes: "Call on arrival",
+      destinationLocality: "Ramallah",
+      destinationArea: "Al-Masyoun",
+      destinationLandmark: "Opposite the municipality",
       zoneId: pricingZone.id,
       finalCustomerAmount: "150.00",
       pricingVersion: "d".repeat(64),
@@ -613,38 +633,89 @@ test("parcel creation submits recipient, merchant and customer notes", async ({
       pieces: 1,
     },
   });
+  expect(writes[0].body).not.toHaveProperty("destination");
   expect(writes[0].body).not.toHaveProperty("companyId");
   expect(writes[0].body).not.toHaveProperty("codAmount");
 });
-test("parcel quote survives duplicate change after choosing amount before merchant and zone", async ({ page }) => {
-  await page.goto("/app/parcels");
-  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
-  await dialog.getByLabel("Merchants", { exact: true }).click();
+for (const locale of ["en", "ar"] as const) {
+  test(`OD-39 staff address requires the town only; area and landmark are optional (${locale})`, async ({ page }) => {
+    const copy = {
+      en: { town: "City or town", area: "Area or street", landmark: "Nearby landmark", optional: "(Optional)", hint: "A landmark helps the driver find addresses without street names." },
+      ar: { town: "المدينة أو البلدة", area: "المنطقة أو الشارع", landmark: "معلم قريب", optional: "(اختياري)", hint: "المعلم القريب يساعد السائق في الوصول إلى العناوين التي لا تحمل أسماء شوارع." },
+    }[locale];
+    await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.goto("/app/parcels/new");
+    const form = page.locator("form");
+    await expect(form.getByRole("combobox", { name: copy.town, exact: true })).toBeVisible();
+    await expect(form.locator("label", { hasText: copy.town })).not.toContainText(copy.optional);
+    const area = form.getByRole("textbox", { name: new RegExp(`^${copy.area}`) });
+    await expect(area).not.toHaveAttribute("required");
+    await expect(form.locator("label", { hasText: copy.area })).toContainText(copy.optional);
+    const landmark = form.getByRole("textbox", { name: new RegExp(`^${copy.landmark}`) });
+    await expect(landmark).not.toHaveAttribute("required");
+    await expect(landmark).toHaveAccessibleDescription(copy.hint);
+  });
+}
+test("OD-39 a parcel saves with town and landmark but no area or street", async ({ page }) => {
+  await page.goto("/app/parcels/new");
+  const form = page.locator("form");
+  await form.getByLabel("Merchants", { exact: true }).click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  await dialog.getByLabel("Destination zone", { exact: true }).click();
+  await form.getByLabel("Recipient name", { exact: true }).fill("Fictional camp recipient");
+  await form.getByLabel("Recipient phone", { exact: true }).fill("0591234567");
+  await form.getByLabel("Parcel description", { exact: true }).fill("Fixture goods");
+  await form.getByLabel("Destination zone", { exact: true }).click();
   await page.getByRole("option", { name: /Fixture zone/ }).click();
-  await dialog.getByLabel("Final amount to collect", { exact: true }).dispatchEvent("change");
-  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("135.00");
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await expect(page.getByRole("region", { name: "Price summary" })).toContainText("135.00");
+  // Without a town the browser blocks the submit and nothing is written.
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  expect(writes).toHaveLength(0);
+  await form.getByRole("combobox", { name: "City or town", exact: true }).click();
+  await page.getByRole("option", { name: /^Ramallah/ }).first().click();
+  await form.getByRole("textbox", { name: /^Nearby landmark/ }).fill("Next to the camp school");
+  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toMatchObject({ destinationLocality: "Ramallah", destinationArea: null, destinationLandmark: "Next to the camp school" });
+  expect(writes[0].body).not.toHaveProperty("destination");
+});
+test("OD-38 an Operations user's parcel map reads company HQ to frame it, without placing a pin", async ({ page }) => {
+  activeRole = "OPERATIONS";
+  await page.goto("/app/parcels/new");
+  await expect(page.getByTestId("hq-map")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => headquartersReads).toContain("OPERATIONS");
+  await expect(page.getByTestId("parcel-nearest")).toHaveText("Move the map to place the pin");
+  await expect(page.locator('input[name="latitude"]')).toHaveValue("");
+});
+test("parcel quote survives duplicate change after choosing amount before merchant and zone", async ({ page }) => {
+  await page.goto("/app/parcels/new");
+  const form = page.locator("form");
+  const save = page.getByRole("button", { name: "Create parcel", exact: true });
+  await expect(save).toBeDisabled();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await form.getByLabel("Merchants", { exact: true }).click();
+  await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+  await form.getByLabel("Destination zone", { exact: true }).click();
+  await page.getByRole("option", { name: /Fixture zone/ }).click();
+  await form.getByLabel("Final amount to collect", { exact: true }).dispatchEvent("change");
+  await expect(page.getByRole("region", { name: "Price summary" })).toContainText("135.00");
+  await expect(save).toBeEnabled();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
+  await expect(save).toBeDisabled();
   await expect.poll(() => quotes.at(-1)?.finalCustomerAmount).toBe("160.00");
-  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("160.00");
+  await expect(page.getByRole("region", { name: "Price summary" })).toContainText("160.00");
   expect(writes).toHaveLength(0);
 });
 async function openQuotedParcel(page: Page) {
-  await page.goto("/app/parcels");
-  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Merchants", { exact: true }).click();
+  await page.goto("/app/parcels/new");
+  const form = page.locator("form");
+  await form.getByLabel("Merchants", { exact: true }).click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
-  await dialog.getByLabel("Destination zone", { exact: true }).click();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+  await form.getByLabel("Destination zone", { exact: true }).click();
   await page.getByRole("option", { name: /Fixture zone/ }).click();
-  return dialog;
+  return form;
 }
 
 test("parcel quote failure retries and rapid changes cannot show an obsolete quote", async ({ page }) => {
@@ -659,68 +730,78 @@ test("parcel quote failure retries and rapid changes cannot show an obsolete quo
     }
     await route.continue();
   });
-  const dialog = await openQuotedParcel(page);
-  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  const form = await openQuotedParcel(page);
+  const save = page.getByRole("button", { name: "Create parcel", exact: true });
+  await expect(form.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
   fail = false;
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
+  await form.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(save).toBeEnabled();
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("160.00");
   await page.waitForRequest(request => request.url().endsWith("/api/read") && request.postDataJSON()?.operation?.finalCustomerAmount === "160.00");
-  await dialog.getByLabel("Final amount to collect", { exact: true }).fill("170.00");
-  const quote = dialog.getByRole("region", { name: "Price quote" });
+  await form.getByLabel("Final amount to collect", { exact: true }).fill("170.00");
+  const quote = page.getByRole("region", { name: "Price summary" });
   await expect(quote).toContainText("170.00");
   await expect(quote).not.toContainText("160.00");
-  await expect(dialog.locator('[name="pricingVersion"]')).not.toHaveValue("");
+  await expect(form.locator('[name="pricingVersion"]')).not.toHaveValue("");
 });
 
 test("parcel quote timeout aborts the read and retry can acquire the session lock", async ({ page }) => {
-  let first = true;
+  // Stabilized: under full-suite load the real 10 s abort plus a fixed wait for the retried
+  // quote exceeded the budget. Drive the abort with the fake clock and wait for the real response.
+  await page.clock.install();
+  let first = true, held = false;
   await page.route("**/api/read", async route => {
     const body = route.request().postDataJSON();
     if (first && body.area === "operationalPricing" && body.operation.kind === "quote") {
       first = false;
+      held = true;
       return;
     }
     await route.continue();
   });
-  const dialog = await openQuotedParcel(page);
-  await expect(dialog.getByRole("button", { name: "Retry", exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  const form = await openQuotedParcel(page);
+  const save = page.getByRole("button", { name: "Create parcel", exact: true });
+  await expect.poll(() => held).toBe(true);
+  await page.clock.fastForward(10_000);
+  await expect(form.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  const retried = page.waitForResponse(response => response.url().endsWith("/api/read") && response.request().postDataJSON()?.operation?.kind === "quote");
+  await form.getByRole("button", { name: "Retry", exact: true }).click();
+  await retried;
+  await expect(save).toBeEnabled();
 });
 
 test("parcel recipient and alternate phones validate locally before saving", async ({ page }) => {
-  const dialog = await openQuotedParcel(page);
-  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "+000000009"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]]) await dialog.getByLabel(label, { exact: true }).fill(value);
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog.getByLabel("Recipient phone", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  const form = await openQuotedParcel(page);
+  const save = page.getByRole("button", { name: "Create parcel", exact: true });
+  await fillParcel(form, page, { phone: "+000000009" });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(form.getByLabel("Recipient phone", { exact: true })).toHaveAttribute("aria-invalid", "true");
   expect(writes).toHaveLength(0);
-  await dialog.getByLabel("Recipient phone", { exact: true }).fill("0591234567");
-  await dialog.getByRole("textbox", { name: /^Secondary phone/ }).fill("+000000000");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog.getByRole("textbox", { name: /^Secondary phone/ })).toHaveAttribute("aria-invalid", "true");
+  await form.getByLabel("Recipient phone", { exact: true }).fill("0591234567");
+  await form.getByRole("textbox", { name: /^Secondary phone/ }).fill("+000000000");
+  await save.click();
+  await expect(form.getByRole("textbox", { name: /^Secondary phone/ })).toHaveAttribute("aria-invalid", "true");
   expect(writes).toHaveLength(0);
-  await dialog.getByRole("textbox", { name: /^Secondary phone/ }).fill("0521234567");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await form.getByRole("textbox", { name: /^Secondary phone/ }).fill("0521234567");
+  await save.click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).toMatchObject({ recipientPhone: "+970591234567", secondaryPhone: "+972521234567" });
 });
 
 test("parcel refreshed quote clears a rejected pricing version and permits a clean retry", async ({ page }) => {
-  const dialog = await openQuotedParcel(page);
-  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "0591234567"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]]) await dialog.getByLabel(label, { exact: true }).fill(value);
-  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  const form = await openQuotedParcel(page);
+  await fillParcel(form, page);
+  const save = page.getByRole("button", { name: "Create parcel", exact: true });
   await expect(save).toBeEnabled();
   writeValidationMessages = ["pricingVersion must match the current quote"];
   await save.click();
   await expect.poll(() => writes.length).toBe(1);
   await expect.poll(() => quotes.length).toBe(2);
   await expect(save).toBeEnabled();
-  await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await expect(dialog.getByText("Wait for a current price quote before saving.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Wait for a current price quote before saving.", { exact: true })).toHaveCount(0);
   writeValidationMessages = null;
   await save.click();
   await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
@@ -728,38 +809,71 @@ test("parcel refreshed quote clears a rejected pricing version and permits a cle
   expect(writes[1].body.pricingVersion).toBe("d".repeat(64));
 });
 
+test("Create and add another keeps the merchant and starts a clean form", async ({ page }) => {
+  const form = await openQuotedParcel(page);
+  await fillParcel(form, page, { name: "First recipient" });
+  await page.getByRole("button", { name: "Create and add another", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Parcel created. Add the next one." })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/parcels\/new$/);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toMatchObject({ recipientName: "First recipient", merchantId });
+  await expect(page.getByRole("link", { name: "View parcel", exact: true })).toHaveAttribute("href", `/app/parcels/${parcelId}`);
+  await expect(page.locator('form input[name="merchantId"]')).toHaveValue(merchantId);
+  await expect(page.getByLabel("Recipient name", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Final amount to collect", { exact: true })).toHaveValue("");
+});
+
+test("unsaved parcel form asks before leaving and stays on Keep editing", async ({ page }) => {
+  await page.goto("/app/parcels/new");
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await page.getByLabel("Recipient name", { exact: true }).fill("Unsaved recipient");
+  await cancel.click();
+  const confirm = page.getByRole("dialog", { name: "Discard unsaved changes?", exact: true });
+  await confirm.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/parcels\/new$/);
+  await expect(page.getByLabel("Recipient name", { exact: true })).toHaveValue("Unsaved recipient");
+  await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("link", { name: "Parcels", exact: true }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/parcels$/);
+  expect(writes).toHaveLength(0);
+});
+
 for (const locale of ["en", "ar"] as const) test(`parcel backend validation identifies the fields in ${locale}`, async ({ page, context }) => {
   await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
-  await page.goto("/app/parcels");
-  await page.getByRole("button", { name: t("Create parcel"), exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(t("Merchants"), { exact: true }).click();
+  await page.goto("/app/parcels/new");
+  const form = page.locator("form");
+  await form.getByLabel(t("Merchants"), { exact: true }).click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  await dialog.getByLabel(t("Final amount to collect"), { exact: true }).fill("150.00");
-  await dialog.getByLabel(t("Destination zone"), { exact: true }).click();
+  await form.getByLabel(t("Final amount to collect"), { exact: true }).fill("150.00");
+  await form.getByLabel(t("Destination zone"), { exact: true }).click();
   await page.getByRole("option", { name: /Fixture zone/ }).click();
-  for (const [label, value] of [["Recipient name", "Fixture recipient"], ["Recipient phone", "0591234567"], ["Delivery address", "Fixture address"], ["Parcel description", "Fixture goods"]] as const) await dialog.getByLabel(t(label), { exact: true }).fill(value);
-  await expect(dialog.getByRole("button", { name: t("Save"), exact: true })).toBeEnabled();
+  await form.getByLabel(t("Recipient name"), { exact: true }).fill("Fixture recipient");
+  await form.getByLabel(t("Recipient phone"), { exact: true }).fill("0591234567");
+  await form.getByRole("combobox", { name: t("parcelPage.locality"), exact: true }).click();
+  await page.getByRole("option", { name: locale === "ar" ? /^رام الله/ : /^Ramallah/ }).first().click();
+  await form.getByRole("textbox", { name: new RegExp(`^${t("parcelPage.area")}`) }).fill("Fixture area");
+  await form.getByLabel(t("Parcel description"), { exact: true }).fill("Fixture goods");
+  const save = page.getByRole("button", { name: t("parcelPage.create"), exact: true });
+  await expect(save).toBeEnabled();
   writeValidationMessages = ["recipientPhone private diagnostic", "pieces must be positive", "pricingVersion must be longer"];
-  await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
-  await expect(dialog.getByLabel(t("Recipient phone"), { exact: true })).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
-  await expect(dialog.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
+  await save.click();
+  await expect(form.getByLabel(t("Recipient phone"), { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
+  await expect(form.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
   await expect.poll(() => quotes.length).toBe(2);
-  await expect(dialog.getByRole("button", { name: t("Save"), exact: true })).toBeEnabled();
-  await expect(dialog.getByText(t("Wait for a current price quote before saving."), { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
-  await expect(dialog.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
-  await expect(dialog).not.toContainText("private diagnostic");
+  await expect(save).toBeEnabled();
+  await expect(page.getByText(t("Wait for a current price quote before saving."), { exact: true })).toHaveCount(0);
+  await expect(form.getByText(t("Enter a valid Palestinian or Israeli mobile number."), { exact: true })).toBeVisible();
+  await expect(form.getByText(t("Enter a whole number of pieces from 1 to 1000."), { exact: true })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("private diagnostic");
 });
 test("Other return reason requires explanation before sending", async ({
   page,
 }) => {
   await page.goto(`/app/parcels/${parcelId}`);
-  await page
-    .getByRole("button", { name: "Initiate return", exact: true })
-    .click();
+  await menuAction(page, "Initiate return");
   const dialog = page.getByRole("dialog", {
     name: "Initiate return",
     exact: true,
@@ -791,7 +905,7 @@ test("Other return reason requires explanation before sending", async ({
 test("zero-COD delivered parcel hides collection when the backend says no money is due", async ({ page }) => {
   parcelOverride = { status: "DELIVERED", codAmount: "0.00", expectedCustomerTotal: "0.00", collectionRequired: false };
   await page.goto(`/app/parcels/${parcelId}`);
-  await expect(page.getByRole("heading", { name: "Parcel details", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /FL-ISOLATED-UI/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record COD collection", exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
@@ -834,6 +948,7 @@ test("UX-01 parcel list search updates in place and retains focus", async ({ pag
 test("UX-01 operations dashboard search and record filters update without navigation", async ({ page }) => {
   await page.goto("/app/operations");
   await typeWithoutNavigation(page, page.locator("#operation-search"));
+  await page.getByText("Filters (0)", { exact: true }).click();
   const merchantInput = page.getByRole("combobox", { name: "Merchants", exact: true });
   await typeWithoutNavigation(page, merchantInput);
   await expect(page.getByRole("option")).not.toHaveCount(0);
@@ -855,37 +970,40 @@ test("UX-01 parcel create merchant/zone, filter driver/city and edit fields keep
     const input = page.getByRole("combobox", { name: label, exact: true });
     await typeWithoutNavigation(page, input); await expect(page.getByRole("option")).not.toHaveCount(0); await input.press("Escape");
   }
-  await page.getByRole("button", { name: "Create parcel", exact: true }).click();
-  for (const label of ["Merchants", "Destination zone"]) {
-    const input = page.getByRole("dialog").getByRole("combobox", { name: label, exact: true });
-    await typeWithoutNavigation(page, input); await expect(page.getByRole("option")).not.toHaveCount(0); await input.press("Escape");
+  await page.goto("/app/parcels/new");
+  for (const [label, text] of [["Merchants", undefined], ["Destination zone", undefined], ["City or town", "رام"]] as const) {
+    const input = page.locator("form").getByRole("combobox", { name: label, exact: true });
+    await typeWithoutNavigation(page, input, text); await expect(page.getByRole("option")).not.toHaveCount(0); await input.press("Escape");
   }
 });
 test("UX-01 assignment and receiving warehouse searches keep focus", async ({ page }) => {
   parcelOverride = { status: "AT_WAREHOUSE", custody: "WAREHOUSE" };
   await page.goto(`/app/parcels/${parcelId}`);
-  await page.getByRole("button", { name: "Assign parcel", exact: true }).click();
+  await page.getByRole("button", { name: "Assign driver", exact: true }).click();
   const driver = page.getByRole("dialog").getByRole("combobox", { name: "Drivers", exact: true });
   await expect(driver).toBeEnabled(); await typeWithoutNavigation(page, driver); await driver.press("Escape");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
   parcelOverride = { status: "CREATED", custody: "MERCHANT" };
   await page.reload();
-  await page.getByRole("button", { name: "Change status", exact: true }).click();
-  await chooseSelect(page.getByRole("dialog").getByLabel("Next status", { exact: true }), "RECEIVED_FROM_MERCHANT");
+  await page.getByRole("button", { name: "Receive from merchant", exact: true }).click();
   await typeWithoutNavigation(page, page.getByRole("dialog").getByRole("combobox", { name: "Receiving warehouse", exact: true }));
 });
 test("UX-01 editing a parcel keeps the selected merchant while searching", async ({ page }) => {
   parcelOverride = { status: "CREATED", custody: "MERCHANT", pricingMode: "FINAL_INCLUSIVE", deliveryZoneId: pricingZone.id };
   await page.goto(`/app/parcels/${parcelId}`);
-  await page.getByRole("button", { name: "Edit parcel", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  await menuAction(page, "Edit parcel");
+  // The first visit compiles the edit route in the development server.
+  await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}/edit$`), { timeout: 30_000 });
+  // Measure typing on a settled page load, not during the client-side transition.
+  await page.goto(`/app/parcels/${parcelId}/edit`);
+  const form = page.locator("form");
   for (const label of ["Merchants", "Destination zone"]) {
-    const input = dialog.getByRole("combobox", { name: label, exact: true });
+    const input = form.getByRole("combobox", { name: label, exact: true });
     await expect(input).toBeEnabled();
     await typeWithoutNavigation(page, input);
     await input.press("Escape");
   }
-  await expect(dialog.locator('input[name="merchantId"]')).toHaveValue(merchantId);
+  await expect(form.locator('input[name="merchantId"]')).toHaveValue(merchantId);
 });
 test("parcel edit resolves the prefilled zone and quotes without any field interaction", async ({ page }) => {
   parcelOverride = { status: "CREATED", custody: "MERCHANT", pricingMode: "FINAL_INCLUSIVE", deliveryZoneId: pricingZone.id, recipientPhone: "+970591234567" };
@@ -896,15 +1014,18 @@ test("parcel edit resolves the prefilled zone and quotes without any field inter
     }
     await route.continue();
   });
-  await page.goto(`/app/parcels/${parcelId}`);
-  await page.getByRole("button", { name: "Edit parcel", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit parcel", exact: true });
-  await expect(dialog.locator('input[name="merchantId"]')).toHaveValue(merchantId);
-  await expect(dialog.getByLabel("Final amount to collect", { exact: true })).toHaveValue("100.00");
-  await expect(dialog.getByRole("combobox", { name: "Destination zone", exact: true })).toHaveValue(pricingZone.name);
-  await expect(dialog.locator('input[name="zoneId"]')).toHaveValue(pricingZone.id);
-  await expect(dialog.getByRole("region", { name: "Price quote" })).toContainText("100.00");
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await page.goto(`/app/parcels/${parcelId}/edit`);
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+  await expect(crumbs.getByRole("link", { name: "FL-ISOLATED-UI", exact: true })).toHaveAttribute("href", `/app/parcels/${parcelId}`);
+  const form = page.locator("form");
+  await expect(form.locator('input[name="merchantId"]')).toHaveValue(merchantId);
+  await expect(form.getByLabel("Final amount to collect", { exact: true })).toHaveValue("100.00");
+  await expect(form.getByRole("combobox", { name: "Destination zone", exact: true })).toHaveValue(pricingZone.name);
+  await expect(form.locator('input[name="zoneId"]')).toHaveValue(pricingZone.id);
+  // A parcel saved before OD-36 keeps its free-text address as the area to edit.
+  await expect(form.getByRole("textbox", { name: /^Area or street/ })).toHaveValue("Fictional destination");
+  await expect(page.getByRole("region", { name: "Price summary" })).toContainText("100.00");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeEnabled();
   expect(quotes).toEqual([{ merchantId, zoneId: pricingZone.id, finalCustomerAmount: "100.00" }]);
   expect(writes).toHaveLength(0);
 });
@@ -915,16 +1036,17 @@ test("UX-01 collection parcel picker keeps Arabic typing focus", async ({ page }
   await expect(page.getByRole("option")).not.toHaveCount(0);
 });
 
-test("parcel advanced filters keep main search visible and submit the selected merchant", async ({ page }) => {
+test("parcel advanced filters keep main search visible and auto-apply the selected merchant", async ({ page }) => {
   await page.goto("/app/parcels");
   await expect(page.getByLabel("Search parcels", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Status", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Parcel status" })).toBeVisible();
   const merchant = page.getByRole("combobox", { name: "Merchants", exact: true });
   await expect(merchant).not.toBeVisible();
   await page.getByText("Advanced filters", { exact: true }).click();
   await merchant.click();
   await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
-  await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+  // OD-26: parcel filters apply on selection, without an Apply button.
+  await expect(page.getByRole("button", { name: "Apply filters", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`merchantId=${merchantId}`));
   await expect(page.getByRole("combobox", { name: "Merchants", exact: true })).toHaveValue("Fictional Parcel Merchant");
 });
@@ -985,9 +1107,7 @@ test("parcel details display persisted custody and timeline; return cancellation
   await expect(
     page.getByText("Fictional Driver", { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Initiate return", exact: true })
-    .click();
+  await menuAction(page, "Initiate return");
   const dialog = page.getByRole("dialog", {
     name: "Initiate return",
     exact: true,
@@ -1161,7 +1281,10 @@ test("actual merchant payout has its own confirmation, amount and payment refere
     .fill("FICTIONAL-PAYMENT-RECEIPT");
   await dialog
     .getByLabel("Actual payment date", { exact: true })
-    .fill("21/10/2026 12:00 PM");
+    .fill("21/10/2026");
+  await dialog
+    .getByLabel("Time for Actual payment date", { exact: true })
+    .fill("12:00 PM");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(writes[0]).toMatchObject({
@@ -1253,10 +1376,8 @@ for (const locale of ["en", "ar"] as const)
       await page
         .getByRole("button", { name: t("Create parcel"), exact: true })
         .click();
-      const dialog = page.getByRole("dialog", {
-        name: t("Create parcel"),
-        exact: true,
-      });
+      await expect(page).toHaveURL(/\/app\/parcels\/new$/, { timeout: 30_000 });
+      const dialog = page.locator("form");
       await expect(
         dialog.getByLabel(t("Recipient name"), { exact: true }),
       ).toBeVisible();
@@ -1294,40 +1415,23 @@ for (const locale of ["en", "ar"] as const)
         viewport.scrollWidth,
         JSON.stringify(viewport),
       ).toBeLessThanOrEqual(viewport.width);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
     });
 
 for (const locale of ["en", "ar"] as const) {
-  test(`long parcel forms keep actions reachable and validate before writing in ${locale}`, async ({ page, context }) => {
+  test(`long parcel form page keeps actions reachable and validates before writing in ${locale}`, async ({ page, context }) => {
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
     await page.setViewportSize({ width: 320, height: 568 });
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
-    await page.goto("/app/parcels");
-    const trigger = page.getByRole("button", { name: t("Create parcel"), exact: true });
-    await trigger.click();
-    const dialog = page.getByRole("dialog", { name: t("Create parcel"), exact: true });
-    const save = dialog.getByRole("button", { name: t("Save"), exact: true });
-    const title = dialog.getByRole("heading", { name: t("Create parcel"), exact: true });
-    const actionBounds = await save.boundingBox();
-    const titleBounds = await title.boundingBox();
-    if (!actionBounds || !titleBounds) throw new Error("Parcel dialog controls are not rendered");
-    expect(actionBounds.y).toBeGreaterThan(titleBounds.y + titleBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(568);
-    await dialog.getByRole("textbox", { name: new RegExp(`^${t("Internal notes")}`) }).scrollIntoViewIfNeeded();
-    const scrolledActions = await save.boundingBox();
-    const scrolledTitle = await title.boundingBox();
-    if (!scrolledActions || !scrolledTitle) throw new Error("Parcel dialog controls disappeared during scroll");
-    expect(scrolledActions.y).toBeCloseTo(actionBounds.y, 0);
-    expect(scrolledTitle.y).toBeCloseTo(titleBounds.y, 0);
+    await page.goto("/app/parcels/new");
+    const save = page.getByRole("button", { name: t("parcelPage.create"), exact: true });
+    await expect(save).toBeInViewport();
+    await page.getByRole("textbox", { name: new RegExp(`^${t("Internal notes")}`) }).scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport();
     await expect(save).toBeDisabled();
-    await expect(dialog.getByText(t("Wait for a current price quote before saving."), { exact: true })).toBeVisible();
+    await expect(page.getByText(t("Wait for a current price quote before saving."), { exact: true })).toBeVisible();
     expect(writes).toHaveLength(0);
-    await dialog.getByLabel(t("Merchants"), { exact: true }).press("Escape");
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: t("Cancel"), exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await page.getByRole("button", { name: t("Cancel"), exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/parcels$/);
   });
 }
 
@@ -1404,9 +1508,7 @@ test("custody form offers only backend-supported handoff targets", async ({
   page,
 }) => {
   await page.goto(`/app/parcels/${parcelId}`);
-  await page
-    .getByRole("button", { name: "Record custody / location", exact: true })
-    .click();
+  await menuAction(page, "Record custody / location");
   const dialog = page.getByRole("dialog", {
     name: "Record custody / location",
     exact: true,
@@ -1438,10 +1540,89 @@ test.describe("shared DatePicker in operations", () => {
     await range.click();
     await page.getByRole("button", { name: "Last 7 days", exact: true }).click();
     await expect(range).toHaveValue("23/11/2026 – 29/11/2026");
-    await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+    // OD-26: the parcel list applies the range on selection.
     await expect(page).toHaveURL(/from=2026-11-23/);
     await expect(page).toHaveURL(/to=2026-11-29/);
-    await page.getByText("Advanced filters", { exact: true }).click();
+    await page.reload();
     await expect(page.getByLabel("Date range", { exact: true })).toHaveValue("23/11/2026 – 29/11/2026");
   });
+});
+
+async function menuAction(page: Page, name: string) {
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+test.describe("OD-37 parcel details", () => {
+  test("one primary action per status, the rest in More actions, none when closed", async ({ page }) => {
+    await page.goto(`/app/parcels/${parcelId}`);
+    const header = page.locator("main");
+    await expect(header.getByRole("button", { name: "Record attempt", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Change status", "Record custody / location", "Initiate return"]);
+    await page.keyboard.press("Escape");
+    parcelOverride = { status: "CREATED", custody: "MERCHANT" };
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Receive from merchant", exact: true })).toBeVisible();
+    parcelOverride = { status: "DELIVERED", custody: "COMPANY" };
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 2, name: /FL-ISOLATED-UI/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
+    for (const name of ["Record attempt", "Receive from merchant", "Change status"])
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    expect(writes).toHaveLength(0);
+  });
+  test("breadcrumb, stepper, merchant link and plain-language location labels", async ({ page }) => {
+    await page.goto(`/app/parcels/${parcelId}`);
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+    await expect(crumbs.getByRole("link", { name: "Parcels", exact: true })).toHaveAttribute("href", "/app/parcels");
+    await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Fictional Parcel Merchant", exact: true })).toHaveAttribute("href", `/app/merchants/${merchantId}`);
+    const steps = page.getByRole("list", { name: "Parcel progress", exact: true }).getByRole("listitem");
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
+    await expect(steps.nth(1)).toContainText("Delivery");
+    await expect(steps.nth(0)).toContainText("Completed");
+    await expect(page.getByRole("heading", { name: "Where the parcel is now", exact: true })).toBeVisible();
+    await expect(page.getByText("Based on", { exact: true })).toBeVisible();
+    await expect(page.getByText("Last known operational location", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Location source", { exact: true })).toHaveCount(0);
+  });
+  test("recipient contact and map links, and an unassigned driver can be assigned", async ({ page }) => {
+    parcelOverride = { status: "AT_WAREHOUSE", custody: "WAREHOUSE", workerId: null, recipientPhone: "+970591234567", latitude: 31.9038, longitude: 35.2034, destinationLocality: "Ramallah", destinationArea: "Al-Masyoun", destinationLandmark: "Opposite the municipality" };
+    await page.goto(`/app/parcels/${parcelId}`);
+    await expect(page.getByRole("link", { name: "Call recipient +970591234567", exact: true })).toHaveAttribute("href", "tel:+970591234567");
+    await expect(page.getByRole("link", { name: "Message recipient on WhatsApp +970591234567", exact: true })).toHaveAttribute("href", "https://wa.me/970591234567");
+    await expect(page.getByRole("link", { name: "Open in Google Maps", exact: true })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=31.9038%2C35.2034");
+    await expect(page.getByText("Opposite the municipality", { exact: true })).toBeVisible();
+    await expect(page.getByText("Not assigned yet", { exact: true })).toBeVisible();
+    // Assign driver is the primary action here, so the driver card does not repeat it.
+    await expect(page.getByRole("button", { name: "Assign driver", exact: true })).toHaveCount(1);
+    await page.getByRole("button", { name: "Assign driver", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Assign parcel", exact: true })).toBeVisible();
+  });
+  test("Continue return opens the pending return action directly", async ({ page }) => {
+    parcelOverride = { status: "RETURN_IN_PROGRESS", custody: "DRIVER" };
+    returnedFixture = { id: "10000000-0000-4000-8000-000000000070", companyId, shipmentId: parcelId, status: "RETURN_IN_PROGRESS", reason: "UNREACHABLE" };
+    await page.goto(`/app/parcels/${parcelId}?continueReturn=1`);
+    const dialog = page.getByRole("dialog", { name: "Confirm warehouse receipt", exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/app/parcels/${parcelId}$`));
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => writes.at(-1)?.path).toBe(`/returns/${returnedFixture?.id}/transition`);
+    expect(writes.at(-1)?.body).toMatchObject({ status: "RETURNED_TO_WAREHOUSE", revision: 1 });
+  });
+  for (const locale of ["en", "ar"] as const)
+    test(`form and details fit 390px without horizontal overflow in ${locale}`, async ({ page, context }) => {
+      await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      parcelOverride = { recipientPhone: "+970591234567", latitude: 31.9038, longitude: 35.2034 };
+      for (const path of ["/app/parcels/new", `/app/parcels/${parcelId}`]) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        await expect(page.getByRole("navigation", { name: translate(locale, "parcelPage.breadcrumb"), exact: true })).toBeVisible();
+        const width = await page.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
+        expect(width.scroll, path).toBeLessThanOrEqual(width.inner);
+      }
+    });
 });

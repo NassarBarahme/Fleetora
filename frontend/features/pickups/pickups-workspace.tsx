@@ -1,10 +1,17 @@
 "use client";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LocalizedDateInput } from "@/components/ui/localized-date-input";
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { unstable_rethrow, useSearchParams } from "next/navigation";
+import { LoadingState } from "@/components/ui/loading-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Table } from "@/components/ui/table";
+import { formatCompactWindow } from "@/lib/date-time";
+import { useDebouncedSearch } from "@/lib/use-debounced-search";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,21 +24,24 @@ import { useLocale } from "@/lib/i18n";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { pickupsAction } from "./pickups.action";
 import { readClient } from "@/lib/api/read.client";
-import type {
-  Pickup,
-  PickupOperation,
-  PickupResult,
-  Receipts,
-  Scope,
+import {
+  isPickupStatus,
+  type Pickup,
+  type PickupOperation,
+  type PickupResult,
+  type PickupStatus,
+  type Receipts,
+  type Scope,
 } from "./pickups.types";
 import { formatPickupWindow } from "./pickup-format";
+type Mode = "CONFIRM" | "PROPOSE" | "CANCEL" | "RECEIPTS" | "VIEW";
 const control =
   "min-h-10 w-full rounded-md border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 function useCopy() {
   const { locale } = useLocale();
   return (en: string, ar: string) => (locale === "ar" ? ar : en);
 }
-function usePickups(scope: Scope, operation: Extract<PickupOperation, { action: "list" | "detail" }>, version: number) {
+function usePickups(scope: Scope, operation: Extract<PickupOperation, { action: "list" | "detail" | "counts" }>, version: number) {
   const key = JSON.stringify([scope, operation, version]);
   const [value, setValue] = useState<{
     key: string;
@@ -79,11 +89,7 @@ function Status({ value }: { value: Pickup["status"] }) {
     RECEIVED: c("Receipt recorded", "سُجّل الاستلام"),
     CANCELLED: c("Cancelled", "ملغي"),
   };
-  return (
-    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
-      {copy[value]}
-    </span>
-  );
+  return <StatusBadge value={value}>{copy[value]}</StatusBadge>;
 }
 export function PickupsWorkspace() {
   const { user } = useProtectedSession();
@@ -100,140 +106,197 @@ export function PickupsWorkspace() {
     />
   );
 }
+/** OD-42: one tab per status (CANCELLED only under All); the tab lives in the URL. */
+const PICKUP_TABS: { status: PickupStatus | null; en: string; ar: string; emptyEn: string; emptyAr: string }[] = [
+  { status: null, en: "All", ar: "الكل", emptyEn: "No pickup requests yet.", emptyAr: "لا توجد طلبات استلام بعد." },
+  { status: "REQUESTED", en: "Needs review", ar: "بحاجة لمراجعة", emptyEn: "No pickups need review.", emptyAr: "لا توجد طلبات بحاجة لمراجعة." },
+  { status: "PROPOSED", en: "Waiting for merchant", ar: "بانتظار التاجر", emptyEn: "No pickups are waiting for the merchant.", emptyAr: "لا توجد طلبات بانتظار رد التاجر." },
+  { status: "CONFIRMED", en: "Scheduled", ar: "مجدول", emptyEn: "No scheduled pickups.", emptyAr: "لا توجد طلبات استلام مجدولة." },
+  { status: "RECEIVED", en: "Completed", ar: "مكتمل", emptyEn: "No completed pickups.", emptyAr: "لا توجد طلبات استلام مكتملة." },
+];
+const pill = "rounded-full bg-primary-soft px-2 text-xs font-medium tabular-nums text-foreground";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+function readStatus(params: URLSearchParams): PickupStatus | null {
+  const value = params.get("status") ?? "";
+  return isPickupStatus(value) ? value : null;
+}
+/** The most relevant window for the current stage: confirmed, else proposed, else preferred. */
+function currentWindow(p: Pickup): [string | null, string | null] {
+  if (p.confirmedFrom || p.confirmedTo) return [p.confirmedFrom, p.confirmedTo];
+  if (p.proposedFrom || p.proposedTo) return [p.proposedFrom, p.proposedTo];
+  return [p.preferredFrom, p.preferredTo];
+}
+type Opened = { id: string; mode: Mode };
 function PickupDirectory({ scope }: { scope: Scope }) {
   const c = useCopy();
   const { locale } = useLocale();
-  const [page, setPage] = useState(1),
-    [version, setVersion] = useState(0),
-    [selected, setSelected] = useState<string | null>(null);
-  const result = usePickups(scope, { action: "list", page }, version);
+  const params = useSearchParams();
+  const status = readStatus(new URLSearchParams(params.toString()));
+  // UX-01: the search draft stays local and never enters the URL.
+  const searchState = useDebouncedSearch();
+  const search = searchState.search;
+  const [page, setPage] = useState({ status, search, value: 1 });
+  const current = page.status === status && page.search === search ? page.value : 1;
+  const goTo = (value: number) => setPage({ status, search, value });
+  const [version, setVersion] = useState(0),
+    [opened, setOpened] = useState<Opened | null>(null);
+  const result = usePickups(scope, { action: "list", page: current, ...(status ? { status } : {}), ...(search ? { search } : {}) }, version);
+  const counts = usePickups(scope, { action: "counts", ...(search ? { search } : {}) }, version);
+  const countData = counts?.status === "counts" ? counts : null;
+  const refresh = () => setVersion((v) => v + 1);
+  const choose = (next: PickupStatus | null) => {
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("status", next);
+    else url.searchParams.delete("status");
+    window.history.pushState(null, "", `${url.pathname}${url.search}`);
+  };
+  const tab = PICKUP_TABS.find((item) => item.status === status) ?? PICKUP_TABS[0];
+  const empty = result?.status === "ready" && result.items.length === 0;
+  const emptyFirstPage = empty && current === 1 && !status && !search;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold">
-            {c("Pickup requests", "طلبات الاستلام")}
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {c(
-              "Review merchant preferences and record the parcels physically received.",
-              "راجع الأوقات المفضلة للتاجر وسجّل الطرود التي استُلمت فعليًا.",
-            )}
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => setVersion((v) => v + 1)}>
-          {c("Refresh", "تحديث")}
-        </Button>
-      </header>
-      {!result && (
-        <p role="status">
-          {c("Loading pickup requests…", "تحميل طلبات الاستلام…")}
-        </p>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
+      <PageHeader
+        title={c("Pickup requests", "طلبات الاستلام")}
+        hint={c("Review merchant pickup times and record the parcels physically received.", "راجع أوقات الاستلام التي يطلبها التجار وسجّل الطرود التي استُلمت فعليًا.")}
+      >
+        {/* The empty state carries the only refresh when the list is empty. */}
+        {!emptyFirstPage && <Button variant="outline" onClick={refresh}>{c("Refresh", "تحديث")}</Button>}
+      </PageHeader>
+      <nav aria-label={c("Pickup status", "حالة الاستلام")} className="mb-4 min-w-0">
+        <ul className="grid grid-cols-5 border-b sm:flex sm:gap-2">
+          {PICKUP_TABS.map((item) => {
+            const pressed = item.status === status;
+            const count = countData ? (item.status ? countData.counts[item.status] : countData.total) : null;
+            return (
+              <li key={item.status ?? "all"} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => choose(item.status)}
+                  className={cn(
+                    "-mb-px flex min-h-12 w-full flex-col items-center justify-center gap-1 border-b-2 px-1 text-center text-xs leading-4 break-words sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
+                    focusRing,
+                    pressed ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{c(item.en, item.ar)}</span>
+                  {count !== null && <span className={pill}>{count.toLocaleString("en")}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <form noValidate role="search" className="mb-4 min-w-0 rounded-lg border bg-surface p-4" onSubmit={(event) => { event.preventDefault(); searchState.apply(); }}>
+        <Label htmlFor="pickup-search">{c("Search pickups", "البحث في طلبات الاستلام")}</Label>
+        <Input id="pickup-search" name="search" type="search" maxLength={100} className="mt-2" value={searchState.text}
+          onChange={(event) => searchState.setText(event.target.value)}
+          placeholder={c("Merchant name or pickup address", "اسم التاجر أو عنوان الاستلام")} />
+      </form>
+      {!result && <LoadingState>{c("Loading pickup requests…", "تحميل طلبات الاستلام…")}</LoadingState>}
+      {result && result.status !== "ready" && (
+        <ErrorState status={result.status === "detail" || result.status === "counts" ? "unavailable" : result.status} retry={refresh} />
       )}
-      {result && result.status !== "ready" && result.status !== "detail" && (
-        <ErrorState
-          status={result.status}
-          retry={() => setVersion((v) => v + 1)}
-        />
+      {result?.status === "ready" && result.items.length === 0 && (
+        search && current === 1 ? (
+          <EmptyState
+            title={c("No pickups match this search.", "لا توجد طلبات استلام تطابق البحث.")}
+            hint={c("Check the merchant name or address, or clear the search.", "تحقق من اسم التاجر أو العنوان، أو امسح البحث.")}
+            action={<Button variant="outline" onClick={() => searchState.setText("")}>{c("Clear search", "مسح البحث")}</Button>}
+          />
+        ) : current > 1 ? (
+          <EmptyState
+            title={c("No pickup requests on this page.", "لا توجد طلبات استلام في هذه الصفحة.")}
+            hint={c("Go back to the first page.", "ارجع إلى الصفحة الأولى.")}
+            action={<Button variant="outline" onClick={() => goTo(1)}>{c("First page", "الصفحة الأولى")}</Button>}
+          />
+        ) : status ? (
+          <EmptyState
+            title={c(tab.emptyEn, tab.emptyAr)}
+            hint={c("Other pickup requests are under the other tabs.", "طلبات الاستلام الأخرى في التبويبات الأخرى.")}
+            action={<Button variant="outline" onClick={() => choose(null)}>{c("Show all pickups", "عرض كل الطلبات")}</Button>}
+          />
+        ) : (
+          <EmptyState
+            title={c(tab.emptyEn, tab.emptyAr)}
+            hint={c("Pickup requests appear here when merchants send them.", "تظهر طلبات الاستلام هنا عندما يرسلها التجار.")}
+            action={<Button variant="outline" onClick={refresh}>{c("Refresh", "تحديث")}</Button>}
+          />
+        )
       )}
-      {result?.status === "ready" && (
-        <>
-          <div className="overflow-x-auto rounded-lg border bg-surface">
-            <table className="w-full text-start text-sm">
-              <thead className="bg-secondary">
-                <tr>
-                  {[
-                    c("Request", "الطلب"),
-                    c("Method", "الطريقة"),
-                    c("Preferred window", "الوقت المفضل"),
-                    c("Status", "الحالة"),
-                    c("Actions", "الإجراءات"),
-                  ].map((label) => (
-                    <th
-                      key={label}
-                      scope="col"
-                      className="p-4 text-start font-medium"
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {result.items.map((p) => (
-                  <tr key={p.id} className="border-t">
-                    <td className="p-4">
-                      <p>{p.pickupAddress}</p>
-                      <bdi dir="ltr" className="text-xs text-muted-foreground">
-                        {p.id.slice(0, 8)}
-                      </bdi>
-                    </td>
-                    <td className="p-4">
-                      {p.method === "COMPANY_PICKUP"
-                        ? c("Company pickup", "استلام الشركة")
-                        : c("Warehouse drop-off", "تسليم المستودع")}
-                    </td>
-                    <td className="p-4">
-                      <p>
-                        {formatPickupWindow(
-                          p.preferredFrom,
-                          p.preferredTo,
-                          locale,
-                        )}
-                      </p>
-                    </td>
-                    <td className="p-4">
-                      <Status value={p.status} />
-                    </td>
-                    <td className="p-4">
-                      <Button
-                        variant="outline"
-                        onClick={() => setSelected(p.id)}
-                      >
-                        {c("Review request", "مراجعة الطلب")}
+      {result?.status === "ready" && result.items.length > 0 && (
+        <Table aria-label={c("Pickup requests", "طلبات الاستلام")}>
+          <thead className="border-b bg-secondary text-xs leading-5 text-muted-foreground">
+            <tr>
+              {[c("Merchant", "التاجر"), c("Parcels", "الطرود"), c("Pickup time", "وقت الاستلام"), c("Driver", "السائق"), c("Status", "الحالة")].map((label) => (
+                <th key={label} scope="col" className="px-4 py-3 text-start font-semibold whitespace-nowrap">{label}</th>
+              ))}
+              <th scope="col" className="px-4 py-3"><span className="sr-only">{c("Actions", "الإجراءات")}</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {result.items.map((p) => {
+              const [from, to] = currentWindow(p);
+              const merchant = p.merchantName ?? c("Merchant", "التاجر");
+              const primary: Mode | null = p.actions.receive ? "RECEIPTS" : p.actions.review && p.status === "REQUESTED" ? "CONFIRM" : null;
+              const open = (event: MouseEvent<HTMLTableRowElement>) => {
+                if (!(event.target instanceof Element) || event.target.closest("a,button,input,label")) return;
+                setOpened({ id: p.id, mode: "VIEW" });
+              };
+              return (
+                <tr key={p.id} onClick={open} className="cursor-pointer align-middle transition-colors hover:bg-muted/70 focus-within:bg-primary-subtle motion-reduce:transition-none">
+                  <td className="max-w-56 px-4 py-3 break-words">
+                    <button type="button" onClick={() => setOpened({ id: p.id, mode: "VIEW" })}
+                      className={cn("text-start font-semibold text-brand-navy-hover hover:underline", focusRing)}>
+                      {merchant}
+                    </button>
+                    <p className="text-xs text-muted-foreground">
+                      {p.method === "COMPANY_PICKUP" ? c("Company pickup", "استلام الشركة") : c("Warehouse drop-off", "تسليم المستودع")}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{p.parcelCount.toLocaleString("en")}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <bdi dir="ltr" className="tabular-nums" title={formatPickupWindow(from, to, locale)}>
+                      {formatCompactWindow(from, to, locale)}
+                    </bdi>
+                  </td>
+                  <td className="max-w-40 px-4 py-3 break-words">
+                    {p.driverName ?? <span className="text-muted-foreground">{c("Not assigned", "غير معيّن")}</span>}
+                  </td>
+                  <td className="px-4 py-3"><Status value={p.status} /></td>
+                  <td className="px-2 py-2 text-end whitespace-nowrap">
+                    {primary && (
+                      <Button variant="outline" size="sm" onClick={() => setOpened({ id: p.id, mode: primary })}>
+                        {primary === "RECEIPTS" ? c("Record receipt", "تسجيل الاستلام") : c("Review request", "مراجعة الطلب")}
                       </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {result.items.length === 0 && (
-              <EmptyState title={c(
-                  "No pickup requests on this page.",
-                  "لا توجد طلبات استلام في هذه الصفحة.",
-                )} hint={c("Try another page or refresh pickup requests.", "جرّب صفحة أخرى أو حدّث طلبات الاستلام.")} action={<Button onClick={() => { setPage(1); setVersion(v => v + 1); }}>{c("Refresh pickup requests", "تحديث طلبات الاستلام")}</Button>} />
-            )}
-          </div>
-          <nav
-            aria-label={c("Pagination", "التنقل بين الصفحات")}
-            className="flex items-center justify-between gap-3"
-          >
-            <Button
-              variant="outline"
-              disabled={page === 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              {c("Previous", "السابق")}
-            </Button>
-            <span>{page}</span>
-            <Button
-              variant="outline"
-              disabled={!result.hasNext}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              {c("Next", "التالي")}
-            </Button>
-          </nav>
-        </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
-      {selected && (
+      {result?.status === "ready" && (current > 1 || result.hasNext) && (
+        <nav aria-label={c("Pagination", "التنقل بين الصفحات")} className="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3">
+          <Button variant="outline" disabled={current === 1} onClick={() => goTo(current - 1)}>
+            {c("Previous", "السابق")}
+          </Button>
+          <span className="text-xs tabular-nums text-muted-foreground">{c("Page", "صفحة")} {current}</span>
+          <Button variant="outline" disabled={!result.hasNext} onClick={() => goTo(current + 1)}>
+            {c("Next", "التالي")}
+          </Button>
+        </nav>
+      )}
+      {opened && (
         <PickupDialog
-          key={selected}
+          key={opened.id}
           scope={scope}
-          id={selected}
+          id={opened.id}
+          initialMode={opened.mode}
           close={() => {
-            setSelected(null);
-            setVersion((v) => v + 1);
+            setOpened(null);
+            refresh();
           }}
         />
       )}
@@ -243,10 +306,12 @@ function PickupDirectory({ scope }: { scope: Scope }) {
 function PickupDialog({
   scope,
   id,
+  initialMode,
   close,
 }: {
   scope: Scope;
   id: string;
+  initialMode: Mode;
   close(): void;
 }) {
   const c = useCopy();
@@ -259,9 +324,11 @@ function PickupDialog({
     [pending, setPending] = useState(false),
     [feedback, setFeedback] = useState<PickupResult | null>(null);
   const result = usePickups(scope, { action: "detail", id }, version);
-  const [mode, setMode] = useState<
-    "CONFIRM" | "PROPOSE" | "CANCEL" | "RECEIPTS"
-  >(warehouseOnly ? "RECEIPTS" : "CONFIRM");
+  // OD-34: the window end must follow its start (both Hebron wall times).
+  const [windowStart, setWindowStart] = useState("");
+  const [mode, setMode] = useState<Exclude<Mode, "VIEW">>(
+    initialMode !== "VIEW" ? initialMode : warehouseOnly ? "RECEIPTS" : "CONFIRM",
+  );
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -355,7 +422,7 @@ function PickupDialog({
         </Button>
       </div>
       {!result && <p role="status">{c("Loading…", "جارٍ التحميل…")}</p>}
-      {result && result.status !== "detail" && result.status !== "ready" && (
+      {result && result.status !== "detail" && result.status !== "ready" && result.status !== "counts" && (
         <ErrorState
           status={result.status}
           retry={() => setVersion((v) => v + 1)}
@@ -424,7 +491,8 @@ function PickupDialog({
           )}
           {feedback &&
             feedback.status !== "detail" &&
-            feedback.status !== "ready" && (
+            feedback.status !== "ready" &&
+            feedback.status !== "counts" && (
               <ErrorState status={feedback.status} />
             )}
           {!["RECEIVED", "CANCELLED"].includes(result.pickup.status) &&
@@ -492,29 +560,29 @@ function PickupDialog({
                   </div>
                 ) : mode !== "CANCEL" ? (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3">
                       <div>
                         <Label htmlFor="pickup-from">
                           {c("Window start", "بداية الوقت")}
                         </Label>
-                        <LocalizedDateInput
+                        <DateTimePicker
                           id="pickup-from"
                           name="from"
-                          type="datetime-local"
                           required
                           disabled={pending}
+                          onValueChange={setWindowStart}
                         />
                       </div>
                       <div>
                         <Label htmlFor="pickup-to">
                           {c("Window end", "نهاية الوقت")}
                         </Label>
-                        <LocalizedDateInput
+                        <DateTimePicker
                           id="pickup-to"
                           name="to"
-                          type="datetime-local"
                           required
                           disabled={pending}
+                          after={windowStart}
                         />
                       </div>
                     </div>

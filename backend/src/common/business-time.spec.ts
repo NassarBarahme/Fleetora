@@ -8,6 +8,7 @@ import {
   businessDayEnd,
   businessDayStart,
   businessInstant,
+  businessPaidAt,
 } from './business-time.js';
 
 describe('OD-29 business time (Asia/Hebron)', () => {
@@ -72,5 +73,28 @@ describe('OD-29 business time (Asia/Hebron)', () => {
         to: '2026-11-29',
       }).to?.toString(),
     ).toBe('2026-11-29T21:59:59.999999Z');
+  });
+  it('OD-33 accepts the current Hebron payment date while UTC is still the previous day', () => {
+    // 00:30 on 29 Nov in Hebron; UTC is still 28 Nov.
+    const now = Temporal.Instant.from('2026-11-28T22:30:00Z');
+    expect(businessPaidAt('2026-11-29', now).toString()).toBe(
+      '2026-11-28T22:00:00Z',
+    );
+    expect(businessPaidAt('2026-11-28', now).toString()).toBe(
+      '2026-11-27T22:00:00Z',
+    );
+    expect(() => businessPaidAt('2026-11-30', now)).toThrow(
+      'Payment date cannot be in the future',
+    );
+  });
+  it('OD-33 keeps exact payment instants and rejects future instants beyond one minute', () => {
+    const now = Temporal.Instant.from('2026-11-28T22:30:00Z');
+    expect(businessPaidAt('2026-11-28T22:30:30Z', now).toString()).toBe(
+      '2026-11-28T22:30:30Z',
+    );
+    expect(() => businessPaidAt('2026-11-28T22:32:00Z', now)).toThrow(
+      'Payment date cannot be in the future',
+    );
+    expect(() => businessPaidAt('2026-02-30', now)).toThrow('Invalid date');
   });
 });

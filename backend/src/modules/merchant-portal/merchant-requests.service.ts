@@ -18,6 +18,7 @@ import { assertRevision, amount } from '../parcels/parcel-domain.js';
 import { ParcelOperationsRepository } from '../parcels/parcel-operations.repository.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
+import { merchantNames, pendingTotal } from './company-request-list.js';
 import {
   MerchantParcelsRepository,
   merchantRequestWire,
@@ -160,9 +161,27 @@ export class MerchantRequestsService {
         .offset((q.page - 1) * q.pageSize)
         .limit(q.pageSize + 1)
         .all();
+      const items = rows.slice(0, q.pageSize);
+      const shipmentIds = [...new Set(items.map((r) => r.shipmentId))];
+      const [names, parcels, total] = await Promise.all([
+        merchantNames(tx, companyId, items),
+        shipmentIds.length
+          ? tx.orm.public.Shipment.where({ companyId })
+              .where((p) => p.id.in(shipmentIds))
+              .select('id', 'trackingNumber')
+              .all()
+          : [],
+        pendingTotal(this.company.prisma, 'merchant_parcel_requests', companyId),
+      ]);
+      const tracking = new Map(parcels.map((p) => [p.id, p.trackingNumber]));
       return {
         companyId,
-        items: rows.slice(0, q.pageSize),
+        items: items.map((r) => ({
+          ...r,
+          merchantName: names.get(r.merchantId) ?? null,
+          trackingNumber: tracking.get(r.shipmentId) ?? null,
+        })),
+        total,
         page: q.page,
         pageSize: q.pageSize,
         hasNext: rows.length > q.pageSize,

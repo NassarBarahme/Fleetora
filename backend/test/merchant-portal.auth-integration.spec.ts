@@ -1417,6 +1417,116 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
       console.log(`Real native Android verification: ${output.output}`);
     }, 1500000);
   }
+  async function staffToken(role: 'OPERATIONS' | 'WAREHOUSE' | 'ACCOUNTANT') {
+    const user = await prisma.User.create({
+      companyId,
+      fullName: `Fixture ${role.toLowerCase()}`,
+      email: `${randomUUID()}@example.invalid`,
+      password: 'Not a production login',
+      role,
+      isEmailVerified: true,
+    });
+    return jwt.signAsync({ sub: user.id, orgId: companyId, role, email: user.email, typ: 'access' });
+  }
+  async function requestPickup(parcelIds: unknown[], pickupAddress = 'List fixture address') {
+    return entity(
+      await post('/merchant/pickups')
+        .send({
+          parcelIds,
+          method: 'COMPANY_PICKUP',
+          preferredFrom: '2026-10-23T08:00:00Z',
+          preferredTo: '2026-10-23T10:00:00Z',
+          pickupAddress,
+          idempotencyKey: randomUUID(),
+        })
+        .expect(201),
+      'pickup',
+    );
+  }
+  const items = (response: { body: unknown }) => {
+    const value = data(response).items;
+    if (!Array.isArray(value)) throw new Error('Expected items');
+    return value.map(object);
+  };
+  it('OD-42 company pickup list names merchant, driver and parcel count, filters by status, counts by status and reports allowed row actions per role', async () => {
+    const [a1, a2, b1, c1] = [await createParcel(), await createParcel(), await createParcel(), await createParcel()];
+    const requested = await requestPickup([a1.id, a2.id]);
+    const proposed = await requestPickup([b1.id]);
+    const confirmed = await requestPickup([c1.id]);
+    await post(`/pickups/${text(proposed.id)}/review`, admin)
+      .send({ revision: 1, action: 'PROPOSE', from: '2026-10-23T10:00:00Z', to: '2026-10-23T12:00:00Z', workerId: driverId })
+      .expect(201);
+    await post(`/pickups/${text(confirmed.id)}/review`, admin)
+      .send({ revision: 1, action: 'CONFIRM', from: '2026-10-23T10:00:00Z', to: '2026-10-23T12:00:00Z' })
+      .expect(201);
+    const listed = items(await get('/pickups', admin).expect(200));
+    const byId = (rows: Record<string, unknown>[], id: unknown) => rows.find((row) => row.id === id);
+    expect(byId(listed, requested.id)).toMatchObject({ status: 'REQUESTED', merchantName: 'Fictional merchant', parcelCount: 2, driverName: null, actions: { review: true, receive: false } });
+    expect(byId(listed, proposed.id)).toMatchObject({ status: 'PROPOSED', parcelCount: 1, driverName: 'Fixture pickup driver', actions: { review: true, receive: false } });
+    expect(byId(listed, confirmed.id)).toMatchObject({ status: 'CONFIRMED', actions: { review: true, receive: true } });
+    expect(items(await get('/pickups?status=PROPOSED', admin).expect(200)).map((row) => row.id)).toEqual([proposed.id]);
+    await get('/pickups?status=NOT_A_STATUS', admin).expect(400);
+    expect(data(await get('/pickups/counts', admin).expect(200))).toMatchObject({
+      companyId,
+      total: 3,
+      counts: { REQUESTED: 1, PROPOSED: 1, CONFIRMED: 1, RECEIVED: 0, CANCELLED: 0 },
+    });
+    // Warehouse may view and record receipt, never review.
+    const warehouse = await staffToken('WAREHOUSE');
+    const seen = items(await get('/pickups', warehouse).expect(200));
+    expect(byId(seen, requested.id)).toMatchObject({ actions: { review: false, receive: false } });
+    expect(byId(seen, confirmed.id)).toMatchObject({ actions: { review: false, receive: true } });
+    await get('/pickups/counts', warehouse).expect(200);
+    const accountant = await staffToken('ACCOUNTANT');
+    await get('/pickups', accountant).expect(403);
+    await get('/pickups/counts', accountant).expect(403);
+    // Another company sees none of these pickups, names or counts.
+    expect(items(await get('/pickups', foreignAdmin).expect(200))).toEqual([]);
+    expect(data(await get('/pickups/counts', foreignAdmin).expect(200))).toMatchObject({ total: 0 });
+  });
+  it('UI-00 company pickup search matches merchant name or pickup address server-side with Arabic normalization, and counts use the same search', async () => {
+    const camp = await requestPickup([(await createParcel()).id], 'مخيم الأمعري، قرب المدرسة');
+    const other = await requestPickup([(await createParcel()).id]);
+    const ids = async (query: string, token = admin) =>
+      items(await get(`/pickups?${query}`, token).expect(200)).map((row) => row.id);
+    // Hamza and diacritic variants fold together; the address matches.
+    expect(await ids(`search=${encodeURIComponent('الامعري')}`)).toEqual([camp.id]);
+    expect(data(await get(`/pickups/counts?search=${encodeURIComponent('الامعري')}`, admin).expect(200))).toMatchObject({ total: 1, counts: { REQUESTED: 1 } });
+    // Merchant name: ى and ي fold together.
+    await prisma.db.orm.public.Merchant.where({ id: merchantId, companyId }).update({ name: 'متجر الهدى' });
+    expect((await ids(`search=${encodeURIComponent('متجر الهدي')}`)).sort()).toEqual([camp.id, other.id].sort());
+    expect(await ids(`search=${encodeURIComponent('الامعري')}&status=CONFIRMED`)).toEqual([]);
+    // LIKE wildcards are literal text, not patterns.
+    expect(await ids('search=%25')).toEqual([]);
+    expect(await ids(`search=${encodeURIComponent('الامعري')}`, foreignAdmin)).toEqual([]);
+    expect(data(await get(`/pickups/counts?search=${encodeURIComponent('الامعري')}`, foreignAdmin).expect(200))).toMatchObject({ total: 0 });
+    await get(`/pickups/counts?search=${'x'.repeat(101)}`, admin).expect(400);
+  });
+  it('merchant request queues report their pending total with merchant name and tracking number, scoped by company and role', async () => {
+    const created = await createParcel();
+    const row = entity(
+      await post(`/parcels/${text(created.id)}/transition`, admin)
+        .send({ revision: created.revision, status: 'RECEIVED_FROM_MERCHANT', warehouseId: await receivingWarehouse() })
+        .expect(201),
+      'parcel',
+    );
+    await post(`/merchant/parcels/${text(row.id)}/amendment-requests`)
+      .send({ ...(await parcelInput('180.00')), revision: row.revision, reason: 'Recipient moved', destination: 'Amended list address' })
+      .expect(201);
+    await post('/merchant/settlement-requests')
+      .send({ currency: 'ILS', notes: 'List fixture settlement', idempotencyKey: randomUUID() })
+      .expect(201);
+    const changes = data(await get('/parcel-requests', admin).expect(200));
+    expect(changes.total).toBe(1);
+    expect(changes.items).toEqual([expect.objectContaining({ merchantName: 'Fictional merchant', trackingNumber: row.trackingNumber })]);
+    const settlements = data(await get('/merchant-settlement-requests', admin).expect(200));
+    expect(settlements.total).toBe(1);
+    expect(settlements.items).toEqual([expect.objectContaining({ merchantName: 'Fictional merchant' })]);
+    expect(data(await get('/parcel-requests', foreignAdmin).expect(200))).toMatchObject({ total: 0, items: [] });
+    expect(data(await get('/merchant-settlement-requests', foreignAdmin).expect(200))).toMatchObject({ total: 0, items: [] });
+    await get('/merchant-settlement-requests', await staffToken('OPERATIONS')).expect(403);
+    await get('/parcel-requests', await staffToken('ACCOUNTANT')).expect(403);
+  });
   afterAll(async () => {
     await guard.teardown(
       async () => {

@@ -8137,6 +8137,27 @@
                   "kind": "scalar"
                 }
               },
+              "destinationArea": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "destinationLandmark": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "destinationLocality": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "discountMinor": {
                 "nullable": true,
                 "type": {
@@ -8747,6 +8768,15 @@
                 },
                 "destination": {
                   "column": "destination"
+                },
+                "destinationArea": {
+                  "column": "destinationArea"
+                },
+                "destinationLandmark": {
+                  "column": "destinationLandmark"
+                },
+                "destinationLocality": {
+                  "column": "destinationLocality"
                 },
                 "discountMinor": {
                   "column": "discountMinor"
@@ -16812,6 +16842,21 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "destinationArea": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "destinationLandmark": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "destinationLocality": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "discountMinor": {
                   "codecId": "pg/int8@1",
                   "nativeType": "int8",
@@ -18239,7 +18284,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2564a57b80c98f7d25a558ca594428554cb90673b2fe91aa52dcf45d379a16c7"
+    "storageHash": "0c2c0f4f629b1db29170478244b31f6f041f8b19f539d27796533a804e2e35e7"
   },
   "execution": {
     "executionHash": "b6650a63d28baaf30640fc02a3e7563914f67f3af0ce9f8a96fb6ca0729942e8",

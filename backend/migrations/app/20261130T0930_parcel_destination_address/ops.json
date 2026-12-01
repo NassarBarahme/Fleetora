@@ -1,0 +1,128 @@
+[
+  {
+    "id": "column.public.shipments.destinationArea",
+    "label": "Add column \"destinationArea\" to \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "destinationArea",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"destinationArea\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationArea"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"destinationArea\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\" ADD COLUMN \"destinationArea\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"destinationArea\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationArea"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipments.destinationLandmark",
+    "label": "Add column \"destinationLandmark\" to \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "destinationLandmark",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"destinationLandmark\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationLandmark"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"destinationLandmark\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\" ADD COLUMN \"destinationLandmark\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"destinationLandmark\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationLandmark"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipments.destinationLocality",
+    "label": "Add column \"destinationLocality\" to \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "destinationLocality",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"destinationLocality\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationLocality"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"destinationLocality\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\" ADD COLUMN \"destinationLocality\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"destinationLocality\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "destinationLocality"
+        ]
+      }
+    ]
+  }
+]

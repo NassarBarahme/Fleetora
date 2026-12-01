@@ -610,6 +610,10 @@ model Shipment {
   status       ShipmentStatus   @default(CREATED)
   priority     ShipmentPriority @default(NORMAL)
   destination  String
+  // OD-36: optional structured address parts; destination is composed from them.
+  destinationLocality String?
+  destinationArea     String?
+  destinationLandmark String?
   notes        String?
   createdAt    DateTime         @default(now())
   updatedAt temporal.updatedAt()  

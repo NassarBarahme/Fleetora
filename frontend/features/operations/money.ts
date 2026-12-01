@@ -42,3 +42,24 @@ export function displayMoney(
     .replace(/[0-9]/g, (digit) => digits[Number(digit)]);
   return `${negative ? "-" : ""}${formatter.format(BigInt(whole))}${decimal}${tail} ${currency}`;
 }
+const currencySymbols: Record<string, string> = { ILS: "₪", USD: "$", EUR: "€", JOD: "JOD" };
+/** Display symbol for a company currency (OD-02), e.g. "₪" for ILS. */
+export function currencySymbol(currency: string): string {
+  return currencySymbols[currency] ?? currency;
+}
+/**
+ * Compact list amount: Latin digits in both locales, whole amounts without a
+ * zero fraction, currency symbol after the number (e.g. "45 ₪").
+ */
+export function displayCod(amount: string, currency: string, locale: Locale): string {
+  void locale;
+  if (
+    !(currency in currencySymbols) ||
+    !new RegExp(`^-?[0-9]{1,64}(?:\.[0-9]{1,${currencyDigits(currency)}})?$`).test(amount)
+  )
+    return "—";
+  const negative = amount.startsWith("-");
+  const [whole, fraction = ""] = amount.replace(/^-/, "").split(".");
+  const tail = /^0*$/.test(fraction) ? "" : `.${fraction.padEnd(2, "0")}`;
+  return `${negative ? "-" : ""}${new Intl.NumberFormat("en").format(BigInt(whole))}${tail} ${currencySymbols[currency]}`;
+}

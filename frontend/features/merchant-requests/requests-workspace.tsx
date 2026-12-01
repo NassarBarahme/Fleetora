@@ -3,21 +3,30 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadingState } from "@/components/ui/loading-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useProtectedSession } from "@/features/auth/session/session-context";
 import { ErrorState } from "@/features/operations/components/operations-ui";
 import { useLocale } from "@/lib/i18n";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useScopedRead } from "@/lib/api/use-scoped-read";
+import { BUSINESS_TIME_ZONE, formatDateTime, formatRelativeAge } from "@/lib/date-time";
+import { formatTrackingNumber } from "@/lib/tracking-number";
 import { requestsAction } from "./requests.action";
-import type { RequestResult, Scope } from "./requests.types";
+import type { RequestResult, RequestRow, Scope } from "./requests.types";
 function useCopy() {
   const { locale } = useLocale();
   return (en: string, ar: string) => (locale === "ar" ? ar : en);
 }
+type Kind = "changes" | "settlements";
+/** URL value of each tab (`?tab=settlement`); the first allowed queue is the default. */
+const TAB_PARAM: Record<Kind, string> = { changes: "changes", settlements: "settlement" };
+const pill = "rounded-full bg-primary-soft px-2 text-xs font-medium tabular-nums text-foreground";
 export function MerchantRequestsWorkspace() {
   const { user } = useProtectedSession();
   if (
@@ -26,41 +35,111 @@ export function MerchantRequestsWorkspace() {
     !["COMPANY_ADMIN", "ACCOUNTANT", "OPERATIONS"].includes(user.role)
   )
     return <ErrorState status="forbidden" />;
-  const scope = { userId: user.id, companyId: user.orgId };
+  // Parcel changes: Admin/Operations. Settlement requests: Admin/Accountant (finance).
+  const kinds: Kind[] = [
+    ...(["COMPANY_ADMIN", "OPERATIONS"].includes(user.role) ? (["changes"] as const) : []),
+    ...(user.role !== "OPERATIONS" ? (["settlements"] as const) : []),
+  ];
   return (
-    <div
+    <RequestsPage
       key={`${user.id}:${user.orgId}:${user.role}`}
-      className="mx-auto max-w-5xl space-y-6"
-    >
-      {["COMPANY_ADMIN", "OPERATIONS"].includes(user.role) && (
-        <RequestQueue scope={scope} kind="changes" />
+      scope={{ userId: user.id, companyId: user.orgId }}
+      kinds={kinds}
+    />
+  );
+}
+function useQueue(scope: Scope, kind: Kind, enabled: boolean, version: number) {
+  const [page, setPage] = useState(1);
+  const result = useScopedRead<RequestResult | null>(
+    JSON.stringify([scope, kind, page, version, enabled]),
+    () =>
+      enabled
+        ? withSessionLock(() => requestsAction(scope, { kind, action: "list", page }))
+        : Promise.resolve(null),
+    () => ({ status: "unavailable" }),
+  );
+  return { result, page, setPage };
+}
+function RequestsPage({ scope, kinds }: { scope: Scope; kinds: Kind[] }) {
+  const c = useCopy();
+  const params = useSearchParams();
+  const fromUrl = kinds.find((kind) => TAB_PARAM[kind] === params.get("tab"));
+  const active = fromUrl ?? kinds[0];
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((v) => v + 1);
+  // Both allowed queues load so each tab shows its pending total.
+  const queues = {
+    changes: useQueue(scope, "changes", kinds.includes("changes"), version),
+    settlements: useQueue(scope, "settlements", kinds.includes("settlements"), version),
+  };
+  const choose = (kind: Kind) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", TAB_PARAM[kind]);
+    window.history.pushState(null, "", `${url.pathname}${url.search}`);
+  };
+  const activeResult = queues[active].result;
+  // The empty state carries the only refresh when the open queue is empty.
+  const emptyActive = activeResult?.status === "ready" && activeResult.total === 0;
+  const label = (kind: Kind) =>
+    kind === "changes" ? c("Edit & cancel", "التعديل والإلغاء") : c("Settlement", "التسوية");
+  const queue = (kind: Kind) => (
+    <RequestQueue scope={scope} kind={kind} {...queues[kind]} refresh={refresh} />
+  );
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
+      <PageHeader
+        title={c("Merchant requests", "طلبات التجار")}
+        hint={c("Requests from merchants that need a decision from your company.", "طلبات من التجار تحتاج قرارًا من شركتك.")}
+      >
+        {!emptyActive && <Button variant="outline" onClick={refresh}>{c("Refresh", "تحديث")}</Button>}
+      </PageHeader>
+      {kinds.length > 1 ? (
+        <Tabs value={active} onValueChange={(value) => { if (value === "changes" || value === "settlements") choose(value); }}>
+          <TabList aria-label={c("Merchant requests", "طلبات التجار")} className="mb-4 flex min-w-0 gap-1 border-b">
+            {kinds.map((kind) => {
+              const result = queues[kind].result;
+              return (
+                <Tab key={kind} value={kind}>
+                  <span className="inline-flex items-center gap-2">
+                    {label(kind)}
+                    {result?.status === "ready" && <span className={pill}>{result.total.toLocaleString("en")}</span>}
+                  </span>
+                </Tab>
+              );
+            })}
+          </TabList>
+          {kinds.map((kind) => (
+            <TabPanel key={kind} value={kind}>{queue(kind)}</TabPanel>
+          ))}
+        </Tabs>
+      ) : (
+        <section aria-label={label(active)}>{queue(active)}</section>
       )}
-      {user.role !== "OPERATIONS" && <RequestQueue scope={scope} kind="settlements" />}
     </div>
   );
 }
 function RequestQueue({
   scope,
   kind,
+  result,
+  page,
+  setPage,
+  refresh,
 }: {
   scope: Scope;
-  kind: "changes" | "settlements";
+  kind: Kind;
+  result: RequestResult | null;
+  page: number;
+  setPage: (page: number) => void;
+  refresh: () => void;
 }) {
   const c = useCopy(),
-    [page, setPage] = useState(1),
-    [version, setVersion] = useState(0),
+    { locale } = useLocale(),
     [selected, setSelected] = useState<string | null>(null),
     [pending, setPending] = useState(false),
     [feedback, setFeedback] = useState<RequestResult | null>(null),
+    [now] = useState(() => Date.now()),
     lock = useRef(false);
-  const result = useScopedRead<RequestResult>(
-    JSON.stringify([scope, kind, page, version]),
-    () =>
-      withSessionLock(() =>
-        requestsAction(scope, { kind, action: "list", page }),
-      ),
-    () => ({ status: "unavailable" }),
-  );
   async function reviewed(id: string) {
     if (lock.current) return;
     lock.current = true;
@@ -70,7 +149,7 @@ function RequestQueue({
         requestsAction(scope, { kind: "settlements", action: "review", id }),
       );
       setFeedback(response);
-      if (response.status === "saved") setVersion((v) => v + 1);
+      if (response.status === "saved") refresh();
     } catch (error) {
       unstable_rethrow(error);
       setFeedback({ status: "uncertain" });
@@ -79,141 +158,108 @@ function RequestQueue({
       setPending(false);
     }
   }
+  const title = (row: RequestRow) =>
+    row.kind === "AMEND"
+      ? c("Edit parcel", "تعديل طرد")
+      : row.kind === "CANCEL"
+        ? c("Cancel parcel (return to merchant)", "إلغاء طرد (إرجاعه للتاجر)")
+        : c("Settlement request", "طلب تسوية");
   return (
-    <section className="rounded-xl border bg-surface p-5">
-      <header className="mb-5 flex flex-wrap justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {kind === "changes"
-              ? c(
-                  "Merchant amendment & cancellation requests",
-                  "طلبات تعديل وإلغاء الطرود",
-                )
-              : c("Merchant settlement requests", "طلبات تسوية التجار")}
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {kind === "changes"
-              ? c(
-                  "Review the proposed changes and their contractual pricing before approval.",
-                  "راجع التغييرات المقترحة وأسعارها التعاقدية قبل الموافقة.",
-                )
-              : c(
-                  "Review records the request only. Use the existing settlement workflow for approval and actual payment.",
-                  "تسجّل المراجعة الطلب فقط. استخدم مسار التسوية الحالي للاعتماد والدفع الفعلي.",
-                )}
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => setVersion((v) => v + 1)}>
-          {c("Refresh requests", "تحديث الطلبات")}
-        </Button>
-      </header>
-      {!result && (
-        <p role="status">{c("Loading requests…", "تحميل الطلبات…")}</p>
-      )}
-      {result &&
-        result.status !== "ready" &&
-        result.status !== "preview" &&
-        result.status !== "saved" && (
-          <ErrorState
-            status={result.status}
-            retry={() => setVersion((v) => v + 1)}
-          />
+    <div className="space-y-4">
+      <p className="text-sm leading-6 text-muted-foreground">
+        {kind === "changes" ? (
+          c(
+            "Merchants ask to edit or cancel a parcel. Check the price change before you approve.",
+            "يطلب التجار تعديل طرد أو إلغاءه. راجع تغيّر السعر قبل الموافقة.",
+          )
+        ) : (
+          <>
+            {c(
+              "Marking a request as reviewed does not pay the merchant. Create, approve and pay the settlement in ",
+              "تسجيل مراجعة الطلب لا يدفع للتاجر. أنشئ التسوية واعتمدها وادفعها من صفحة ",
+            )}
+            <Link href="/app/settlements" className="font-medium text-brand-navy-hover underline">
+              {c("Settlements", "التسويات")}
+            </Link>
+            {c(".", ".")}
+          </>
         )}
+      </p>
       {feedback?.status === "saved" && (
-        <p role="status" className="mb-4 rounded-md bg-success-subtle p-3">
-          {c(
-            "Request marked reviewed. No money was paid.",
-            "تم تسجيل مراجعة الطلب. لم يُدفع أي مبلغ.",
-          )}
+        <p role="status" className="rounded-md border border-success-border bg-success-subtle p-3 text-sm">
+          {c("Marked as reviewed. No money was paid.", "تم تسجيل المراجعة. لم يُدفع أي مبلغ.")}
         </p>
       )}
-      {feedback &&
-        feedback.status !== "saved" &&
-        feedback.status !== "ready" &&
-        feedback.status !== "preview" && (
-          <ErrorState status={feedback.status} />
-        )}
-      {result?.status === "ready" && (
-        <>
-          <ul className="space-y-3">
-            {result.items.length === 0 && (
-              <li><EmptyState title={c("No pending requests.", "لا توجد طلبات معلّقة.")} hint={c("New requests will appear here for review.", "ستظهر الطلبات الجديدة هنا للمراجعة.")} action={<Button onClick={() => setVersion(v => v + 1)}>{c("Refresh requests", "تحديث الطلبات")}</Button>} /></li>
-            )}
-            {result.items.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
-              >
-                <div className="space-y-2">
-                  <p className="font-medium">
-                    {row.kind === "AMEND"
-                      ? c("Parcel amendment", "تعديل طرد")
-                      : row.kind === "CANCEL"
-                        ? c(
-                            "Cancellation / documented return",
-                            "إلغاء / مرتجع موثق",
-                          )
-                        : c("Settlement review", "مراجعة تسوية")}
-                  </p>
-                  <p className="max-w-xl break-words text-sm">
-                    {row.reason || "—"}
-                  </p>
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <Link
-                      className="underline"
-                      href={`/app/merchants/${row.merchantId}`}
-                    >
-                      {c("Merchant details", "تفاصيل التاجر")}
+      {feedback && feedback.status !== "saved" && feedback.status !== "ready" && feedback.status !== "preview" && (
+        <ErrorState status={feedback.status} />
+      )}
+      {!result && <LoadingState>{c("Loading requests…", "تحميل الطلبات…")}</LoadingState>}
+      {result && result.status !== "ready" && result.status !== "preview" && result.status !== "saved" && (
+        <ErrorState status={result.status} retry={refresh} />
+      )}
+      {result?.status === "ready" && result.items.length === 0 && (
+        page > 1 ? (
+          <EmptyState
+            title={c("No requests on this page.", "لا توجد طلبات في هذه الصفحة.")}
+            hint={c("Go back to the first page.", "ارجع إلى الصفحة الأولى.")}
+            action={<Button variant="outline" onClick={() => setPage(1)}>{c("First page", "الصفحة الأولى")}</Button>}
+          />
+        ) : (
+          <EmptyState
+            title={c("No requests waiting for review.", "لا توجد طلبات بانتظار المراجعة.")}
+            hint={c("New merchant requests appear here.", "تظهر طلبات التجار الجديدة هنا.")}
+            action={<Button variant="outline" onClick={refresh}>{c("Refresh", "تحديث")}</Button>}
+          />
+        )
+      )}
+      {result?.status === "ready" && result.items.length > 0 && (
+        <ul className="space-y-3">
+          {result.items.map((row) => (
+            <li key={row.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface p-4">
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">{title(row)}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <Link className="font-medium text-brand-navy-hover underline" href={`/app/merchants/${row.merchantId}`}>
+                    {row.merchantName ?? c("Merchant details", "تفاصيل التاجر")}
+                  </Link>
+                  {row.shipmentId && (
+                    <Link className="text-brand-navy-hover underline" href={`/app/parcels/${row.shipmentId}`}>
+                      {row.trackingNumber ? (
+                        <bdi dir="ltr" className="tabular-nums">{formatTrackingNumber(row.trackingNumber)}</bdi>
+                      ) : (
+                        c("Parcel details", "تفاصيل الطرد")
+                      )}
                     </Link>
-                    {row.shipmentId && (
-                      <Link
-                        className="underline"
-                        href={`/app/parcels/${row.shipmentId}`}
-                      >
-                        {c("Parcel details", "تفاصيل الطرد")}
-                      </Link>
-                    )}
-                  </div>
+                  )}
+                  <time dateTime={row.createdAt} title={formatDateTime(row.createdAt, locale, BUSINESS_TIME_ZONE)} className="text-muted-foreground">
+                    {formatRelativeAge(row.createdAt, now, locale)}
+                  </time>
                 </div>
-                {kind === "changes" ? (
-                  <Button onClick={() => setSelected(row.id)}>
-                    {c("Review financial impact", "مراجعة الأثر المالي")}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => {
-                      void reviewed(row.id);
-                    }}
-                  >
-                    {c("Mark reviewed", "تسجيل المراجعة")}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <nav
-            aria-label={c("Request pagination", "صفحات الطلبات")}
-            className="mt-4 flex items-center justify-between gap-3"
-          >
-            <Button
-              variant="outline"
-              disabled={page === 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              {c("Previous", "السابق")}
-            </Button>
-            <span>{page}</span>
-            <Button
-              variant="outline"
-              disabled={!result.hasNext}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              {c("Next", "التالي")}
-            </Button>
-          </nav>
-        </>
+                {row.reason && <p className="max-w-xl break-words text-sm">{row.reason}</p>}
+              </div>
+              {kind === "changes" ? (
+                <Button variant="outline" onClick={() => setSelected(row.id)}>
+                  {c("Review financial impact", "مراجعة الأثر المالي")}
+                </Button>
+              ) : (
+                <Button variant="outline" disabled={pending} onClick={() => { void reviewed(row.id); }}>
+                  {c("Mark reviewed", "تسجيل المراجعة")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result?.status === "ready" && (page > 1 || result.hasNext) && (
+        <nav aria-label={c("Request pagination", "صفحات الطلبات")} className="flex items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3">
+          <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
+            {c("Previous", "السابق")}
+          </Button>
+          <span className="text-xs tabular-nums text-muted-foreground">{c("Page", "صفحة")} {page}</span>
+          <Button variant="outline" disabled={!result.hasNext} onClick={() => setPage(page + 1)}>
+            {c("Next", "التالي")}
+          </Button>
+        </nav>
       )}
       {selected && (
         <ReviewDialog
@@ -221,11 +267,11 @@ function RequestQueue({
           id={selected}
           close={() => {
             setSelected(null);
-            setVersion((v) => v + 1);
+            refresh();
           }}
         />
       )}
-    </section>
+    </div>
   );
 }
 function ReviewDialog({

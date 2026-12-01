@@ -65,7 +65,8 @@ test.describe("shared DatePicker", () => {
     await open(page);
     const field = page.getByLabel("Delivery date", { exact: true });
     await field.fill("31/02/2026");
-    await page.getByLabel("Payment time", { exact: true }).fill("28/11/2026 1:05 PM");
+    await page.getByLabel("Payment time", { exact: true }).fill("28/11/2026");
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("1:05 PM");
     await page.getByRole("button", { name: "Save values" }).click();
     await expect(submitted(page)).toHaveText("");
     await expect(page.getByText("Enter a valid date using dd/MM/yyyy.")).toBeVisible();
@@ -85,19 +86,80 @@ test.describe("shared DatePicker", () => {
     await expect(submitted(page)).toHaveText("|2026-11-28T11:05:00.000Z||");
   });
 
-  test("date-time picks a day then a time in Hebron wall time", async ({ page }) => {
+  test("date-time: two aligned controls, 15-minute list, Hebron instant", async ({ page }) => {
     await open(page);
-    const field = page.getByLabel("Payment time", { exact: true });
-    await field.click();
+    const date = page.getByLabel("Payment time", { exact: true }), time = page.getByLabel("Time for Payment time", { exact: true });
+    await expect(date).toHaveAttribute("placeholder", "Pick a date");
+    await expect(time).toHaveAttribute("placeholder", "Pick a time");
+    const [dateBox, timeBox] = [await date.boundingBox(), await time.boundingBox()];
+    expect(dateBox?.height).toBe(40);
+    expect(timeBox?.height).toBe(40);
+    expect(dateBox?.y).toBe(timeBox?.y);
+    await date.click();
     await page.getByRole("button", { name: /November 29th, 2026/ }).click();
-    const time = page.getByLabel("Time", { exact: true });
+    await page.getByRole("button", { name: "Open time list for Payment time" }).click();
+    const list = page.getByRole("listbox", { name: "Times for Payment time" });
+    await expect(list.getByRole("option")).toHaveCount(96);
+    await expect(list.getByRole("option", { name: "9:00 AM" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(list.getByRole("option", { name: "9:30 AM" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(time).toHaveValue("9:30 AM");
     await expect(time).toBeFocused();
-    await time.fill("9:30 AM");
-    await time.press("Enter");
-    await expect(field).toHaveValue("29/11/2026 9:30 AM");
+    await page.getByRole("button", { name: "Save values" }).click();
+    // 9:30 AM Hebron (UTC+2) = 07:30Z although the browser runs in Los Angeles.
+    await expect(submitted(page)).toHaveText("2026-11-10|2026-11-29T07:30:00.000Z||");
+  });
+
+  test("date-time validation: time without date, date without time, end before start", async ({ page }) => {
+    await open(page);
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("9:30 AM");
+    await page.getByRole("button", { name: "Save values" }).click();
+    await expect(page.getByText("Choose a date for this time.")).toBeVisible();
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("");
+    await page.getByLabel("Payment time", { exact: true }).fill("29/11/2026");
+    await page.getByRole("button", { name: "Save values" }).click();
+    await expect(page.getByText("Choose a time for this date.")).toBeVisible();
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("25:00");
+    await page.getByRole("button", { name: "Save values" }).click();
+    await expect(page.getByText("Enter a valid time, for example 9:30 AM.")).toBeVisible();
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("9:30 am");
+    await page.getByLabel("Window start", { exact: true }).fill("29/11/2026");
+    await page.getByLabel("Time for Window start", { exact: true }).fill("2:00 PM");
+    await page.getByLabel("Window end", { exact: true }).fill("29/11/2026");
+    await page.getByLabel("Time for Window end", { exact: true }).fill("1:00 PM");
+    await page.getByRole("button", { name: "Save values" }).click();
+    await expect(page.getByText("The end must be after the start.")).toBeVisible();
+    await expect(submitted(page)).toHaveText("");
+    await page.getByLabel("Time for Window end", { exact: true }).fill("3:00 PM");
     await page.getByRole("button", { name: "Save values" }).click();
     await expect(submitted(page)).toHaveText("2026-11-10|2026-11-29T07:30:00.000Z||");
   });
+
+  for (const locale of ["en", "ar"] as const)
+    test(`${locale}: localized placeholders, LTR values and icons never overlap text`, async ({ page }) => {
+      await open(page, locale);
+      const date = page.getByLabel("Payment time", { exact: true }), time = page.getByLabel(locale === "ar" ? "وقت: Payment time" : "Time for Payment time", { exact: true });
+      await expect(date).toHaveAttribute("placeholder", locale === "ar" ? "اختر التاريخ" : "Pick a date");
+      await expect(time).toHaveAttribute("placeholder", locale === "ar" ? "اختر الوقت" : "Pick a time");
+      await expect(date).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      await date.fill("28/11/2026");
+      await time.fill(locale === "ar" ? "1:05 م" : "1:05 PM");
+      await expect(date).toHaveAttribute("dir", "ltr");
+      await expect(time).toHaveValue(locale === "ar" ? "1:05 م" : "1:05 PM");
+      for (const field of [date, time, page.getByLabel("Delivery date", { exact: true })]) {
+        const gap = await field.evaluate((input, rtl) => {
+          const box = input.getBoundingClientRect(), style = getComputedStyle(input);
+          const buttons = Array.from(input.parentElement!.querySelectorAll("button")).map(button => button.getBoundingClientRect());
+          // Text area edge on the icon side versus the nearest icon edge.
+          return rtl
+            ? Math.min(...buttons.map(button => box.left + parseFloat(style.paddingLeft) - button.right))
+            : Math.min(...buttons.map(button => button.left - (box.right - parseFloat(style.paddingRight))));
+        }, locale === "ar");
+        expect(gap).toBeGreaterThanOrEqual(0);
+      }
+    });
 
   test("range: one field, start then end, presets in Hebron days, typing and reset", async ({ page }) => {
     await open(page);
@@ -107,7 +169,8 @@ test.describe("shared DatePicker", () => {
     await expect(page.getByRole("grid")).toBeVisible();
     await page.getByRole("button", { name: /November 6th, 2026/ }).click();
     await expect(field).toHaveValue("03/11/2026 – 06/11/2026");
-    await page.getByLabel("Payment time", { exact: true }).fill("28/11/2026 1:05 PM");
+    await page.getByLabel("Payment time", { exact: true }).fill("28/11/2026");
+    await page.getByLabel("Time for Payment time", { exact: true }).fill("1:05 PM");
     await page.getByRole("button", { name: "Save values" }).click();
     await expect(submitted(page)).toHaveText("2026-11-10|2026-11-28T11:05:00.000Z|2026-11-03|2026-11-06");
     for (const [preset, text, values] of [

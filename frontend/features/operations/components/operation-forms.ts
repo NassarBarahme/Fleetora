@@ -85,6 +85,10 @@ export function merchantFields(row: Row | null | undefined, currency: string): F
     },
   ];
 }
+/**
+ * Parcel create/edit fields shown on the full-page form. The OD-36 address
+ * (town, pin, area/street, landmark) is rendered by ParcelAddressFields.
+ */
 export function parcelFields(
   row?: Row | null,
   merchantName?: string,
@@ -131,11 +135,6 @@ export function parcelFields(
       value: row?.deliveryZoneId ?? "",
       span: true,
     },
-    {
-      ...text("destination", "Delivery address", row, true),
-      type: "textarea",
-      span: true,
-    },
     { ...text("description", "Parcel description", row, true), span: true },
     {
       name: "pieces",
@@ -169,18 +168,6 @@ export function parcelFields(
       type: "datetime-local",
       // OD-34: the picker shows the stored instant in Asia/Hebron wall time.
       value: valueText(row ?? { id: "" }, "scheduledAt"),
-    },
-    {
-      ...text("latitude", "Destination latitude", row),
-      type: "number",
-      min: -90,
-      max: 90,
-    },
-    {
-      ...text("longitude", "Destination longitude", row),
-      type: "number",
-      min: -180,
-      max: 180,
     },
     {
       ...text("customerNotes", "Customer notes", row),
@@ -252,5 +239,91 @@ export function paymentFields(amount?: string, payout = false): Field[] {
           } satisfies Field,
         ]
       : []),
+  ];
+}
+const transitionLabels: Record<string, Field["label"]> = {
+  RECEIVED_FROM_MERCHANT: "Received from merchant",
+  AT_WAREHOUSE: "At warehouse",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  FAILED_DELIVERY: "Delivery failed",
+  CANCELLED: "Cancelled",
+};
+/** Plain status change; targets come from the server (allowed transitions or row actions). */
+export function statusChangeFields(transitions: string[]): Field[] {
+  return [
+    {
+      name: "status",
+      label: "Next status",
+      required: true,
+      options: transitions.map((value) => ({ value, label: transitionLabels[value] ?? "Not recorded" })),
+    },
+    { name: "warehouseId", label: "Receiving warehouse", type: "warehouse", required: true, span: true },
+    { name: "note", label: "Note", type: "textarea", required: false, span: true },
+  ];
+}
+export function assignmentFields(workerId?: string | null, workerName?: string): Field[] {
+  return [
+    {
+      name: "workerId",
+      label: "Drivers",
+      lookup: "drivers",
+      lookupQuery: { active: "true" },
+      required: true,
+      value: workerId ?? null,
+      lookupLabel: workerName,
+      span: true,
+    },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+export function attemptFields(): Field[] {
+  return [
+    {
+      name: "outcome",
+      label: "Attempt outcome",
+      required: true,
+      options: [
+        { value: "DELIVERED", label: "Successful delivery" },
+        { value: "FAILED", label: "Failed attempt" },
+      ],
+    },
+    { name: "reason", label: "Reason" },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+/** Custody targets the backend accepts for this role. */
+export function locationFields(custody: string, manageParcels: boolean): Field[] {
+  return [
+    {
+      name: "custody",
+      label: "Custody",
+      required: true,
+      value: custody === "MERCHANT" ? "COMPANY" : custody,
+      options: [
+        ...(manageParcels ? [{ value: "COMPANY", label: "Company custody" }] : []),
+        { value: "WAREHOUSE", label: "Warehouse custody" },
+        { value: "DRIVER", label: "Driver custody" },
+      ],
+    },
+    {
+      name: "locationSource",
+      label: "Location source",
+      required: true,
+      value: "MANUAL_HANDOFF",
+      options: [
+        { value: "MANUAL_HANDOFF", label: "Manual handoff" },
+        { value: "WAREHOUSE", label: "Warehouse" },
+        { value: "HEADQUARTERS", label: "Company headquarters" },
+      ],
+    },
+    { name: "locationLabel", label: "Location description", required: true, span: true },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+export function returnFields(): Field[] {
+  return [
+    { name: "reason", label: "Return reason", required: true, options: returnReasonOptions },
+    { name: "note", label: "Note", type: "textarea", span: true },
   ];
 }

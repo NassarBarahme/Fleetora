@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
+import { merchantNames, pendingTotal } from './company-request-list.js';
 import { ParcelLedger } from '../parcels/parcel-ledger.js';
 import { companyCurrency } from '../parcels/company-currency.js';
 import { ParcelStore, wire } from '../parcels/parcel-store.js';
@@ -30,9 +31,15 @@ export class MerchantFinanceService {
         .offset((q.page - 1) * q.pageSize)
         .limit(q.pageSize + 1)
         .all();
+      const items = rows.slice(0, q.pageSize);
+      const [names, total] = await Promise.all([
+        merchantNames(tx, companyId, items),
+        pendingTotal(this.company.prisma, 'merchant_settlement_requests', companyId),
+      ]);
       return {
         companyId,
-        items: rows.slice(0, q.pageSize),
+        items: items.map((r) => ({ ...r, merchantName: names.get(r.merchantId) ?? null })),
+        total,
         page: q.page,
         pageSize: q.pageSize,
         hasNext: rows.length > q.pageSize,

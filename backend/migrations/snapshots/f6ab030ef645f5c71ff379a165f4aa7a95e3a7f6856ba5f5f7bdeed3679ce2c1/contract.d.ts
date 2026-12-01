@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2564a57b80c98f7d25a558ca594428554cb90673b2fe91aa52dcf45d379a16c7'>;
+  StorageHashBase<'f6ab030ef645f5c71ff379a165f4aa7a95e3a7f6856ba5f5f7bdeed3679ce2c1'>;
 export type ExecutionHash =
-  ExecutionHashBase<'b6650a63d28baaf30640fc02a3e7563914f67f3af0ce9f8a96fb6ca0729942e8'>;
+  ExecutionHashBase<'dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -292,7 +292,6 @@ export type FieldOutputTypes = {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly plan: 'TRIAL' | 'BASIC' | 'PRO' | 'ENTERPRISE';
-      readonly platformPlanVersionId: CodecTypes['pg/text@1']['output'] | null;
       readonly suspended: CodecTypes['pg/bool@1']['output'];
       readonly currency: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -686,40 +685,6 @@ export type FieldOutputTypes = {
       readonly acceptedById: CodecTypes['pg/text@1']['output'] | null;
       readonly bootstrapKey: CodecTypes['pg/text@1']['output'] | null;
     };
-    readonly PlatformPlan: {
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly status: 'ACTIVE' | 'ARCHIVED';
-      readonly systemKey: CodecTypes['pg/text@1']['output'] | null;
-      readonly revision: CodecTypes['pg/int4@1']['output'];
-      readonly currentVersion: CodecTypes['pg/int4@1']['output'];
-      readonly createdById: CodecTypes['pg/text@1']['output'] | null;
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    };
-    readonly PlatformPlanEvent: {
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly planId: CodecTypes['pg/text@1']['output'];
-      readonly versionId: CodecTypes['pg/text@1']['output'];
-      readonly actorId: CodecTypes['pg/text@1']['output'];
-      readonly action: CodecTypes['pg/text@1']['output'];
-      readonly details: CodecTypes['pg/json@1']['output'];
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    };
-    readonly PlatformPlanVersion: {
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly planId: CodecTypes['pg/text@1']['output'];
-      readonly version: CodecTypes['pg/int4@1']['output'];
-      readonly nameAr: CodecTypes['pg/text@1']['output'];
-      readonly nameEn: CodecTypes['pg/text@1']['output'];
-      readonly descriptionAr: CodecTypes['pg/text@1']['output'] | null;
-      readonly descriptionEn: CodecTypes['pg/text@1']['output'] | null;
-      readonly maxDrivers: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxStaffUsers: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxMerchants: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxParcelsPerMonth: CodecTypes['pg/int4@1']['output'] | null;
-      readonly createdById: CodecTypes['pg/text@1']['output'] | null;
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    };
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
@@ -820,6 +785,9 @@ export type FieldOutputTypes = {
         | 'RETURNED_TO_MERCHANT';
       readonly priority: 'NORMAL' | 'HIGH' | 'URGENT';
       readonly destination: CodecTypes['pg/text@1']['output'];
+      readonly destinationLocality: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -977,7 +945,6 @@ export type FieldInputTypes = {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly plan: 'TRIAL' | 'BASIC' | 'PRO' | 'ENTERPRISE';
-      readonly platformPlanVersionId: CodecTypes['pg/text@1']['input'] | null;
       readonly suspended: CodecTypes['pg/bool@1']['input'];
       readonly currency: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1371,40 +1338,6 @@ export type FieldInputTypes = {
       readonly acceptedById: CodecTypes['pg/text@1']['input'] | null;
       readonly bootstrapKey: CodecTypes['pg/text@1']['input'] | null;
     };
-    readonly PlatformPlan: {
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly status: 'ACTIVE' | 'ARCHIVED';
-      readonly systemKey: CodecTypes['pg/text@1']['input'] | null;
-      readonly revision: CodecTypes['pg/int4@1']['input'];
-      readonly currentVersion: CodecTypes['pg/int4@1']['input'];
-      readonly createdById: CodecTypes['pg/text@1']['input'] | null;
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-    };
-    readonly PlatformPlanEvent: {
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly planId: CodecTypes['pg/text@1']['input'];
-      readonly versionId: CodecTypes['pg/text@1']['input'];
-      readonly actorId: CodecTypes['pg/text@1']['input'];
-      readonly action: CodecTypes['pg/text@1']['input'];
-      readonly details: CodecTypes['pg/json@1']['input'];
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-    };
-    readonly PlatformPlanVersion: {
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly planId: CodecTypes['pg/text@1']['input'];
-      readonly version: CodecTypes['pg/int4@1']['input'];
-      readonly nameAr: CodecTypes['pg/text@1']['input'];
-      readonly nameEn: CodecTypes['pg/text@1']['input'];
-      readonly descriptionAr: CodecTypes['pg/text@1']['input'] | null;
-      readonly descriptionEn: CodecTypes['pg/text@1']['input'] | null;
-      readonly maxDrivers: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxStaffUsers: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxMerchants: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxParcelsPerMonth: CodecTypes['pg/int4@1']['input'] | null;
-      readonly createdById: CodecTypes['pg/text@1']['input'] | null;
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-    };
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
@@ -1505,6 +1438,9 @@ export type FieldInputTypes = {
         | 'RETURNED_TO_MERCHANT';
       readonly priority: 'NORMAL' | 'HIGH' | 'URGENT';
       readonly destination: CodecTypes['pg/text@1']['input'];
+      readonly destinationLocality: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1661,7 +1597,6 @@ export type StorageColumnTypes = {
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly plan: 'TRIAL' | 'BASIC' | 'PRO' | 'ENTERPRISE';
-      readonly platformPlanVersionId: CodecTypes['pg/text@1']['output'] | null;
       readonly primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
       readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
       readonly revision: CodecTypes['pg/int4@1']['output'];
@@ -2056,40 +1991,6 @@ export type StorageColumnTypes = {
       readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['output'];
     };
-    readonly platform_plan_events: {
-      readonly action: CodecTypes['pg/text@1']['output'];
-      readonly actorId: CodecTypes['pg/text@1']['output'];
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly details: CodecTypes['pg/json@1']['output'];
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly planId: CodecTypes['pg/text@1']['output'];
-      readonly versionId: CodecTypes['pg/text@1']['output'];
-    };
-    readonly platform_plan_versions: {
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly createdById: CodecTypes['pg/text@1']['output'] | null;
-      readonly descriptionAr: CodecTypes['pg/text@1']['output'] | null;
-      readonly descriptionEn: CodecTypes['pg/text@1']['output'] | null;
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly maxDrivers: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxMerchants: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxParcelsPerMonth: CodecTypes['pg/int4@1']['output'] | null;
-      readonly maxStaffUsers: CodecTypes['pg/int4@1']['output'] | null;
-      readonly nameAr: CodecTypes['pg/text@1']['output'];
-      readonly nameEn: CodecTypes['pg/text@1']['output'];
-      readonly planId: CodecTypes['pg/text@1']['output'];
-      readonly version: CodecTypes['pg/int4@1']['output'];
-    };
-    readonly platform_plans: {
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly createdById: CodecTypes['pg/text@1']['output'] | null;
-      readonly currentVersion: CodecTypes['pg/int4@1']['output'];
-      readonly id: CodecTypes['pg/text@1']['output'];
-      readonly revision: CodecTypes['pg/int4@1']['output'];
-      readonly status: 'ACTIVE' | 'ARCHIVED';
-      readonly systemKey: CodecTypes['pg/text@1']['output'] | null;
-      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    };
     readonly platform_staff: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -2157,6 +2058,9 @@ export type StorageColumnTypes = {
       readonly deliveryZoneId: CodecTypes['pg/text@1']['output'] | null;
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly destination: CodecTypes['pg/text@1']['output'];
+      readonly destinationArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
+      readonly destinationLocality: CodecTypes['pg/text@1']['output'] | null;
       readonly discountMinor: CodecTypes['pg/int8@1']['output'] | null;
       readonly feePayer: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -2346,7 +2250,6 @@ export type StorageColumnInputTypes = {
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly plan: 'TRIAL' | 'BASIC' | 'PRO' | 'ENTERPRISE';
-      readonly platformPlanVersionId: CodecTypes['pg/text@1']['input'] | null;
       readonly primaryAdminId: CodecTypes['pg/text@1']['input'] | null;
       readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
       readonly revision: CodecTypes['pg/int4@1']['input'];
@@ -2741,40 +2644,6 @@ export type StorageColumnInputTypes = {
       readonly role: 'SUPER_ADMIN';
       readonly tokenHash: CodecTypes['pg/text@1']['input'];
     };
-    readonly platform_plan_events: {
-      readonly action: CodecTypes['pg/text@1']['input'];
-      readonly actorId: CodecTypes['pg/text@1']['input'];
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly details: CodecTypes['pg/json@1']['input'];
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly planId: CodecTypes['pg/text@1']['input'];
-      readonly versionId: CodecTypes['pg/text@1']['input'];
-    };
-    readonly platform_plan_versions: {
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly createdById: CodecTypes['pg/text@1']['input'] | null;
-      readonly descriptionAr: CodecTypes['pg/text@1']['input'] | null;
-      readonly descriptionEn: CodecTypes['pg/text@1']['input'] | null;
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly maxDrivers: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxMerchants: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxParcelsPerMonth: CodecTypes['pg/int4@1']['input'] | null;
-      readonly maxStaffUsers: CodecTypes['pg/int4@1']['input'] | null;
-      readonly nameAr: CodecTypes['pg/text@1']['input'];
-      readonly nameEn: CodecTypes['pg/text@1']['input'];
-      readonly planId: CodecTypes['pg/text@1']['input'];
-      readonly version: CodecTypes['pg/int4@1']['input'];
-    };
-    readonly platform_plans: {
-      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly createdById: CodecTypes['pg/text@1']['input'] | null;
-      readonly currentVersion: CodecTypes['pg/int4@1']['input'];
-      readonly id: CodecTypes['pg/text@1']['input'];
-      readonly revision: CodecTypes['pg/int4@1']['input'];
-      readonly status: 'ACTIVE' | 'ARCHIVED';
-      readonly systemKey: CodecTypes['pg/text@1']['input'] | null;
-      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-    };
     readonly platform_staff: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -2842,6 +2711,9 @@ export type StorageColumnInputTypes = {
       readonly deliveryZoneId: CodecTypes['pg/text@1']['input'] | null;
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly destination: CodecTypes['pg/text@1']['input'];
+      readonly destinationArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLandmark: CodecTypes['pg/text@1']['input'] | null;
+      readonly destinationLocality: CodecTypes['pg/text@1']['input'] | null;
       readonly discountMinor: CodecTypes['pg/int8@1']['input'] | null;
       readonly feePayer: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -3029,50 +2901,6 @@ export namespace Models {
     bootstrapKey: CodecTypes['pg/text@1']['output'] | null;
     readonly [RelationKeys]?: never;
   };
-  export type public_PlatformPlan = {
-    id: CodecTypes['pg/text@1']['output'];
-    status: 'ACTIVE' | 'ARCHIVED';
-    systemKey: CodecTypes['pg/text@1']['output'] | null;
-    revision: CodecTypes['pg/int4@1']['output'];
-    currentVersion: CodecTypes['pg/int4@1']['output'];
-    createdById: CodecTypes['pg/text@1']['output'] | null;
-    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    events: public_PlatformPlanEvent[];
-    versions: public_PlatformPlanVersion[];
-    readonly [RelationKeys]?: 'events' | 'versions';
-  };
-  export type public_PlatformPlanVersion = {
-    id: CodecTypes['pg/text@1']['output'];
-    planId: CodecTypes['pg/text@1']['output'];
-    version: CodecTypes['pg/int4@1']['output'];
-    nameAr: CodecTypes['pg/text@1']['output'];
-    nameEn: CodecTypes['pg/text@1']['output'];
-    descriptionAr: CodecTypes['pg/text@1']['output'] | null;
-    descriptionEn: CodecTypes['pg/text@1']['output'] | null;
-    maxDrivers: CodecTypes['pg/int4@1']['output'] | null;
-    maxStaffUsers: CodecTypes['pg/int4@1']['output'] | null;
-    maxMerchants: CodecTypes['pg/int4@1']['output'] | null;
-    maxParcelsPerMonth: CodecTypes['pg/int4@1']['output'] | null;
-    createdById: CodecTypes['pg/text@1']['output'] | null;
-    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    companies: public_Company[];
-    events: public_PlatformPlanEvent[];
-    plan: public_PlatformPlan;
-    readonly [RelationKeys]?: 'companies' | 'events' | 'plan';
-  };
-  export type public_PlatformPlanEvent = {
-    id: CodecTypes['pg/text@1']['output'];
-    planId: CodecTypes['pg/text@1']['output'];
-    versionId: CodecTypes['pg/text@1']['output'];
-    actorId: CodecTypes['pg/text@1']['output'];
-    action: CodecTypes['pg/text@1']['output'];
-    details: CodecTypes['pg/json@1']['output'];
-    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    plan: public_PlatformPlan;
-    version: public_PlatformPlanVersion;
-    readonly [RelationKeys]?: 'plan' | 'version';
-  };
   export type public_PlatformAccessEvent = {
     id: CodecTypes['pg/text@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'] | null;
@@ -3093,7 +2921,6 @@ export namespace Models {
     id: CodecTypes['pg/text@1']['output'];
     name: CodecTypes['pg/text@1']['output'];
     plan: 'TRIAL' | 'BASIC' | 'PRO' | 'ENTERPRISE';
-    platformPlanVersionId: CodecTypes['pg/text@1']['output'] | null;
     suspended: CodecTypes['pg/bool@1']['output'];
     currency: CodecTypes['pg/text@1']['output'];
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -3132,7 +2959,6 @@ export namespace Models {
     payments: public_SettlementPayment[];
     pickupRequests: public_PickupRequest[];
     planZoneTariffs: public_PlanZoneTariff[];
-    platformPlanVersion: public_PlatformPlanVersion | null;
     primaryAdmin: public_User | null;
     settlementLines: public_MerchantSettlementLine[];
     settlements: public_MerchantSettlement[];
@@ -3179,7 +3005,6 @@ export namespace Models {
       | 'payments'
       | 'pickupRequests'
       | 'planZoneTariffs'
-      | 'platformPlanVersion'
       | 'primaryAdmin'
       | 'settlementLines'
       | 'settlements'
@@ -3451,6 +3276,9 @@ export namespace Models {
       | 'RETURNED_TO_MERCHANT';
     priority: 'NORMAL' | 'HIGH' | 'URGENT';
     destination: CodecTypes['pg/text@1']['output'];
+    destinationLocality: CodecTypes['pg/text@1']['output'] | null;
+    destinationArea: CodecTypes['pg/text@1']['output'] | null;
+    destinationLandmark: CodecTypes['pg/text@1']['output'] | null;
     notes: CodecTypes['pg/text@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -4050,9 +3878,6 @@ export declare const models: {
     CompanyAdminInvitation: Models.public_CompanyAdminInvitation;
     PlatformStaff: Models.public_PlatformStaff;
     PlatformInvitation: Models.public_PlatformInvitation;
-    PlatformPlan: Models.public_PlatformPlan;
-    PlatformPlanVersion: Models.public_PlatformPlanVersion;
-    PlatformPlanEvent: Models.public_PlatformPlanEvent;
     PlatformAccessEvent: Models.public_PlatformAccessEvent;
     Company: Models.public_Company;
     DriverAccount: Models.public_DriverAccount;
@@ -4540,11 +4365,6 @@ type ContractBase = Omit<
                     readonly value: DefaultLiteralValue<'pg/text@1', 'TRIAL'>;
                   };
                 };
-                readonly platformPlanVersionId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
                 readonly suspended: {
                   readonly nativeType: 'bool';
                   readonly codecId: 'pg/bool@1';
@@ -4584,12 +4404,6 @@ type ContractBase = Omit<
                   readonly columns: readonly ['primaryAdminId', 'id'];
                   readonly unique: false;
                 },
-                {
-                  readonly name: 'companies_platformPlanVersionId_idx_b0a1c1b3';
-                  readonly prefix: 'companies_platformPlanVersionId_idx';
-                  readonly columns: readonly ['platformPlanVersionId'];
-                  readonly unique: false;
-                },
               ];
               foreignKeys: readonly [
                 {
@@ -4602,18 +4416,6 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'users';
                     readonly columns: readonly ['id', 'companyId'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'companies';
-                    readonly columns: readonly ['platformPlanVersionId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plan_versions';
-                    readonly columns: readonly ['id'];
                   };
                 },
               ];
@@ -8070,256 +7872,6 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
-            readonly platform_plan_events: {
-              columns: {
-                readonly id: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly planId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly versionId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly actorId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly action: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly details: {
-                  readonly nativeType: 'json';
-                  readonly codecId: 'pg/json@1';
-                  readonly nullable: false;
-                };
-                readonly createdAt: {
-                  readonly nativeType: 'timestamptz';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'platform_plan_events_planId_createdAt_idx_02f351bc';
-                  readonly prefix: 'platform_plan_events_planId_createdAt_idx';
-                  readonly columns: readonly ['planId', 'createdAt'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'platform_plan_events_planId_idx_5b32079a';
-                  readonly prefix: 'platform_plan_events_planId_idx';
-                  readonly columns: readonly ['planId'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'platform_plan_events_versionId_idx_ef8aa804';
-                  readonly prefix: 'platform_plan_events_versionId_idx';
-                  readonly columns: readonly ['versionId'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plan_events';
-                    readonly columns: readonly ['planId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plans';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plan_events';
-                    readonly columns: readonly ['versionId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plan_versions';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly platform_plan_versions: {
-              columns: {
-                readonly id: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly planId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly version: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
-                };
-                readonly nameAr: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly nameEn: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly descriptionAr: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
-                readonly descriptionEn: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
-                readonly maxDrivers: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                };
-                readonly maxStaffUsers: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                };
-                readonly maxMerchants: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                };
-                readonly maxParcelsPerMonth: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                };
-                readonly createdById: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
-                readonly createdAt: {
-                  readonly nativeType: 'timestamptz';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['planId', 'version'] }];
-              indexes: readonly [
-                {
-                  readonly name: 'platform_plan_versions_planId_idx_5b32079a';
-                  readonly prefix: 'platform_plan_versions_planId_idx';
-                  readonly columns: readonly ['planId'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plan_versions';
-                    readonly columns: readonly ['planId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'platform_plans';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly platform_plans: {
-              columns: {
-                readonly id: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly status: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'ACTIVE'>;
-                  };
-                };
-                readonly systemKey: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
-                readonly revision: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
-                  };
-                };
-                readonly currentVersion: {
-                  readonly nativeType: 'int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
-                  };
-                };
-                readonly createdById: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
-                readonly createdAt: {
-                  readonly nativeType: 'timestamptz';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                };
-                readonly updatedAt: {
-                  readonly nativeType: 'timestamptz';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                  readonly nullable: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['systemKey'] }];
-              indexes: readonly [
-                {
-                  readonly name: 'platform_plans_status_createdAt_idx_58610442';
-                  readonly prefix: 'platform_plans_status_createdAt_idx';
-                  readonly columns: readonly ['status', 'createdAt'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [];
-            };
             readonly platform_staff: {
               columns: {
                 readonly id: {
@@ -9044,6 +8596,21 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly destinationLocality: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly destinationArea: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly destinationLandmark: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly notes: {
                   readonly nativeType: 'text';
@@ -9864,10 +9431,6 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['ACTIVE', 'REVOKED'];
             };
-            readonly PlatformPlanStatus: {
-              readonly kind: 'valueSet';
-              readonly values: readonly ['ACTIVE', 'ARCHIVED'];
-            };
             readonly PlatformRole: {
               readonly kind: 'valueSet';
               readonly values: readonly ['SUPER_ADMIN'];
@@ -9943,18 +9506,6 @@ type ContractBase = Omit<
     readonly platform_invitations: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PlatformInvitation';
-    };
-    readonly platform_plans: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'PlatformPlan';
-    };
-    readonly platform_plan_versions: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'PlatformPlanVersion';
-    };
-    readonly platform_plan_events: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'PlatformPlanEvent';
     };
     readonly platform_access_events: {
       readonly namespace: 'public' & NamespaceId;
@@ -10482,10 +10033,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly platformPlanVersionId: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly suspended: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -10885,18 +10432,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['companyId'];
                 };
               };
-              readonly platformPlanVersion: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlanVersion';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['platformPlanVersionId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
               readonly primaryAdmin: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -11028,7 +10563,6 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly plan: { readonly column: 'plan' };
-                readonly platformPlanVersionId: { readonly column: 'platformPlanVersionId' };
                 readonly suspended: { readonly column: 'suspended' };
                 readonly currency: { readonly column: 'currency' };
                 readonly createdAt: { readonly column: 'createdAt' };
@@ -14257,274 +13791,6 @@ type ContractBase = Omit<
               };
             };
           };
-          readonly PlatformPlan: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly status: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly systemKey: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly revision: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly currentVersion: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly createdById: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                };
-              };
-              readonly updatedAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                };
-              };
-            };
-            readonly relations: {
-              readonly events: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlanEvent';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['planId'];
-                };
-              };
-              readonly versions: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlanVersion';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['planId'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'platform_plans';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly id: { readonly column: 'id' };
-                readonly status: { readonly column: 'status' };
-                readonly systemKey: { readonly column: 'systemKey' };
-                readonly revision: { readonly column: 'revision' };
-                readonly currentVersion: { readonly column: 'currentVersion' };
-                readonly createdById: { readonly column: 'createdById' };
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly updatedAt: { readonly column: 'updatedAt' };
-              };
-            };
-          };
-          readonly PlatformPlanEvent: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly planId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly versionId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly actorId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly action: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly details: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                };
-              };
-            };
-            readonly relations: {
-              readonly plan: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlan';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['planId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-              readonly version: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlanVersion';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['versionId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'platform_plan_events';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly id: { readonly column: 'id' };
-                readonly planId: { readonly column: 'planId' };
-                readonly versionId: { readonly column: 'versionId' };
-                readonly actorId: { readonly column: 'actorId' };
-                readonly action: { readonly column: 'action' };
-                readonly details: { readonly column: 'details' };
-                readonly createdAt: { readonly column: 'createdAt' };
-              };
-            };
-          };
-          readonly PlatformPlanVersion: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly planId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly version: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly nameAr: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly nameEn: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly descriptionAr: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly descriptionEn: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly maxDrivers: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly maxStaffUsers: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly maxMerchants: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly maxParcelsPerMonth: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly createdById: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-temporal@1';
-                };
-              };
-            };
-            readonly relations: {
-              readonly companies: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Company';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['platformPlanVersionId'];
-                };
-              };
-              readonly events: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlanEvent';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['versionId'];
-                };
-              };
-              readonly plan: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'PlatformPlan';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['planId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'platform_plan_versions';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly id: { readonly column: 'id' };
-                readonly planId: { readonly column: 'planId' };
-                readonly version: { readonly column: 'version' };
-                readonly nameAr: { readonly column: 'nameAr' };
-                readonly nameEn: { readonly column: 'nameEn' };
-                readonly descriptionAr: { readonly column: 'descriptionAr' };
-                readonly descriptionEn: { readonly column: 'descriptionEn' };
-                readonly maxDrivers: { readonly column: 'maxDrivers' };
-                readonly maxStaffUsers: { readonly column: 'maxStaffUsers' };
-                readonly maxMerchants: { readonly column: 'maxMerchants' };
-                readonly maxParcelsPerMonth: { readonly column: 'maxParcelsPerMonth' };
-                readonly createdById: { readonly column: 'createdById' };
-                readonly createdAt: { readonly column: 'createdAt' };
-              };
-            };
-          };
           readonly PlatformStaff: {
             readonly fields: {
               readonly id: {
@@ -15021,6 +14287,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly destinationLocality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly destinationArea: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly destinationLandmark: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly notes: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -15290,6 +14568,9 @@ type ContractBase = Omit<
                 readonly status: { readonly column: 'status' };
                 readonly priority: { readonly column: 'priority' };
                 readonly destination: { readonly column: 'destination' };
+                readonly destinationLocality: { readonly column: 'destinationLocality' };
+                readonly destinationArea: { readonly column: 'destinationArea' };
+                readonly destinationLandmark: { readonly column: 'destinationLandmark' };
                 readonly notes: { readonly column: 'notes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -16264,13 +15545,6 @@ type ContractBase = Omit<
               { readonly name: 'REJECTED'; readonly value: 'REJECTED' },
             ];
           };
-          readonly PlatformPlanStatus: {
-            readonly codecId: 'pg/text@1';
-            readonly members: readonly [
-              { readonly name: 'ACTIVE'; readonly value: 'ACTIVE' },
-              { readonly name: 'ARCHIVED'; readonly value: 'ARCHIVED' },
-            ];
-          };
           readonly WorkerStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -16718,39 +15992,6 @@ type ContractBase = Omit<
             readonly column: 'id';
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
-        },
-        {
-          readonly ref: {
-            readonly namespace: 'public';
-            readonly table: 'platform_plan_events';
-            readonly column: 'id';
-          };
-          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
-        },
-        {
-          readonly ref: {
-            readonly namespace: 'public';
-            readonly table: 'platform_plan_versions';
-            readonly column: 'id';
-          };
-          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
-        },
-        {
-          readonly ref: {
-            readonly namespace: 'public';
-            readonly table: 'platform_plans';
-            readonly column: 'id';
-          };
-          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
-        },
-        {
-          readonly ref: {
-            readonly namespace: 'public';
-            readonly table: 'platform_plans';
-            readonly column: 'updatedAt';
-          };
-          readonly onCreate: { readonly kind: 'generator'; readonly id: 'instantNow' };
-          readonly onUpdate: { readonly kind: 'generator'; readonly id: 'instantNow' };
         },
         {
           readonly ref: {

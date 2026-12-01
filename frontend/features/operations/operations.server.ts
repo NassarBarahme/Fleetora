@@ -40,6 +40,7 @@ const resources = new Set([
   "statement",
   "events",
   "adjustments",
+  "statusCounts",
 ]);
 const queryFields = new Set([
   "kind", "selected", "manufacturer",
@@ -61,7 +62,30 @@ const queryFields = new Set([
   "reason",
   "collectable",
   "tracking",
+  "statuses",
+  "unassigned",
+  "importantOnly",
 ]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** BR-107: 1-100 unique parcels, each with a positive revision. */
+function validBulkItems(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 100 &&
+    new Set(value.map((item) => (object(item) ? item.id : null))).size === value.length &&
+    value.every(
+      (item) =>
+        object(item) &&
+        Object.keys(item).length === 2 &&
+        typeof item.id === "string" &&
+        uuidPattern.test(item.id) &&
+        typeof item.revision === "number" &&
+        Number.isInteger(item.revision) &&
+        item.revision >= 1,
+    )
+  );
+}
 function valid(operation: Operation): boolean {
   if (
     !object(operation) ||
@@ -69,13 +93,17 @@ function valid(operation: Operation): boolean {
     !operationEndpoint(operation)
   )
     return false;
+  const bulk = operation.resource === "parcels" && operation.action === "bulkAssignment";
+  if (bulk && !(object(operation.input) && validBulkItems(operation.input.items)))
+    return false;
   if (
     operation.input !== undefined &&
     (!object(operation.input) ||
       Object.entries(operation.input).length > 40 ||
-      !Object.values(operation.input).every(
-        (value) =>
-          scalar(value) && (typeof value !== "string" || value.length <= 4000),
+      !Object.entries(operation.input).every(
+        ([key, value]) =>
+          (bulk && key === "items") ||
+          (scalar(value) && (typeof value !== "string" || value.length <= 4000)),
       ))
   )
     return false;
@@ -86,7 +114,7 @@ function valid(operation: Operation): boolean {
         ([key, value]) =>
           queryFields.has(key) &&
           typeof value === "string" &&
-          value.length <= 160,
+          value.length <= (key === "statuses" ? 400 : 160),
       ))
   )
     return false;

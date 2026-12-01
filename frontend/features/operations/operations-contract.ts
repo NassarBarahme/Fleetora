@@ -1,4 +1,6 @@
 import { validMoneyInput } from "./money";
+import type { AttentionCounts, DashboardActivity } from "./today-work";
+import { PARCEL_LIST_STATUSES, bulkFailureReason, type BulkFailureReason } from "./parcels-list";
 export type Scope = { userId: string; companyId: string };
 export type Resource =
   | "lookups"
@@ -12,7 +14,8 @@ export type Resource =
   | "drivers"
   | "statement"
   | "events"
-  | "adjustments";
+  | "adjustments"
+  | "statusCounts";
 export type Operation = {
   resource: Resource;
   id?: string;
@@ -28,7 +31,8 @@ export type Operation = {
     | "finalize"
     | "cancel"
     | "payment"
-    | "reversal";
+    | "reversal"
+    | "bulkAssignment";
   query?: Record<string, string>;
   input?: Record<string, unknown>;
 };
@@ -49,7 +53,19 @@ export type Page = {
   page: number;
   pageSize: number;
   hasNext: boolean;
+  /** OD-26: filtered total, when the endpoint reports it. */
+  total?: number;
 };
+/** OD-26: actions the server allows on a parcel list row; the endpoints still decide. */
+export type ParcelRowActions = {
+  transitions: string[];
+  assign: boolean;
+  startReturn: boolean;
+  advanceReturn: boolean;
+};
+export type BulkAssignmentResult =
+  | { id: string; ok: true }
+  | { id: string; ok: false; reason: BulkFailureReason };
 export type HistoryActor = { name: string; role: string };
 export type HistoryChange = {
   field: string;
@@ -80,7 +96,9 @@ export type Data =
       transitions: Record<string, string[]>;
       currencies: string[];
     }
-  | { kind: "page"; data: Page }
+  | { kind: "page"; data: Page; actions?: Record<string, ParcelRowActions> }
+  | { kind: "statusCounts"; total: number; counts: Record<string, number>; legacy: number }
+  | { kind: "bulkAssignment"; succeeded: number; failed: number; results: BulkAssignmentResult[] }
   | {
       kind: "history";
       data: Omit<Page, "items"> & { items: HistoryEvent[] };
@@ -102,6 +120,8 @@ export type Data =
       events: Row[];
       attempts: Row[];
       allowedTransitions: string[];
+      /** OD-37: server action rules for this parcel and role. */
+      actions: ParcelRowActions;
     }
   | { kind: "settlement"; settlement: Row; lines: Row[]; payments: Row[] }
   | { kind: "preview"; preview: Row; lines: Row[] }
@@ -109,7 +129,10 @@ export type Data =
       kind: "dashboard";
       counts: Record<string, number>;
       money: Row[];
-      recentActivity: Row[];
+      recentActivity: DashboardActivity[];
+      needsAttention: AttentionCounts;
+      pipeline: Record<string, number>;
+      legacyCount: number;
       attention: Row[];
       pendingReturns: Row[];
       statusDistribution: Record<string, number>;
@@ -165,6 +188,9 @@ const parcelFields = [
   "secondaryPhone",
   "city",
   "destination",
+  "destinationLocality",
+  "destinationArea",
+  "destinationLandmark",
   "latitude",
   "longitude",
   "instructions",
@@ -202,6 +228,7 @@ parcelFields.push(
   "collectionRequired",
   "customerNotes",
   "pricingMode", "collectionMode", "pickupMethod", "deliveryZoneId", "pricingPlanId",
+  "merchantName", "driverName",
 );
 const eventFields = [
   "id",
@@ -518,6 +545,68 @@ function validPage(value: Record<string, unknown>, count: number) {
     typeof value.hasNext === "boolean"
   );
 }
+function readRowActions(value: unknown): ParcelRowActions | null {
+  return object(value) &&
+    stringList(value.transitions) &&
+    typeof value.assign === "boolean" &&
+    typeof value.startReturn === "boolean" &&
+    typeof value.advanceReturn === "boolean"
+    ? {
+        transitions: value.transitions,
+        assign: value.assign,
+        startReturn: value.startReturn,
+        advanceReturn: value.advanceReturn,
+      }
+    : null;
+}
+const countValue = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+function parseStatusCounts(value: Record<string, unknown>): Data | null {
+  if (!countValue(value.total) || !Array.isArray(value.statuses) || !Array.isArray(value.legacy))
+    return null;
+  const counts: Record<string, number> = {};
+  for (const item of value.statuses) {
+    if (!object(item) || typeof item.status !== "string" || !countValue(item.count)) return null;
+    counts[item.status] = item.count;
+  }
+  let legacy = 0;
+  for (const item of value.legacy) {
+    if (!object(item) || typeof item.status !== "string" || !countValue(item.count)) return null;
+    legacy += item.count;
+  }
+  return PARCEL_LIST_STATUSES.every((status) => status in counts)
+    ? { kind: "statusCounts", total: value.total, counts, legacy }
+    : null;
+}
+/** BR-107: exactly one result per requested parcel; counts must match the results. */
+function parseBulkAssignment(operation: Operation, value: Record<string, unknown>): Data | null {
+  const items = operation.input?.items;
+  if (!Array.isArray(items) || !Array.isArray(value.results) || value.results.length !== items.length)
+    return null;
+  const requested = new Set(items.map((item) => (object(item) ? item.id : null)));
+  const results: BulkAssignmentResult[] = [];
+  for (const item of value.results) {
+    if (!object(item) || typeof item.id !== "string" || !requested.has(item.id)) return null;
+    requested.delete(item.id);
+    if (item.ok === true) results.push({ id: item.id, ok: true });
+    else if (
+      item.ok === false &&
+      object(item.error) &&
+      typeof item.error.statusCode === "number" &&
+      typeof item.error.message === "string"
+    )
+      results.push({
+        id: item.id,
+        ok: false,
+        reason: bulkFailureReason({ statusCode: item.error.statusCode, message: item.error.message }),
+      });
+    else return null;
+  }
+  const succeeded = results.filter((result) => result.ok).length;
+  return value.succeeded === succeeded && value.failed === results.length - succeeded
+    ? { kind: "bulkAssignment", succeeded, failed: results.length - succeeded, results }
+    : null;
+}
 export function parseData(
   operation: Operation,
   value: unknown,
@@ -571,6 +660,36 @@ export function parseData(
     };
   }
   if (operation.resource === "dashboard") {
+    const attentionCounts = value.needsAttention;
+    if (
+      !object(attentionCounts) ||
+      !["failedDeliveries", "unassigned", "pendingReturns"].every(key => countValue(attentionCounts[key])) ||
+      !(attentionCounts.pendingPickups === null || countValue(attentionCounts.pendingPickups)) ||
+      !countValue(value.legacyCount) || !Array.isArray(value.pipeline)
+    ) return null;
+    const pipeline: Record<string, number> = {};
+    for (const item of value.pipeline) {
+      if (!object(item) || typeof item.status !== "string" || !countValue(item.count) || item.status in pipeline) return null;
+      pipeline[item.status] = item.count;
+    }
+    if (!Array.isArray(value.recentActivity) || value.recentActivity.length > 20) return null;
+    const recentActivity: DashboardActivity[] = [];
+    for (const item of value.recentActivity) {
+      const event = readHistoryEvent(item);
+      if (
+        !event || !object(item) || typeof item.shipmentId !== "string" || !uuid.test(item.shipmentId) ||
+        !event.occurredAt || !Number.isFinite(Date.parse(event.occurredAt)) ||
+        optionalText(item.trackingNumber) === undefined || optionalText(item.merchantName) === undefined ||
+        typeof item.important !== "boolean"
+      ) return null;
+      recentActivity.push({
+        ...event,
+        shipmentId: item.shipmentId,
+        trackingNumber: optionalText(item.trackingNumber) ?? null,
+        merchantName: optionalText(item.merchantName) ?? null,
+        important: item.important,
+      });
+    }
     const counts = numbers(value.counts);
     const statusDistribution: Record<string, number> = {};
     if (!Array.isArray(value.statusDistribution)) return null;
@@ -587,8 +706,7 @@ export function parseData(
     const money = rows(value.money, (item) =>
       readRow(item, financialFields, false),
     );
-    const recentActivity = rows(value.recentActivity, readEvent),
-      attention = rows(value.attention, parseParcel),
+    const attention = rows(value.attention, parseParcel),
       pendingReturns = rows(value.pendingReturns, readFinancial);
     return counts &&
       statusDistribution &&
@@ -598,6 +716,14 @@ export function parseData(
       pendingReturns
       ? {
           kind: "dashboard",
+          needsAttention: {
+            failedDeliveries: Number(attentionCounts.failedDeliveries),
+            unassigned: Number(attentionCounts.unassigned),
+            pendingReturns: Number(attentionCounts.pendingReturns),
+            pendingPickups: attentionCounts.pendingPickups === null ? null : Number(attentionCounts.pendingPickups),
+          },
+          pipeline,
+          legacyCount: value.legacyCount,
           counts,
           statusDistribution,
           money,
@@ -607,6 +733,9 @@ export function parseData(
         }
       : null;
   }
+  if (operation.resource === "statusCounts") return parseStatusCounts(value);
+  if (operation.resource === "parcels" && operation.action === "bulkAssignment")
+    return parseBulkAssignment(operation, value);
   if (operation.action && operation.action !== "preview") {
     const keys: Partial<Record<Resource, string>> = {
       merchants: "merchant",
@@ -668,6 +797,15 @@ export function parseData(
                   readRow(item, ["id", "fullName", "name", "status"])
               : readFinancial;
     const items = rows(value.items, parser);
+    if (value.total !== undefined && !countValue(value.total)) return null;
+    const actions: Record<string, ParcelRowActions> = {};
+    if (operation.resource === "parcels")
+      for (const item of value.items) {
+        if (!object(item) || item.actions === undefined) continue;
+        const allowed = readRowActions(item.actions);
+        if (!allowed || typeof item.id !== "string") return null;
+        actions[item.id] = allowed;
+      }
     return items &&
       validPage(value, items.length) &&
       typeof value.page === "number" &&
@@ -680,7 +818,9 @@ export function parseData(
             page: value.page,
             pageSize: value.pageSize,
             hasNext: value.hasNext,
+            ...(countValue(value.total) ? { total: value.total } : {}),
           },
+          ...(Object.keys(actions).length ? { actions } : {}),
         }
       : null;
   }
@@ -715,7 +855,9 @@ export function parseData(
         value.collection === null ? null : readFinancial(value.collection),
       returnRecord =
         value.returnRecord === null ? null : readFinancial(value.returnRecord);
+    const actions = readRowActions(value.actions);
     return parcel &&
+      actions &&
       parcel.id === operation.id &&
       events &&
       attempts &&
@@ -732,6 +874,7 @@ export function parseData(
           events,
           attempts,
           allowedTransitions: value.allowedTransitions,
+          actions,
         }
       : null;
   }
@@ -777,6 +920,9 @@ const parcelWrites = [
   "pricingVersion",
   "collectionMode",
   "destination",
+  "destinationLocality",
+  "destinationArea",
+  "destinationLandmark",
   "latitude",
   "longitude",
   "instructions",
@@ -795,6 +941,7 @@ export function writeFields(operation: Operation): Record<string, unknown> {
   const specific: Record<string, string[]> = {
     "parcels:transition": ["revision", "status", "note", "warehouseId"],
     "parcels:assignment": ["revision", "workerId", "note"],
+    "parcels:bulkAssignment": ["workerId", "items", "note"],
     "parcels:attempts": ["revision", "outcome", "reason", "note"],
     "parcels:location": [
       "revision",
@@ -865,7 +1012,7 @@ export function operationEndpoint(operation: Operation): string | null {
   if (operation.id !== undefined && !uuid.test(operation.id)) return null;
   const resource = operation.resource;
   if (
-    ["lookups", "config", "drivers", "dashboard", "events", "statement"].includes(
+    ["lookups", "config", "drivers", "dashboard", "events", "statement", "statusCounts"].includes(
       resource,
     ) &&
     operation.action
@@ -884,10 +1031,12 @@ export function operationEndpoint(operation: Operation): string | null {
     statement: `merchants/business/${operation.id}/statement`,
     events: `parcels/${operation.id}/events`,
     adjustments: "financial/adjustments",
+    statusCounts: "parcels/status-counts",
   };
   const actions: Partial<Record<Resource, readonly string[]>> = {
     merchants: ["create", "edit"],
     parcels: [
+      "bulkAssignment",
       "create",
       "edit",
       "transition",
@@ -905,6 +1054,8 @@ export function operationEndpoint(operation: Operation): string | null {
     (operation.action && !actions[resource]?.includes(operation.action))
   )
     return null;
+  if (operation.action === "bulkAssignment")
+    return operation.id ? null : "parcels/bulk-assignment";
   if (["statement", "events"].includes(resource))
     return operation.id ? base[resource] : null;
   if (["create", "preview"].includes(operation.action ?? ""))

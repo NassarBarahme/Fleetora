@@ -7,6 +7,9 @@ export type RequestRow = {
   kind: "AMEND" | "CANCEL" | "SETTLEMENT";
   reason: string;
   createdAt: string;
+  /** Display names instead of internal ids (list pattern). */
+  merchantName: string | null;
+  trackingNumber: string | null;
 };
 export type Preview = {
   request: RequestRow;
@@ -38,6 +41,6 @@ export type RequestOperation =
   | { kind: "settlements"; action: "review"; id: string };
 export type RequestResult =
   | { status: CompanyFailure }
-  | { status: "ready"; items: RequestRow[]; hasNext: boolean }
+  | { status: "ready"; items: RequestRow[]; hasNext: boolean; total: number }
   | { status: "preview"; preview: Preview }
   | { status: "saved" };

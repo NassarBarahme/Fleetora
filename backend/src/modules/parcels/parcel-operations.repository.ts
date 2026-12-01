@@ -1,3 +1,4 @@
+import { parcelAddress } from './parcel-address.js';
 import {
   BadRequestException,
   ConflictException,
@@ -375,6 +376,8 @@ export class ParcelOperationsRepository {
           RECEIVING_STATUSES.includes(status),
       ),
       capabilities: capabilities(actor.role),
+      // OD-37: the same server-side action rules the list rows use.
+      actions: rowActions(actor.role, parcel),
     };
   }
   async events(actor: TokenPayload, id: string, q: PageDto) {
@@ -499,7 +502,7 @@ export class ParcelOperationsRepository {
           recipientPhone: input.recipientPhone,
           secondaryPhone: input.secondaryPhone ?? null,
           city: quote.preview.city,
-          destination: input.destination,
+          ...parcelAddress(input),
           latitude: input.latitude ?? null,
           longitude: input.longitude ?? null,
           instructions: input.instructions ?? null,

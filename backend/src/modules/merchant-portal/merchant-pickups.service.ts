@@ -13,7 +13,7 @@ import {
   now,
   type ParcelTransaction,
 } from '../parcels/parcel-store.js';
-import { assertRevision } from '../parcels/parcel-domain.js';
+import { assertRevision, capabilities } from '../parcels/parcel-domain.js';
 import { MerchantPortalStore } from './merchant-portal.store.js';
 import {
   MerchantWorkflowError,
@@ -21,15 +21,20 @@ import {
   requireUnreceived,
   requireWindow,
 } from './merchant-portal.domain.js';
-import type {
-  MerchantPageDto,
-  MerchantPickupActionDto,
-  PickupCreateDto,
-  PickupReceiptDto,
-  PickupReviewDto,
+import {
+  PICKUP_STATUSES,
+  type CompanyPickupCountsDto,
+  type CompanyPickupListDto,
+  type MerchantPageDto,
+  type MerchantPickupActionDto,
+  type PickupCreateDto,
+  type PickupReceiptDto,
+  type PickupReviewDto,
 } from './merchant-portal.dto.js';
 import { not } from '@prisma/orm-postgres/orm-client';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
+import { normalizeLookupSearch } from '../parcels/lookup-search.js';
+const OPEN_PICKUP = ['REQUESTED', 'PROPOSED', 'CONFIRMED'];
 @Injectable()
 export class MerchantPickupsService {
   constructor(
@@ -260,11 +265,125 @@ export class MerchantPickupsService {
       details: { pickupId },
     });
   }
-  async companyList(actor: TokenPayload, q: MerchantPageDto) {
+  /**
+   * Company pickup list: human names and parcel counts instead of internal ids,
+   * plus the actions this persisted role may take on each row's status.
+   */
+  async companyList(actor: TokenPayload, q: CompanyPickupListDto) {
     return this.companyStore.write(
       actor,
       'viewPickups',
-      async (_tx, companyId) => this.scopedList({ companyId }, q),
+      async (tx, companyId) => {
+        const page = q.search
+          ? await this.searchList(companyId, q)
+          : await this.scopedList({ companyId }, q);
+        // write() has already matched the persisted role to actor.role.
+        const can = capabilities(actor.role);
+        const merchantIds = [...new Set(page.items.map((p) => p.merchantId))];
+        const workerIds = [
+          ...new Set(page.items.flatMap((p) => (p.workerId ? [p.workerId] : []))),
+        ];
+        const pickupIds = page.items.map((p) => p.id);
+        const [merchants, workers, links] = await Promise.all([
+          merchantIds.length
+            ? tx.orm.public.Merchant.where({ companyId })
+                .where((m) => m.id.in(merchantIds))
+                .select('id', 'name')
+                .all()
+            : [],
+          workerIds.length
+            ? tx.orm.public.Worker.where({ companyId })
+                .where((w) => w.id.in(workerIds))
+                .select('id', 'fullName')
+                .all()
+            : [],
+          pickupIds.length
+            ? tx.orm.public.PickupParcel.where({ companyId })
+                .where((l) => l.pickupId.in(pickupIds))
+                .select('pickupId')
+                .all()
+            : [],
+        ]);
+        const merchantName = new Map(merchants.map((m) => [m.id, m.name]));
+        const driverName = new Map(workers.map((w) => [w.id, w.fullName]));
+        const parcelCount = new Map<string, number>();
+        for (const link of links)
+          parcelCount.set(link.pickupId, (parcelCount.get(link.pickupId) ?? 0) + 1);
+        return {
+          ...page,
+          items: page.items.map((pickup) => ({
+            ...pickup,
+            merchantName: merchantName.get(pickup.merchantId) ?? null,
+            driverName: pickup.workerId ? (driverName.get(pickup.workerId) ?? null) : null,
+            parcelCount: parcelCount.get(pickup.id) ?? 0,
+            actions: {
+              // Mirrors review() and receive(): closed pickups accept neither.
+              review: can.reviewPickups && OPEN_PICKUP.includes(pickup.status),
+              receive: can.receivePickups && pickup.status === 'CONFIRMED',
+            },
+          })),
+        };
+      },
+    );
+  }
+  /** OD-42 tab counts: one row per pickup status for the caller's company. */
+  /**
+   * UI-00 list search: merchant name or pickup address, folded like LookupRepository
+   * (hamza/ta marbuta/alef maqsura, diacritics, tatweel, case). strpos keeps
+   * LIKE wildcards literal. The page keeps the scopedList order.
+   */
+  private async searchList(companyId: string, q: CompanyPickupListDto) {
+    const raw = this.companyStore.prisma.db.raw;
+    const term = normalizeLookupSearch(q.search ?? ''),
+      status = q.status ?? '';
+    const ids = await this.companyStore.prisma.db.runtime().query(
+      raw.sql`SELECT p.id FROM pickup_requests p JOIN merchants m ON m.id=p."merchantId" AND m."companyId"=p."companyId"
+      WHERE p."companyId"=${companyId} AND (${status}='' OR p.status=${status})
+      AND strpos(lower(translate(regexp_replace(m.name || ' ' || p."pickupAddress", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      ORDER BY p."createdAt" DESC, p.id DESC LIMIT ${q.pageSize + 1} OFFSET ${(q.page - 1) * q.pageSize}`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    const found = ids.length
+      ? await this.store.orm.PickupRequest.where({ companyId })
+          .where((p) => p.id.in(ids.map((row) => row.id)))
+          .all()
+      : [];
+    const byId = new Map(found.map((row) => [row.id, row]));
+    const rows = ids.flatMap((row) => {
+      const pickup = byId.get(row.id);
+      return pickup ? [pickup] : [];
+    });
+    return {
+      companyId,
+      items: rows.slice(0, q.pageSize),
+      page: q.page,
+      pageSize: q.pageSize,
+      hasNext: ids.length > q.pageSize,
+    };
+  }
+  async companyCounts(actor: TokenPayload, q: CompanyPickupCountsDto) {
+    return this.companyStore.write(
+      actor,
+      'viewPickups',
+      async (_tx, companyId) => {
+        const raw = this.companyStore.prisma.db.raw;
+        const rows = await this.companyStore.prisma.db.runtime().query(
+          raw.sql`SELECT p.status, count(*)::int AS count FROM pickup_requests p JOIN merchants m ON m.id=p."merchantId" AND m."companyId"=p."companyId"
+          WHERE p."companyId"=${companyId}
+          AND strpos(lower(translate(regexp_replace(m.name || ' ' || p."pickupAddress", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${normalizeLookupSearch(q.search ?? '')})>0
+          GROUP BY p.status`
+            .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
+            .build(),
+        );
+        const counts = Object.fromEntries(
+          PICKUP_STATUSES.map((status) => [
+            status,
+            rows.find((row) => row.status === status)?.count ?? 0,
+          ]),
+        );
+        return { companyId, total: rows.reduce((sum, row) => sum + row.count, 0), counts };
+      },
     );
   }
   async companyDetails(actor: TokenPayload, id: string) {

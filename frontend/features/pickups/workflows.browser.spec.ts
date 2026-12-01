@@ -31,6 +31,7 @@ let sessionRole: string;
 // flight from a previous test's page must not be attributed to the current one.
 let requested: { path: string; bearer: string }[];
 let accessToken: string;
+let statusQueries: (string | null)[], searchQueries: (string | null)[], countSearches: (string | null)[];
 function pickup() {
   return {
     id,
@@ -40,8 +41,9 @@ function pickup() {
     status,
     revision: 1,
     pickupAddress: "Fixture pickup address",
-    preferredFrom: "2026-11-01T09:00:00Z",
-    preferredTo: "2026-11-01T11:00:00Z",
+    // Hebron is UTC+2 on 15/11/2026: 9:26-11:26 AM.
+    preferredFrom: "2026-11-15T07:26:00Z",
+    preferredTo: "2026-11-15T09:26:00Z",
     parcels: [
       {
         id: "10000000-0000-4000-8000-000000000005",
@@ -103,12 +105,36 @@ test.beforeAll(async () => {
         .end(
           JSON.stringify({ message: "private diagnostic must stay private" }),
         );
-    if (url.pathname === "/pickups")
+    if (url.pathname === "/pickups/counts") {
+      countSearches.push(url.searchParams.get("search"));
+      if (url.searchParams.get("search") === "no match")
+        return end({ companyId, total: 0, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0 } });
+      return end({ companyId, total: empty ? 0 : 1, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0, ...(empty ? {} : { [status]: 1 }) } });
+    }
+    if (url.pathname === "/pickups") {
+      const wanted = url.searchParams.get("status");
+      statusQueries.push(wanted);
+      const term = url.searchParams.get("search");
+      searchQueries.push(term);
+      if (term && !"Fixture Merchant Store Fixture pickup address".toLowerCase().includes(term.toLowerCase()))
+        return end({ companyId, items: [], hasNext: false });
+      const { parcels: _parcels, ...row } = pickup();
+      void _parcels;
       return end({
         companyId,
-        items: empty || url.searchParams.get("page") === "2" ? [] : [pickup()],
+        items: empty || url.searchParams.get("page") === "2" || (wanted && wanted !== status) ? [] : [{
+          ...row,
+          merchantName: "Fixture Merchant Store",
+          driverName: status === "CONFIRMED" ? "Fixture pickup driver" : null,
+          parcelCount: 2,
+          actions: {
+            review: sessionRole !== "WAREHOUSE" && ["REQUESTED", "PROPOSED", "CONFIRMED"].includes(status),
+            receive: status === "CONFIRMED",
+          },
+        }],
         hasNext,
       });
+    }
     if (url.pathname === `/pickups/${id}/review`) {
       status = "CONFIRMED";
       return end({ companyId, pickup: pickup() });
@@ -118,7 +144,7 @@ test.beforeAll(async () => {
     if (url.pathname === `/pickups/${id}`)
       return end({ companyId, pickup: pickup() });
     if (url.pathname === "/parcel-requests")
-      return end({ companyId, items: empty ? [] : [change] });
+      return end({ companyId, total: empty ? 0 : 1, items: empty ? [] : [{ ...change, merchantName: "Fixture Merchant Store", trackingNumber: "4827391052" }] });
     if (url.pathname === `/parcel-requests/${id}/review`)
       return end({ companyId, reviewed: true });
     if (url.pathname === `/parcel-requests/${id}`)
@@ -152,10 +178,12 @@ test.beforeAll(async () => {
                 id,
                 companyId,
                 merchantId,
+                merchantName: "Fixture Merchant Store",
                 notes: "Fixture settlement request",
                 createdAt: change.createdAt,
               },
             ],
+        total: empty ? 0 : 1,
       });
     if (url.pathname === `/merchant-settlement-requests/${id}/review`) {
       empty = true;
@@ -177,6 +205,9 @@ test.afterAll(async () => {
 test.beforeEach(async ({ context }) => {
   sessionRole = "COMPANY_ADMIN";
   requested = [];
+  statusQueries = [];
+  searchQueries = [];
+  countSearches = [];
   accessToken = `workflow-fixture-${randomUUID()}`;
   status = "REQUESTED";
   error = false;
@@ -214,12 +245,10 @@ test("pickup cancellation of the dialog writes nothing, while explicit confirmat
   await page
     .getByRole("button", { name: "Review request", exact: true })
     .click();
-  await dialog
-    .getByLabel("Window start", { exact: true })
-    .fill("01/11/2026 10:00 AM");
-  await dialog
-    .getByLabel("Window end", { exact: true })
-    .fill("01/11/2026 12:00 PM");
+  await dialog.getByLabel("Window start", { exact: true }).fill("01/11/2026");
+  await dialog.getByLabel("Time for Window start", { exact: true }).fill("10:00 AM");
+  await dialog.getByLabel("Window end", { exact: true }).fill("01/11/2026");
+  await dialog.getByLabel("Time for Window end", { exact: true }).fill("12:00 PM");
   await dialog.getByRole("combobox", { name: "Drivers", exact: true }).click();
   await dialog.getByRole("option", { name: /Fixture pickup driver/ }).click();
   await dialog
@@ -248,10 +277,10 @@ test("physical receipt submits only explicitly reviewed parcels and requires dis
   status = "CONFIRMED";
   await page.goto("/app/pickups");
   await page
-    .getByRole("button", { name: "Review request", exact: true })
+    .getByRole("button", { name: "Record receipt", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await chooseSelect(dialog.getByLabel("Action", { exact: true }), "RECEIPTS");
+  await expect(dialog.getByLabel("Action", { exact: true })).toContainText("Record physical receipt");
   await chooseSelect(dialog
     .getByLabel("Receipt result", { exact: true })
     .first(), "MISSING");
@@ -346,11 +375,12 @@ test("unavailable approval can be rejected and settlement review never claims pa
     .click();
   await expect(dialog).not.toBeVisible();
   expect(writes[0].body.action).toBe("REJECT");
+  await page.getByRole("tab", { name: /^Settlement/ }).click();
   await page
     .getByRole("button", { name: "Mark reviewed", exact: true })
     .click();
   await expect(
-    page.getByRole("status").filter({ hasText: "No money was paid." }),
+    page.getByRole("status").filter({ hasText: "Marked as reviewed. No money was paid." }),
   ).toBeVisible();
   expect(writes).toHaveLength(2);
 });
@@ -374,13 +404,13 @@ test("pickup loading, private-error recovery, and pagination remain usable", asy
   delay = false;
   hasNext = true;
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText("Fixture pickup address")).toBeVisible();
+  await expect(page.getByText("Fixture Merchant Store")).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
     page.getByText("No pickup requests on this page."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Previous", exact: true }).click();
-  await expect(page.getByText("Fixture pickup address")).toBeVisible();
+  await expect(page.getByText("Fixture Merchant Store")).toBeVisible();
 });
 
 test("Arabic mobile dialogs fit the viewport and changed sessions hide previous tenant data", async ({
@@ -444,4 +474,109 @@ test("accountant sees only the settlement-request queue without errors or parcel
   expect(own).toContain("/merchant-settlement-requests");
   expect(own.filter((path) => path.startsWith("/parcel-requests"))).toEqual([]);
   expect(runtimeErrors).toEqual([]);
+});
+
+test("OD-42 pickup list: status tabs with counts in the URL, merchant name, parcel count, compact window and no internal ids", async ({ page }) => {
+  await page.goto("/app/pickups");
+  const tabs = page.getByRole("navigation", { name: "Pickup status", exact: true });
+  for (const [label, count] of [["All", "1"], ["Needs review", "1"], ["Waiting for merchant", "0"], ["Scheduled", "0"], ["Completed", "0"]])
+    await expect(tabs.getByRole("button", { name: `${label} ${count}`, exact: true })).toBeVisible();
+  const table = page.getByRole("region", { name: "Pickup requests", exact: true });
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  await expect(table.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+  await expect(table.getByText("15/11 · 9:26–11:26 AM")).toBeVisible();
+  await expect(table.getByText(id.slice(0, 8))).toHaveCount(0);
+  await expect(table.locator('[data-status="REQUESTED"]')).toHaveAttribute("data-tone", "warning");
+  await expect(page.getByRole("button", { name: /^Refresh/ })).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Pagination", exact: true })).toHaveCount(0);
+  await tabs.getByRole("button", { name: "Scheduled 0", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]status=CONFIRMED/);
+  await expect.poll(() => statusQueries.at(-1)).toBe("CONFIRMED");
+  await expect(page.getByText("No scheduled pickups.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show all pickups", exact: true })).toHaveCount(1);
+  await page.goBack();
+  await expect(tabs.getByRole("button", { name: "All 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("OD-42 completed pickups are view only; the whole row opens the record", async ({ page }) => {
+  status = "RECEIVED";
+  await page.goto("/app/pickups");
+  const table = page.getByRole("region", { name: "Pickup requests", exact: true });
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  await expect(table.getByRole("button", { name: /Review request|Record receipt/ })).toHaveCount(0);
+  await table.getByText("Fixture Merchant Store").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Fixture pickup address")).toBeVisible();
+  await expect(dialog.getByLabel("Action", { exact: true })).toHaveCount(0);
+});
+
+test("warehouse sees only the receipt action the server allows", async ({ page }) => {
+  sessionRole = "WAREHOUSE";
+  await page.goto("/app/pickups");
+  const table = page.getByRole("region", { name: "Pickup requests", exact: true });
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  await expect(table.getByRole("button", { name: "Review request", exact: true })).toHaveCount(0);
+});
+
+test("empty pickup list shows one action and no pagination", async ({ page }) => {
+  empty = true;
+  await page.goto("/app/pickups");
+  await expect(page.getByText("No pickup requests yet.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pagination", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Refresh/ })).toHaveCount(1);
+});
+
+test("merchant requests: one refresh, tabs with pending counts, names instead of ids, plain settlement copy", async ({ page }) => {
+  await page.goto("/app/requests");
+  const tabs = page.getByRole("tablist", { name: "Merchant requests", exact: true });
+  await expect(tabs.getByRole("tab", { name: "Edit & cancel 1", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.getByRole("tab", { name: "Settlement 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Refresh/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Fixture Merchant Store", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "482 739 1052", exact: true })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Settlement 1", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]tab=settlement/);
+  await expect(page.getByText("Marking a request as reviewed does not pay the merchant. Create, approve and pay the settlement in Settlements.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Request pagination", exact: true })).toHaveCount(0);
+});
+
+test("empty merchant request queues show one action and no pagination", async ({ page }) => {
+  empty = true;
+  await page.goto("/app/requests");
+  await expect(page.getByText("No requests waiting for review.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Request pagination", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Refresh/ })).toHaveCount(1);
+});
+
+test("Arabic 390px pickup and request lists fit without horizontal page scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies([{ name: "fleetora_locale", value: "ar", url: "http://localhost:3100" }]);
+  await page.goto("/app/pickups");
+  await expect(page.getByRole("navigation", { name: "حالة الاستلام", exact: true }).getByRole("button", { name: "بحاجة لمراجعة 1", exact: true })).toBeVisible();
+  await expect(page.getByText("15/11 · 9:26–11:26 ص")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto("/app/requests");
+  await expect(page.getByRole("tab", { name: "التعديل والإلغاء 1", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("UI-00 pickup search updates results as you type, server-side, without changing the URL", async ({ page }) => {
+  await page.goto("/app/pickups");
+  const table = page.getByRole("region", { name: "Pickup requests", exact: true });
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search pickups", exact: true });
+  await expect(page.getByRole("button", { name: /^Search$/ })).toHaveCount(0);
+  await typeWithoutNavigation(page, search, "مح");
+  await search.fill("no match");
+  await expect(page.getByText("No pickups match this search.")).toBeVisible();
+  await expect.poll(() => searchQueries.at(-1)).toBe("no match");
+  await expect.poll(() => countSearches.at(-1)).toBe("no match");
+  await expect(page.getByRole("navigation", { name: "Pickup status", exact: true }).getByRole("button", { name: "All 0", exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.has("search")).toBe(false);
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
+  await search.fill("pickup address");
+  await expect.poll(() => searchQueries.at(-1)).toBe("pickup address");
+  await expect(table.getByText("Fixture Merchant Store")).toBeVisible();
 });

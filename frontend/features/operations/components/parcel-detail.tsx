@@ -1,17 +1,24 @@
 "use client";
 import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
 import { formatTrackingNumber } from "@/lib/tracking-number";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ChevronDown, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Breadcrumb } from "@/components/ui/breadcrumb";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Stepper } from "@/components/ui/stepper";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
 import { actorText, describeHistory } from "../parcel-history";
-import type { Failure, Operation, Scope } from "../operations-contract";
+import type { Data, Failure, Operation, Scope } from "../operations-contract";
+import { parcelMenuActions, parcelPrimaryAction, parcelProgress, type ParcelAction } from "../parcel-actions";
+import { mapsHref, telHref, whatsappHref } from "../parcel-contact";
 import {
   OperationsWorkspace,
-  PageIntro,
   type Permissions,
 } from "./operations-workspace";
 import {
@@ -30,10 +37,43 @@ import {
   type Field,
 } from "./operations-ui";
 import {
-  parcelFields,
+  attemptFields,
+  locationFields,
   paymentFields,
-  returnReasonOptions,
+  assignmentFields,
+  returnFields,
+  statusChangeFields,
 } from "./operation-forms";
+
+const DeliveryMap = dynamic(() => import("@/features/company-hq/hq-map"), { ssr: false });
+type ParcelData = Extract<Data, { kind: "parcel" }>;
+
+/** Recipient phone with Call (tel:) and WhatsApp (wa.me) links for the stored E.164 number. */
+function ContactPhone({ phone }: { phone: string }) {
+  const { t } = useLocale();
+  const call = telHref(phone), whatsapp = whatsappHref(phone);
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
+      <bdi dir="ltr">{phone || "—"}</bdi>
+      {call && (
+        <Button asChild variant="outline" size="sm">
+          <a href={call} aria-label={t("parcelPage.callRecipient", { phone })}>
+            <Phone aria-hidden="true" className="size-4" />
+            {t("parcelPage.call")}
+          </a>
+        </Button>
+      )}
+      {whatsapp && (
+        <Button asChild variant="outline" size="sm">
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={t("parcelPage.whatsappRecipient", { phone })}>
+            <MessageCircle aria-hidden="true" className="size-4" />
+            {t("parcelPage.whatsapp")}
+          </a>
+        </Button>
+      )}
+    </span>
+  );
+}
 
 type Dialog = {
   title: TranslationKey;
@@ -67,80 +107,145 @@ function ParcelContent({
   permissions: Permissions;
 }) {
   const { t, tMessage, locale } = useLocale();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { result, retry } = useOperations(scope, { resource: "parcels", id });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saved, setSaved] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const ready = result?.status === "ready" && result.data.kind === "parcel" ? result.data : null;
+
+  function dialogFor(action: ParcelAction, data: ParcelData): Dialog | null {
+    const parcel = data.parcel, revision = valueNumber(parcel, "revision");
+    const parcelDialog = (title: TranslationKey, kind: Operation["action"], fields: Field[]): Dialog => ({
+      title, operation: { resource: "parcels", id, action: kind, input: { revision } }, fields,
+    });
+    switch (action.kind) {
+      case "transition":
+        return parcelDialog(action.label, "transition", statusChangeFields([action.status]));
+      case "statusChange":
+        return parcelDialog("Change status", "transition", statusChangeFields(action.statuses));
+      case "assign":
+        return parcelDialog("Assign parcel", "assignment", assignmentFields(typeof parcel.workerId === "string" ? parcel.workerId : null, valueText(parcel, "workerName")));
+      case "attempt":
+        return parcelDialog("Record attempt", "attempts", attemptFields());
+      case "location":
+        return parcelDialog("Record custody / location", "location", locationFields(valueText(parcel, "custody"), permissions.manageParcels));
+      case "startReturn":
+        return { title: "Initiate return", description: "Explanation required for Other.", operation: { resource: "returns", action: "create", input: { parcelId: id, revision } }, fields: returnFields() };
+      case "advanceReturn":
+        return data.returnRecord
+          ? { title: action.label, operation: { resource: "returns", id: data.returnRecord.id, action: "transition", input: { revision, status: action.status } }, fields: [{ name: "note", label: "Note", type: "textarea", span: true }] }
+          : null;
+      case "edit":
+        return null;
+    }
+  }
+  function run(action: ParcelAction, data: ParcelData) {
+    if (action.kind === "edit") return router.push(`/app/parcels/${id}/edit`);
+    const next = dialogFor(action, data);
+    if (next) setDialog(next);
+  }
+
+  // "Continue return" from the list opens the pending return action directly (details only).
+  const wantsReturn = searchParams.get("continueReturn") === "1";
+  const [continued, setContinued] = useState(false);
+  if (wantsReturn && !continued && ready) {
+    setContinued(true);
+    const action = [parcelPrimaryAction(context(ready)), ...parcelMenuActions(context(ready))].find((item) => item?.kind === "advanceReturn");
+    const next = action ? dialogFor(action, ready) : null;
+    if (next) setDialog(next);
+  }
+  useEffect(() => {
+    if (wantsReturn && continued) router.replace(`/app/parcels/${id}`, { scroll: false });
+  }, [wantsReturn, continued, router, id]);
+  function context(data: ParcelData) {
+    const parcel = data.parcel;
+    return {
+      status: valueText(parcel, "status"),
+      actions: data.actions,
+      permissions,
+      editable: permissions.manageParcels && parcel.status === "CREATED" && parcel.pricingMode === "FINAL_INCLUSIVE",
+    };
+  }
+
   return (
     <ReadState result={result} retry={retry}>
       {(data) => {
         if (data.kind !== "parcel") return null;
         const parcel = data.parcel,
-          revision = valueNumber(parcel, "revision"),
           status = valueText(parcel, "status");
-        const operate = (
-          title: TranslationKey,
-          action: Operation["action"],
-          fields: Field[],
-          input?: Record<string, unknown>,
-          messages?: Dialog["messages"],
-        ) =>
-          setDialog({
-            title,
-            operation: {
-              resource: "parcels",
-              id,
-              action,
-              input: { revision, ...input },
-            },
-            fields,
-            messages,
-          });
-        const transitions = data.allowedTransitions.filter(
-          (state) =>
-            ![
-              "ASSIGNED",
-              "RETURN_IN_PROGRESS",
-              "RETURNED_TO_WAREHOUSE",
-              "RETURNED_TO_MERCHANT",
-            ].includes(state),
-        );
+        const tracking = formatTrackingNumber(valueText(parcel, "trackingNumber"));
+        const primary = parcelPrimaryAction(context(data));
+        const menu = parcelMenuActions(context(data));
+        const progress = parcelProgress(status);
+        const phone = valueText(parcel, "recipientPhone"),
+          secondary = valueText(parcel, "secondaryPhone");
+        const latitude = typeof parcel.latitude === "number" ? parcel.latitude : null,
+          longitude = typeof parcel.longitude === "number" ? parcel.longitude : null;
+        const maps = mapsHref(latitude, longitude);
+        const driverName = data.worker ? valueText(data.worker, "fullName") : "";
         return (
           <>
-            <PageIntro title="Parcel details">
-              <Button asChild variant="outline">
-                <Link href="/app/parcels">{t("Back")}</Link>
-              </Button>
-              <Button variant="outline" onClick={retry}>
-                {t("Refresh")}
-              </Button>
-              {/* Legacy-priced parcels keep their stored fees and cannot be re-priced. */}
-              {permissions.manageParcels &&
-                status === "CREATED" &&
-                parcel.pricingMode === "FINAL_INCLUSIVE" && (
-                  <Button
-                    onClick={() =>
-                      operate(
-                        "Edit parcel",
-                        "edit",
-                        parcelFields(
-                          parcel,
-                          data.merchant
-                            ? valueText(data.merchant, "name")
-                            : undefined,
-                        ),
-                        undefined,
-                        {
-                          conflict:
-                            "The price changed. Review the updated quote and save again.",
-                        },
-                      )
-                    }
+            <Breadcrumb
+              label={t("parcelPage.breadcrumb")}
+              items={[
+                { label: t("parcelPage.parcels"), href: "/app/parcels" },
+                tracking ? { label: tracking, dir: "ltr" } : { label: t("Parcel details") },
+              ]}
+            />
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 space-y-2">
+                <h2 className="flex min-w-0 flex-wrap items-center gap-3 text-xl font-semibold leading-7 text-brand-navy">
+                  <bdi dir="ltr">{tracking || "—"}</bdi>
+                  <StatusBadge value={status} />
+                </h2>
+                {data.merchant && (
+                  <Link
+                    className="inline-block max-w-full break-words text-sm text-brand-navy-hover underline"
+                    href={`/app/merchants/${data.merchant.id}`}
                   >
-                    {t("Edit parcel")}
+                    {valueText(data.merchant, "name")}
+                  </Link>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" onClick={retry}>
+                  {t("Refresh")}
+                </Button>
+                {menu.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">
+                        {t("parcelPage.moreActions")}
+                        <ChevronDown aria-hidden="true" className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="max-h-[min(20rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
+                      {menu.map((item) => (
+                        <DropdownMenuItem key={`${item.kind}:${item.label}`} onSelect={() => run(item, data)} className="flex min-h-10 cursor-pointer items-center rounded-sm px-3 text-sm outline-none focus:bg-secondary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                          {t(item.label)}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                {primary && (
+                  <Button variant="primary" onClick={() => run(primary, data)}>
+                    {t(primary.label)}
                   </Button>
                 )}
-            </PageIntro>
+              </div>
+            </div>
+            {progress && (
+              <div className="mb-6 rounded-lg border bg-surface p-5">
+                <Stepper
+                  label={t("parcelPage.progress")}
+                  steps={progress.map((step) => ({ label: t(step.label), state: step.state }))}
+                  stateLabels={{ done: t("parcelPage.stepDone"), current: t("parcelPage.stepCurrent"), upcoming: t("parcelPage.stepUpcoming") }}
+                />
+              </div>
+            )}
             {saved && (
               <p
                 role="status"
@@ -149,58 +254,54 @@ function ParcelContent({
                 {t("Saved successfully.")}
               </p>
             )}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-surface p-5">
-              <bdi dir="ltr" className="text-lg font-semibold">
-                {formatTrackingNumber(valueText(parcel, "trackingNumber")) || "—"}
-              </bdi>
-              <StatusBadge value={status} />
-            </div>
-            <div className="grid gap-6 lg:grid-cols-2">
+            {permissions.manageParcels &&
+              status === "FAILED_DELIVERY" &&
+              parcel.custody === "DRIVER" && (
+                <p className="mb-5 text-sm text-muted-foreground">
+                  {t(
+                    "Record warehouse handback before assigning a different driver.",
+                  )}
+                </p>
+              )}
+            <div className="grid min-w-0 gap-6 lg:grid-cols-2">
               <Panel title="Recipient">
                 <DetailsGrid
                   entries={[
-                    {
-                      label: "Business name",
-                      value: data.merchant && (
-                        <Link
-                          className="text-brand-navy-hover underline"
-                          href={`/app/merchants/${data.merchant.id}`}
-                        >
-                          {valueText(data.merchant, "name")}
-                        </Link>
-                      ),
-                    },
                     {
                       label: "Recipient name",
                       value: valueText(parcel, "recipientName"),
                     },
                     {
                       label: "Recipient phone",
-                      value: (
-                        <bdi dir="ltr">
-                          {valueText(parcel, "recipientPhone")}
-                        </bdi>
-                      ),
+                      value: <ContactPhone phone={phone} />,
                     },
                     {
                       label: "Secondary phone",
-                      value: valueText(parcel, "secondaryPhone"),
+                      value: secondary ? <ContactPhone phone={secondary} /> : "",
                     },
                     {
                       label: "Delivery address",
                       value: valueText(parcel, "destination"),
                     },
                     {
+                      label: "parcelPage.localityLabel",
+                      value: valueText(parcel, "destinationLocality"),
+                    },
+                    {
+                      label: "parcelPage.landmarkLabel",
+                      value: valueText(parcel, "destinationLandmark"),
+                    },
+                    {
                       label: "City / region",
                       value: valueText(parcel, "city"),
                     },
                     {
-                      label: "Customer notes",
-                      value: valueText(parcel, "customerNotes"),
-                    },
-                    {
                       label: "Delivery instructions",
                       value: valueText(parcel, "instructions"),
+                    },
+                    {
+                      label: "Customer notes",
+                      value: valueText(parcel, "customerNotes"),
                     },
                     {
                       label: "Merchant reference",
@@ -208,56 +309,82 @@ function ParcelContent({
                     },
                   ]}
                 />
+                <div className="mt-5 space-y-3">
+                  {latitude !== null && longitude !== null ? (
+                    <DeliveryMap
+                      initial={{ latitude, longitude }}
+                      interactive={false}
+                      label={t("parcelPage.deliveryMap")}
+                      className="h-40"
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t("parcelPage.noPin")}</p>
+                  )}
+                  {maps && (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={maps} target="_blank" rel="noopener noreferrer">
+                        <MapPin aria-hidden="true" className="size-4" />
+                        {t("parcelPage.openMaps")}
+                      </a>
+                    </Button>
+                  )}
+                </div>
               </Panel>
-              <Panel title="Last known operational location">
-                <DetailsGrid
-                  entries={[
-                    {
-                      label: "Last known operational location",
-                      value:
-                        tMessage(valueText(parcel, "locationLabel")) ||
-                        t("Location not available"),
-                    },
-                    {
-                      label: "Custody",
-                      value: (
-                        <StateLabel value={valueText(parcel, "custody")} />
-                      ),
-                    },
-                    {
-                      label: "Location source",
-                      value: (
-                        <StateLabel
-                          value={valueText(parcel, "locationSource")}
-                        />
-                      ),
-                    },
-                    {
-                      label: "Recorded at",
-                      value: <DateTime value={parcel.locationUpdatedAt} />,
-                    },
-                    {
-                      label: "Drivers",
-                      value:
-                        (data.worker
-                          ? valueText(data.worker, "fullName")
-                          : "") ||
-                        (parcel.workerId
-                          ? t("Assigned to driver")
-                          : t("Not recorded")),
-                    },
-                    {
-                      label: "Responsible staff",
-                      value:
-                        data.responsibleActor &&
-                        actorText(data.responsibleActor, locale),
-                    },
-                  ]}
-                />
-                <p className="mt-5 text-xs leading-6 text-muted-foreground">
-                  {t("Operational location is a staff record, not live GPS.")}
-                </p>
-              </Panel>
+              <div className="min-w-0 space-y-6">
+                <Panel
+                  title="parcelPage.driver"
+                  action={
+                    !driverName && data.actions.assign && primary?.kind !== "assign" ? (
+                      <Button variant="outline" size="sm" onClick={() => run({ kind: "assign", label: "Assign driver" }, data)}>
+                        {t("Assign driver")}
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  <p className="text-sm font-medium">
+                    {driverName || (parcel.workerId ? t("Assigned to driver") : t("parcelPage.notAssigned"))}
+                  </p>
+                </Panel>
+                <Panel title="parcelPage.whereNow">
+                  <DetailsGrid
+                    entries={[
+                      {
+                        label: "parcelPage.currentPlace",
+                        value:
+                          tMessage(valueText(parcel, "locationLabel")) ||
+                          t("Location not available"),
+                      },
+                      {
+                        label: "Custody",
+                        value: (
+                          <StateLabel value={valueText(parcel, "custody")} />
+                        ),
+                      },
+                      {
+                        label: "parcelPage.basedOn",
+                        value: (
+                          <StateLabel
+                            value={valueText(parcel, "locationSource")}
+                          />
+                        ),
+                      },
+                      {
+                        label: "Recorded at",
+                        value: <DateTime value={parcel.locationUpdatedAt} />,
+                      },
+                      {
+                        label: "Responsible staff",
+                        value:
+                          data.responsibleActor &&
+                          actorText(data.responsibleActor, locale),
+                      },
+                    ]}
+                  />
+                  <p className="mt-5 text-xs leading-6 text-muted-foreground">
+                    {t("Operational location is a staff record, not live GPS.")}
+                  </p>
+                </Panel>
+              </div>
               <Panel title="Parcel description">
                 <DetailsGrid
                   entries={[
@@ -397,207 +524,8 @@ function ParcelContent({
                 </div>
               </Panel>
             </div>
-            {permissions.manageParcels &&
-              status === "FAILED_DELIVERY" &&
-              parcel.custody === "DRIVER" && (
-                <p className="my-4 text-sm text-muted-foreground">
-                  {t(
-                    "Record warehouse handback before assigning a different driver.",
-                  )}
-                </p>
-              )}
-            {(permissions.manageParcels || permissions.warehouseOperations) && (
-              <div className="my-6 flex flex-wrap gap-3 rounded-lg border bg-surface p-5">
-                {transitions.length > 0 && (
-                  <Button
-                    onClick={() =>
-                      operate("Change status", "transition", [
-                        {
-                          name: "status",
-                          label: "Next status",
-                          required: true,
-                          options: transitions.map((value) => ({
-                            value,
-                            label: statusTranslation(value),
-                          })),
-                        },
-                        {
-                          name: "warehouseId",
-                          label: "Receiving warehouse",
-                          type: "warehouse",
-                          required: true,
-                          span: true,
-                        },
-                        {
-                          name: "note",
-                          label: "Note",
-                          type: "textarea",
-                          required: false,
-                          span: true,
-                        },
-                      ])
-                    }
-                  >
-                    {t("Change status")}
-                  </Button>
-                )}
-                {permissions.manageParcels &&
-                  ["AT_WAREHOUSE", "ASSIGNED", "FAILED_DELIVERY"].includes(
-                    status,
-                  ) &&
-                  parcel.custody !== "DRIVER" && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        operate("Assign parcel", "assignment", [
-                          {
-                            name: "workerId",
-                            label: "Drivers",
-                            lookup: "drivers",
-                            lookupQuery: { active: "true" },
-                            required: true,
-                            value: parcel.workerId,
-                            lookupLabel: valueText(parcel, "workerName"),
-                            span: true,
-                          },
-                          {
-                            name: "note",
-                            label: "Note",
-                            type: "textarea",
-                            span: true,
-                          },
-                        ])
-                      }
-                    >
-                      {t("Assign parcel")}
-                    </Button>
-                  )}
-                {permissions.manageParcels &&
-                  ["OUT_FOR_DELIVERY"].includes(status) && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        operate("Record attempt", "attempts", [
-                          {
-                            name: "outcome",
-                            label: "Attempt outcome",
-                            required: true,
-                            options: [
-                              {
-                                value: "DELIVERED",
-                                label: "Successful delivery",
-                              },
-                              { value: "FAILED", label: "Failed attempt" },
-                            ],
-                          },
-                          { name: "reason", label: "Reason" },
-                          {
-                            name: "note",
-                            label: "Note",
-                            type: "textarea",
-                            span: true,
-                          },
-                        ])
-                      }
-                    >
-                      {t("Record attempt")}
-                    </Button>
-                  )}
-                {!["DELIVERED", "CANCELLED", "RETURNED_TO_MERCHANT"].includes(
-                  status,
-                ) && (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      operate("Record custody / location", "location", [
-                        {
-                          name: "custody",
-                          label: "Custody",
-                          required: true,
-                          value:
-                            parcel.custody === "MERCHANT"
-                              ? "COMPANY"
-                              : parcel.custody,
-                          options: [
-                            ...(permissions.manageParcels
-                              ? [{ value: "COMPANY", label: "Company custody" }]
-                              : []),
-                            { value: "WAREHOUSE", label: "Warehouse custody" },
-                            { value: "DRIVER", label: "Driver custody" },
-                          ],
-                        },
-                        {
-                          name: "locationSource",
-                          label: "Location source",
-                          required: true,
-                          value: "MANUAL_HANDOFF",
-                          options: [
-                            {
-                              value: "MANUAL_HANDOFF",
-                              label: "Manual handoff",
-                            },
-                            { value: "WAREHOUSE", label: "Warehouse" },
-                            {
-                              value: "HEADQUARTERS",
-                              label: "Company headquarters",
-                            },
-                          ],
-                        },
-                        {
-                          name: "locationLabel",
-                          label: "Location description",
-                          required: true,
-                          span: true,
-                        },
-                        {
-                          name: "note",
-                          label: "Note",
-                          type: "textarea",
-                          span: true,
-                        },
-                      ])
-                    }
-                  >
-                    {t("Record custody / location")}
-                  </Button>
-                )}
-                {permissions.manageReturns &&
-                  data.allowedTransitions.includes("RETURN_IN_PROGRESS") && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setDialog({
-                          title: "Initiate return",
-                          description: "Explanation required for Other.",
-                          operation: {
-                            resource: "returns",
-                            action: "create",
-                            input: { parcelId: id, revision },
-                          },
-                          fields: [
-                            {
-                              name: "reason",
-                              label: "Return reason",
-                              required: true,
-                              options: returnReasonOptions,
-                            },
-                            {
-                              name: "note",
-                              label: "Note",
-                              type: "textarea",
-                              span: true,
-                            },
-                          ],
-                        })
-                      }
-                    >
-                      {t("Initiate return")}
-                    </Button>
-                  )}
-              </div>
-            )}
             {data.returnRecord && (
-              <div className="my-6">
+              <div id="return" className="my-6">
                 <Panel title="Returns">
                   <DetailsGrid
                     entries={[
@@ -644,45 +572,6 @@ function ParcelContent({
                       },
                     ]}
                   />
-                  {permissions.advanceReturns &&
-                    data.returnRecord.status !== "RETURNED_TO_MERCHANT" && (
-                      <Button
-                        className="mt-4"
-                        variant="outline"
-                        onClick={() => {
-                          const next =
-                            data.returnRecord!.status === "RETURN_IN_PROGRESS"
-                              ? "RETURNED_TO_WAREHOUSE"
-                              : "RETURNED_TO_MERCHANT";
-                          setDialog({
-                            title:
-                              next === "RETURNED_TO_WAREHOUSE"
-                                ? "Confirm warehouse receipt"
-                                : "Confirm merchant handoff",
-                            operation: {
-                              resource: "returns",
-                              id: data.returnRecord!.id,
-                              action: "transition",
-                              input: { revision, status: next },
-                            },
-                            fields: [
-                              {
-                                name: "note",
-                                label: "Note",
-                                type: "textarea",
-                                span: true,
-                              },
-                            ],
-                          });
-                        }}
-                      >
-                        {t(
-                          data.returnRecord.status === "RETURN_IN_PROGRESS"
-                            ? "Confirm warehouse receipt"
-                            : "Confirm merchant handoff",
-                        )}
-                      </Button>
-                    )}
                 </Panel>
               </div>
             )}
@@ -740,17 +629,6 @@ function ParcelContent({
       }}
     </ReadState>
   );
-}
-function statusTranslation(value: string): TranslationKey {
-  const map: Record<string, TranslationKey> = {
-    RECEIVED_FROM_MERCHANT: "Received from merchant",
-    AT_WAREHOUSE: "At warehouse",
-    OUT_FOR_DELIVERY: "Out for delivery",
-    DELIVERED: "Delivered",
-    FAILED_DELIVERY: "Delivery failed",
-    CANCELLED: "Cancelled",
-  };
-  return map[value] ?? "Not recorded";
 }
 function ParcelTimeline({
   id,

@@ -18,6 +18,7 @@ import type {
 import { FLEET_FRESHNESS_SECONDS } from './telemetry-policy.js';
 import { instantToMs } from '../../common/utils/temporal.js';
 import { Temporal } from 'temporal-polyfill';
+import { isStaffRole } from '../staff/staff.types.js';
 
 export type FleetTransaction = Parameters<
   Parameters<PrismaService['db']['transaction']>[0]
@@ -28,6 +29,18 @@ export function companyAdmin(actor: TokenPayload | undefined): string {
     throw new ForbiddenException('Company administrator access required');
   return actor.orgId;
 }
+/** OD-38: every company staff role may read (never edit) its own company HQ. */
+export function companyStaff(actor: TokenPayload | undefined): string {
+  if (!actor?.sub) throw new UnauthorizedException();
+  if (!isStaffRole(actor.role) || !actor.orgId?.trim())
+    throw new ForbiddenException('Company staff access required');
+  return actor.orgId;
+}
+type FleetAccess = 'admin' | 'staff';
+const ACCESS = {
+  admin: { claims: companyAdmin, allows: (role: string) => role === 'COMPANY_ADMIN' },
+  staff: { claims: companyStaff, allows: isStaffRole },
+} satisfies Record<FleetAccess, { claims: (actor: TokenPayload) => string; allows: (role: string) => boolean }>;
 export function timestamp(value: unknown): string {
   return new Date(instantToMs(value)).toISOString();
 }
@@ -107,6 +120,7 @@ export class FleetRepository {
     tx: FleetTransaction,
     actor: TokenPayload,
     companyId: string,
+    access: FleetAccess = 'admin',
   ): Promise<void> {
     const user = await tx.orm.public.User.where({ id: actor.sub })
       .select('id', 'role', 'companyId', 'isActive', 'isEmailVerified')
@@ -121,15 +135,16 @@ export class FleetRepository {
       company.suspended || company.approvalStatus !== 'ACTIVE' || company.accessVersion !== (actor.companyVersion ?? 0)
     )
       throw new UnauthorizedException();
-    if (user.role !== 'COMPANY_ADMIN' || user.companyId !== companyId)
+    if (!ACCESS[access].allows(user.role) || user.companyId !== companyId)
       throw new ForbiddenException('Session context changed');
   }
   async admin<T>(
     actor: TokenPayload,
     write: boolean,
     operation: (tx: FleetTransaction, companyId: string) => Promise<T>,
+    access: FleetAccess = 'admin',
   ): Promise<T> {
-    const companyId = companyAdmin(actor);
+    const companyId = ACCESS[access].claims(actor);
     return this.available(() =>
       this.prisma.db.transaction(async (tx) => {
         if (write) {
@@ -161,7 +176,7 @@ export class FleetRepository {
               .build(),
           );
         }
-        await this.validateActor(tx, actor, companyId);
+        await this.validateActor(tx, actor, companyId, access);
         return operation(tx, companyId);
       }),
     );
@@ -169,12 +184,17 @@ export class FleetRepository {
   async headquarters(
     actor: TokenPayload,
   ): Promise<{ companyId: string; headquarters: Headquarters | null }> {
-    return this.admin(actor, false, async (tx, companyId) => ({
-      companyId,
-      headquarters: publicHeadquarters(
-        await tx.orm.public.CompanyHeadquarters.where({ companyId }).first(),
-      ),
-    }));
+    return this.admin(
+      actor,
+      false,
+      async (tx, companyId) => ({
+        companyId,
+        headquarters: publicHeadquarters(
+          await tx.orm.public.CompanyHeadquarters.where({ companyId }).first(),
+        ),
+      }),
+      'staff',
+    );
   }
   async saveHeadquarters(
     actor: TokenPayload,

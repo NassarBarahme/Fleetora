@@ -57,3 +57,21 @@ export function businessDateRange(input: { from?: string; to?: string }) {
     throw new BadRequestException('Invalid date range');
   return { from, to };
 }
+
+/**
+ * OD-33: a payment date. A date-only value is that business day and may not
+ * be after today in the business zone; a full timestamp is an exact instant
+ * allowed up to one minute of clock skew in the future.
+ */
+export function businessPaidAt(
+  value: string,
+  now: Temporal.Instant = Temporal.Now.instant(),
+): Temporal.Instant {
+  const at = businessInstant(value);
+  const future = DATE_ONLY.test(value)
+    ? Temporal.PlainDate.compare(value, businessDate(now)) > 0
+    : Temporal.Instant.compare(at, now.add({ seconds: 60 })) > 0;
+  if (future)
+    throw new BadRequestException('Payment date cannot be in the future');
+  return at;
+}

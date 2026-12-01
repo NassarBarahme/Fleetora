@@ -305,7 +305,7 @@ export function EntityPicker({ scope, field, onChange }: { scope: Scope; field: 
     placeholder={lookupPlaceholders[kind]} initialValue={String(field.value ?? "")}
     initialLabel={field.lookupLabel} required={field.required} query={field.lookupQuery} onChange={onChange} />;
 }
-function FormField({ field, scope, onSelectChange, onQuoteReadyChange, quoteRefresh, error }: { field: Field; scope: Scope; onSelectChange: (name: string, value: string) => void; onQuoteReadyChange: (ready: boolean) => void; quoteRefresh: number; error?: ParcelFieldErrors[string] }) {
+export function FormField({ field, scope, onSelectChange, onQuoteReadyChange, quoteRefresh, error }: { field: Field; scope: Scope; onSelectChange: (name: string, value: string) => void; onQuoteReadyChange: (ready: boolean) => void; quoteRefresh: number; error?: ParcelFieldErrors[string] }) {
   const { t } = useLocale();
   const id = useId();
   if (field.lookup) return <EntityPicker scope={scope} field={field} />;
