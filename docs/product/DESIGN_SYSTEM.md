@@ -93,11 +93,28 @@ All tone values live in `components/ui/status-map.ts`; `StatusBadge` alone maps 
 
 | Tone | Status keys |
 | --- | --- |
-| Success | ACTIVE, APPROVED, ACCEPTED, DELIVERED, PAID, RETURNED_TO_MERCHANT, COMPLETED, VERIFIED_DELIVERY, VERIFIED_RETURN_HANDOFF |
-| Warning | PENDING, INVITED, ON_BREAK, EXPIRED, ON_HOLD, RESCHEDULED, HIGH, RETURN_IN_PROGRESS, RETURNED, RETURNED_TO_WAREHOUSE, GRACE |
+| Success | ACTIVE, APPROVED, ACCEPTED, DELIVERED, PAID, RETURNED_TO_MERCHANT, COMPLETED, VERIFIED_DELIVERY, VERIFIED_RETURN_HANDOFF, RECEIVED (pickup) |
+| Warning | PENDING, INVITED, ON_BREAK, EXPIRED, ON_HOLD, RESCHEDULED, HIGH, RETURN_IN_PROGRESS, RETURNED, RETURNED_TO_WAREHOUSE, GRACE, REQUESTED, PROPOSED (pickup) |
 | Danger | SUSPENDED, REJECTED, FAILED, FAILED_DELIVERY, CANCELLED, REVOKED, URGENT, DAMAGED, ACCESS_REVOKED |
-| Info | RECEIVED_FROM_MERCHANT, AT_WAREHOUSE, ASSIGNED, OUT_FOR_DELIVERY, PICKED_UP, READY_FOR_DISPATCH, FINALIZED, ISSUED |
+| Info | RECEIVED_FROM_MERCHANT, AT_WAREHOUSE, ASSIGNED, OUT_FOR_DELIVERY, PICKED_UP, READY_FOR_DISPATCH, FINALIZED, ISSUED, CONFIRMED (pickup) |
 | Neutral | OFFLINE, INACTIVE, DRAFT, CREATED, NORMAL, USED, OFFBOARDED, NONE; unknown keys |
+
+## List page pattern
+
+Derived from the Parcels list (`features/operations/components/parcels-list.tsx`, `parcel-status-tabs.tsx`). Every company record list (parcels, pickups, merchant requests, merchants, drivers, and later lists) follows it. Presentation only: which records, counts and actions exist stays a server decision.
+
+- **Header.** PageHeader with the page title, at most one amber primary action (create, only when the role may create) and exactly **one** Refresh control for the whole page. Sections inside the page never add their own refresh.
+- **Status tabs.** "All" plus the approved status groups for that record type, each with a count pill (`tabular-nums`, Latin digits) from a server count read using the same filters as the list. Counts are omitted while loading, never guessed. Tabs use `aria-pressed`, never scroll horizontally, and wrap into a grid at 390px. A tab grouping is a product decision recorded in DECISIONS.md; never invent one.
+- **Search.** One labelled search field, results update as you type (UX-01): about 250 ms debounce, server-side, tenant-scoped, Arabic-normalized. No separate Search button; Enter applies immediately. Typing never changes the URL, navigates or remounts the field; a deep-linked `?search=` only seeds it. A new search returns to page 1.
+- **Filters.** Tabs, record Comboboxes, enums and date ranges apply on change (no Apply button) and are written to the URL so the view is shareable and Back works. Advanced filters sit in a collapsible section that opens when one is active. "Clear filters" appears only when something is filtered.
+- **Rows.** The whole row (or card) opens the record; the record's name is also a real link for keyboard and new-tab use. Clicks on links, buttons, checkboxes and menu items inside the row do not open it. Row actions sit in a `⋯` DropdownMenu with an accessible name naming the record, and list only actions the server reported as allowed for this row and role; no menu when none are allowed. A primary row button appears only when the record's status allows that step; closed records are view only.
+- **Columns.** Show human names (merchant, driver, recipient), never internal ids or id fragments. Status uses StatusBadge with a localized label. Money uses the shared money formatter: number then symbol, e.g. "20 ₪" (company currency, OD-02). Phones use one shared display formatter in `bdi dir="ltr"`. Record age uses `formatRelativeAge` with the absolute `formatDateTime` value in the `time` tooltip (OD-21/OD-29); other compact date forms need an owner decision first.
+- **States.** LoadingState while reading; ErrorState with retry on failure (never shown as empty). EmptyState has a title, a hint and **one** action: Clear filters (or "Show all") when filtered, otherwise the create action if the role may create, otherwise Refresh; when the EmptyState offers Refresh, the header Refresh is hidden so the page still has one. No pagination bar when the list is empty or fits one page.
+- **Pagination.** "Showing x–y of total" when the server returns a total; Previous/Next otherwise. Page changes keep filters in the URL.
+- **Long forms.** Create/edit forms with more than one logical group are full pages (`/new`, `/[id]/edit`) with Breadcrumb, titled sections and sticky form actions, not dialogs (precedent: parcel form, OD-36). Short single-purpose actions stay in dialogs; a dialog has one close control (✕ or Cancel per the dialog's footer convention, not both doing the same thing twice).
+- **Addresses.** City/town is the shared locality Combobox (OD-25 list) plus the map pin, area/street and landmark fields, reusing the headquarters/parcel address components (`parcel-address-fields.tsx`, HQ location dialog). Raw latitude/longitude never appear as primary fields; manual coordinates stay in the collapsible section.
+- **Help text.** Fee, policy and other commercial fields carry a one-line helper (`aria-describedby`) explaining the effect in plain AR/EN, e.g. who pays and when it is charged.
+- **Verification.** AR/EN, desktop and 390px, keyboard row opening and menu access, role visibility of actions and columns, and that tab counts match the filtered list.
 
 ## Shell and responsive behavior
 

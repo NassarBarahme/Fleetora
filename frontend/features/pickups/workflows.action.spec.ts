@@ -31,6 +31,15 @@ const pickup = {
   parcels: [],
   privateSecret: "must-not-reach-client",
 };
+// OD-42 company list row: names, parcel count and the server-allowed actions.
+const listRow = {
+  ...pickup,
+  parcels: undefined,
+  merchantName: "Fixture merchant",
+  driverName: null,
+  parcelCount: 2,
+  actions: { review: true, receive: false },
+};
 test.beforeAll(async () => {
   previous = process.env.FLEETORA_API_URL;
   server = createServer(async (req, res) => {
@@ -79,7 +88,7 @@ test.beforeEach(() => {
   sessionCompany = companyId;
   status = 200;
   requests = [];
-  body = { companyId, items: [pickup], hasNext: false };
+  body = { companyId, items: [listRow], hasNext: false };
 });
 test("reads allowlisted pickup data without credentials or private upstream fields", async () => {
   const result = await pickupsForSession(jar, scope, {
@@ -87,10 +96,41 @@ test("reads allowlisted pickup data without credentials or private upstream fiel
     page: 1,
   });
   expect(result.status).toBe("ready");
+  expect(result).toMatchObject({ items: [{ merchantName: "Fixture merchant", parcelCount: 2, actions: { review: true, receive: false } }] });
   expect(JSON.stringify(result)).not.toContain("must-not-reach-client");
   expect(requests).toEqual([
     { method: "GET", path: "/pickups?page=1&pageSize=25", body: null },
   ]);
+});
+test("UI-00 pickup search is sent encoded and bounded to the list and the counts", async () => {
+  await pickupsForSession(jar, scope, { action: "list", page: 1, status: "REQUESTED", search: " الأمعري & co " });
+  expect(requests.at(-1)?.path).toBe(`/pickups?page=1&pageSize=25&status=REQUESTED&search=${encodeURIComponent("الأمعري & co")}`);
+  body = { companyId, total: 0, counts: { REQUESTED: 0, PROPOSED: 0, CONFIRMED: 0, RECEIVED: 0, CANCELLED: 0 } };
+  await pickupsForSession(jar, scope, { action: "counts", search: "الأمعري" });
+  expect(requests.at(-1)?.path).toBe(`/pickups/counts?search=${encodeURIComponent("الأمعري")}`);
+  expect(await pickupsForSession(jar, scope, { action: "list", page: 1, search: "x".repeat(101) })).toEqual({ status: "invalid" });
+  expect(await pickupsForSession(jar, scope, { action: "counts", search: "x".repeat(101) })).toEqual({ status: "invalid" });
+  expect(requests).toHaveLength(2);
+});
+test("OD-42 sends only an allowlisted status filter and reads status counts", async () => {
+  await pickupsForSession(jar, scope, { action: "list", page: 1, status: "CONFIRMED" });
+  expect(requests.at(-1)?.path).toBe("/pickups?page=1&pageSize=25&status=CONFIRMED");
+  expect(
+    await pickupsForSession(jar, scope, { action: "list", page: 1, status: "BOGUS" as "CONFIRMED" }),
+  ).toEqual({ status: "invalid" });
+  expect(requests).toHaveLength(1);
+  body = { companyId, total: 3, counts: { REQUESTED: 1, PROPOSED: 0, CONFIRMED: 2, RECEIVED: 0, CANCELLED: 0 } };
+  expect(await pickupsForSession(jar, scope, { action: "counts" })).toEqual({
+    status: "counts",
+    total: 3,
+    counts: { REQUESTED: 1, PROPOSED: 0, CONFIRMED: 2, RECEIVED: 0, CANCELLED: 0 },
+  });
+  expect(requests.at(-1)?.path).toBe("/pickups/counts");
+  body = { companyId, total: 1, counts: { REQUESTED: -1 } };
+  expect(await pickupsForSession(jar, scope, { action: "counts" })).toEqual({ status: "unavailable" });
+  // A list row without server-reported actions is not trusted.
+  body = { companyId, items: [{ ...listRow, actions: undefined }], hasNext: false };
+  expect(await pickupsForSession(jar, scope, { action: "list", page: 1 })).toEqual({ status: "changed" });
 });
 for (const denied of ["PLATFORM_ADMIN", "MERCHANT", "ACCOUNTANT"])
   test(`denies ${denied} pickup access before dispatch`, async () => {
@@ -167,14 +207,19 @@ test("scopes merchant request queues and denies a foreign merchant request respo
         kind: "AMEND",
         reason: "Fixture address change",
         createdAt: "2026-10-22T08:00:00Z",
+        merchantName: "Fixture merchant",
+        trackingNumber: "4827391052",
         privateSecret: "private",
       },
     ],
+    total: 1,
   };
-  expect(
-    (await requestsForSession(jar, scope, { kind: "changes", action: "list" }))
-      .status,
-  ).toBe("ready");
+  const changes = await requestsForSession(jar, scope, { kind: "changes", action: "list" });
+  expect(changes).toMatchObject({ status: "ready", total: 1, items: [{ merchantName: "Fixture merchant", trackingNumber: "4827391052" }] });
+  expect(JSON.stringify(changes)).not.toContain("private");
+  // The tab count is never guessed when the server omits the total.
+  body = { companyId, items: [] };
+  expect(await requestsForSession(jar, scope, { kind: "changes", action: "list" })).toEqual({ status: "unavailable" });
   body = {
     companyId,
     items: [
@@ -195,7 +240,7 @@ test("scopes merchant request queues and denies a foreign merchant request respo
 });
 test("accountants may review settlement requests but never parcel amendments", async () => {
   role = "ACCOUNTANT";
-  body = { companyId, items: [] };
+  body = { companyId, items: [], total: 0 };
   expect(
     await requestsForSession(jar, scope, { kind: "changes", action: "list" }),
   ).toEqual({ status: "forbidden" });
@@ -210,7 +255,7 @@ test("accountants may review settlement requests but never parcel amendments", a
 });
 
 test('Operations can review parcel requests without accessing settlement requests', async () => {
-  role = 'OPERATIONS'; body = { companyId, items: [] };
+  role = 'OPERATIONS'; body = { companyId, items: [], total: 0 };
   expect((await requestsForSession(jar, scope, { kind: 'changes', action: 'list' })).status).toBe('ready');
   expect(await requestsForSession(jar, scope, { kind: 'settlements', action: 'list' })).toEqual({ status: 'forbidden' });
   expect(requests.map(request => request.path)).toEqual(['/parcel-requests?page=1&pageSize=25']);
@@ -239,14 +284,14 @@ test("does not claim merchant request review succeeded on an uncertain response"
 });
 
 test("paginates request queues without accepting unbounded page input", async () => {
-  body = { companyId, items: [], hasNext: true };
+  body = { companyId, items: [], hasNext: true, total: 30 };
   expect(
     await requestsForSession(jar, scope, {
       kind: "changes",
       action: "list",
       page: 2,
     }),
-  ).toEqual({ status: "ready", items: [], hasNext: true });
+  ).toEqual({ status: "ready", items: [], hasNext: true, total: 30 });
   expect(requests[0].path).toBe("/parcel-requests?page=2&pageSize=25");
   expect(
     await requestsForSession(jar, scope, {

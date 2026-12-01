@@ -27,7 +27,9 @@ function row(
     !uuid.test(value.id) ||
     typeof value.merchantId !== "string" ||
     !uuid.test(value.merchantId) ||
-    typeof value.createdAt !== "string"
+    typeof value.createdAt !== "string" ||
+    !(value.merchantName == null || typeof value.merchantName === "string") ||
+    !(value.trackingNumber == null || typeof value.trackingNumber === "string")
   )
     return null;
   if (
@@ -55,6 +57,8 @@ function row(
           ? value.notes
           : "",
     createdAt: value.createdAt,
+    merchantName: typeof value.merchantName === "string" ? value.merchantName : null,
+    trackingNumber: typeof value.trackingNumber === "string" ? value.trackingNumber : null,
   };
 }
 export async function requestsForSession(
@@ -121,7 +125,10 @@ export async function requestsForSession(
       if (!item) return { status: "changed" };
       items.push(item);
     }
-    return { status: "ready", items, hasNext: data.hasNext === true };
+    // The pending total drives the tab count; it is never guessed from one page.
+    if (typeof data.total !== "number" || !Number.isInteger(data.total) || data.total < 0)
+      return { status: "unavailable" };
+    return { status: "ready", items, hasNext: data.hasNext === true, total: data.total };
   }
   const request = row(data.request, scope.companyId, "changes");
   if (

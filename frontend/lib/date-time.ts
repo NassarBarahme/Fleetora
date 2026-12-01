@@ -156,6 +156,28 @@ export function parseTimeInput(value: string): { hour: number; minute: number } 
 export function timeSteps(minutes: number): { hour: number; minute: number }[] {
   return Array.from({ length: (24 * 60) / minutes }, (_, index) => ({ hour: Math.floor((index * minutes) / 60), minute: (index * minutes) % 60 }));
 }
+/**
+ * OD-41: compact Hebron time window for table cells. Same day: "29/11 · 9:26–11:26 ص"
+ * (the period is repeated only when it changes); across days both dates are shown.
+ * Absolute dates with the year stay available through formatDateTime.
+ */
+export function formatCompactWindow(from: DateValue, to: DateValue, locale: Locale): string {
+  const wall = (value: DateValue) => {
+    const date = validDate(value);
+    return date ? businessWallTime(date.toISOString()) : null;
+  };
+  const start = wall(from), end = wall(to);
+  const day = (value: { date: string }) => value.date.slice(8, 10) + "/" + value.date.slice(5, 7);
+  const clock = (value: { hour: number; minute: number }) => formatClock(value.hour, value.minute, locale);
+  if (!start || !end) {
+    const only = start ?? end;
+    return only ? `${day(only)} · ${clock(only)}` : "—";
+  }
+  if (start.date !== end.date) return `${day(start)} · ${clock(start)} – ${day(end)} · ${clock(end)}`;
+  const first = clock(start), last = clock(end);
+  const samePeriod = (start.hour < 12) === (end.hour < 12);
+  return `${day(start)} · ${samePeriod ? first.replace(/ \S+$/, "") : first}–${last}`;
+}
 /** 12-hour clock text with AM/PM or ص/م and Latin digits (OD-21). */
 export function formatClock(hour: number, minute: number, locale: Locale): string {
   const period = hour < 12 ? locale === "ar" ? "ص" : "AM" : locale === "ar" ? "م" : "PM";
