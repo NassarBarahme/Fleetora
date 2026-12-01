@@ -1,4 +1,4 @@
-import { ConflictException, HttpException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, HttpException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -145,10 +145,14 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
 
   it('logout followed by signin never makes an old real JWT refreshable', async () => {
     await service.logout(userId);
-    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toBeDefined();
+    // OD-61: the stored session was cleared, so the session has ended (401, sign in again).
+    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toThrow('Access Denied: Session expired');
     const next = await service.signin({ email, password: 'ExistingPassword1' });
     expect(next.refreshToken).not.toBe(priorRefreshToken);
-    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toBeDefined();
+    // OD-61: a different stored session is a mismatch and stays 403.
+    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.refreshTokens(userId, priorRefreshToken)).rejects.toThrow('Access Denied: Token mismatch');
     await expect(service.refreshTokens(userId, next.refreshToken)).resolves.toBeDefined();
   });
 
@@ -185,7 +189,7 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
       release();
       const [rotated] = await Promise.all([refreshing, loggingOut]);
       expect((await repository.findUserById(userId))?.refreshToken).toBeNull();
-      await expect(service.refreshTokens(userId, rotated.refreshToken)).rejects.toBeDefined();
+      await expect(service.refreshTokens(userId, rotated.refreshToken)).rejects.toBeInstanceOf(UnauthorizedException);
     } finally { release(); delayed.mockRestore(); }
   });
 

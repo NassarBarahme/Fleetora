@@ -97,7 +97,7 @@ test("renders a missing email truthfully", async ({ page }) => {
 test("redirects unauthenticated account entry without rendering identity", async ({ page, context }) => {
   await context.clearCookies();
   await page.goto("/app/account");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp%2Faccount");
   await expect(page.getByText(companyUser.name)).toHaveCount(0);
   expect(updates).toHaveLength(0);
 });
@@ -160,7 +160,7 @@ test("returns to sign in when the password endpoint rejects authentication", asy
   await page.goto("/app/account");
   await fillPasswords(page);
   await page.getByRole("button", { name: "Change password", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp%2Faccount");
   expect((await context.cookies()).filter(cookie => ["fleetora_access", "fleetora_refresh"].includes(cookie.name))).toHaveLength(0);
   await expect(page.getByText(companyUser.name)).toHaveCount(0);
   expect(updates).toHaveLength(1);

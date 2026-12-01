@@ -100,7 +100,7 @@ for (const role of ['PLATFORM_ADMIN', 'MERCHANT', 'ACCOUNTANT'] as const) {
 }
 test('redirects missing credentials and removes stale tenant data after identity change', async ({ page, context }) => {
   await context.clearCookies();
-  await page.goto('/app/merchants/accounts'); await expect(page).toHaveURL(/\/login$/);
+  await page.goto('/app/merchants/accounts'); await expect(page).toHaveURL('/login?next=%2Fapp%2Fmerchants%2Faccounts');
   await context.addCookies([{ name: 'fleetora_access', value: 'fixture-merchant-access', url: 'http://localhost:3100', httpOnly: true }]);
   await directory(page);
   await expect(page.getByRole('main').getByText('Alpha Supplies', { exact: true }).first()).toBeVisible();
@@ -114,7 +114,7 @@ test('handles API authentication rejection without retaining merchant data', asy
   page.on('pageerror', error => errors.push(error.message));
   status = 401;
   await page.goto('/app/merchants/accounts');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL('/login?reason=expired&next=%2Fapp%2Fmerchants%2Faccounts');
   expect((await context.cookies()).filter(cookie => ['fleetora_access', 'fleetora_refresh'].includes(cookie.name))).toHaveLength(0);
   await expect(page.getByText('Alpha Supplies')).toHaveCount(0);
   expect(errors).toEqual([]);

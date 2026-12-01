@@ -1,6 +1,6 @@
 "use server";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect.server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { fleetForSession } from "./vehicles.server";
 import type { FleetOperation, FleetScope } from "./vehicles.types";
 export async function fleetAction(
@@ -8,6 +8,6 @@ export async function fleetAction(
   operation: FleetOperation,
 ) {
   const result = await fleetForSession(await cookies(), scope, operation);
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }

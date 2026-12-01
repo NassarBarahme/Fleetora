@@ -6,27 +6,43 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { isSessionUser, type SessionUser } from "@/lib/auth/session.types";
 import { withSessionLock } from "@/lib/auth/session-lock";
+import { signInPath } from "@/lib/auth/return-to";
 import { LanguageSwitcher, useLocale } from "@/lib/i18n";
 import { ProtectedSessionContext } from "./session-context";
 import { subscribeToSessionChanges } from "./session-events";
 
 type SessionGateState =
   | { status: "loading" }
-  | { status: "redirecting" }
+  | { status: "redirecting"; ended: boolean }
   | { status: "signing-out" }
   | { status: "ready"; user: SessionUser }
-  | { status: "error"; kind: "changed" | "unavailable" };
+  | { status: "error"; kind: "unavailable" };
+
+function requestSession() {
+  return fetch("/api/auth/session", {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+}
+
+async function endedReason(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    return !!body && typeof body === "object" && "reason" in body && body.reason === "expired";
+  } catch { return false; }
+}
 
 async function checkSession(): Promise<SessionGateState> {
   return withSessionLock(async () => {
-    const response = await fetch("/api/auth/session", {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (response.status === 401) return { status: "redirecting" };
-    if (!response.ok) return { status: "error", kind: response.status === 409 ? "changed" : "unavailable" };
+    let response = await requestSession();
+    // OD-61: an ambiguous refresh rejection (409) is retried once under the same
+    // cross-tab lock, so a rotation by another tab can settle; a second one ends the session.
+    if (response.status === 409) response = await requestSession();
+    if (response.status === 409) return { status: "redirecting", ended: true };
+    if (response.status === 401) return { status: "redirecting", ended: await endedReason(response) };
+    if (!response.ok) return { status: "error", kind: "unavailable" };
     const result: unknown = await response.json();
     if (!result || typeof result !== "object" || !("user" in result) || !isSessionUser(result.user)) return { status: "error", kind: "unavailable" };
     return { status: "ready", user: result.user };
@@ -41,6 +57,8 @@ export function SessionGate({ children, loginPath = '/login' }: { children: (use
   const generation = useRef(0);
   const inFlight = useRef<Promise<SessionGateState> | null>(null);
   const pendingRecheck = useRef(false);
+  // A session this tab already showed has ended, even if a background request cleared its cookies.
+  const hadSession = useRef(false);
   const router = useRouter();
 
   const revalidate = useCallback(function run(resetIdentity = false): void {
@@ -59,9 +77,11 @@ export function SessionGate({ children, loginPath = '/login' }: { children: (use
     void task.then(result => {
       if (!mounted.current || signingOut.current || generation.current !== requestGeneration) return;
       setState(result);
+      if (result.status === "ready") hadSession.current = true;
       if (result.status === "redirecting") {
         signingOut.current = true;
-        router.replace(loginPath);
+        const workspace = loginPath === "/platform/login" ? "platform" : "company";
+        router.replace(signInPath(workspace, { returnTo: window.location.pathname + window.location.search, ended: result.ended || hadSession.current }));
       }
     }).finally(() => {
       if (inFlight.current === task) inFlight.current = null;
@@ -125,9 +145,7 @@ export function SessionGate({ children, loginPath = '/login' }: { children: (use
             {t("We couldn’t verify your session")}
           </h1>
           <p className="mt-2 text-sm leading-6 text-foreground/75" role="status" aria-live="polite">
-            {state.kind === "changed"
-              ? t("Your session changed while it was being checked. Please try again.")
-              : t("Fleetora couldn’t reach the session service. Please try again.")}
+            {t("Fleetora couldn’t reach the session service. Please try again.")}
           </p>
           <Button
             type="button"
@@ -137,7 +155,7 @@ export function SessionGate({ children, loginPath = '/login' }: { children: (use
             {t("Try again")}
           </Button>
           <Button asChild variant="outline" className="ms-3 mt-5">
-            <Link href="/login">{t("Sign in again")}</Link>
+            <Link href={loginPath}>{t("Sign in again")}</Link>
           </Button>
         </section>
       </main>

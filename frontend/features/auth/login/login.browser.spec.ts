@@ -207,27 +207,27 @@ test("refreshes an expired access token and stores the rotated token pair", asyn
   expect(cookies.find((cookie) => cookie.name === "fleetora_refresh")?.value).toBe("rotated-refresh");
 });
 
-test("preserves cookies when a competing request has already rotated the refresh token", async ({ page }) => {
+test("OD-61: preserves cookies after an ambiguous refresh rejection, retries once, then asks to sign in again", async ({ page }) => {
   expireFirstSession = true;
   sessionStatus = 401;
   refreshStatus = 403;
   await fillLogin(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect.poll(() => requests.some((request) => request.path === "/auth/refresh")).toBe(true);
-  await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText("Your session changed while it was being checked. Please try again.")).toBeVisible();
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp");
+  await expect(page.getByText("Your session ended, please sign in again")).toBeVisible();
   expect((await page.context().cookies()).filter((cookie) => cookie.name.startsWith("fleetora_"))).toHaveLength(2);
 });
 
 test("redirects unauthenticated and expired sessions to Login", async ({ page }) => {
   await page.goto("/app");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp");
   await fillLogin(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   sessionStatus = 401;
   await page.reload();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp");
 });
 
 test("logs out and clears both session cookies", async ({ page }) => {
@@ -298,7 +298,7 @@ test("invalidates another protected tab when logout changes the shared session",
     await expect(observer.getByText("Amina Hassan").first()).toBeVisible();
     await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(observer).toHaveURL(/\/login$/);
+    await expect(observer).toHaveURL("/login?reason=expired&next=%2Fapp");
     await expect(observer.getByText("Amina Hassan")).toHaveCount(0);
   } finally {
     await observer.close();

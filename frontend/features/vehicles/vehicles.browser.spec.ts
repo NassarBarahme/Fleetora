@@ -629,8 +629,8 @@ test("redirects missing session and drops old-company catalog on identity change
 }) => {
   await context.clearCookies();
   await page.goto("/app/vehicles");
-  await page.waitForURL(/\/login$/);
-  await expect(page).toHaveURL(/\/login$/);
+  await page.waitForURL("/login?next=%2Fapp%2Fvehicles");
+  await expect(page).toHaveURL("/login?next=%2Fapp%2Fvehicles");
   await context.addCookies([
     {
       name: "fleetora_access",
