@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'f6ab030ef645f5c71ff379a165f4aa7a95e3a7f6856ba5f5f7bdeed3679ce2c1'>;
+  StorageHashBase<'2285ab0f18b62b34fb7d12d311301c42658d07891d7bbd9b9e2035276e932f93'>;
 export type ExecutionHash =
   ExecutionHashBase<'dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5'>;
 export type ProfileHash =
@@ -411,6 +411,9 @@ export type FieldOutputTypes = {
       readonly secondaryPhone: CodecTypes['pg/text@1']['output'] | null;
       readonly pickupAddress: CodecTypes['pg/text@1']['output'];
       readonly city: CodecTypes['pg/text@1']['output'];
+      readonly pickupLocality: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
@@ -1064,6 +1067,9 @@ export type FieldInputTypes = {
       readonly secondaryPhone: CodecTypes['pg/text@1']['input'] | null;
       readonly pickupAddress: CodecTypes['pg/text@1']['input'];
       readonly city: CodecTypes['pg/text@1']['input'];
+      readonly pickupLocality: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['input'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
@@ -1860,6 +1866,9 @@ export type StorageColumnTypes = {
       readonly paymentNotes: CodecTypes['pg/text@1']['output'] | null;
       readonly phone: CodecTypes['pg/text@1']['output'];
       readonly pickupAddress: CodecTypes['pg/text@1']['output'];
+      readonly pickupArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLocality: CodecTypes['pg/text@1']['output'] | null;
       readonly planId: CodecTypes['pg/text@1']['output'] | null;
       readonly pricingDiscountMinor: CodecTypes['pg/int8@1']['output'];
       readonly returnFeeMinor: CodecTypes['pg/int8@1']['output'];
@@ -2513,6 +2522,9 @@ export type StorageColumnInputTypes = {
       readonly paymentNotes: CodecTypes['pg/text@1']['input'] | null;
       readonly phone: CodecTypes['pg/text@1']['input'];
       readonly pickupAddress: CodecTypes['pg/text@1']['input'];
+      readonly pickupArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLocality: CodecTypes['pg/text@1']['input'] | null;
       readonly planId: CodecTypes['pg/text@1']['input'] | null;
       readonly pricingDiscountMinor: CodecTypes['pg/int8@1']['input'];
       readonly returnFeeMinor: CodecTypes['pg/int8@1']['input'];
@@ -3432,6 +3444,9 @@ export namespace Models {
     secondaryPhone: CodecTypes['pg/text@1']['output'] | null;
     pickupAddress: CodecTypes['pg/text@1']['output'];
     city: CodecTypes['pg/text@1']['output'];
+    pickupLocality: CodecTypes['pg/text@1']['output'] | null;
+    pickupArea: CodecTypes['pg/text@1']['output'] | null;
+    pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
     latitude: CodecTypes['pg/float8@1']['output'] | null;
     longitude: CodecTypes['pg/float8@1']['output'] | null;
     notes: CodecTypes['pg/text@1']['output'] | null;
@@ -6678,6 +6693,21 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly pickupLocality: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly pickupArea: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly pickupLandmark: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly latitude: {
                   readonly nativeType: 'float8';
@@ -11424,6 +11454,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly pickupLocality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pickupArea: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pickupLandmark: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly latitude: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
@@ -11683,6 +11725,9 @@ type ContractBase = Omit<
                 readonly secondaryPhone: { readonly column: 'secondaryPhone' };
                 readonly pickupAddress: { readonly column: 'pickupAddress' };
                 readonly city: { readonly column: 'city' };
+                readonly pickupLocality: { readonly column: 'pickupLocality' };
+                readonly pickupArea: { readonly column: 'pickupArea' };
+                readonly pickupLandmark: { readonly column: 'pickupLandmark' };
                 readonly latitude: { readonly column: 'latitude' };
                 readonly longitude: { readonly column: 'longitude' };
                 readonly notes: { readonly column: 'notes' };

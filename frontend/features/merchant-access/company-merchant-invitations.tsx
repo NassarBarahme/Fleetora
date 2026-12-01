@@ -145,12 +145,7 @@ function InvitationPanel({
     attempt: number;
     result: InvitationResult;
   }>();
-  const [issued, setIssued] = useState<{
-    invitation: Invitation;
-    token: string;
-    activationUrl: string;
-    emailed: boolean;
-  }>();
+  const [issued, setIssued] = useState<IssuedInvitation>();
   const [failure, setFailure] = useState<InvitationFailure>();
   const [feedback, setFeedback] = useState<
     "copied" | "copyFailed" | "revokedSuccess"
@@ -235,17 +230,6 @@ function InvitationPanel({
       }
     });
   }
-  async function copySecret(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setFeedback("copied");
-    } catch {
-      setFeedback("copyFailed");
-    }
-  }
-  const activationLink = issued
-    ? issued.activationUrl
-    : "";
   const stateText = {
     PENDING: copy.pending,
     ACCEPTED: copy.accepted,
@@ -254,7 +238,8 @@ function InvitationPanel({
   };
   return (
     <section
-      className="rounded-lg border bg-surface p-5 sm:p-6"
+      id="app-access"
+      className="scroll-mt-6 rounded-lg border bg-surface p-5 sm:p-6"
       aria-labelledby={`${id}-title`}
     >
       <h3 id={`${id}-title`} className="font-semibold">
@@ -297,41 +282,14 @@ function InvitationPanel({
         </p>
       )}
       {issued && (
-        <div className="mt-5 space-y-3 rounded-md border border-warning/30 bg-warning-subtle p-4">
-          <h4 className="font-medium">{copy.manual}</h4>
-          <p className="break-all text-sm" dir="ltr">
-            {issued.invitation.email}
-          </p>
-          <p role="status" className="text-sm">{issued.emailed ? copy.emailed : copy.warning}</p>
-          <p className="text-sm">{copy.once}</p>
-          <Label htmlFor={`${id}-link`}>{copy.link}</Label>
-          <Input id={`${id}-link`} value={activationLink} readOnly dir="ltr" />
-          <Label htmlFor={`${id}-token`}>{copy.token}</Label>
-          <Input id={`${id}-token`} value={issued.token} readOnly dir="ltr" />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void copySecret(activationLink)}
-            >
-              {copy.copyLink}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void copySecret(issued.token)}
-            >
-              {copy.copyToken}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setIssued(undefined);
-                setFeedback(undefined);
-              }}
-            >
-              {copy.dismiss}
-            </Button>
-          </div>
-        </div>
+        <InvitationSecret
+          issued={issued}
+          onCopied={setFeedback}
+          onDismiss={() => {
+            setIssued(undefined);
+            setFeedback(undefined);
+          }}
+        />
       )}
       <div className="mt-6 border-t pt-4" aria-live="polite">
         <Button
@@ -392,5 +350,59 @@ function InvitationPanel({
           )}
       </div>
     </section>
+  );
+}
+
+export type IssuedInvitation = {
+  invitation: Invitation;
+  token: string;
+  activationUrl: string;
+  emailed: boolean;
+};
+/** The one-time activation link and token shown right after an owner invitation is issued. */
+export function InvitationSecret({
+  issued,
+  onCopied,
+  onDismiss,
+}: {
+  issued: IssuedInvitation;
+  onCopied: (result: "copied" | "copyFailed") => void;
+  onDismiss: () => void;
+}) {
+  const { locale } = useLocale();
+  const copy = words[locale];
+  const id = useId();
+  async function copySecret(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      onCopied("copied");
+    } catch {
+      onCopied("copyFailed");
+    }
+  }
+  return (
+    <div className="mt-5 space-y-3 rounded-md border border-warning/30 bg-warning-subtle p-4">
+      <h4 className="font-medium">{copy.manual}</h4>
+      <p className="break-all text-sm" dir="ltr">
+        {issued.invitation.email}
+      </p>
+      <p role="status" className="text-sm">{issued.emailed ? copy.emailed : copy.warning}</p>
+      <p className="text-sm">{copy.once}</p>
+      <Label htmlFor={`${id}-link`}>{copy.link}</Label>
+      <Input id={`${id}-link`} value={issued.activationUrl} readOnly dir="ltr" />
+      <Label htmlFor={`${id}-token`}>{copy.token}</Label>
+      <Input id={`${id}-token`} value={issued.token} readOnly dir="ltr" />
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => void copySecret(issued.activationUrl)}>
+          {copy.copyLink}
+        </Button>
+        <Button variant="outline" onClick={() => void copySecret(issued.token)}>
+          {copy.copyToken}
+        </Button>
+        <Button variant="ghost" onClick={onDismiss}>
+          {copy.dismiss}
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -75,7 +75,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
   const merchantInput = () => ({
     name: 'Fictional HTTP business',
     contactName: 'Fictional contact',
-    phone: '+000000000',
+    phone: '+970599100200',
     pickupAddress: 'Fictional merchant pickup',
     city: 'Fictional city',
     currency: 'ILS',
@@ -249,6 +249,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
         history.shipment.some((shipment) => shipment.companyId.eq(companyId)),
       ).deleteAll();
       await prisma.Shipment.where({ companyId }).deleteAll();
+      await orm.MerchantInvitation.where({ companyId }).deleteAll();
       await orm.Merchant.where({ companyId }).deleteAll();
       await orm.MonetaryRequest.where({ companyId }).deleteAll();
       await orm.PlanZoneTariff.where({ companyId }).deleteAll();
@@ -326,6 +327,145 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
     await get('/merchant-pricing/plans', own).expect(403);
     await get('/merchant-pricing/zones', own).expect(403);
     await request(app.getHttpServer()).put(`/merchant-pricing/merchants/${text(ownMerchant.id)}/plan`).set('Authorization', own.token).set('X-Fleetora-Company-Context', own.companyId).send({ planId: randomUUID(), revision: 1, discountAmount: '0.00' }).expect(403);
+  });
+  /** Four merchants, one per OD-43 tab group, plus a foreign one with a matching name. */
+  async function groupedMerchants() {
+    const orm = prisma.db.orm.public;
+    const create = async (name: string, client: Client = own) =>
+      entity(await post('/merchants/business', client).send({ ...merchantInput(), name }).expect(201), 'merchant');
+    const active = await create('متجر الأمانة'),
+      invited = await create('Invited shop'),
+      uninvited = await create('Uninvited shop'),
+      paused = await create('Paused shop'),
+      foreignShop = await create('متجر الامانه الخارجي', foreign);
+    await orm.Merchant.where({ id: text(active.id), companyId: own.companyId }).update({ activationStatus: 'ACTIVE', legacyActivation: true });
+    await orm.Merchant.where({ id: text(paused.id), companyId: own.companyId }).update({ active: false });
+    const invite = (merchantId: string, expiresAt = now().add({ hours: 24 }), revoked = false) =>
+      orm.MerchantInvitation.create({
+        companyId: own.companyId,
+        merchantId,
+        email: `${randomUUID()}@example.invalid`,
+        role: 'OWNER',
+        permissions: [],
+        tokenHash: randomBytes(32).toString('hex'),
+        issuedById: own.userId,
+        expiresAt,
+        ...(revoked ? { revokedAt: now() } : {}),
+      });
+    await invite(text(invited.id));
+    // Expired and revoked invitations cannot be accepted: the merchant has no open invitation.
+    await invite(text(uninvited.id), now().subtract({ hours: 1 }));
+    await invite(text(uninvited.id), now().add({ hours: 24 }), true);
+    return { active, invited, uninvited, paused, foreignShop };
+  }
+  const groupIds = async (group: string, client: Client = own, search = '') =>
+    (data(await get(`/merchants/business?group=${group}${search ? `&search=${encodeURIComponent(search)}` : ''}`, client).expect(200)).items as Record<string, unknown>[]);
+  it('UI-00 / OD-43 groups merchants into the four tabs and counts match each filtered list', async () => {
+    const m = await groupedMerchants();
+    const counts = data(await get('/merchants/business/counts').expect(200));
+    expect(counts).toEqual({
+      companyId: own.companyId,
+      total: 4,
+      counts: { ACTIVE: 1, PENDING_ACTIVATION: 1, NO_INVITATION: 1, PAUSED: 1 },
+    });
+    const expected = { ACTIVE: m.active, PENDING_ACTIVATION: m.invited, NO_INVITATION: m.uninvited, PAUSED: m.paused };
+    for (const [group, merchant] of Object.entries(expected)) {
+      const items = await groupIds(group);
+      expect(items).toHaveLength(record(counts.counts)[group] as number);
+      expect(items[0]).toMatchObject({
+        id: merchant.id,
+        listStatus: group,
+        // Only a merchant without an open owner invitation offers "Invite owner".
+        actions: { edit: true, inviteOwner: group === 'NO_INVITATION' },
+      });
+    }
+    const all = data(await get('/merchants/business').expect(200)).items as Record<string, unknown>[];
+    expect(all.map((item) => item.id).sort()).toEqual(Object.values(expected).map((item) => item.id).sort());
+    expect(JSON.stringify(all)).not.toContain(text(m.foreignShop.id));
+    await get('/merchants/business?group=SUSPENDED').expect(400);
+    // The global whitelist pipe drops unknown query fields: counts are never narrowed to one tab.
+    expect(data(await get('/merchants/business/counts?group=PAUSED').expect(200))).toEqual(counts);
+  });
+  it('UI-00 / UX-01 merchant search folds Arabic, applies to list and counts, and stays in the company', async () => {
+    const m = await groupedMerchants();
+    // Hamza and ta marbuta fold; the foreign company's similar name never appears.
+    const found = await groupIds('ACTIVE', own, 'الامانه');
+    expect(found.map((item) => item.id)).toEqual([m.active.id]);
+    expect(data(await get(`/merchants/business/counts?search=${encodeURIComponent('الامانه')}`).expect(200))).toMatchObject({
+      total: 1,
+      counts: { ACTIVE: 1, PENDING_ACTIVATION: 0, NO_INVITATION: 0, PAUSED: 0 },
+    });
+    // Phone search accepts the local form of the stored E.164 number; % stays literal.
+    expect((await groupIds('PAUSED', own, '0599100200')).map((item) => item.id)).toEqual([m.paused.id]);
+    expect(await groupIds('ACTIVE', own, '%')).toEqual([]);
+    expect(data(await get(`/merchants/business/counts?search=${encodeURIComponent('الامانه')}`, foreign).expect(200))).toMatchObject({
+      companyId: foreign.companyId,
+      total: 1,
+      counts: { ACTIVE: 0, PENDING_ACTIVATION: 0, NO_INVITATION: 1, PAUSED: 0 },
+    });
+    await get(`/merchants/business?search=${'x'.repeat(101)}`).expect(400);
+  });
+  it.each(['OPERATIONS', 'ACCOUNTANT', 'WAREHOUSE'] as const)(
+    'UI-00 persisted %s reads merchant tabs and counts without row actions',
+    async (role) => {
+      await groupedMerchants();
+      await prisma.User.where({ id: own.userId }).update({ role });
+      expect(data(await get('/merchants/business/counts').expect(200))).toMatchObject({ total: 4 });
+      for (const item of await groupIds('NO_INVITATION'))
+        expect(item.actions).toEqual({ edit: false, inviteOwner: false });
+      const listing = JSON.stringify(data(await get('/merchants/business').expect(200)));
+      if (role === 'OPERATIONS') expect(listing).not.toContain('deliveryFee');
+    },
+  );
+  it.each(['MERCHANT', 'PLATFORM_ADMIN'] as const)('UI-00 denies merchant counts to persisted %s', async (role) => {
+    await prisma.User.where({ id: own.userId }).update({ role, companyId: role === 'PLATFORM_ADMIN' ? null : own.companyId });
+    await get('/merchants/business/counts').expect(403);
+    await get('/merchants/business?group=ACTIVE').expect(403);
+  });
+  it('OD-45 stores the structured pickup address, keeps city/pickupAddress compatible and edits clear the parts', async () => {
+    const created = entity(
+      await post('/merchants/business')
+        .send({ ...merchantInput(), city: undefined, pickupAddress: undefined, pickupLocality: 'نابلس', pickupArea: 'شارع رفيديا', pickupLandmark: 'مقابل مخبز الأمل', latitude: 32.2211, longitude: 35.2544 })
+        .expect(201),
+      'merchant',
+    );
+    expect(created).toMatchObject({
+      city: 'نابلس',
+      pickupAddress: 'شارع رفيديا, مقابل مخبز الأمل, نابلس',
+      pickupLocality: 'نابلس',
+      pickupArea: 'شارع رفيديا',
+      pickupLandmark: 'مقابل مخبز الأمل',
+      latitude: 32.2211,
+      longitude: 35.2544,
+    });
+    const edited = entity(
+      await request(app.getHttpServer())
+        .patch(`/merchants/business/${text(created.id)}`)
+        .set('Authorization', own.token)
+        .set('X-Fleetora-Company-Context', own.companyId)
+        .send({ ...merchantInput(), revision: integer(created.revision) })
+        .expect(200),
+      'merchant',
+    );
+    expect(edited).toMatchObject({ city: 'Fictional city', pickupAddress: 'Fictional merchant pickup', pickupLocality: null, pickupArea: null, pickupLandmark: null });
+    // Older clients still need the free text when no locality is sent.
+    await post('/merchants/business').send({ ...merchantInput(), pickupAddress: undefined }).expect(400);
+    // A foreign merchant cannot be edited through a forged company claim.
+    const other = await merchant(foreign);
+    await request(app.getHttpServer())
+      .patch(`/merchants/business/${text(other.id)}`)
+      .set('Authorization', own.token)
+      .set('X-Fleetora-Company-Context', own.companyId)
+      .send({ ...merchantInput(), pickupLocality: 'جنين', revision: integer(other.revision) })
+      .expect(404);
+    expect(await prisma.db.orm.public.Merchant.where({ id: text(other.id), companyId: foreign.companyId }).first()).toMatchObject({ pickupLocality: null, city: 'Fictional city' });
+  });
+  it('OD-28 merchant contact phones are normalized and placeholders rejected', async () => {
+    expect(
+      entity(await post('/merchants/business').send({ ...merchantInput(), phone: '0599 100 201', secondaryPhone: '0541234567' }).expect(201), 'merchant'),
+    ).toMatchObject({ phone: '+970599100201', secondaryPhone: '+972541234567' });
+    await post('/merchants/business').send({ ...merchantInput(), phone: '+000000000' }).expect(400);
+    await post('/merchants/business').send({ ...merchantInput(), secondaryPhone: '+000' }).expect(400);
   });
   beforeEach(async () => {
     await guard.verify(() => readAuthPostgresIdentity(prisma));

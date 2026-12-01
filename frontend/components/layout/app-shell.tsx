@@ -48,6 +48,8 @@ const matchesRoute = matchesWorkspaceRoute;
 /** Header titles for pages below a navigation section. */
 const detailTitles: { match: (pathname: string) => boolean; title: TranslationKey }[] = [
   { match: pathname => pathname === "/app/merchants/accounts", title: "Merchant accounts" },
+  { match: pathname => pathname === "/app/merchants/new", title: "merchantPage.newMerchant" },
+  { match: pathname => /^\/app\/merchants\/[^/]+\/edit$/.test(pathname), title: "merchantPage.editMerchant" },
   { match: pathname => /^\/app\/merchants\/[^/]+$/.test(pathname), title: "Merchant details" },
   { match: pathname => /^\/app\/parcels\/[^/]+$/.test(pathname), title: "Parcel details" },
   { match: pathname => pathname === "/app/settlements/new", title: "Preview settlement" },

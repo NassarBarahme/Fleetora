@@ -15,6 +15,16 @@ describe('BR-045/047/068 additive company lifecycle storage', () => {
         expect({ ...tables.shipments, columns }).toEqual(old);
         continue;
       }
+      if (name === 'merchants') {
+        // OD-45 adds only nullable pickup address parts; city/pickupAddress and the rest stay.
+        const { pickupLocality, pickupArea, pickupLandmark, ...columns } = tables.merchants.columns;
+        for (const column of [pickupLocality, pickupArea, pickupLandmark])
+          expect(column).toMatchObject({ nativeType: 'text', nullable: true });
+        expect(columns.city).toMatchObject({ nativeType: 'text', nullable: false });
+        expect(columns.pickupAddress).toMatchObject({ nativeType: 'text', nullable: false });
+        expect({ ...tables.merchants, columns }).toEqual(old);
+        continue;
+      }
       if (name === 'company_headquarters') {
         // OD-25 adds only nullable address labels; every existing column/constraint stays.
         const { locality, street, landmark, ...columns } = tables.company_headquarters.columns;

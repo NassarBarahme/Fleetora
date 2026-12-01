@@ -40,13 +40,17 @@ const fieldCodes: ParcelFieldErrors = {
   destinationLocality: "max120", destinationArea: "max200", destinationLandmark: "max200",
 };
 export function parcelValidationErrors(body: unknown): ParcelFieldErrors {
+  return validationErrors(body, fieldCodes);
+}
+/** Maps recognized 400 field names to static AR/EN guidance; backend text is never shown. */
+export function validationErrors(body: unknown, codes: ParcelFieldErrors): ParcelFieldErrors {
   if (typeof body !== "object" || body === null || !("message" in body) || !Array.isArray(body.message)) return {};
   const errors: ParcelFieldErrors = {};
   for (const message of body.message) {
     if (typeof message !== "string") continue;
     const name = /^([A-Za-z][A-Za-z0-9]*)\s/.exec(message)?.[1];
-    if (!name || !Object.hasOwn(fieldCodes, name)) continue;
-    errors[name] = fieldCodes[name];
+    if (!name || !Object.hasOwn(codes, name)) continue;
+    errors[name] = codes[name];
   }
   return errors;
 }

@@ -3360,6 +3360,27 @@
                   "kind": "scalar"
                 }
               },
+              "pickupArea": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pickupLandmark": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pickupLocality": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "planId": {
                 "nullable": true,
                 "type": {
@@ -3722,6 +3743,15 @@
                 },
                 "pickupAddress": {
                   "column": "pickupAddress"
+                },
+                "pickupArea": {
+                  "column": "pickupArea"
+                },
+                "pickupLandmark": {
+                  "column": "pickupLandmark"
+                },
+                "pickupLocality": {
+                  "column": "pickupLocality"
                 },
                 "planId": {
                   "column": "planId"
@@ -13708,6 +13738,21 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "pickupArea": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "pickupLandmark": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "pickupLocality": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "planId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -17430,7 +17475,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f6ab030ef645f5c71ff379a165f4aa7a95e3a7f6856ba5f5f7bdeed3679ce2c1"
+    "storageHash": "2285ab0f18b62b34fb7d12d311301c42658d07891d7bbd9b9e2035276e932f93"
   },
   "execution": {
     "executionHash": "dea9e12fbb15344f398516bf14f8c9983041ae8ad1b0af2d3e6e8addc032a2c5",

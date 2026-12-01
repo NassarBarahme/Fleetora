@@ -86,8 +86,11 @@ describe('parcel SQL tenant boundaries (offline, no database)', () => {
     });
     expect((await ops.merchants(actor, query)).items).toEqual([]);
     scopedAndSafe();
-    expect(values()).toContain('%\\%\\_\\\\%');
-    expect(plans[0].ast).toMatchObject({ limit: 11, offset: 20 });
+    // UI-00: strpos receives the folded search as a bound literal, so % _ \ never act as
+    // wildcards; the active filter and page bounds are bound parameters too.
+    expect(values()).toEqual(expect.arrayContaining(['%_\\', 'true', 11, 20]));
+    expect(serialized()).toContain('strpos');
+    expect(serialized()).not.toContain('ILIKE');
   });
   it('keeps driver options safe for accountant access', async () => {
     await ops.drivers(

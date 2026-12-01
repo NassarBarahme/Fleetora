@@ -15,7 +15,8 @@ export type Resource =
   | "statement"
   | "events"
   | "adjustments"
-  | "statusCounts";
+  | "statusCounts"
+  | "merchantCounts";
 export type Operation = {
   resource: Resource;
   id?: string;
@@ -63,6 +64,14 @@ export type ParcelRowActions = {
   startReturn: boolean;
   advanceReturn: boolean;
 };
+/** OD-43 merchant tabs (server-derived from active, activation and open owner invitation). */
+export const MERCHANT_LIST_GROUPS = ["ACTIVE", "PENDING_ACTIVATION", "NO_INVITATION", "PAUSED"] as const;
+export type MerchantListGroup = (typeof MERCHANT_LIST_GROUPS)[number];
+export function isMerchantListGroup(value: unknown): value is MerchantListGroup {
+  return typeof value === "string" && (MERCHANT_LIST_GROUPS as readonly string[]).includes(value);
+}
+/** UI-00: actions the server allows on a merchant list row; the endpoints still decide. */
+export type MerchantRowActions = { edit: boolean; inviteOwner: boolean };
 export type BulkAssignmentResult =
   | { id: string; ok: true }
   | { id: string; ok: false; reason: BulkFailureReason };
@@ -96,7 +105,8 @@ export type Data =
       transitions: Record<string, string[]>;
       currencies: string[];
     }
-  | { kind: "page"; data: Page; actions?: Record<string, ParcelRowActions> }
+  | { kind: "page"; data: Page; actions?: Record<string, ParcelRowActions>; merchantActions?: Record<string, MerchantRowActions> }
+  | { kind: "merchantCounts"; total: number; counts: Record<MerchantListGroup, number> }
   | { kind: "statusCounts"; total: number; counts: Record<string, number>; legacy: number }
   | { kind: "bulkAssignment"; succeeded: number; failed: number; results: BulkAssignmentResult[] }
   | {
@@ -160,6 +170,10 @@ const merchantFields = [
   "secondaryPhone",
   "pickupAddress",
   "city",
+  "pickupLocality",
+  "pickupArea",
+  "pickupLandmark",
+  "listStatus",
   "latitude",
   "longitude",
   "notes",
@@ -337,7 +351,8 @@ export function readRow(
 export function parseMerchant(value: unknown, profileOnly = false): Row | null {
   const profileFields = [
     "id", "companyId", "name", "contactName", "phone", "secondaryPhone",
-    "pickupAddress", "city", "latitude", "longitude", "active", "activationStatus",
+    "pickupAddress", "city", "pickupLocality", "pickupArea", "pickupLandmark", "listStatus",
+    "latitude", "longitude", "active", "activationStatus",
     "revision", "createdAt", "updatedAt",
   ];
   const row = readRow(value, profileOnly ? profileFields : merchantFields);
@@ -354,7 +369,8 @@ export function parseMerchant(value: unknown, profileOnly = false): Row | null {
     typeof row.revision === "number" &&
     typeof row.active === "boolean" &&
     // OD-13: PENDING until the owner accepts the invitation and agreement.
-    (row.activationStatus === "PENDING" || row.activationStatus === "ACTIVE")
+    (row.activationStatus === "PENDING" || row.activationStatus === "ACTIVE") &&
+    (row.listStatus === undefined || isMerchantListGroup(row.listStatus))
     ? row
     : null;
 }
@@ -561,6 +577,24 @@ function readRowActions(value: unknown): ParcelRowActions | null {
 }
 const countValue = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
+/** OD-43: all four tab counts, non-negative, and a total that is their sum. */
+function parseMerchantCounts(value: Record<string, unknown>): Data | null {
+  if (!countValue(value.total) || !object(value.counts)) return null;
+  const counts = {} as Record<MerchantListGroup, number>;
+  for (const group of MERCHANT_LIST_GROUPS) {
+    const count = value.counts[group];
+    if (!countValue(count)) return null;
+    counts[group] = count;
+  }
+  return Object.values(counts).reduce((sum, count) => sum + count, 0) === value.total
+    ? { kind: "merchantCounts", total: value.total, counts }
+    : null;
+}
+function readMerchantActions(value: unknown): MerchantRowActions | null {
+  return object(value) && typeof value.edit === "boolean" && typeof value.inviteOwner === "boolean"
+    ? { edit: value.edit, inviteOwner: value.inviteOwner }
+    : null;
+}
 function parseStatusCounts(value: Record<string, unknown>): Data | null {
   if (!countValue(value.total) || !Array.isArray(value.statuses) || !Array.isArray(value.legacy))
     return null;
@@ -734,6 +768,7 @@ export function parseData(
       : null;
   }
   if (operation.resource === "statusCounts") return parseStatusCounts(value);
+  if (operation.resource === "merchantCounts") return parseMerchantCounts(value);
   if (operation.resource === "parcels" && operation.action === "bulkAssignment")
     return parseBulkAssignment(operation, value);
   if (operation.action && operation.action !== "preview") {
@@ -806,6 +841,14 @@ export function parseData(
         if (!allowed || typeof item.id !== "string") return null;
         actions[item.id] = allowed;
       }
+    // UI-00: every merchant row carries the server's row actions; none are inferred here.
+    const merchantActions: Record<string, MerchantRowActions> = {};
+    if (operation.resource === "merchants")
+      for (const item of value.items) {
+        const allowed = object(item) ? readMerchantActions(item.actions) : null;
+        if (!allowed || !object(item) || typeof item.id !== "string") return null;
+        merchantActions[item.id] = allowed;
+      }
     return items &&
       validPage(value, items.length) &&
       typeof value.page === "number" &&
@@ -821,6 +864,7 @@ export function parseData(
             ...(countValue(value.total) ? { total: value.total } : {}),
           },
           ...(Object.keys(actions).length ? { actions } : {}),
+          ...(operation.resource === "merchants" ? { merchantActions } : {}),
         }
       : null;
   }
@@ -896,6 +940,9 @@ const merchantWrites = [
   "secondaryPhone",
   "pickupAddress",
   "city",
+  "pickupLocality",
+  "pickupArea",
+  "pickupLandmark",
   "latitude",
   "longitude",
   "notes",
@@ -1012,7 +1059,7 @@ export function operationEndpoint(operation: Operation): string | null {
   if (operation.id !== undefined && !uuid.test(operation.id)) return null;
   const resource = operation.resource;
   if (
-    ["lookups", "config", "drivers", "dashboard", "events", "statement", "statusCounts"].includes(
+    ["lookups", "config", "drivers", "dashboard", "events", "statement", "statusCounts", "merchantCounts"].includes(
       resource,
     ) &&
     operation.action
@@ -1032,6 +1079,7 @@ export function operationEndpoint(operation: Operation): string | null {
     events: `parcels/${operation.id}/events`,
     adjustments: "financial/adjustments",
     statusCounts: "parcels/status-counts",
+    merchantCounts: "merchants/business/counts",
   };
   const actions: Partial<Record<Resource, readonly string[]>> = {
     merchants: ["create", "edit"],

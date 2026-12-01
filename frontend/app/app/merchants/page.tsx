@@ -1,9 +1,14 @@
-import type { Metadata } from 'next';
-import { OperationsDirectory } from '@/features/operations/components/operations-directory';
-import { operationQuery, type OperationSearch } from '@/features/operations/operations-route';
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { MerchantsList } from "@/features/operations/components/merchants-list";
 
-export const metadata: Metadata = { title: 'Merchants' };
+export const metadata: Metadata = { title: "Merchants" };
 
-export default async function MerchantsPage({ searchParams }: { searchParams: OperationSearch }) {
-  return <OperationsDirectory resource="merchants" query={await operationQuery(searchParams)} />;
+// OD-43: the tab lives in the URL and is read on the client (useSearchParams).
+export default function MerchantsPage() {
+  return (
+    <Suspense>
+      <MerchantsList />
+    </Suspense>
+  );
 }
