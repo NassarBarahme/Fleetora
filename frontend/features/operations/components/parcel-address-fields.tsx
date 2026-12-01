@@ -38,7 +38,7 @@ const FIELDS = {
  * labels; the pin is the location. Coordinates are hidden under "manual coordinates".
  * `variant="pickup"` serves the OD-45 merchant pickup address.
  */
-export function ParcelAddressFields({ initial, errors, variant = "delivery" }: { initial: ParcelAddressInitial; errors: ParcelFieldErrors; variant?: keyof typeof FIELDS }) {
+export function ParcelAddressFields({ initial, errors, variant = "delivery", onChange }: { initial: ParcelAddressInitial; errors: ParcelFieldErrors; variant?: keyof typeof FIELDS; onChange?: () => void }) {
   const { t, locale } = useLocale();
   const names = FIELDS[variant];
   const ids = { locality: useId(), area: useId(), landmark: useId(), latitude: useId(), longitude: useId() };
@@ -65,6 +65,7 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery" }: {
 
   // Hidden pin values change without a user input event; tell the form (unsaved-changes guard).
   function notify() {
+    onChange?.();
     requestAnimationFrame(() => hidden.current?.dispatchEvent(new Event("change", { bubbles: true })));
   }
   function place(next: Coordinate | null, zoom = HQ_STREET_ZOOM, flyTo = true) {

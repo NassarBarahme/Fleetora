@@ -252,20 +252,48 @@ test("UI-00 merchant edit is a full page that asks before discarding unsaved cha
   expect(writes).toEqual([expect.objectContaining({ method: "PATCH", path: `/merchants/business/${merchantId}`, body: expect.objectContaining({ name: "Fixture Renamed Boutique", phone: "+970599100202", revision: 3, pickupLocality: "نابلس" }) })]);
 });
 
+test("OD-45 clearing only the pickup pin guards unsaved changes and saves its removal", async ({ page }) => {
+  await page.goto(`/app/merchants/${merchantId}/edit`);
+  await page.getByRole("button", { name: "Clear pin", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/merchants/${merchantId}$`));
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).not.toHaveProperty("latitude");
+  expect(writes[0].body).not.toHaveProperty("longitude");
+});
+
+test("OD-45 manual pickup coordinates and landmark reach the merchant write", async ({ page }) => {
+  await page.goto(`/app/merchants/${merchantId}/edit`);
+  await page.getByText("Manual coordinates", { exact: true }).click();
+  await page.getByLabel("Latitude", { exact: true }).fill("31.9038");
+  await page.getByLabel("Longitude", { exact: true }).fill("35.2034");
+  await page.getByLabel("Nearby landmark", { exact: false }).fill("Next to the pharmacy");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/merchants/${merchantId}$`));
+  expect(writes[0].body).toMatchObject({ latitude: 31.9038, longitude: 35.2034, pickupLandmark: "Next to the pharmacy" });
+});
+
 for (const locale of ["ar", "en"] as const)
-  test(`UI-00 merchants list and form fit 390px in ${locale.toUpperCase()}`, async ({ page, context }, testInfo) => {
+  for (const width of [390, 1440])
+  test(`UI-00 merchants list and form fit ${width}px in ${locale.toUpperCase()}`, async ({ page, context }, testInfo) => {
     // Evidence screenshots go to .task-work/ when the runner names it (UI-00).
     const shot = (name: string) => path.join(process.env.MERCHANTS_SCREENSHOTS ?? testInfo.outputDir, name);
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width, height: 844 });
     await page.goto("/app/merchants");
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     await expect(page.getByRole("table").getByRole("link").first()).toBeVisible();
+    await expect(page.locator("nav button[aria-pressed=true]")).toContainText("2");
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: shot(`list-${locale}-390.png`), fullPage: true });
+    await page.screenshot({ path: shot(`list-${locale}-${width}.png`), fullPage: true });
     await page.goto("/app/merchants/new");
     await expect(page.getByRole("group").first()).toBeVisible();
+    await expect(page.getByTestId("hq-map")).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: shot(`form-${locale}-390.png`), fullPage: true });
+    await page.screenshot({ path: shot(`form-${locale}-${width}.png`), fullPage: true });
   });

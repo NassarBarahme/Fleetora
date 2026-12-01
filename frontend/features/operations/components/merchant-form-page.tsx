@@ -251,7 +251,7 @@ function MerchantForm({ scope, mode, row }: { scope: Scope; mode: "create" | "ed
           </Field>
         </Section>
         <Section title="merchantPage.section.pickup">
-          <div className="sm:col-span-2"><ParcelAddressFields variant="pickup" initial={addressInitial(row)} errors={errors} /></div>
+          <div className="sm:col-span-2"><ParcelAddressFields variant="pickup" initial={addressInitial(row)} errors={errors} onChange={() => setDirty(true)} /></div>
         </Section>
         <Section title="merchantPage.section.fees">
           <Field label="merchantPage.currency" hint={t("merchantPage.currencyHint")} span>
