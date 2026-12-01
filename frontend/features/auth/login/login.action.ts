@@ -8,11 +8,12 @@ import { parseTokenPair } from "@/lib/auth/tokens.server";
 import { setSessionTokens } from "@/lib/auth/cookies.server";
 import { clientSourceFor } from "@/lib/api/client-source.server";
 import { isPlatformMe, record } from '@/features/platform/platform-contract';
+import { loginDestination } from "./login-destination";
 
 
 
 export async function loginAction(_state: LoginState, formData: FormData): Promise<LoginState> {
-  let destination = '/app';
+  let destination: "/app" | "/platform" = '/app';
   const platform = formData.get('workspace') === 'platform';
   const emailValue = formData.get("email");
   const passwordValue = formData.get("password");
@@ -48,5 +49,5 @@ export async function loginAction(_state: LoginState, formData: FormData): Promi
   } catch {
     return { status: "error", message: "We couldn't reach Fleetora. Check your connection and try again.", values: { email } };
   }
-  redirect(destination);
+  redirect(loginDestination(destination, formData.get("next")));
 }

@@ -20,13 +20,13 @@ test.beforeEach(async ({ context }) => {
 });
 test.afterAll(async () => { backend.closeAllConnections(); await new Promise<void>(resolve => backend.close(() => resolve())); });
 
-test("offers explicit sign-in recovery after an ambiguous refresh rejection", async ({ page }) => {
-  await page.route("**/api/auth/session", route => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Session changed" }) }));
+test("OD-61: retries an ambiguous refresh rejection once, then asks to sign in again", async ({ page }) => {
+  let checks = 0;
+  await page.route("**/api/auth/session", route => { checks++; return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ message: "Session changed" }) }); });
   await page.goto("/app");
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await page.getByRole("link", { name: "Sign in again" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  expect(checks).toBe(2);
 });
 
 test("supports local session recovery when browser coordination APIs are absent", async ({ page }) => {
@@ -90,7 +90,7 @@ test("invalidates identity when focus revalidation confirms session expiry", asy
   await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
   expired = true;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp");
   await expect(page.getByText("Lifecycle Reader")).toHaveCount(0);
 });
 

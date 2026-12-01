@@ -298,8 +298,9 @@ export class AuthService {
         if (user.role !== 'PLATFORM_ADMIN' && companyVersion !== expectedCompanyVersion) {
           throw new UnauthorizedException('Company session revoked');
         }
+        // OD-61: a cleared stored session (logout, reset, revocation) has ended: sign in again.
         if (!user.refreshToken) {
-          throw new ForbiddenException('Access Denied: Session expired');
+          throw new UnauthorizedException('Access Denied: Session expired');
         }
         // Approved rollout: legacy bcrypt verifiers cannot safely prove the full JWT.
         if (isLegacyRefreshTokenVerifier(user.refreshToken)) {
