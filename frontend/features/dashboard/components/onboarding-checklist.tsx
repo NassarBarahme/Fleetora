@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Fragment, type ReactElement } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,10 +19,23 @@ const copy: Record<OnboardingStep, { title: TranslationKey; hint: TranslationKey
   FIRST_PARCEL: { title: "onboarding.step.FIRST_PARCEL", hint: "onboarding.step.FIRST_PARCEL.hint", action: "onboarding.step.FIRST_PARCEL.action" },
 };
 
+/**
+ * OD-47 placement: a visible checklist is the first Overview section; while it is hidden,
+ * complete, loading or failed, Live Tracking stays first. Keys keep the live map mounted
+ * when the order changes.
+ */
+export function OverviewLead({ user, tracking }: { user: SessionUser; tracking: ReactElement }) {
+  const onboarding = useOnboarding(user);
+  const visible = onboarding.result?.status === "ready" && onboarding.result.data.visible;
+  const checklist = <OnboardingChecklist key="onboarding" state={onboarding} />;
+  const fleet = <Fragment key="tracking">{tracking}</Fragment>;
+  return <>{visible ? [checklist, fleet] : [fleet, checklist]}</>;
+}
+
 /** OD-47/OD-49: Company Admin "Get started" checklist; renders nothing for other roles. */
-export function OnboardingChecklist({ user }: { user: SessionUser }) {
+function OnboardingChecklist({ state }: { state: ReturnType<typeof useOnboarding> }) {
   const { t } = useLocale();
-  const { allowed, result, retry, dismiss, dismissing, dismissFailed } = useOnboarding(user);
+  const { allowed, result, retry, dismiss, dismissing, dismissFailed } = state;
   if (!allowed) return null;
   if (!result) return <LoadingState>{t("onboarding.loading")}</LoadingState>;
   if (result.status === "forbidden") return null;
