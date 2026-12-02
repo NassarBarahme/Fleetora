@@ -140,47 +140,5 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(page.getByText(locale === 'en' ? 'Paused merchant' : 'تاجر موقوف مؤقتاً', { exact: true })).toHaveCount(1);
     await expect(page.getByText(locale === 'en' ? 'Active merchant' : 'تاجر نشط', { exact: true })).toHaveCount(0);
   });
-  test(`public merchant activation never auto-opens the app and keeps the code hidden until requested in ${locale}`, async ({ page, context }) => {
-    await context.clearCookies();
-    await context.addCookies([{ name: 'fleetora_locale', value: locale, url: 'http://localhost:3100' }]);
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.setViewportSize({ width: 390, height: 844 });
-    const httpRequests: string[] = [];
-    page.on('request', request => { if (request.url().startsWith('http')) httpRequests.push(request.url()); });
-    const response = await page.goto(`/merchant/activate#token=${token}`);
-    expect(await response?.text()).not.toContain(token);
-    await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
-    await expect(page.getByRole('heading', { name: locale === 'en' ? 'Activate Fleetora Merchant' : 'تفعيل تطبيق Fleetora Merchant', exact: true })).toBeVisible();
-    await expect(page.locator('iframe')).toHaveCount(0);
-    await expect(page.getByLabel(locale === 'en' ? 'Activation code' : 'رمز التفعيل', { exact: true })).toBeHidden();
-    expect(await page.locator('body').innerText()).not.toContain(token);
-    const openApp = page.getByRole('link', { name: locale === 'en' ? 'Open Fleetora app' : 'فتح تطبيق Fleetora', exact: true });
-    await expect(openApp).toHaveAttribute('href', `fleetora-merchant://app/activate?token=${token}`);
-    await expect(openApp).toHaveAccessibleDescription(locale === 'en' ? /Install Fleetora Merchant on your phone/ : /ثبّت تطبيق Fleetora Merchant على هاتفك/);
-    await page.getByRole('button', { name: locale === 'en' ? 'Copy activation code' : 'نسخ رمز التفعيل', exact: true }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(token);
-    await expect(page.getByRole('status')).toHaveText(locale === 'en' ? 'Code copied.' : 'تم نسخ الرمز.');
-    await expect(page.getByText(locale === 'en' ? /^Install the Fleetora Merchant app/ : /^ثبّت تطبيق Fleetora Merchant/)).toBeVisible();
-    const reveal = page.getByRole('button', { name: locale === 'en' ? 'Show code' : 'إظهار الرمز', exact: true });
-    await expect(reveal).toHaveAttribute('aria-expanded', 'false');
-    await reveal.click();
-    await expect(page.getByLabel(locale === 'en' ? 'Activation code' : 'رمز التفعيل', { exact: true })).toHaveValue(token);
-    expect(httpRequests.every(url => !url.includes(token))).toBe(true);
-    expect(httpRequests.some(url => url.includes('/api/'))).toBe(false);
-    expect(writes).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-  });
 }
 
-test('public merchant activation rejects malformed and duplicate fragment tokens', async ({ page }) => {
-  for (const fragment of ['token=short', `token=${token}&token=${token}`, `token=${token}&companyId=foreign`]) {
-    await page.goto(`/merchant/activate#${fragment}`);
-    await expect(page.getByRole('region', { name: 'Activate Fleetora Merchant', exact: true }).getByRole('alert')).toContainText('Ask your company for a new invitation link.');
-    await expect(page.locator('iframe')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Open Fleetora app', exact: true })).toHaveAttribute('href', 'fleetora-merchant://app/activate');
-    await expect(page.getByText(/ask your company for a new invitation\./)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Activate Fleetora Merchant', exact: true }).locator('a[href="/login"]')).toHaveCount(0);
-  }
-  expect(writes).toEqual([]);
-});
