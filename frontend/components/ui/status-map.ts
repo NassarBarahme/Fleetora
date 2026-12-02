@@ -13,6 +13,6 @@ export const STATUS_TONES: Readonly<Record<string, StatusTone>> = {
   PENDING: "warning", INVITED: "warning", ON_BREAK: "warning", EXPIRED: "warning", ON_HOLD: "warning", RESCHEDULED: "warning", HIGH: "warning", RETURN_IN_PROGRESS: "warning", RETURNED: "warning", RETURNED_TO_WAREHOUSE: "warning", GRACE: "warning", REQUESTED: "warning", PROPOSED: "warning", PENDING_ACTIVATION: "warning", NO_INVITATION: "warning",
   SUSPENDED: "danger", REJECTED: "danger", FAILED: "danger", FAILED_DELIVERY: "danger", CANCELLED: "danger", REVOKED: "danger", URGENT: "danger", DAMAGED: "danger", ACCESS_REVOKED: "danger",
   RECEIVED_FROM_MERCHANT: "info", AT_WAREHOUSE: "info", ASSIGNED: "info", OUT_FOR_DELIVERY: "info", PICKED_UP: "info", READY_FOR_DISPATCH: "info", FINALIZED: "info", ISSUED: "info", CONFIRMED: "info",
-  OFFLINE: "neutral", INACTIVE: "neutral", DRAFT: "neutral", CREATED: "neutral", NORMAL: "neutral", USED: "neutral", OFFBOARDED: "neutral", NONE: "neutral", PAUSED: "neutral",
+  OFFLINE: "neutral", INACTIVE: "neutral", DRAFT: "neutral", CREATED: "neutral", NORMAL: "neutral", USED: "neutral", OFFBOARDED: "neutral", NONE: "neutral", PAUSED: "neutral", ARCHIVED: "neutral",
 };
 export function statusTone(value: string): StatusTone { return STATUS_TONES[value] ?? "neutral"; }

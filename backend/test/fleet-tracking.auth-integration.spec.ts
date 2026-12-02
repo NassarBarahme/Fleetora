@@ -16,6 +16,7 @@ import {
   readAuthPostgresIdentity,
   requireDisposableAuthTestDatabase,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 const companyId = '81111111-1111-4111-8111-111111111111';
 const foreignId = '82222222-2222-4222-8222-222222222222';
@@ -50,6 +51,7 @@ describe('fleet tracking on owned disposable PostgreSQL', () => {
       await prisma.Worker.where({ companyId: id }).delete();
       await prisma.Vehicle.where({ companyId: id }).delete();
       await prisma.User.where({ companyId: id }).delete();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
   }

@@ -107,6 +107,138 @@ model PlatformInvitation {
   @@map("platform_invitations")
 }
 
+// OD-17/OD-60: platform plan catalogue, fully separate from company MerchantPlan.
+// OD-56: the Plan enum above is deprecated; companies link a PlatformPlanVersion instead.
+enum PlatformPlanStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model PlatformPlan {
+  id String @id @default(uuid())
+  status PlatformPlanStatus @default(ACTIVE)
+  // OD-58: only the locked Legacy plan has a system key.
+  systemKey String? @unique
+  revision Int @default(1)
+  currentVersion Int @default(1)
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt temporal.updatedAt()
+  versions PlatformPlanVersion[]
+  events PlatformPlanEvent[]
+  @@check(expression: "\"revision\" > 0 AND \"currentVersion\" > 0 AND (\"systemKey\" IS NULL OR \"systemKey\" = 'LEGACY')", name: "platform_plan_terms")
+  @@index([status, createdAt])
+  @@map("platform_plans")
+}
+
+// OD-60: immutable; an edit inserts the next version and linked companies keep theirs.
+model PlatformPlanVersion {
+  id String @id @default(uuid())
+  planId String
+  version Int
+  nameAr String
+  nameEn String
+  descriptionAr String?
+  descriptionEn String?
+  // NULL = unlimited.
+  maxDrivers Int?
+  maxStaffUsers Int?
+  maxMerchants Int?
+  maxParcelsPerMonth Int?
+  createdById String?
+  createdAt DateTime @default(now())
+  plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  companies Company[]
+  events PlatformPlanEvent[]
+  assignments CompanyPlanAssignment[] @relation("CompanyPlanAssignmentVersion")
+  replacedAssignments CompanyPlanAssignment[] @relation("CompanyPlanAssignmentPreviousVersion")
+  @@unique([planId, version])
+  @@check(expression: "\"version\" > 0 AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND (\"descriptionAr\" IS NULL OR length(\"descriptionAr\") <= 500) AND (\"descriptionEn\" IS NULL OR length(\"descriptionEn\") <= 500) AND (\"maxDrivers\" IS NULL OR \"maxDrivers\" >= 0) AND (\"maxStaffUsers\" IS NULL OR \"maxStaffUsers\" >= 0) AND (\"maxMerchants\" IS NULL OR \"maxMerchants\" >= 0) AND (\"maxParcelsPerMonth\" IS NULL OR \"maxParcelsPerMonth\" >= 0)", name: "platform_plan_version_terms")
+  @@map("platform_plan_versions")
+}
+
+// BR-053/OD-60: every catalogue change is audited with its actor.
+model PlatformPlanEvent {
+  id String @id @default(uuid())
+  planId String
+  versionId String
+  actorId String
+  action String
+  details Json
+  createdAt DateTime @default(now())
+  plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  version PlatformPlanVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  @@index([planId, createdAt])
+  @@map("platform_plan_events")
+}
+
+// OD-17/OD-62..OD-68: append-only plan assignment history per company. Company.platformPlanVersionId
+// always equals the planVersionId of the highest sequence, written in the same transaction.
+// Dates are Asia/Hebron calendar days (YYYY-MM-DD, OD-29); endsOn NULL = no end (OD-62: the expiry).
+// RESTRICT (owner, 2026-12-02): history, exceptions and payments are never deleted with a company.
+model CompanyPlanAssignment {
+  id String @id @default(uuid())
+  companyId String
+  sequence Int
+  planVersionId String
+  previousVersionId String?
+  startsOn String
+  endsOn String?
+  reason String
+  // NULL only for the migration baseline row (OD-57); every later row has its SUPER_ADMIN actor.
+  actorId String?
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  planVersion PlatformPlanVersion @relation("CompanyPlanAssignmentVersion", fields: [planVersionId], references: [id], onDelete: Restrict)
+  previousVersion PlatformPlanVersion? @relation("CompanyPlanAssignmentPreviousVersion", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  @@unique([companyId, sequence])
+  @@index([companyId, createdAt])
+  @@check(expression: "\"sequence\" > 0 AND \"startsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND (\"endsOn\" IS NULL OR (\"endsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"endsOn\" >= \"startsOn\")) AND length(btrim(\"reason\")) BETWEEN 1 AND 500", name: "company_plan_assignment_terms")
+  @@map("company_plan_assignments")
+}
+
+// BR-050/OD-17/OD-66: a per-company limit exception may only raise a limit (NULL value = unlimited).
+// At most one exception per limit that has not been removed; removal keeps the row.
+model CompanyLimitException {
+  id String @id @default(uuid())
+  companyId String
+  limitKey String
+  value Int?
+  reason String
+  endsOn String?
+  createdById String
+  createdAt DateTime @default(now())
+  removedAt DateTime?
+  removedById String?
+  revision Int @default(1)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  @@index([companyId, limitKey], unique: true, where: "\"removedAt\" IS NULL", name: "company_limit_exceptions_one_open")
+  @@index([companyId, createdAt])
+  @@check(expression: "\"limitKey\" IN ('maxDrivers','maxStaffUsers','maxMerchants','maxParcelsPerMonth') AND (\"value\" IS NULL OR \"value\" >= 0) AND length(btrim(\"reason\")) BETWEEN 1 AND 500 AND (\"endsOn\" IS NULL OR \"endsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND \"revision\" > 0 AND ((\"removedAt\" IS NULL) = (\"removedById\" IS NULL))", name: "company_limit_exception_terms")
+  @@map("company_limit_exceptions")
+}
+
+// OD-18/OD-63/OD-67: manual payment records only (no gateway, no invoice). Immutable; a void keeps the row.
+model CompanyPayment {
+  id String @id @default(uuid())
+  companyId String
+  periodFrom String
+  periodTo String
+  amountMinor BigInt
+  currency String
+  note String?
+  recordedById String
+  createdAt DateTime @default(now())
+  voidedAt DateTime?
+  voidedById String?
+  voidReason String?
+  revision Int @default(1)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  @@index([companyId, createdAt])
+  @@check(expression: "\"periodFrom\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"periodTo\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"periodFrom\" <= \"periodTo\" AND \"amountMinor\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD') AND (\"note\" IS NULL OR length(\"note\") <= 500) AND \"revision\" > 0 AND ((\"voidedAt\" IS NULL AND \"voidedById\" IS NULL AND \"voidReason\" IS NULL) OR (\"voidedAt\" IS NOT NULL AND \"voidedById\" IS NOT NULL AND length(btrim(\"voidReason\")) BETWEEN 1 AND 500))", name: "company_payment_terms")
+  @@map("company_payments")
+}
+
 model PlatformAccessEvent {
   id String @id @default(uuid())
   actorId String?
@@ -216,7 +348,14 @@ model Company {
 
   id        String   @id @default(uuid())
   name      String
+  // OD-56: deprecated; kept for existing data, never read or returned.
   plan      Plan     @default(TRIAL)
+  // OD-57: nullable only for additive rollout; every creation path links Legacy v1.
+  platformPlanVersionId String?
+  platformPlanVersion PlatformPlanVersion? @relation(fields: [platformPlanVersionId], references: [id], onDelete: Restrict)
+  planAssignments CompanyPlanAssignment[]
+  limitExceptions CompanyLimitException[]
+  platformPayments CompanyPayment[]
   suspended Boolean  @default(false)
   // OD-02/BR-066/FR-PL-06: one operating currency per company; no FX.
   currency  String   @default("ILS")

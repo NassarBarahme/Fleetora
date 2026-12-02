@@ -25,7 +25,7 @@ let readStatus: number;
 let readGate: Promise<void> | null;
 let releaseRead: () => void;
 let formAudit = false;
-const company = () => ({ id: companyId, name: companyName, phone: "0591234567", address: "Company address", approvalStatus: "ACTIVE", suspended: false, status: "ACTIVE", rejectionReason: null, currency: "ILS", plan: "TRIAL", revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z" });
+const company = () => ({ id: companyId, name: companyName, phone: "0591234567", address: "Company address", approvalStatus: "ACTIVE", suspended: false, status: "ACTIVE", rejectionReason: null, currency: "ILS", platformPlan: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z" });
 const saved = (overrides: Partial<Headquarters> = {}): Headquarters => ({ latitude: 31.9038, longitude: 35.2034, address: null, locality: "Ramallah", street: "Al-Irsal Street", landmark: "Opposite the municipality", revision: 1, updatedAt: "2026-11-28T10:00:00.000Z", ...overrides });
 
 test.beforeAll(async () => {

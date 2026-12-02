@@ -97,7 +97,7 @@ All tone values live in `components/ui/status-map.ts`; `StatusBadge` alone maps 
 | Warning | PENDING, INVITED, ON_BREAK, EXPIRED, ON_HOLD, RESCHEDULED, HIGH, RETURN_IN_PROGRESS, RETURNED, RETURNED_TO_WAREHOUSE, GRACE, REQUESTED, PROPOSED (pickup) |
 | Danger | SUSPENDED, REJECTED, FAILED, FAILED_DELIVERY, CANCELLED, REVOKED, URGENT, DAMAGED, ACCESS_REVOKED |
 | Info | RECEIVED_FROM_MERCHANT, AT_WAREHOUSE, ASSIGNED, OUT_FOR_DELIVERY, PICKED_UP, READY_FOR_DISPATCH, FINALIZED, ISSUED, CONFIRMED (pickup) |
-| Neutral | OFFLINE, INACTIVE, DRAFT, CREATED, NORMAL, USED, OFFBOARDED, NONE; unknown keys |
+| Neutral | OFFLINE, INACTIVE, DRAFT, CREATED, NORMAL, USED, OFFBOARDED, NONE, ARCHIVED; unknown keys |
 
 ## List page pattern
 
@@ -118,7 +118,7 @@ Derived from the Parcels list (`features/operations/components/parcels-list.tsx`
 
 ## Shell and responsive behavior
 
-Navy sidebar and header. Active navigation uses navy hover background, readable white label and amber logical-start indicator. Muted navy text uses `--sidebar-muted`. Scrollable navigation must expose an overflow hint (scroll shadows and scrollbar), retain access to account controls and reveal the current route. At mobile sizes use the existing modal navigation with close button, Escape, focus containment and restored trigger focus. Keep language switching in the header. Under [OD-24](DECISIONS.md), company logout appears only in the sidebar user section (inside mobile navigation on phones); platform logout appears only in the header user menu. The platform console shares tokens and localizes its badge: **منصة Fleetora** / **Fleetora Platform**. Its Overview / Companies / Team links use the same active indicator; identity/role boundaries remain unchanged. The user menu shows the current name and role with keyboard access and restored trigger focus.
+Navy sidebar and header. Active navigation uses navy hover background, readable white label and amber logical-start indicator. Muted navy text uses `--sidebar-muted`. Scrollable navigation must expose an overflow hint (scroll shadows and scrollbar), retain access to account controls and reveal the current route. At mobile sizes use the existing modal navigation with close button, Escape, focus containment and restored trigger focus. Keep language switching in the header. Under [OD-24](DECISIONS.md), company logout appears only in the sidebar user section (inside mobile navigation on phones); platform logout appears only in the header user menu. The platform console shares tokens and localizes its badge: **منصة Fleetora** / **Fleetora Platform**. Its Overview / Companies / Plans / Team links use the same active indicator; identity/role boundaries remain unchanged. The user menu shows the current name and role with keyboard access and restored trigger focus.
 
 Every dropdown, Select, Combobox and filter popup has a maximum height with inner scrolling, so long lists never extend past the viewport or scroll the page. At **390px** these popups open as a bottom sheet: full width, anchored to the bottom, with a visible title, close control, focus containment, Escape to close and restored trigger focus. Verify English/LTR and Arabic/RTL on desktop and **390px**. Use logical start/end and inline/block spacing. Keep record names wrapping, forms usable and touch targets at least 40px (prefer 44px). Tables scroll within their named region. Never solve overflow by hiding essential content.
 

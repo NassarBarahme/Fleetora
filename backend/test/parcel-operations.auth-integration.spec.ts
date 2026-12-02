@@ -27,6 +27,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // Opt-in only: the existing setup rejects remote/shared/non-test databases.
 describe('parcel operations on disposable PostgreSQL', () => {
@@ -516,6 +517,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
           }).deleteAll();
           await prisma.Worker.where({ companyId }).deleteAll();
           await prisma.User.where({ companyId }).deleteAll();
+          await deleteCompanySubscriptionRows(prisma, { id: companyId });
           await prisma.Company.where({ id: companyId }).delete();
         }
       },

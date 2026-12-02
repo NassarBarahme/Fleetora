@@ -16,7 +16,7 @@ const company = {
   suspended: false,
   rejectionReason: null,
   currency: "ILS",
-  plan: "TRIAL",
+  platformPlan: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 },
   revision: 1,
 };
 let server: Server,
@@ -146,6 +146,8 @@ test("BR-068 own profile uses server-resolved company header and rejects protect
   for (const field of [
     "currency",
     "plan",
+    "platformPlan",
+    "platformPlanVersionId",
     "approvalStatus",
     "suspended",
     "primaryAdminId",

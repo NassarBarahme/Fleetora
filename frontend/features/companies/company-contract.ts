@@ -9,9 +9,18 @@ export type Company = {
   status: string;
   rejectionReason: string | null;
   currency: string;
-  plan: string;
+  /** OD-56: the linked platform plan version (read-only); null only before a link exists. */
+  platformPlan: CompanyPlatformPlan | null;
   revision: number;
 };
+export type CompanyPlatformPlan = { nameAr: string; nameEn: string; version: number };
+const isCompanyPlatformPlan = (value: unknown): value is CompanyPlatformPlan =>
+  record(value) &&
+  typeof value.nameAr === "string" &&
+  typeof value.nameEn === "string" &&
+  Number.isInteger(value.version);
+export const companyPlanName = (plan: CompanyPlatformPlan | null, locale: string) =>
+  plan ? (locale === "ar" ? plan.nameAr : plan.nameEn) : null;
 export type CompanyDetails = {
   company: Company;
   primaryAdminId: string | null;
@@ -42,7 +51,7 @@ export function isCompany(value: unknown): value is Company {
     (value.rejectionReason === null ||
       typeof value.rejectionReason === "string") &&
     typeof value.currency === "string" &&
-    typeof value.plan === "string" &&
+    (value.platformPlan === null || isCompanyPlatformPlan(value.platformPlan)) &&
     Number.isInteger(value.revision)
   );
 }

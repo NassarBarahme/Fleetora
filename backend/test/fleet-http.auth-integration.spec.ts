@@ -23,6 +23,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 const companyId = '91111111-1111-4111-8111-111111111111';
 const foreignId = '92222222-2222-4222-8222-222222222222';
@@ -37,6 +38,7 @@ describe('fleet REST with actual JWT strategy and disposable PostgreSQL', () => 
     for (const id of [companyId, foreignId]) {
       await prisma.CompanyHeadquarters.where({ companyId: id }).delete();
       await prisma.User.where({ companyId: id }).delete();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
     await prisma.User.where({ id: userId }).delete();
