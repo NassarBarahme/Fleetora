@@ -241,6 +241,18 @@ test("OD-18/OD-63/OD-67 records a payment in the company currency by default and
   await expect(voided.getByRole("button")).toHaveCount(0);
 });
 
+test("UI-00 the period calendar opens fully inside the payment dialog without scrolling or clipping it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const section = await open(page);
+  await section.getByRole("button", { name: "Record payment" }).click();
+  const form = dialog(page, "Record payment");
+  await form.getByRole("button", { name: "Open calendar for Period" }).click();
+  const calendar = page.getByRole("dialog", { name: /Calendar for Period/ });
+  await expect(calendar.getByRole("button", { name: /31/ }).first()).toBeInViewport({ ratio: 1 });
+  await expect(form.getByRole("textbox", { name: "Period" })).toBeInViewport({ ratio: 1 });
+  expect(await form.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 for (const locale of ["en", "ar"] as const)
   for (const width of [1440, 390])
     test(`UI-00 section and every dialog fit ${width}px in ${locale}`, async ({ page }) => {
