@@ -26,11 +26,13 @@ import {
   type PlatformMe,
 } from "@/features/platform/platform-contract";
 import { useCompanyRequest } from "./company-client";
+import { CompanySubscription } from "@/features/plans/company-subscription";
 import {
   isCompany,
   isCompanyDetails,
   type Company,
   type CompanyDetails,
+  companyPlanName,
 } from "./company-contract";
 import { CompanyFields, basicCompanyInput } from "./company-fields";
 import { companyErrors, companyStatuses, companyEvents } from "./company-copy";
@@ -422,7 +424,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                   [c("Phone", "الهاتف"), details.company.phone],
                   [c("Address", "العنوان"), details.company.address],
                   [c("Currency", "العملة"), details.company.currency],
-                  [c("Plan", "الخطة"), details.company.plan],
+                  [c("Plan", "الباقة"), companyPlanName(details.company.platformPlan, locale)],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -475,6 +477,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                 )}
               </div>
             </section>
+            <CompanySubscription companyId={details.company.id} />
             <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
               <h2 className="text-lg font-semibold">
                 {c("Company administrators", "مديرو الشركة")}

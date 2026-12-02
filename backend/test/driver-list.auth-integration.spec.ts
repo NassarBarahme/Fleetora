@@ -14,6 +14,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // UI-00 / OD-44 driver list: account-state tabs, counts that equal the list,
 // Arabic-normalized search, today's workload, and the admin-only live badge.
@@ -46,6 +47,7 @@ describe('driver list tabs, counts and workload against disposable PostgreSQL', 
       await prisma.Worker.where({ companyId: id }).deleteAll();
       await prisma.Vehicle.where({ companyId: id }).deleteAll();
       await prisma.User.where({ companyId: id }).deleteAll();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
   }

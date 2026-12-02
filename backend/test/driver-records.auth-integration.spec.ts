@@ -8,6 +8,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // Driver records are company-owned Worker rows without login accounts.
 const companyId = '81111111-1111-4111-8111-111111111111';
@@ -42,6 +43,7 @@ describe('driver record writes against disposable PostgreSQL', () => {
       await prisma.db.orm.public.DriverAccessEvent.where({ companyId: id }).deleteAll();
       await prisma.Worker.where({ companyId: id }).delete();
       await prisma.User.where({ companyId: id }).delete();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
   }

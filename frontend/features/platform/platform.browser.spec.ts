@@ -64,7 +64,7 @@ test.beforeAll(async () => {
       const status = query.get("status") ?? "";
       companyReads.push(status);
       if (failCompanyReads) return res.writeHead(503).end("{}");
-      const items = status === "PENDING" ? [{ id, name: "Pending registration", phone: null, address: null, approvalStatus: "PENDING", suspended: false, status: "PENDING", rejectionReason: null, currency: "ILS", plan: "TRIAL", revision: 1 }] : [];
+      const items = status === "PENDING" ? [{ id, name: "Pending registration", phone: null, address: null, approvalStatus: "PENDING", suspended: false, status: "PENDING", rejectionReason: null, currency: "ILS", platformPlan: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, revision: 1 }] : [];
       return res.end(JSON.stringify({ success: true, data: { items, page: Number(query.get("page") ?? 1), hasNext: false } }));
     }
     if (path === "/platform/staff")

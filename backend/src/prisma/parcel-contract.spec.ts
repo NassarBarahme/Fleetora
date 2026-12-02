@@ -22,8 +22,10 @@ describe('parcel persistence compatibility and invariants', () => {
         expect(tables.users.uniques).toContainEqual({ columns: ['id','companyId'] });
       } else if (name === 'companies') {
         // OD-02 adds only the company currency, its (id,currency) key and its check.
-        const { currency, approvalStatus, rejectionReason, phone, address, revision, accessVersion, primaryAdminId, ...columns } = tables.companies.columns;
-        for (const column of [approvalStatus,rejectionReason,phone,address,revision,accessVersion,primaryAdminId]) expect(column.nullable || "default" in column).toBe(true);
+        // OD-57 adds only a nullable link to the platform plan catalogue.
+        const { currency, approvalStatus, rejectionReason, phone, address, revision, accessVersion, primaryAdminId, platformPlanVersionId, ...columns } = tables.companies.columns;
+        for (const column of [approvalStatus,rejectionReason,phone,address,revision,accessVersion,primaryAdminId,platformPlanVersionId]) expect(column.nullable || "default" in column).toBe(true);
+        expect(platformPlanVersionId.nullable).toBe(true);
         expect(currency).toBeDefined();
         expect(columns).toEqual(table.columns);
         expect(tables.companies.primaryKey).toEqual(table.primaryKey);
@@ -194,6 +196,31 @@ describe('parcel persistence compatibility and invariants', () => {
         continue;
       // OD-15 adds platform-owned identity records, deliberately without a tenant.
       // Unknown unscoped tables still fail; platform references may only name identities.
+      // OD-17/OD-60 adds the platform plan catalogue; its references stay inside the catalogue.
+      const catalogue = ['platform_plans', 'platform_plan_versions', 'platform_plan_events'];
+      if (catalogue.includes(name)) {
+        expect(table.columns).not.toHaveProperty('companyId');
+        for (const foreignKey of table.foreignKeys) {
+          expect(catalogue).toContain(foreignKey.target.tableName);
+          expect(foreignKey).toHaveProperty('onDelete', 'restrict');
+        }
+        continue;
+      }
+      // OD-62..OD-68: company subscription records reference their company and, for the
+      // assignment history, immutable platform plan versions (platform-owned, no tenant).
+      const subscription = ['company_plan_assignments', 'company_limit_exceptions', 'company_payments'];
+      if (subscription.includes(name)) {
+        for (const foreignKey of table.foreignKeys) {
+          if (foreignKey.target.tableName === 'companies') {
+            expect(foreignKey.source.columns).toEqual(['companyId']);
+            continue;
+          }
+          expect(name).toBe('company_plan_assignments');
+          expect(foreignKey.target.tableName).toBe('platform_plan_versions');
+          expect(foreignKey).toHaveProperty('onDelete', 'restrict');
+        }
+        continue;
+      }
       if (!Object.hasOwn(table.columns, 'companyId')) {
         expect(['platform_staff', 'platform_invitations', 'platform_access_events']).toContain(name);
         for (const foreignKey of table.foreignKeys) {

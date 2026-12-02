@@ -24,6 +24,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // Make the real strategy/guard available inside the imported feature module.
 class ParcelHttpAuthenticationModule {}
@@ -258,6 +259,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
       await prisma.Warehouse.where({ companyId }).deleteAll();
       await prisma.Worker.where({ companyId }).deleteAll();
       await prisma.User.where({ companyId }).deleteAll();
+      await deleteCompanySubscriptionRows(prisma, { id: companyId });
       await prisma.Company.where({ id: companyId }).delete();
     }
     // A test intentionally gives one subject the legitimate platform role/null company.

@@ -9,6 +9,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 const companyId = '81111111-1111-4111-8111-111111111111';
 const otherCompanyId = '82222222-2222-4222-8222-222222222222';
@@ -46,6 +47,7 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
       await prisma.Worker.where({ companyId: id }).deleteAll();
       await orm.CompanyHeadquarters.where({ companyId: id }).deleteAll();
       await prisma.User.where({ companyId: id }).deleteAll();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
   }

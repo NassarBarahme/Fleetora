@@ -15,7 +15,7 @@ const base = {
   status: "PENDING",
   rejectionReason: null as string | null,
   currency: "ILS",
-  plan: "TRIAL",
+  platformPlan: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 },
   revision: 1,
   createdAt: "2026-11-27T00:00:00Z",
   updatedAt: "2026-11-27T00:00:00Z",
@@ -348,6 +348,20 @@ test("company search keeps focus, fetches suggestions/results and never navigate
   await expect.poll(() => searches.at(-1)).toBe("مح");
   expect(writes).toHaveLength(0);
 });
+for (const locale of ["en", "ar"] as const)
+  test(`OD-56 platform company details shows the linked plan name, never the deprecated enum (${locale})`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([
+      { name: "fleetora_locale", value: locale, url: "http://localhost:3100" },
+    ]);
+    await page.goto(`/platform/companies/${companyId}`);
+    const plan = page.getByRole("term").filter({ hasText: locale === "ar" ? "الباقة" : "Plan" });
+    await expect(plan).toHaveCount(1);
+    await expect(page.getByRole("definition").filter({ hasText: locale === "ar" ? "الباقة القديمة" : "Legacy" })).toHaveCount(1);
+    await expect(page.getByRole("main")).not.toContainText(/TRIAL|ENTERPRISE/);
+  });
 test("OD-55 Super Admin approves a company only after confirming", async ({
   page,
 }) => {
@@ -424,6 +438,24 @@ test("company settings submits only basic profile fields and shows currency/plan
     revision: 1,
   });
 });
+for (const locale of ["en", "ar"] as const)
+  test(`OD-56 company settings shows the linked platform plan name read-only, never the deprecated enum (${locale})`, async ({
+    page,
+    context,
+  }) => {
+    companyUser = true;
+    company.approvalStatus = "ACTIVE";
+    await context.addCookies([
+      { name: "fleetora_locale", value: locale, url: "http://localhost:3100" },
+    ]);
+    await page.goto("/app/settings");
+    const main = page.locator("#main-content");
+    await expect(main).toContainText(
+      locale === "ar" ? "الباقة: الباقة القديمة" : "Plan: Legacy",
+    );
+    await expect(main).not.toContainText(/\b(TRIAL|BASIC|PRO|ENTERPRISE)\b/);
+    await expect(page.getByLabel(/Plan|الباقة/)).toHaveCount(0);
+  });
 for (const locale of ["en", "ar"] as const)
   test(`primary admin activation uses fragment and POST body only in ${locale}`, async ({
     page,

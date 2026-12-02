@@ -10,6 +10,7 @@ import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
 import { HttpExceptionFilter } from '../src/common/exceptions-filter/http-exception.filter.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 const companyId = '44444444-4444-4444-8444-444444444444';
 const otherCompanyId = '55555555-5555-4555-8555-555555555555';
@@ -50,8 +51,11 @@ describe('implemented authentication API (disposable PostgreSQL)', () => {
   async function signin() { return request(app.getHttpServer()).post('/auth/signin').send({ email, password }).expect(200); }
   async function cleanup() {
     databaseGuard.assertVerified();
+    await deleteCompanySubscriptionRows(prisma, { name: "Phase6B HTTP's Company" });
     await prisma?.Company.where({ name: "Phase6B HTTP's Company" }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: companyId });
     await prisma?.Company.where({ id: companyId }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: otherCompanyId });
     await prisma?.Company.where({ id: otherCompanyId }).delete();
   }
   afterAll(async () => {

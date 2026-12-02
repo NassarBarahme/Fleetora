@@ -8,7 +8,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { NoAccess } from "@/components/shared/no-access";
 import { record } from "@/features/platform/platform-contract";
-import { isCompany, type Company } from "./company-contract";
+import { companyPlanName, isCompany, type Company } from "./company-contract";
 import { useCompanyRequest } from "./company-client";
 import { basicCompanyInput, CompanyFields } from "./company-fields";
 import { companyErrors } from "./company-copy";
@@ -118,7 +118,7 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
               {!statusOnly && (
                 <p>
                   {c("Currency", "العملة")}: {company.currency} ·{" "}
-                  {c("Plan", "الخطة")}: {company.plan}
+                  {c("Plan", "الباقة")}: {companyPlanName(company.platformPlan, locale) ?? "—"}
                   <br />
                   {c(
                     "Activation, plan and currency are controlled by the platform.",

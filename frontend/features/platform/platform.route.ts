@@ -18,6 +18,18 @@ import {
   isPlatformOverview,
   record,
 } from "./platform-contract";
+import {
+  isPlanAction,
+  planConflicts,
+  planDispatch,
+  validPlanData,
+} from "@/features/plans/plan-operations";
+import {
+  isSubscriptionAction,
+  subscriptionDispatch,
+  subscriptionError,
+  validSubscriptionData,
+} from "@/features/plans/subscription-operations";
 export async function handlePlatform(request: NextRequest) {
   const envelope = new NextResponse(null, {
     headers: { "Cache-Control": "private, no-store" },
@@ -39,7 +51,15 @@ export async function handlePlatform(request: NextRequest) {
       method: "GET" | "POST" | "PATCH" | "DELETE",
       body: unknown;
     const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-    if (["me", "staff", "audit"].includes(String(input.action))) {
+    if (isPlanAction(input.action)) {
+      const dispatch = planDispatch(input);
+      if (!dispatch) return reply("invalid", 400);
+      ({ path, method, body } = dispatch);
+    } else if (isSubscriptionAction(input.action)) {
+      const dispatch = subscriptionDispatch(input);
+      if (!dispatch) return reply("invalid", 400);
+      ({ path, method, body } = dispatch);
+    } else if (["me", "staff", "audit"].includes(String(input.action))) {
       path = `platform/${input.action}`;
       method = "GET";
     } else if (
@@ -213,8 +233,18 @@ export async function handlePlatform(request: NextRequest) {
     }
     if (!response.ok) {
       const message = record(result) ? result.message : null;
-      const status =
-        message === "Keep at least one active Super Admin"
+      const planConflict =
+        response.status === 409 && typeof message === "string"
+          ? planConflicts[message]
+          : undefined;
+      const subscriptionStatus = isSubscriptionAction(input.action)
+        ? subscriptionError(response.status, message)
+        : undefined;
+      const status = planConflict
+        ? planConflict
+        : subscriptionStatus
+          ? subscriptionStatus
+          : message === "Keep at least one active Super Admin"
           ? "last-admin"
           : message === "An account already uses this email"
             ? "email-in-use"
@@ -238,7 +268,10 @@ export async function handlePlatform(request: NextRequest) {
       (input.action === "me" &&
         (!isPlatformMe(result.data) ||
           result.data.userId !== session.user.id)) ||
-      (input.action === "staff" && !isPlatformOverview(result.data))
+      (input.action === "staff" && !isPlatformOverview(result.data)) ||
+      (isPlanAction(input.action) && !validPlanData(input.action, result.data)) ||
+      (isSubscriptionAction(input.action) &&
+        !validSubscriptionData(input.action, result.data))
     )
       return reply("unavailable", 503);
     return reply("ready", 200, result.data);

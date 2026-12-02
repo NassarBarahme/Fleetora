@@ -13,7 +13,7 @@ export function PlatformShell({ identity, children }: { identity: PlatformMe | n
   const { locale } = useLocale();
   const pathname = usePathname();
   const ar = locale === "ar";
-  const links = [["/platform", ar ? "نظرة عامة" : "Overview"], ["/platform/companies", ar ? "الشركات" : "Companies"], ["/platform/team", ar ? "الفريق" : "Team"]];
+  const links = [["/platform", ar ? "نظرة عامة" : "Overview"], ["/platform/companies", ar ? "الشركات" : "Companies"], ["/platform/plans", ar ? "الباقات" : "Plans"], ["/platform/team", ar ? "الفريق" : "Team"]];
   return <div className="min-h-svh bg-background text-foreground">
     <header className="border-b border-sidebar-border bg-sidebar-navy px-4 py-4 text-sidebar-foreground sm:px-8">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">

@@ -6,7 +6,7 @@ test("D2 company totals traverse existing filtered pages and retain only the fir
   const result = await readCompanyList(async input => {
     calls.push(input);
     const page = Number(input.page);
-    return { status: "ready", data: { items: Array.from({ length: page === 1 ? 100 : 2 }, (_, i) => ({ id: `${page}-${i}`, name: "Company", phone: null, address: null, approvalStatus: "PENDING", suspended: false, status: "PENDING", rejectionReason: null, currency: "ILS", plan: "TRIAL", revision: 1 })), page, hasNext: page === 1 } };
+    return { status: "ready", data: { items: Array.from({ length: page === 1 ? 100 : 2 }, (_, i) => ({ id: `${page}-${i}`, name: "Company", phone: null, address: null, approvalStatus: "PENDING", suspended: false, status: "PENDING", rejectionReason: null, currency: "ILS", platformPlan: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, revision: 1 })), page, hasNext: page === 1 } };
   }, { status: "PENDING", search: "" });
   expect(result).toMatchObject({ status: "ready", total: 102 });
   expect(result.items).toHaveLength(100);
