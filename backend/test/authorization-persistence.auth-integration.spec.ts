@@ -9,6 +9,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // Opt-in suite only. Existing auth-integration setup requires explicit permission
 // and a local test-only database/role. The additive schema must be deployed there.
@@ -60,7 +61,9 @@ describe('authorization persistence constraints (disposable PostgreSQL)', () => 
       }).deleteAndCount();
     }
     for (const id of fixtureUserIds) await prisma.User.where({ id }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: companyId });
     await prisma.Company.where({ id: companyId }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: otherCompanyId });
     await prisma.Company.where({ id: otherCompanyId }).delete();
   }
 

@@ -63,11 +63,21 @@ describe('OD-02/BR-066 company currency contract', () => {
     },
   );
 
+  // OD-63: platform subscription payments may be in any allowed currency, defaulting to the
+  // company currency; they are platform records, not company operating money.
+  it('allows any of the four currencies on platform subscription payments, and nothing else', () => {
+    const check = tables.company_payments.checks.find((c) => c.expression.includes('"currency"'));
+    expect(check?.expression.match(/'[A-Z]{3}'/g)?.sort()).toEqual(["'EUR'", "'ILS'", "'JOD'", "'USD'"]);
+    expect(tables.company_payments.foreignKeys).not.toContainEqual(
+      expect.objectContaining({ source: expect.objectContaining({ columns: ['companyId', 'currency'] }) }),
+    );
+  });
+
   it('covers every table that stores a currency', () => {
     const withCurrency = Object.entries(tables)
       .filter(([name, table]) => name !== 'companies' && 'currency' in table.columns)
       .map(([name]) => name)
       .sort();
-    expect(withCurrency).toEqual([...MONEY_TABLES].sort());
+    expect(withCurrency).toEqual([...MONEY_TABLES, 'company_payments'].sort());
   });
 });

@@ -24,6 +24,12 @@ import {
   planDispatch,
   validPlanData,
 } from "@/features/plans/plan-operations";
+import {
+  isSubscriptionAction,
+  subscriptionDispatch,
+  subscriptionError,
+  validSubscriptionData,
+} from "@/features/plans/subscription-operations";
 export async function handlePlatform(request: NextRequest) {
   const envelope = new NextResponse(null, {
     headers: { "Cache-Control": "private, no-store" },
@@ -47,6 +53,10 @@ export async function handlePlatform(request: NextRequest) {
     const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
     if (isPlanAction(input.action)) {
       const dispatch = planDispatch(input);
+      if (!dispatch) return reply("invalid", 400);
+      ({ path, method, body } = dispatch);
+    } else if (isSubscriptionAction(input.action)) {
+      const dispatch = subscriptionDispatch(input);
       if (!dispatch) return reply("invalid", 400);
       ({ path, method, body } = dispatch);
     } else if (["me", "staff", "audit"].includes(String(input.action))) {
@@ -227,9 +237,14 @@ export async function handlePlatform(request: NextRequest) {
         response.status === 409 && typeof message === "string"
           ? planConflicts[message]
           : undefined;
+      const subscriptionStatus = isSubscriptionAction(input.action)
+        ? subscriptionError(response.status, message)
+        : undefined;
       const status = planConflict
         ? planConflict
-        : message === "Keep at least one active Super Admin"
+        : subscriptionStatus
+          ? subscriptionStatus
+          : message === "Keep at least one active Super Admin"
           ? "last-admin"
           : message === "An account already uses this email"
             ? "email-in-use"
@@ -254,7 +269,9 @@ export async function handlePlatform(request: NextRequest) {
         (!isPlatformMe(result.data) ||
           result.data.userId !== session.user.id)) ||
       (input.action === "staff" && !isPlatformOverview(result.data)) ||
-      (isPlanAction(input.action) && !validPlanData(input.action, result.data))
+      (isPlanAction(input.action) && !validPlanData(input.action, result.data)) ||
+      (isSubscriptionAction(input.action) &&
+        !validSubscriptionData(input.action, result.data))
     )
       return reply("unavailable", 503);
     return reply("ready", 200, result.data);

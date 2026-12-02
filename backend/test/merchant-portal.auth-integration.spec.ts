@@ -26,6 +26,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 class IsolatedMerchantConfiguration {}
 Global()(IsolatedMerchantConfiguration);
 const secret = randomBytes(48).toString('hex');
@@ -1564,6 +1565,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
           await prisma.Worker.where({ companyId: id }).deleteAll();
           await prisma.Warehouse.where({ companyId: id }).deleteAll();
           await prisma.User.where({ companyId: id }).deleteAll();
+          await deleteCompanySubscriptionRows(prisma, { id });
           await prisma.Company.where({ id }).delete();
         }
       },

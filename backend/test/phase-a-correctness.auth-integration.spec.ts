@@ -19,6 +19,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 describe('phase A correctness on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
@@ -284,6 +285,7 @@ describe('phase A correctness on disposable PostgreSQL', () => {
           await prisma.Warehouse.where({ companyId }).deleteAll();
           await prisma.Worker.where({ companyId }).deleteAll();
           await prisma.User.where({ companyId }).deleteAll();
+          await deleteCompanySubscriptionRows(prisma, { id: companyId });
           await prisma.Company.where({ id: companyId }).delete();
         }
       },

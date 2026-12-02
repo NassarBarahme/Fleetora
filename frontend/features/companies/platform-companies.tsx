@@ -26,6 +26,7 @@ import {
   type PlatformMe,
 } from "@/features/platform/platform-contract";
 import { useCompanyRequest } from "./company-client";
+import { CompanySubscription } from "@/features/plans/company-subscription";
 import {
   isCompany,
   isCompanyDetails,
@@ -476,6 +477,7 @@ function Companies({ id, initialStatus }: { id?: string; initialStatus: string }
                 )}
               </div>
             </section>
+            <CompanySubscription companyId={details.company.id} />
             <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
               <h2 className="text-lg font-semibold">
                 {c("Company administrators", "مديرو الشركة")}

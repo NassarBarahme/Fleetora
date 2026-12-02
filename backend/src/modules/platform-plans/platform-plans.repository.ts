@@ -5,6 +5,7 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   LEGACY_PLAN_KEY,
   assertPlanWritable,
+  matchesPlanSearch,
   type PlanFields,
 } from './platform-plan-policy.js';
 
@@ -95,7 +96,7 @@ export class PlatformPlansRepository {
       details: { version: version.version, revision: plan.revision, ...details },
     });
   }
-  async list(actor: TokenPayload, status: PlanStatusFilter) {
+  async list(actor: TokenPayload, status: PlanStatusFilter, search = '') {
     await this.platform.identity(actor);
     const orm = this.prisma.db.orm.public;
     const query =
@@ -113,7 +114,9 @@ export class PlatformPlansRepository {
     return {
       items: plans.flatMap((plan) => {
         const version = byKey.get(`${plan.id}:${plan.currentVersion}`);
-        return version ? [view(plan, version)] : [];
+        return version && matchesPlanSearch(version, search)
+          ? [view(plan, version)]
+          : [];
       }),
     };
   }

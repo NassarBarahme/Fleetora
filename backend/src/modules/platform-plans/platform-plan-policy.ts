@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 
 /** OD-58: the single locked Legacy plan created by the catalogue migration. */
 export const LEGACY_PLAN_KEY = 'LEGACY';
@@ -34,6 +35,19 @@ export function planFields(input: PlanFieldsInput): PlanFields {
     maxMerchants: input.maxMerchants ?? null,
     maxParcelsPerMonth: input.maxParcelsPerMonth ?? null,
   };
+}
+
+/** UX-01: plan picker search on either name, with the shared Arabic folding. */
+export function matchesPlanSearch(
+  version: Pick<PlanFields, 'nameAr' | 'nameEn'>,
+  search: string,
+) {
+  const query = normalizeLookupSearch(search);
+  return (
+    !query ||
+    normalizeLookupSearch(version.nameAr).includes(query) ||
+    normalizeLookupSearch(version.nameEn).includes(query)
+  );
 }
 
 /** OD-58/OD-60: Legacy is locked, archived plans are read-only, stale revisions conflict. */

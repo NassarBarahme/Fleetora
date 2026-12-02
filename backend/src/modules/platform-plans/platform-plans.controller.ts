@@ -59,7 +59,7 @@ export class PlatformPlansController {
     @GetCurrentUser() actor: TokenPayload,
     @Query() query: PlatformPlanListDto,
   ) {
-    return this.plans.list(actor, query.status);
+    return this.plans.list(actor, query.status, query.search);
   }
   @Get(':id') @Header('Cache-Control', 'private, no-store') details(
     @GetCurrentUser() actor: TokenPayload,

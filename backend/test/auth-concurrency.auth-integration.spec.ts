@@ -13,6 +13,7 @@ import { MailService } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { dateToInstant } from '../src/common/utils/temporal.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 const companyId = '11111111-1111-4111-8111-111111111111';
 const otherCompanyId = '22222222-2222-4222-8222-222222222222';
@@ -453,10 +454,13 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
         await prisma.Company.where({ id: company.id }).update({ primaryAdminId: null });
         await prisma.db.orm.public.CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
       }
+      await deleteCompanySubscriptionRows(prisma, { name: `${name}'s Company` });
       await prisma?.Company.where({ name: `${name}'s Company` }).delete();
     }
     await prisma?.User.where({ id: userId }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: companyId });
     await prisma?.Company.where({ id: companyId }).delete();
+    await deleteCompanySubscriptionRows(prisma, { id: otherCompanyId });
     await prisma?.Company.where({ id: otherCompanyId }).delete();
   }
 });

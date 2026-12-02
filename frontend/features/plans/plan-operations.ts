@@ -42,9 +42,13 @@ function planFields(input: Record<string, unknown>): PlanFields | null {
 export function planDispatch(input: Record<string, unknown>): Dispatch | null {
   const id = typeof input.id === "string" && uuid.test(input.id) ? input.id : null;
   switch (input.action) {
-    case "plans":
-      if (!onlyKeys(input, ["status"]) || !PLAN_FILTERS.some((filter) => filter === input.status)) return null;
-      return { path: `platform/plans?${new URLSearchParams({ status: String(input.status) })}`, method: "GET" };
+    case "plans": {
+      // UX-01: the plan picker searches on the server; the search is optional and bounded.
+      const search = input.search;
+      if (!onlyKeys(input, ["status", "search"]) || !PLAN_FILTERS.some((filter) => filter === input.status)) return null;
+      if (search !== undefined && (typeof search !== "string" || search.length > 100)) return null;
+      return { path: `platform/plans?${new URLSearchParams({ status: String(input.status), ...(search ? { search } : {}) })}`, method: "GET" };
+    }
     case "plan":
       return id && onlyKeys(input, ["id"]) ? { path: `platform/plans/${id}`, method: "GET" } : null;
     case "createPlan": {

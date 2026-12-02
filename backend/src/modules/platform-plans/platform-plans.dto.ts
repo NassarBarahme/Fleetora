@@ -47,4 +47,6 @@ export class PlatformPlanRevisionDto {
 export class PlatformPlanListDto {
   @IsOptional() @IsIn(['ACTIVE', 'ARCHIVED', 'ALL'])
   status: 'ACTIVE' | 'ARCHIVED' | 'ALL' = 'ACTIVE';
+  /** UX-01: plan picker search on either name (Arabic-normalized on the server). */
+  @IsOptional() @IsString() @MaxLength(100) search?: string;
 }

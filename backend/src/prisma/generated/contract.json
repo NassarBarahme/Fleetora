@@ -32,8 +32,20 @@
       "model": "CompanyHeadquarters",
       "namespace": "public"
     },
+    "company_limit_exceptions": {
+      "model": "CompanyLimitException",
+      "namespace": "public"
+    },
     "company_memberships": {
       "model": "CompanyMembership",
+      "namespace": "public"
+    },
+    "company_payments": {
+      "model": "CompanyPayment",
+      "namespace": "public"
+    },
+    "company_plan_assignments": {
+      "model": "CompanyPlanAssignment",
       "namespace": "public"
     },
     "delivery_zones": {
@@ -1535,6 +1547,21 @@
                   "namespace": "public"
                 }
               },
+              "limitExceptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyLimitException",
+                  "namespace": "public"
+                }
+              },
               "memberships": {
                 "cardinality": "1:N",
                 "on": {
@@ -1730,6 +1757,21 @@
                   "namespace": "public"
                 }
               },
+              "planAssignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyPlanAssignment",
+                  "namespace": "public"
+                }
+              },
               "planZoneTariffs": {
                 "cardinality": "1:N",
                 "on": {
@@ -1742,6 +1784,21 @@
                 },
                 "to": {
                   "model": "PlanZoneTariff",
+                  "namespace": "public"
+                }
+              },
+              "platformPayments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyPayment",
                   "namespace": "public"
                 }
               },
@@ -2324,6 +2381,144 @@
               "table": "company_headquarters"
             }
           },
+          "CompanyLimitException": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "endsOn": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "limitKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "removedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "removedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "value": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "endsOn": {
+                  "column": "endsOn"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "limitKey": {
+                  "column": "limitKey"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "removedAt": {
+                  "column": "removedAt"
+                },
+                "removedById": {
+                  "column": "removedById"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "value": {
+                  "column": "value"
+                }
+              },
+              "namespaceId": "public",
+              "table": "company_limit_exceptions"
+            }
+          },
           "CompanyMembership": {
             "fields": {
               "companyId": {
@@ -2448,6 +2643,324 @@
               },
               "namespaceId": "public",
               "table": "company_memberships"
+            }
+          },
+          "CompanyPayment": {
+            "fields": {
+              "amountMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "currency": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "periodFrom": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "periodTo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "recordedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "voidReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "voidedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "voidedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "amountMinor": {
+                  "column": "amountMinor"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "currency": {
+                  "column": "currency"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "note": {
+                  "column": "note"
+                },
+                "periodFrom": {
+                  "column": "periodFrom"
+                },
+                "periodTo": {
+                  "column": "periodTo"
+                },
+                "recordedById": {
+                  "column": "recordedById"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "voidReason": {
+                  "column": "voidReason"
+                },
+                "voidedAt": {
+                  "column": "voidedAt"
+                },
+                "voidedById": {
+                  "column": "voidedById"
+                }
+              },
+              "namespaceId": "public",
+              "table": "company_payments"
+            }
+          },
+          "CompanyPlanAssignment": {
+            "fields": {
+              "actorId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "endsOn": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "planVersionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "previousVersionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "startsOn": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "planVersion": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "planVersionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              },
+              "previousVersion": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "previousVersionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "endsOn": {
+                  "column": "endsOn"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "planVersionId": {
+                  "column": "planVersionId"
+                },
+                "previousVersionId": {
+                  "column": "previousVersionId"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "sequence": {
+                  "column": "sequence"
+                },
+                "startsOn": {
+                  "column": "startsOn"
+                }
+              },
+              "namespaceId": "public",
+              "table": "company_plan_assignments"
             }
           },
           "DeliveryZone": {
@@ -7480,6 +7993,21 @@
               }
             },
             "relations": {
+              "assignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "planVersionId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyPlanAssignment",
+                  "namespace": "public"
+                }
+              },
               "companies": {
                 "cardinality": "1:N",
                 "on": {
@@ -7523,6 +8051,21 @@
                 },
                 "to": {
                   "model": "PlatformPlan",
+                  "namespace": "public"
+                }
+              },
+              "replacedAssignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "previousVersionId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyPlanAssignment",
                   "namespace": "public"
                 }
               }
@@ -11349,6 +11892,134 @@
               },
               "uniques": []
             },
+            "company_limit_exceptions": {
+              "checks": [
+                {
+                  "expression": "\"limitKey\" IN ('maxDrivers','maxStaffUsers','maxMerchants','maxParcelsPerMonth') AND (\"value\" IS NULL OR \"value\" >= 0) AND length(btrim(\"reason\")) BETWEEN 1 AND 500 AND (\"endsOn\" IS NULL OR \"endsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND \"revision\" > 0 AND ((\"removedAt\" IS NULL) = (\"removedById\" IS NULL))",
+                  "name": "company_limit_exception_terms_1277fcdc",
+                  "prefix": "company_limit_exception_terms"
+                }
+              ],
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "endsOn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "limitKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "removedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "removedById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "value": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_limit_exceptions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId",
+                    "createdAt"
+                  ],
+                  "name": "company_limit_exceptions_companyId_createdAt_idx_5377e5d5",
+                  "prefix": "company_limit_exceptions_companyId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "company_limit_exceptions_companyId_idx_33acc5ed",
+                  "prefix": "company_limit_exceptions_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "limitKey"
+                  ],
+                  "name": "company_limit_exceptions_one_open_c1e96ad4",
+                  "prefix": "company_limit_exceptions_one_open",
+                  "unique": true,
+                  "where": "\"removedAt\" IS NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "company_memberships": {
               "checks": [
                 {
@@ -11498,6 +12169,300 @@
                 ]
               },
               "uniques": []
+            },
+            "company_payments": {
+              "checks": [
+                {
+                  "expression": "\"periodFrom\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"periodTo\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"periodFrom\" <= \"periodTo\" AND \"amountMinor\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD') AND (\"note\" IS NULL OR length(\"note\") <= 500) AND \"revision\" > 0 AND ((\"voidedAt\" IS NULL AND \"voidedById\" IS NULL AND \"voidReason\" IS NULL) OR (\"voidedAt\" IS NOT NULL AND \"voidedById\" IS NOT NULL AND length(btrim(\"voidReason\")) BETWEEN 1 AND 500))",
+                  "name": "company_payment_terms_d8cd0636",
+                  "prefix": "company_payment_terms"
+                }
+              ],
+              "columns": {
+                "amountMinor": {
+                  "codecId": "pg/int8@1",
+                  "nativeType": "int8",
+                  "nullable": false
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "currency": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "periodFrom": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "periodTo": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "recordedById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "voidReason": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "voidedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "voidedById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_payments"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId",
+                    "createdAt"
+                  ],
+                  "name": "company_payments_companyId_createdAt_idx_5377e5d5",
+                  "prefix": "company_payments_companyId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "company_payments_companyId_idx_33acc5ed",
+                  "prefix": "company_payments_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "company_plan_assignments": {
+              "checks": [
+                {
+                  "expression": "\"sequence\" > 0 AND \"startsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND (\"endsOn\" IS NULL OR (\"endsOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND \"endsOn\" >= \"startsOn\")) AND length(btrim(\"reason\")) BETWEEN 1 AND 500",
+                  "name": "company_plan_assignment_terms_83491711",
+                  "prefix": "company_plan_assignment_terms"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "endsOn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "planVersionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "previousVersionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "startsOn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_plan_assignments"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "planVersionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_plan_assignments"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_versions"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "previousVersionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_plan_assignments"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "platform_plan_versions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId",
+                    "createdAt"
+                  ],
+                  "name": "company_plan_assignments_companyId_createdAt_idx_5377e5d5",
+                  "prefix": "company_plan_assignments_companyId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "company_plan_assignments_companyId_idx_33acc5ed",
+                  "prefix": "company_plan_assignments_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "planVersionId"
+                  ],
+                  "name": "company_plan_assignments_planVersionId_idx_0ec5082e",
+                  "prefix": "company_plan_assignments_planVersionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "previousVersionId"
+                  ],
+                  "name": "company_plan_assignments_previousVersionId_idx_cdac8ee5",
+                  "prefix": "company_plan_assignments_previousVersionId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "companyId",
+                    "sequence"
+                  ]
+                }
+              ]
             },
             "delivery_zones": {
               "checks": [
@@ -18284,10 +19249,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0c2c0f4f629b1db29170478244b31f6f041f8b19f539d27796533a804e2e35e7"
+    "storageHash": "41b4d2965044d3ba15c39ac90d341ce279880fa60323a9a19437cfc29d86ed5a"
   },
   "execution": {
-    "executionHash": "b6650a63d28baaf30640fc02a3e7563914f67f3af0ce9f8a96fb6ca0729942e8",
+    "executionHash": "557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232",
     "mutations": {
       "defaults": [
         {
@@ -18394,6 +19359,17 @@
           "ref": {
             "column": "id",
             "namespace": "public",
+            "table": "company_limit_exceptions"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
             "table": "company_memberships"
           }
         },
@@ -18410,6 +19386,28 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "company_memberships"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "company_payments"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "company_plan_assignments"
           }
         },
         {

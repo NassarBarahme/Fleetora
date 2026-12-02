@@ -16,7 +16,10 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
-import { legacyPlanVersionId } from '../platform-plans/legacy-plan.js';
+import {
+  legacyPlanVersionId,
+  recordPlanLink,
+} from '../platform-plans/legacy-plan.js';
 import type {
   CompanyPageDto,
   CompanyProfileDto,
@@ -307,6 +310,9 @@ export class CompaniesRepository {
         throw new ConflictException(
           'Company changed. Refresh before trying again',
         );
+      // OD-62: a new Legacy link is recorded as the next assignment.
+      if (updated.platformPlanVersionId && !company.platformPlanVersionId)
+        await recordPlanLink(tx, id, updated.platformPlanVersionId, actor.sub);
       if (revokeSessions)
         await tx.execute(
           this.prisma.db.raw
@@ -345,6 +351,7 @@ export class CompaniesRepository {
         ).first()
       )
         throw new ConflictException('An account already uses this email');
+      const legacyVersionId = await legacyPlanVersionId(tx);
       const company = await tx.orm.public.Company.create({
         name: input.name.trim(),
         phone: input.phone?.trim() || null,
@@ -352,7 +359,7 @@ export class CompaniesRepository {
         currency: input.currency,
         approvalStatus: 'ACTIVE',
         suspended: false,
-        platformPlanVersionId: await legacyPlanVersionId(tx),
+        platformPlanVersionId: legacyVersionId,
       });
       const admin = await tx.orm.public.User.create({
         companyId: company.id,
@@ -366,6 +373,8 @@ export class CompaniesRepository {
       await tx.orm.public.Company.where({ id: company.id }).update({
         primaryAdminId: admin.id,
       });
+      // OD-62: the Legacy link is the first assignment.
+      await recordPlanLink(tx, company.id, legacyVersionId, actor.sub);
       const row = await tx.orm.public.CompanyAdminInvitation.create({
         companyId: company.id,
         userId: admin.id,

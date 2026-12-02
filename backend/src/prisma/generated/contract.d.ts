@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0c2c0f4f629b1db29170478244b31f6f041f8b19f539d27796533a804e2e35e7'>;
+  StorageHashBase<'41b4d2965044d3ba15c39ac90d341ce279880fa60323a9a19437cfc29d86ed5a'>;
 export type ExecutionHash =
-  ExecutionHashBase<'b6650a63d28baaf30640fc02a3e7563914f67f3af0ce9f8a96fb6ca0729942e8'>;
+  ExecutionHashBase<'557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -328,6 +328,19 @@ export type FieldOutputTypes = {
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly CompanyLimitException: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly limitKey: CodecTypes['pg/text@1']['output'];
+      readonly value: CodecTypes['pg/int4@1']['output'] | null;
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly endsOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdById: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly removedById: CodecTypes['pg/text@1']['output'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+    };
     readonly CompanyMembership: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
@@ -336,6 +349,33 @@ export type FieldOutputTypes = {
       readonly principalType: 'STAFF' | 'MERCHANT' | 'DRIVER';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly CompanyPayment: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly periodFrom: CodecTypes['pg/text@1']['output'];
+      readonly periodTo: CodecTypes['pg/text@1']['output'];
+      readonly amountMinor: CodecTypes['pg/int8@1']['output'];
+      readonly currency: CodecTypes['pg/text@1']['output'];
+      readonly note: CodecTypes['pg/text@1']['output'] | null;
+      readonly recordedById: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly voidedById: CodecTypes['pg/text@1']['output'] | null;
+      readonly voidReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+    };
+    readonly CompanyPlanAssignment: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int4@1']['output'];
+      readonly planVersionId: CodecTypes['pg/text@1']['output'];
+      readonly previousVersionId: CodecTypes['pg/text@1']['output'] | null;
+      readonly startsOn: CodecTypes['pg/text@1']['output'];
+      readonly endsOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly actorId: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly DeliveryZone: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1016,6 +1056,19 @@ export type FieldInputTypes = {
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly CompanyLimitException: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly limitKey: CodecTypes['pg/text@1']['input'];
+      readonly value: CodecTypes['pg/int4@1']['input'] | null;
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly endsOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdById: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly removedById: CodecTypes['pg/text@1']['input'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+    };
     readonly CompanyMembership: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
@@ -1024,6 +1077,33 @@ export type FieldInputTypes = {
       readonly principalType: 'STAFF' | 'MERCHANT' | 'DRIVER';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly CompanyPayment: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly periodFrom: CodecTypes['pg/text@1']['input'];
+      readonly periodTo: CodecTypes['pg/text@1']['input'];
+      readonly amountMinor: CodecTypes['pg/int8@1']['input'];
+      readonly currency: CodecTypes['pg/text@1']['input'];
+      readonly note: CodecTypes['pg/text@1']['input'] | null;
+      readonly recordedById: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly voidedById: CodecTypes['pg/text@1']['input'] | null;
+      readonly voidReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+    };
+    readonly CompanyPlanAssignment: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int4@1']['input'];
+      readonly planVersionId: CodecTypes['pg/text@1']['input'];
+      readonly previousVersionId: CodecTypes['pg/text@1']['input'] | null;
+      readonly startsOn: CodecTypes['pg/text@1']['input'];
+      readonly endsOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly actorId: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly DeliveryZone: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -1704,6 +1784,19 @@ export type StorageColumnTypes = {
       readonly street: CodecTypes['pg/text@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly company_limit_exceptions: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly createdById: CodecTypes['pg/text@1']['output'];
+      readonly endsOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly limitKey: CodecTypes['pg/text@1']['output'];
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly removedById: CodecTypes['pg/text@1']['output'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly value: CodecTypes['pg/int4@1']['output'] | null;
+    };
     readonly company_memberships: {
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -1712,6 +1805,33 @@ export type StorageColumnTypes = {
       readonly status: 'ACTIVE' | 'INACTIVE' | 'REVOKED';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly company_payments: {
+      readonly amountMinor: CodecTypes['pg/int8@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly currency: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly note: CodecTypes['pg/text@1']['output'] | null;
+      readonly periodFrom: CodecTypes['pg/text@1']['output'];
+      readonly periodTo: CodecTypes['pg/text@1']['output'];
+      readonly recordedById: CodecTypes['pg/text@1']['output'];
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly voidedById: CodecTypes['pg/text@1']['output'] | null;
+      readonly voidReason: CodecTypes['pg/text@1']['output'] | null;
+    };
+    readonly company_plan_assignments: {
+      readonly actorId: CodecTypes['pg/text@1']['output'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly endsOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly planVersionId: CodecTypes['pg/text@1']['output'];
+      readonly previousVersionId: CodecTypes['pg/text@1']['output'] | null;
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int4@1']['output'];
+      readonly startsOn: CodecTypes['pg/text@1']['output'];
     };
     readonly delivery_zones: {
       readonly active: CodecTypes['pg/bool@1']['output'];
@@ -2392,6 +2512,19 @@ export type StorageColumnInputTypes = {
       readonly street: CodecTypes['pg/text@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly company_limit_exceptions: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly createdById: CodecTypes['pg/text@1']['input'];
+      readonly endsOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly limitKey: CodecTypes['pg/text@1']['input'];
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly removedById: CodecTypes['pg/text@1']['input'] | null;
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly value: CodecTypes['pg/int4@1']['input'] | null;
+    };
     readonly company_memberships: {
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -2400,6 +2533,33 @@ export type StorageColumnInputTypes = {
       readonly status: 'ACTIVE' | 'INACTIVE' | 'REVOKED';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly company_payments: {
+      readonly amountMinor: CodecTypes['pg/int8@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly currency: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly note: CodecTypes['pg/text@1']['input'] | null;
+      readonly periodFrom: CodecTypes['pg/text@1']['input'];
+      readonly periodTo: CodecTypes['pg/text@1']['input'];
+      readonly recordedById: CodecTypes['pg/text@1']['input'];
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly voidedById: CodecTypes['pg/text@1']['input'] | null;
+      readonly voidReason: CodecTypes['pg/text@1']['input'] | null;
+    };
+    readonly company_plan_assignments: {
+      readonly actorId: CodecTypes['pg/text@1']['input'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly endsOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly planVersionId: CodecTypes['pg/text@1']['input'];
+      readonly previousVersionId: CodecTypes['pg/text@1']['input'] | null;
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int4@1']['input'];
+      readonly startsOn: CodecTypes['pg/text@1']['input'];
     };
     readonly delivery_zones: {
       readonly active: CodecTypes['pg/bool@1']['input'];
@@ -3068,10 +3228,13 @@ export namespace Models {
     maxParcelsPerMonth: CodecTypes['pg/int4@1']['output'] | null;
     createdById: CodecTypes['pg/text@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    assignments: public_CompanyPlanAssignment[];
     companies: public_Company[];
     events: public_PlatformPlanEvent[];
     plan: public_PlatformPlan;
-    readonly [RelationKeys]?: 'companies' | 'events' | 'plan';
+    replacedAssignments: public_CompanyPlanAssignment[];
+    readonly [RelationKeys]?:
+      'assignments' | 'companies' | 'events' | 'plan' | 'replacedAssignments';
   };
   export type public_PlatformPlanEvent = {
     id: CodecTypes['pg/text@1']['output'];
@@ -3084,6 +3247,54 @@ export namespace Models {
     plan: public_PlatformPlan;
     version: public_PlatformPlanVersion;
     readonly [RelationKeys]?: 'plan' | 'version';
+  };
+  export type public_CompanyPlanAssignment = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int4@1']['output'];
+    planVersionId: CodecTypes['pg/text@1']['output'];
+    previousVersionId: CodecTypes['pg/text@1']['output'] | null;
+    startsOn: CodecTypes['pg/text@1']['output'];
+    endsOn: CodecTypes['pg/text@1']['output'] | null;
+    reason: CodecTypes['pg/text@1']['output'];
+    actorId: CodecTypes['pg/text@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    planVersion: public_PlatformPlanVersion;
+    previousVersion: public_PlatformPlanVersion | null;
+    readonly [RelationKeys]?: 'company' | 'planVersion' | 'previousVersion';
+  };
+  export type public_CompanyLimitException = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    limitKey: CodecTypes['pg/text@1']['output'];
+    value: CodecTypes['pg/int4@1']['output'] | null;
+    reason: CodecTypes['pg/text@1']['output'];
+    endsOn: CodecTypes['pg/text@1']['output'] | null;
+    createdById: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    removedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    removedById: CodecTypes['pg/text@1']['output'] | null;
+    revision: CodecTypes['pg/int4@1']['output'];
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
+  };
+  export type public_CompanyPayment = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    periodFrom: CodecTypes['pg/text@1']['output'];
+    periodTo: CodecTypes['pg/text@1']['output'];
+    amountMinor: CodecTypes['pg/int8@1']['output'];
+    currency: CodecTypes['pg/text@1']['output'];
+    note: CodecTypes['pg/text@1']['output'] | null;
+    recordedById: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    voidedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    voidedById: CodecTypes['pg/text@1']['output'] | null;
+    voidReason: CodecTypes['pg/text@1']['output'] | null;
+    revision: CodecTypes['pg/int4@1']['output'];
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
   };
   export type public_PlatformAccessEvent = {
     id: CodecTypes['pg/text@1']['output'];
@@ -3130,6 +3341,7 @@ export namespace Models {
     driverInvitations: public_DriverInvitation[];
     headquarters: public_CompanyHeadquarters | null;
     ledgerEntries: public_MerchantLedgerEntry[];
+    limitExceptions: public_CompanyLimitException[];
     memberships: public_CompanyMembership[];
     merchantAccessEvents: public_MerchantAccessEvent[];
     merchantImports: public_MerchantImport[];
@@ -3143,7 +3355,9 @@ export namespace Models {
     parcelReturns: public_ParcelReturn[];
     payments: public_SettlementPayment[];
     pickupRequests: public_PickupRequest[];
+    planAssignments: public_CompanyPlanAssignment[];
     planZoneTariffs: public_PlanZoneTariff[];
+    platformPayments: public_CompanyPayment[];
     platformPlanVersion: public_PlatformPlanVersion | null;
     primaryAdmin: public_User | null;
     settlementLines: public_MerchantSettlementLine[];
@@ -3177,6 +3391,7 @@ export namespace Models {
       | 'driverInvitations'
       | 'headquarters'
       | 'ledgerEntries'
+      | 'limitExceptions'
       | 'memberships'
       | 'merchantAccessEvents'
       | 'merchantImports'
@@ -3190,7 +3405,9 @@ export namespace Models {
       | 'parcelReturns'
       | 'payments'
       | 'pickupRequests'
+      | 'planAssignments'
       | 'planZoneTariffs'
+      | 'platformPayments'
       | 'platformPlanVersion'
       | 'primaryAdmin'
       | 'settlementLines'
@@ -4068,6 +4285,9 @@ export declare const models: {
     PlatformPlan: Models.public_PlatformPlan;
     PlatformPlanVersion: Models.public_PlatformPlanVersion;
     PlatformPlanEvent: Models.public_PlatformPlanEvent;
+    CompanyPlanAssignment: Models.public_CompanyPlanAssignment;
+    CompanyLimitException: Models.public_CompanyLimitException;
+    CompanyPayment: Models.public_CompanyPayment;
     PlatformAccessEvent: Models.public_PlatformAccessEvent;
     Company: Models.public_Company;
     DriverAccount: Models.public_DriverAccount;
@@ -4867,6 +5087,107 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly company_limit_exceptions: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly limitKey: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly value: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly reason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly endsOn: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly createdById: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly removedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly removedById: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly revision: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'company_limit_exceptions_one_open_c1e96ad4';
+                  readonly prefix: 'company_limit_exceptions_one_open';
+                  readonly columns: readonly ['companyId', 'limitKey'];
+                  readonly where: '"removedAt" IS NULL';
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'company_limit_exceptions_companyId_createdAt_idx_5377e5d5';
+                  readonly prefix: 'company_limit_exceptions_companyId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'company_limit_exceptions_companyId_idx_33acc5ed';
+                  readonly prefix: 'company_limit_exceptions_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'company_limit_exceptions';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly company_memberships: {
               columns: {
                 readonly id: {
@@ -4961,6 +5282,231 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly company_payments: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly periodFrom: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly periodTo: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly amountMinor: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                };
+                readonly currency: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly note: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly recordedById: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly voidedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly voidedById: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly voidReason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly revision: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'company_payments_companyId_createdAt_idx_5377e5d5';
+                  readonly prefix: 'company_payments_companyId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'company_payments_companyId_idx_33acc5ed';
+                  readonly prefix: 'company_payments_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'company_payments';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly company_plan_assignments: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly sequence: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly planVersionId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly previousVersionId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly startsOn: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly endsOn: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly reason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly actorId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['companyId', 'sequence'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'company_plan_assignments_companyId_createdAt_idx_5377e5d5';
+                  readonly prefix: 'company_plan_assignments_companyId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'company_plan_assignments_companyId_idx_33acc5ed';
+                  readonly prefix: 'company_plan_assignments_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'company_plan_assignments_planVersionId_idx_0ec5082e';
+                  readonly prefix: 'company_plan_assignments_planVersionId_idx';
+                  readonly columns: readonly ['planVersionId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'company_plan_assignments_previousVersionId_idx_cdac8ee5';
+                  readonly prefix: 'company_plan_assignments_previousVersionId_idx';
+                  readonly columns: readonly ['previousVersionId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'company_plan_assignments';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'company_plan_assignments';
+                    readonly columns: readonly ['planVersionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'platform_plan_versions';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'company_plan_assignments';
+                    readonly columns: readonly ['previousVersionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'platform_plan_versions';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -9986,6 +10532,18 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PlatformPlanEvent';
     };
+    readonly company_plan_assignments: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CompanyPlanAssignment';
+    };
+    readonly company_limit_exceptions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CompanyLimitException';
+    };
+    readonly company_payments: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CompanyPayment';
+    };
     readonly platform_access_events: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PlatformAccessEvent';
@@ -10761,6 +11319,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['companyId'];
                 };
               };
+              readonly limitExceptions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CompanyLimitException';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
               readonly memberships: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -10904,10 +11473,32 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['companyId'];
                 };
               };
+              readonly planAssignments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CompanyPlanAssignment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
               readonly planZoneTariffs: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'PlanZoneTariff';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly platformPayments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CompanyPayment';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -11285,6 +11876,91 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly CompanyLimitException: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly limitKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly value: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly endsOn: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly removedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly removedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'company_limit_exceptions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly limitKey: { readonly column: 'limitKey' };
+                readonly value: { readonly column: 'value' };
+                readonly reason: { readonly column: 'reason' };
+                readonly endsOn: { readonly column: 'endsOn' };
+                readonly createdById: { readonly column: 'createdById' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly removedAt: { readonly column: 'removedAt' };
+                readonly removedById: { readonly column: 'removedById' };
+                readonly revision: { readonly column: 'revision' };
+              };
+            };
+          };
           readonly CompanyMembership: {
             readonly fields: {
               readonly id: {
@@ -11356,6 +12032,202 @@ type ContractBase = Omit<
                 readonly principalType: { readonly column: 'principalType' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly CompanyPayment: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly periodFrom: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly periodTo: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly amountMinor: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recordedById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly voidedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly voidedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly voidReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'company_payments';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly periodFrom: { readonly column: 'periodFrom' };
+                readonly periodTo: { readonly column: 'periodTo' };
+                readonly amountMinor: { readonly column: 'amountMinor' };
+                readonly currency: { readonly column: 'currency' };
+                readonly note: { readonly column: 'note' };
+                readonly recordedById: { readonly column: 'recordedById' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly voidedAt: { readonly column: 'voidedAt' };
+                readonly voidedById: { readonly column: 'voidedById' };
+                readonly voidReason: { readonly column: 'voidReason' };
+                readonly revision: { readonly column: 'revision' };
+              };
+            };
+          };
+          readonly CompanyPlanAssignment: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly planVersionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly previousVersionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly startsOn: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly endsOn: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly planVersion: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PlatformPlanVersion';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['planVersionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly previousVersion: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PlatformPlanVersion';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['previousVersionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'company_plan_assignments';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly sequence: { readonly column: 'sequence' };
+                readonly planVersionId: { readonly column: 'planVersionId' };
+                readonly previousVersionId: { readonly column: 'previousVersionId' };
+                readonly startsOn: { readonly column: 'startsOn' };
+                readonly endsOn: { readonly column: 'endsOn' };
+                readonly reason: { readonly column: 'reason' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
               };
             };
           };
@@ -14500,6 +15372,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly assignments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CompanyPlanAssignment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['planVersionId'];
+                };
+              };
               readonly companies: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -14532,6 +15415,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['planId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly replacedAssignments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CompanyPlanAssignment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['previousVersionId'];
                 };
               };
             };
@@ -16488,6 +17382,14 @@ type ContractBase = Omit<
         {
           readonly ref: {
             readonly namespace: 'public';
+            readonly table: 'company_limit_exceptions';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
             readonly table: 'company_memberships';
             readonly column: 'id';
           };
@@ -16501,6 +17403,22 @@ type ContractBase = Omit<
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'instantNow' };
           readonly onUpdate: { readonly kind: 'generator'; readonly id: 'instantNow' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'company_payments';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'company_plan_assignments';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
         },
         {
           readonly ref: {

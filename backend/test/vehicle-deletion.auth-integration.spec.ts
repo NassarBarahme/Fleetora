@@ -10,6 +10,7 @@ import {
   readAuthPostgresIdentity,
   requireDisposableAuthTestDatabase,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 // Opt-in through the EXISTING integration setup/guard. No dotenv or application
 // URL is loaded: a verified loopback *_test database and role are mandatory.
@@ -47,6 +48,7 @@ describe('vehicle deletion against disposable PostgreSQL', () => {
     for (const id of [companyId, otherCompanyId]) {
       await prisma.Vehicle.where({ companyId: id }).delete();
       await prisma.User.where({ companyId: id }).delete();
+      await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
   }

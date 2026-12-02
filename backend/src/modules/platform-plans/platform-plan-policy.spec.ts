@@ -12,6 +12,7 @@ import {
 import {
   LEGACY_PLAN_KEY,
   assertPlanWritable,
+  matchesPlanSearch,
   planFields,
 } from './platform-plan-policy.js';
 
@@ -116,5 +117,21 @@ describe('OD-58/OD-60 plan write rules', () => {
     expect(() =>
       assertPlanWritable({ ...plan, status: 'ARCHIVED' }, 3),
     ).toThrow('Archived plans are read-only');
+  });
+});
+
+describe('UX-01 server-side plan search for the plan picker', () => {
+  const plan = { nameAr: 'الباقة الأساسيّة', nameEn: 'Basic Plus' };
+  it('matches either name with Arabic folding and case-insensitive English', () => {
+    expect(matchesPlanSearch(plan, '')).toBe(true);
+    expect(matchesPlanSearch(plan, 'basic')).toBe(true);
+    expect(matchesPlanSearch(plan, 'PLUS')).toBe(true);
+    expect(matchesPlanSearch(plan, 'الاساسية')).toBe(true);
+    expect(matchesPlanSearch(plan, 'أساسيه')).toBe(true);
+    expect(matchesPlanSearch(plan, 'pro')).toBe(false);
+  });
+  it('accepts an optional bounded search on the list query', async () => {
+    expect(await errors(PlatformPlanListDto, { status: 'ACTIVE', search: 'باقة' })).toEqual([]);
+    expect(await errors(PlatformPlanListDto, { search: 'x'.repeat(101) })).toEqual(['search']);
   });
 });

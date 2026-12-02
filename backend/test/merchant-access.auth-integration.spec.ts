@@ -18,6 +18,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 describe('merchant identity on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
@@ -137,6 +138,7 @@ describe('merchant identity on disposable PostgreSQL', () => {
             companyId: fixture,
           }).deleteAll();
           await prisma.User.where({ companyId: fixture }).deleteAll();
+          await deleteCompanySubscriptionRows(prisma, { id: fixture });
           await prisma.Company.where({ id: fixture }).delete();
         }
         for (const id of unattachedUsers)

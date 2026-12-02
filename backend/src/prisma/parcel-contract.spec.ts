@@ -206,6 +206,21 @@ describe('parcel persistence compatibility and invariants', () => {
         }
         continue;
       }
+      // OD-62..OD-68: company subscription records reference their company and, for the
+      // assignment history, immutable platform plan versions (platform-owned, no tenant).
+      const subscription = ['company_plan_assignments', 'company_limit_exceptions', 'company_payments'];
+      if (subscription.includes(name)) {
+        for (const foreignKey of table.foreignKeys) {
+          if (foreignKey.target.tableName === 'companies') {
+            expect(foreignKey.source.columns).toEqual(['companyId']);
+            continue;
+          }
+          expect(name).toBe('company_plan_assignments');
+          expect(foreignKey.target.tableName).toBe('platform_plan_versions');
+          expect(foreignKey).toHaveProperty('onDelete', 'restrict');
+        }
+        continue;
+      }
       if (!Object.hasOwn(table.columns, 'companyId')) {
         expect(['platform_staff', 'platform_invitations', 'platform_access_events']).toContain(name);
         for (const foreignKey of table.foreignKeys) {

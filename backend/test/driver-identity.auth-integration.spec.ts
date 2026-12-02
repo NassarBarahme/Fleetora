@@ -33,6 +33,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 
 class DriverTestMailModule {}
 Global()(DriverTestMailModule);
@@ -93,6 +94,7 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
       await prisma.db.orm.public.DriverAccount.where({ companyId }).deleteAll();
       await prisma.Worker.where({ companyId }).deleteAll();
       await prisma.User.where({ companyId }).deleteAll();
+      await deleteCompanySubscriptionRows(prisma, { id: companyId });
       await prisma.Company.where({ id: companyId }).delete();
     }
     companies.length = 0;

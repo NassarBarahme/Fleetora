@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { legacyPlanVersionId } from '../platform-plans/legacy-plan.js';
+import { legacyPlanVersionId, recordPlanLink } from '../platform-plans/legacy-plan.js';
 import { dateToInstant, instantToMs } from '../../common/utils/temporal.js';
 import { matchesOneTimeTokenVerifier } from './token/one-time-token.js';
 
@@ -256,10 +256,11 @@ export class AuthRepository {
 
     try {
       return await this.prisma.db.transaction(async (tx) => {
+        const legacyVersionId = await legacyPlanVersionId(tx);
         const company = await tx.orm.public.Company.create({
           name: name ? `${name}'s Company` : `User's Company`,
           // OD-56/OD-57: the deprecated enum keeps its column default; link Legacy v1.
-          platformPlanVersionId: await legacyPlanVersionId(tx),
+          platformPlanVersionId: legacyVersionId,
           suspended: false,
           approvalStatus: 'PENDING',
           currency,
@@ -274,6 +275,8 @@ export class AuthRepository {
           isEmailVerified: false,
         });
         await tx.orm.public.Company.where({ id: company.id }).update({ primaryAdminId: user.id });
+        // OD-62: the Legacy link is the first assignment (self-signup has no platform actor).
+        await recordPlanLink(tx, company.id, legacyVersionId, null);
         await tx.orm.public.CompanyAccessEvent.create({ companyId: company.id, actorId: user.id, action: 'COMPANY_REGISTRATION_REQUESTED', details: {} });
         return { user, company };
       });
