@@ -64,10 +64,12 @@ Outcome: every authorized user can see their relevant operation and financial ob
 | Operations staff | Shipment queues, pickup and driver assignment, exceptions, returns, custody supervision and merchant obstacle follow-up. | Financial actions only with explicit finance permission. |
 | Accountant | Assigned cashbox, COD handovers, merchant and driver settlements, authorized driver-payment tasks. | Default visibility limited to own cashbox; approval segregation applies. |
 | Warehouse staff | Receipts, handovers and transfers; basic warehouse records. | No full inventory/shelf WMS. |
-| Merchant | Single account, create/import shipments, saved addresses, service/price agreement, historic exports, obstacles, returns and financial statements. | One active delivery-company affiliation; no merchant employees/branches. |
+| Merchant | Owner account with optional limited employees; create/import shipments, saved addresses, service/price agreement, historic exports, obstacles, returns and financial statements. | One active delivery-company affiliation; branches remain out of scope. |
 | Driver | Flutter task handling, custody box, pickup/delivery, POD, COD, payment tasks, obstacle reports, own earnings and GPS work mode. | No arbitrary access to other drivers, merchant accounts or companies. |
 | End customer | Optional secure tracking link, direct contact through existing merchant/company channels. | No account/app; no public POD access. |
 | Partner | Contract-scoped delivery/return handling with reconciliation. | No open cross-company tenant access. |
+
+AM-05 / OD-20 supersede the original restriction on merchant employees: one OWNER may add limited employees. Branches remain out of scope.
 
 ### 3.1 Tenancy and access principles
 
