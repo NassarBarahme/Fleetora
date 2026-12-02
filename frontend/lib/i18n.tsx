@@ -13,6 +13,7 @@ import { parcelHistoryArabic, parcelHistoryEnglish } from "@/features/operations
 import { todayWorkArabic, todayWorkEnglish } from "@/features/operations/today-work-copy";
 import { parcelPageArabic, parcelPageEnglish } from "@/features/operations/parcel-page-copy";
 import { merchantPageArabic, merchantPageEnglish } from "@/features/operations/merchant-page-copy";
+import { merchantDetailArabic, merchantDetailEnglish } from "@/features/merchants/merchant-detail-copy";
 import { driverPageArabic, driverPageEnglish } from "@/features/drivers/driver-page-copy";
 
 export type Locale = "en" | "ar";
@@ -20,6 +21,7 @@ export type Locale = "en" | "ar";
 const english = {
   ...parcelPageEnglish,
   ...merchantPageEnglish,
+  ...merchantDetailEnglish,
   ...driverPageEnglish,
   ...todayWorkEnglish,
   ...operationsEnglish,
@@ -506,6 +508,7 @@ export type TranslationKey = keyof typeof english;
 const arabic: Record<TranslationKey, string> = {
   ...parcelPageArabic,
   ...merchantPageArabic,
+  ...merchantDetailArabic,
   ...driverPageArabic,
   ...todayWorkArabic,
   ...overviewArabic,

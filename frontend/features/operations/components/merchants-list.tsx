@@ -157,7 +157,7 @@ function Merchants({ scope, permissions }: { scope: Scope; permissions: Permissi
                     <Link href={`${LIST}/${row.id}/edit`}>{t("merchantPage.edit")}</Link>
                   </DropdownMenuItem>}
                   {allowed.inviteOwner && <DropdownMenuItem asChild className="flex min-h-10 cursor-pointer items-center rounded-sm px-3 text-sm outline-none focus:bg-secondary">
-                    <Link href={`${LIST}/${row.id}#app-access`}>{t("merchantPage.inviteOwner")}</Link>
+                    <Link href={`${LIST}/${row.id}?tab=access`}>{t("merchantPage.inviteOwner")}</Link>
                   </DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>}

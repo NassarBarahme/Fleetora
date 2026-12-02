@@ -223,6 +223,75 @@ export class MerchantAccessService {
     };
   }
 
+  /**
+   * OD-50: "Resend" replaces the open link. In one transaction it revokes every
+   * unaccepted, unrevoked invitation of the same role for this merchant and issues a
+   * new one to the same email; if issuing fails, the revocation rolls back.
+   */
+  async resendByAdmin(
+    actor: MerchantIdentity,
+    merchantId: string,
+    invitationId: string,
+  ) {
+    const initial = await this.admin(actor);
+    const { invitation, merchantName } = await this.repository.transaction(
+      initial.companyId,
+      async (tx) => {
+        const admin = await this.admin(actor, tx);
+        if (admin.companyId !== initial.companyId)
+          throw new ForbiddenException('Company context changed');
+        await this.repository.lockMerchant(tx, merchantId, admin.companyId);
+        await this.repository.lockInvitation(tx, invitationId, admin.companyId);
+        const previous = await tx.orm.public.MerchantInvitation.where({
+          id: invitationId,
+          companyId: admin.companyId,
+          merchantId,
+        }).first();
+        if (!previous) throw new NotFoundException('Invitation not found');
+        if (previous.acceptedAt || previous.revokedAt)
+          throw new ConflictException('Invitation already used or revoked');
+        const role = previous.role === 'OWNER' ? 'OWNER' : 'EMPLOYEE';
+        const open = await tx.orm.public.MerchantInvitation.where({
+          companyId: admin.companyId,
+          merchantId,
+          role,
+          acceptedAt: null,
+          revokedAt: null,
+        })
+          .select('id')
+          .all();
+        const now = Temporal.Now.instant();
+        for (const row of open) {
+          await tx.orm.public.MerchantInvitation.where({
+            id: row.id,
+            companyId: admin.companyId,
+            merchantId,
+          }).update({ revokedAt: now });
+          await this.repository.audit(
+            tx,
+            admin.companyId,
+            merchantId,
+            admin.userId,
+            'INVITATION_REVOKED',
+            { invitationId: row.id, reason: 'RESENT' },
+          );
+        }
+        return this.issue(tx, admin.userId, admin.companyId, merchantId, role, {
+          email: previous.email,
+          permissions: permissions(previous.permissions),
+        });
+      },
+    );
+    const activationLink = new URL('/merchant/activate', this.frontendOrigin);
+    activationLink.hash = new URLSearchParams({ token: invitation.token }).toString();
+    const activationUrl = activationLink.toString();
+    return {
+      ...invitation,
+      activationUrl,
+      delivery: await this.deliver(invitation, merchantName, activationUrl),
+    };
+  }
+
   // Runs after the invitation is committed; a mail failure never undoes it.
   // The web fragment keeps the token out of HTTP requests and server logs.
   private async deliver(

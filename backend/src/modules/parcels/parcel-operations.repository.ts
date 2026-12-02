@@ -1,3 +1,5 @@
+import { Temporal } from 'temporal-polyfill';
+import { deriveMerchantJourney, ownerInvitationState } from './merchant-journey.js';
 import { parcelAddress } from './parcel-address.js';
 import { merchantPickupAddress } from '../merchants/merchant-address.js';
 import { normalizeLookupSearch } from './lookup-search.js';
@@ -208,14 +210,47 @@ export class ParcelOperationsRepository {
         })
         .build(),
     );
+    const statistics = rows[0];
     return {
       companyId,
       merchant: merchantView(actor, merchant),
-      statistics: rows[0],
+      statistics,
       balances: capabilities(actor.role).viewFinance
         ? await this.ledger.balances(companyId, id)
         : [],
+      // OD-50: invitations are COMPANY_ADMIN data (OD-14), so only admins get the journey.
+      ...(actor.role === 'COMPANY_ADMIN'
+        ? {
+            journey: deriveMerchantJourney({
+              activationStatus: merchant.activationStatus,
+              legacyActivation: merchant.legacyActivation,
+              active: merchant.active,
+              invitation: await this.ownerInvitation(companyId, id),
+              parcels: statistics?.total ?? 0,
+            }),
+          }
+        : {}),
     };
+  }
+  private async ownerInvitation(companyId: string, merchantId: string) {
+    const now = Temporal.Now.instant();
+    const rows = await this.store.orm.MerchantInvitation.where({
+      companyId,
+      merchantId,
+      role: 'OWNER',
+    })
+      .select('id', 'acceptedAt', 'revokedAt', 'expiresAt')
+      .orderBy((row) => row.createdAt.desc())
+      .limit(200)
+      .all();
+    return ownerInvitationState(
+      rows.map((row) => ({
+        id: row.id,
+        accepted: row.acceptedAt !== null,
+        revoked: row.revokedAt !== null,
+        expired: Temporal.Instant.compare(row.expiresAt, now) <= 0,
+      })),
+    );
   }
   async saveMerchant(
     actor: TokenPayload,

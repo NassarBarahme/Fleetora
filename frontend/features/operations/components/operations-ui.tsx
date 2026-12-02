@@ -20,7 +20,7 @@ import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { operationsAction } from "../operations.action";
 import { EntityCombobox } from "./entity-combobox";
-import { displayMoney } from "../money";
+import { displayCod, displayMoney } from "../money";
 import { PricingQuoteField, WarehouseField } from "./parcel-pricing-fields";
 import { normalizeParcelPhone, parcelFieldErrorMessages, type ParcelFieldErrors } from "../parcel-validation";
 import type {
@@ -94,19 +94,20 @@ export function Money({
   row,
   field,
   currency,
+  compact = false,
 }: {
   row: Row;
   field: string;
   currency?: string;
+  /** List-pattern display: number then symbol, e.g. "25 ₪" (shared `displayCod`). */
+  compact?: boolean;
 }) {
   const { locale } = useLocale();
+  const amount = valueText(row, field);
+  const code = currency ?? valueText(row, "currency");
   return (
     <bdi dir="ltr" className="whitespace-nowrap tabular-nums">
-      {displayMoney(
-        valueText(row, field),
-        currency ?? valueText(row, "currency"),
-        locale,
-      )}
+      {compact ? displayCod(amount, code, locale) : displayMoney(amount, code, locale)}
     </bdi>
   );
 }
