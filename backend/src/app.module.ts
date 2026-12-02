@@ -13,6 +13,7 @@ import { MerchantPortalModule } from './modules/merchant-portal/merchant-portal.
 import { StaffModule } from './modules/staff/staff.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
     StaffModule,
     PlatformModule,
     CompaniesModule,
+    OnboardingModule,
   ],
 })
 export class AppModule {}

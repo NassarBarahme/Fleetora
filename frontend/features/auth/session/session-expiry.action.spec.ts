@@ -82,7 +82,7 @@ test("OD-61 every company server action redirects through the shared sign-in hel
   const offenders = files.filter(file => /redirect\(\s*["']\/login["']\s*\)/.test(readFileSync(path.join(root, file), "utf8")));
   expect(offenders).toEqual([]);
   const users = files.filter(file => readFileSync(path.join(root, file), "utf8").includes("redirectToSignIn"));
-  expect(users.length).toBe(12);
+  expect(users.length).toBe(13); // +onboarding.action.ts (OD-47)
 });
 
 test.describe("OD-61 session route marks an ended session", () => {

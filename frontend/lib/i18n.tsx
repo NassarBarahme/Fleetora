@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { operationsArabic, operationsEnglish } from "@/features/operations/operations-copy";
 import { overviewArabic, overviewEnglish } from "@/features/dashboard/overview-copy";
+import { onboardingArabic, onboardingEnglish } from "@/features/dashboard/onboarding-copy";
 import { driversArabic, driversEnglish } from "@/features/drivers/drivers-copy";
 import { warehousesArabic, warehousesEnglish } from "@/features/warehouses/warehouses-copy";
 import { parcelHistoryArabic, parcelHistoryEnglish } from "@/features/operations/parcel-history-copy";
@@ -26,6 +27,7 @@ const english = {
   ...todayWorkEnglish,
   ...operationsEnglish,
   ...overviewEnglish,
+  ...onboardingEnglish,
   ...driversEnglish,
   ...warehousesEnglish,
   ...parcelHistoryEnglish,
@@ -512,6 +514,7 @@ const arabic: Record<TranslationKey, string> = {
   ...driverPageArabic,
   ...todayWorkArabic,
   ...overviewArabic,
+  ...onboardingArabic,
   ...driversArabic,
   ...warehousesArabic,
   ...parcelHistoryArabic,
