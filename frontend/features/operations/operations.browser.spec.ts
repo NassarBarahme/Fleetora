@@ -1386,10 +1386,10 @@ for (const locale of ["en", "ar"] as const) {
 test("merchant balances refresh after an audited adjustment", async ({
   page,
 }) => {
-  await page.goto(`/app/merchants/${merchantId}`);
+  await page.goto(`/app/merchants/${merchantId}?tab=finance`);
   const balances = page.getByRole("region", { name: /Outstanding balance/ });
   await expect(
-    balances.getByText("83.00 ILS", { exact: true }).first(),
+    balances.getByText("83 ₪", { exact: true }).first(),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Record adjustment", exact: true })
@@ -1404,7 +1404,7 @@ test("merchant balances refresh after an audited adjustment", async ({
     .fill("Fictional audited correction");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    balances.getByText("93.00 ILS", { exact: true }).first(),
+    balances.getByText("93 ₪", { exact: true }).first(),
   ).toBeVisible();
   expect(writes).toHaveLength(1);
 });

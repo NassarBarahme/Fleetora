@@ -40,7 +40,7 @@ function valid(operation: InvitationOperation) {
       operation.email.length <= 254 &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(operation.email.trim())
     );
-  if (operation.action === "revoke")
+  if (operation.action === "revoke" || operation.action === "resend")
     return (
       Object.keys(operation).every((key) => ["action", "id"].includes(key)) &&
       uuid(operation.id)
@@ -137,7 +137,13 @@ export async function merchantInvitationsForSession(
   let dispatched = false;
   try {
     const endpoint = getBackendEndpoint(
-      `/operations/merchants/${merchantId}/invitations${operation.action === "revoke" ? `/${operation.id}` : ""}`,
+      `/operations/merchants/${merchantId}/invitations${
+        operation.action === "revoke"
+          ? `/${operation.id}`
+          : operation.action === "resend"
+            ? `/${operation.id}/resend`
+            : ""
+      }`,
     );
     if (!endpoint) return { status: "unavailable" };
     dispatched = true;
@@ -182,7 +188,7 @@ export async function merchantInvitationsForSession(
       return data.revoked === true
         ? { status: "revoked" }
         : { status: "uncertain" };
-    if (operation.action === "issue") {
+    if (operation.action === "issue" || operation.action === "resend") {
       const parsed = invitation(data, scope, merchantId);
       return parsed &&
         typeof data.token === "string" &&

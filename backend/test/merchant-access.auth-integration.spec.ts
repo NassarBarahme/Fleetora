@@ -1,6 +1,6 @@
 import 'temporal-polyfill/full/global';
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { Temporal } from 'temporal-polyfill';
@@ -211,6 +211,91 @@ describe('merchant identity on disposable PostgreSQL', () => {
     expect(
       await prisma.User.where({ email: expired.email }).first(),
     ).toBeNull();
+  });
+
+  describe('OD-50 resend owner invitation', () => {
+    const state = async (id: string) =>
+      prisma.db.orm.public.MerchantInvitation.where({ id }).first();
+
+    it('revokes every open owner link and issues one new link to the same email atomically', async () => {
+      const ownerEmail = email();
+      const older = await service.issueByAdmin(admin, merchantId, { email: email(), role: 'OWNER' });
+      const target = await service.issueByAdmin(admin, merchantId, { email: ownerEmail, role: 'OWNER' });
+      const resent = await service.resendByAdmin(admin, merchantId, target.id);
+      expect(resent).toMatchObject({
+        companyId,
+        merchantId,
+        email: ownerEmail,
+        role: 'OWNER',
+        state: 'PENDING',
+      });
+      expect(resent.id).not.toBe(target.id);
+      expect(resent.token).toMatch(/^[a-f0-9]{64}$/);
+      expect(resent.token).not.toBe(target.token);
+      expect(resent.activationUrl).toContain(`/merchant/activate#token=${resent.token}`);
+      expect((await state(target.id))?.revokedAt).not.toBeNull();
+      expect((await state(older.id))?.revokedAt).not.toBeNull();
+      for (const token of [target.token, older.token])
+        await expect(service.previewInvitation({ token })).rejects.toThrow('Invalid or expired invitation');
+      await expect(service.previewInvitation({ token: resent.token })).resolves.toMatchObject({
+        requiresAgreement: true,
+      });
+      const open = (await service.invitations(admin, merchantId)).items.filter(
+        (item) => item.state === 'PENDING' && item.role === 'OWNER',
+      );
+      expect(open.map((item) => item.id)).toEqual([resent.id]);
+    });
+
+    it('resends an expired invitation', async () => {
+      const expired = await service.issueByAdmin(admin, merchantId, { email: email(), role: 'OWNER' });
+      await prisma.db.orm.public.MerchantInvitation.where({ id: expired.id }).update({
+        expiresAt: Temporal.Now.instant().subtract({ minutes: 1 }),
+      });
+      const resent = await service.resendByAdmin(admin, merchantId, expired.id);
+      expect(resent.email).toBe(expired.email);
+      expect((await state(expired.id))?.revokedAt).not.toBeNull();
+    });
+
+    it('refuses accepted and revoked invitations without issuing a new link', async () => {
+      const revoked = await service.issueByAdmin(admin, merchantId, { email: email(), role: 'OWNER' });
+      await service.revoke(admin, revoked.id, merchantId);
+      const before = (await service.invitations(admin, merchantId)).items.length;
+      await expect(service.resendByAdmin(admin, merchantId, revoked.id)).rejects.toBeInstanceOf(ConflictException);
+      const { invitation } = await activate();
+      await expect(service.resendByAdmin(admin, merchantId, invitation.id)).rejects.toBeInstanceOf(ConflictException);
+      expect((await service.invitations(admin, merchantId)).items.length).toBe(before + 1);
+    });
+
+    it('rolls back the revocation when the merchant is paused', async () => {
+      const pending = await service.issueByAdmin(admin, merchantId, { email: email(), role: 'OWNER' });
+      await prisma.db.orm.public.Merchant.where({ id: merchantId }).update({ active: false });
+      try {
+        await expect(service.resendByAdmin(admin, merchantId, pending.id)).rejects.toBeInstanceOf(NotFoundException);
+      } finally {
+        await prisma.db.orm.public.Merchant.where({ id: merchantId }).update({ active: true });
+      }
+      expect((await state(pending.id))?.revokedAt).toBeNull();
+    });
+
+    it('never resends another company invitation or one addressed through another merchant', async () => {
+      const foreign = await service.issueByAdmin(foreignAdmin, foreignMerchantId, { email: email(), role: 'OWNER' });
+      await expect(service.resendByAdmin(admin, foreignMerchantId, foreign.id)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.resendByAdmin(admin, merchantId, foreign.id)).rejects.toBeInstanceOf(NotFoundException);
+      expect((await state(foreign.id))?.revokedAt).toBeNull();
+    });
+
+    it('is limited to persisted company administrators', async () => {
+      const pending = await service.issueByAdmin(admin, merchantId, { email: email(), role: 'OWNER' });
+      for (const role of ['OPERATIONS', 'ACCOUNTANT', 'WAREHOUSE'] as const) {
+        await prisma.User.where({ id: admin.sub }).update({ role });
+        try {
+          await expect(service.resendByAdmin(admin, merchantId, pending.id)).rejects.toBeInstanceOf(ForbiddenException);
+        } finally {
+          await prisma.User.where({ id: admin.sub }).update({ role: 'COMPANY_ADMIN' });
+        }
+      }
+      expect((await state(pending.id))?.revokedAt).toBeNull();
+    });
   });
 
   it('allows only one of two concurrent owner acceptances', async () => {

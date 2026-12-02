@@ -1,3 +1,4 @@
+import { parseMerchantJourney, type MerchantJourney } from "@/features/merchants/merchant-journey";
 import { validMoneyInput } from "./money";
 import type { AttentionCounts, DashboardActivity } from "./today-work";
 import { PARCEL_LIST_STATUSES, bulkFailureReason, type BulkFailureReason } from "./parcels-list";
@@ -118,6 +119,8 @@ export type Data =
       merchant: Row;
       statistics: Record<string, number>;
       balances: Row[];
+      /** OD-50: present only for a Company Admin; derived on the server. */
+      journey: MerchantJourney | null;
     }
   | {
       kind: "parcel";
@@ -879,8 +882,9 @@ export function parseData(
       balances = rows(value.balances, (item) =>
         readRow(item, financialFields, false),
       );
-    return merchant && merchant.id === operation.id && statistics && balances
-      ? { kind: "merchant", merchant, statistics, balances }
+      const journey = parseMerchantJourney(value.journey);
+    return merchant && merchant.id === operation.id && statistics && balances && journey !== "invalid"
+      ? { kind: "merchant", merchant, statistics, balances, journey }
       : null;
   }
   if (operation.resource === "parcels") {

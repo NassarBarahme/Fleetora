@@ -313,6 +313,8 @@ export class ParcelFinanceRepository {
           .include('reversal', (r) => r.where({ companyId }))
           .first();
         if (!original) throw new NotFoundException('Entry not found');
+        // OD-13: a reversal posts money, so it needs an ACTIVE merchant too.
+        await this.activeMerchant(tx, companyId, original.merchantId);
         if (
           original.kind !== 'ADJUSTMENT' ||
           original.allocation ||
@@ -623,6 +625,8 @@ export class ParcelFinanceRepository {
           .include('allocations', (a) => a.where({ companyId }).limit(1001))
           .first();
         if (!settlement) throw new NotFoundException('Settlement not found');
+        // OD-13: finalizing commits money for the merchant; it must be ACTIVE.
+        await this.activeMerchant(tx, companyId, settlement.merchantId);
         assertRevision(settlement.revision, input.revision);
         if (settlement.status !== 'DRAFT')
           throw new ConflictException(
@@ -702,6 +706,8 @@ export class ParcelFinanceRepository {
           id,
         }).first();
         if (!settlement) throw new NotFoundException('Settlement not found');
+        // OD-13: no payout to a merchant that is not ACTIVE.
+        await this.activeMerchant(tx, companyId, settlement.merchantId);
         assertRevision(settlement.revision, input.revision);
         if (settlement.status !== 'FINALIZED' || !settlement.finalizedBy)
           throw new ConflictException(

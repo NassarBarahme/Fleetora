@@ -284,7 +284,7 @@ function MerchantForm({ scope, mode, row }: { scope: Scope; mode: "create" | "ed
               </Field>
             : <p className="text-sm text-muted-foreground sm:col-span-2">
                 {t("merchantPage.ownerEdit")}{" "}
-                <Link href={`${LIST}/${row?.id}#app-access`} className="font-medium text-brand-navy-hover underline underline-offset-4">{t("merchantPage.ownerManage")}</Link>
+                <Link href={`${LIST}/${row?.id}?tab=access`} className="font-medium text-brand-navy-hover underline underline-offset-4">{t("merchantPage.ownerManage")}</Link>
               </p>}
         </Section>
       </fieldset>
