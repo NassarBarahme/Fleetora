@@ -20,16 +20,27 @@ const platformAdmin = {
   orgId: null,
   company: null,
 };
+// OD-47 placement: a visible checklist is the first Overview section; hidden or complete,
+// Live Tracking stays first. Each layout test sets the checklist state explicitly.
+const onboardingStatus = (done: number, dismissed: boolean) => ({
+  companyId: companyUser.orgId,
+  steps: ["HEADQUARTERS", "PRICED_ZONE", "DRIVER_APP", "MERCHANT", "FIRST_PARCEL"].map((step, index) =>
+    step === "MERCHANT" ? { step, done: index < done, progress: { activated: 0, invited: index < done ? 1 : 0 } } : { step, done: index < done }),
+  completed: done, total: 5, dismissed, visible: !dismissed && done < 5,
+});
+let onboarding = onboardingStatus(1, true);
 let backend: Server;
 test.beforeAll(async () => {
   backend = createServer((request, response) => {
     response.setHeader("Content-Type", "application/json");
     if (request.url === "/auth/session") response.end(JSON.stringify({ success: true, data: companyUser }));
+    else if (request.url === "/dashboard/onboarding") response.end(JSON.stringify({ success: true, data: onboarding }));
     else response.writeHead(503).end(JSON.stringify({ success: false }));
   });
   await new Promise<void>((resolve, reject) => { backend.once("error", reject); backend.listen(3101, "127.0.0.1", resolve); });
 });
 test.beforeEach(async ({ context, page }) => {
+  onboarding = onboardingStatus(1, true);
   await context.addCookies([{ name: "fleetora_access", value: "dashboard-session-fixture", url: "http://localhost:3100", httpOnly: true }]);
   await page.route("https://tiles.openfreemap.org/**", route => route.abort());
 });
@@ -84,6 +95,8 @@ for (const locale of ["en", "ar"] as const) for (const width of [1920, 1440, 128
     const section = page.getByRole("region", { name: translate(locale, "Live Tracking"), exact: true });
     await expect(section).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: translate(locale, "Overview"), exact: true })).toBeVisible();
+    // Hidden checklist (dismissed): Live Tracking is the first section (asserted below).
+    await expect(page.getByRole("region", { name: translate(locale, "onboarding.title"), exact: true })).toHaveCount(0);
     const shellGeometry = await expectWorkspaceEdges(page, locale, width >= 1024);
     await testInfo.attach("shell-geometry", { body: JSON.stringify(shellGeometry, null, 2), contentType: "application/json" });
     await expect(page.getByRole("heading", { name: translate(locale, "Your fleet, in one place"), exact: true })).toHaveCount(0);
@@ -649,3 +662,47 @@ for (const role of ["ACCOUNTANT", "MERCHANT"] as const) {
     await expect(content.getByRole("region", { name: "Live Tracking", exact: true })).toHaveCount(0);
   });
 }
+
+/** Offset of a section from the top/start/end of main's content box, and whether it is main's first section. */
+async function placement(section: Locator) {
+  return section.evaluate(element => {
+    const box = element.getBoundingClientRect(), main = document.querySelector("main")!, frame = main.getBoundingClientRect(), style = getComputedStyle(main);
+    const sections = [...main.querySelectorAll("section[aria-labelledby], section[aria-label]")].filter(node => node.getBoundingClientRect().height > 0);
+    return { top: box.top - frame.top, paddingTop: parseFloat(style.paddingTop), left: box.left - frame.left, right: frame.right - box.right, padding: parseFloat(style.paddingLeft), bottom: box.bottom - frame.top, first: sections[0] === element || sections[0]?.contains(element) || element.contains(sections[0]) };
+  });
+}
+
+for (const locale of ["en", "ar"] as const) {
+  for (const width of [1280, 390]) {
+    test(`OD-47 a visible checklist is the first Overview section, above Live Tracking, in ${locale} at ${width}px`, async ({ page, context }) => {
+      onboarding = onboardingStatus(2, false);
+      await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+      await page.route("**/api/auth/session", route => route.fulfill({ json: { user: companyUser } }));
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/app");
+      const checklist = page.getByRole("region", { name: translate(locale, "onboarding.title"), exact: true });
+      const tracking = page.getByRole("region", { name: translate(locale, "Live Tracking"), exact: true });
+      await expect(checklist).toBeVisible();
+      await expect(tracking).toBeVisible();
+      const first = await placement(checklist.locator("xpath=ancestor-or-self::*[parent::*[contains(@class,'space-y-6')]][1]"));
+      expect(first.top).toBe(first.paddingTop);
+      expect(first.left).toBeCloseTo(first.padding, 0);
+      expect(first.right).toBeCloseTo(first.padding, 0);
+      const below = await placement(tracking);
+      expect(below.top).toBeGreaterThan(first.bottom);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  }
+  test(`OD-47 a complete checklist is hidden and Live Tracking stays first in ${locale}`, async ({ page, context }) => {
+    onboarding = onboardingStatus(5, false);
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.route("**/api/auth/session", route => route.fulfill({ json: { user: companyUser } }));
+    await page.goto("/app");
+    const tracking = page.getByRole("region", { name: translate(locale, "Live Tracking"), exact: true });
+    await expect(tracking).toBeVisible();
+    await expect(page.getByRole("region", { name: translate(locale, "onboarding.title"), exact: true })).toHaveCount(0);
+    const first = await placement(tracking);
+    expect(first.top).toBe(first.paddingTop);
+  });
+}
+

@@ -344,6 +344,7 @@ model User {
   requestedShipments Shipment[]     @relation("ShipmentRequestedBy")
   approvedExecutions AIExecution[]  @relation("AIExecutionApprovedBy")
   notifications      Notification[]
+  onboardingDismissal OnboardingDismissal?
   companyMemberships CompanyMembership[]
   platformAdminGrant PlatformAdminGrant? @relation("PlatformGrantSubject")
   issuedPlatformGrants PlatformAdminGrant[] @relation("PlatformGrantIssuer")
@@ -1259,4 +1260,15 @@ model MerchantParcelRequest {
   @@index([shipmentId],unique:true,where:"\"status\" = 'REQUESTED'",name:"one_pending_parcel_request")
   @@check(expression:"\"kind\" IN ('AMEND','CANCEL') AND ((\"status\" = 'REQUESTED' AND \"reviewedBy\" IS NULL AND \"reviewedAt\" IS NULL) OR (\"status\" IN ('APPROVED','REJECTED') AND \"reviewedBy\" IS NOT NULL AND \"reviewedAt\" IS NOT NULL))",name:"merchant_parcel_request_state")
   @@map("merchant_parcel_requests")
+}
+
+// OD-49: a Company Admin hid the "Get started" checklist. One row per user (additive).
+model OnboardingDismissal {
+  userId      String   @id
+  companyId   String
+  dismissedAt DateTime @default(now())
+  user User @relation(fields: [userId, companyId], references: [id, companyId], onDelete: Cascade)
+  @@unique([userId, companyId])
+  @@index([companyId])
+  @@map("onboarding_dismissals")
 }

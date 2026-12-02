@@ -4,6 +4,7 @@ import type { SessionUser } from "@/lib/auth/session.types";
 import { useLocale } from "@/lib/i18n";
 import { FleetPreview } from "@/features/fleet/components/fleet-preview";
 import { OverviewSection } from "./overview-section";
+import { OverviewLead } from "./onboarding-checklist";
 
 const workspaceLinks = [
   { href: "/app/operations", label: "Today's work", description: "Monitor parcel status, exceptions and pending returns.", icon: ClipboardList },
@@ -38,7 +39,13 @@ export function DashboardOverview({ user }: { user: SessionUser }) {
       {links.length > 0 && (
         <>
           {!companyAdmin && <h2 className="text-2xl font-semibold leading-8 tracking-tight text-brand-navy">{t("Workspace")}</h2>}
-          {companyAdmin && user.company && <FleetPreview key={`${user.id}:${user.company.id}`} user={user} />}
+          {companyAdmin && user.company && (
+            <OverviewLead
+              key={`lead:${user.id}:${user.company.id}`}
+              user={user}
+              tracking={<FleetPreview key={`${user.id}:${user.company.id}`} user={user} />}
+            />
+          )}
           {companyAdmin && user.company && <OverviewSection key={`overview:${user.id}:${user.company.id}`} user={user} />}
           <nav aria-label={t("Workspace")} className={`grid divide-y rounded-lg border bg-surface ${links.length > 1 ? "md:grid-cols-3 md:divide-x md:divide-y-0 rtl:md:divide-x-reverse" : "max-w-xl"}`}>
             {links.map(({ href, label, description, icon: Icon }) => (
