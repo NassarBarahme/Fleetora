@@ -15,6 +15,7 @@ let journeyBody: unknown;
 let balances: unknown[];
 let statement: unknown[];
 let requests: { method: string; path: string }[];
+let lookups: Record<string, string>[];
 
 const capabilities = (who: string) => {
   const all = ["view", "manageMerchants", "manageParcels", "manageReturns", "viewFinance", "collect", "remit", "createSettlements", "approveSettlements", "paySettlements"];
@@ -55,7 +56,17 @@ test.beforeAll(async () => {
       data = { ...invitation(newInvitationId), token, activationUrl: `https://app.fleetora.test/merchant/activate#token=${token}`, delivery: "MANUAL" };
     else if (pathname === `/operations/merchants/${merchantId}/invitations`)
       data = { companyId, merchantId, items: [invitation(invitationId)] };
-    else if (pathname === `/merchants/business/${merchantId}/statement`)
+    else if (pathname === "/operation-lookups") {
+      // Mirrors the server: `selected` resolves only a same-company ACTIVE merchant.
+      const query = new URL(req.url ?? "/", "http://fixture.invalid").searchParams;
+      lookups.push(Object.fromEntries(query));
+      const row = { id: merchantId, label: "Fixture Merchant", detail: "+970599000000" };
+      data = {
+        companyId,
+        items: query.get("kind") === "merchants" ? [row] : [],
+        selected: query.get("kind") === "merchants" && query.get("activationStatus") === "ACTIVE" && query.get("selected") === merchantId ? row : null,
+      };
+    } else if (pathname === `/merchants/business/${merchantId}/statement`)
       data = { companyId, items: statement, page: 1, pageSize: 25, hasNext: false };
     else if (pathname === `/merchants/business/${merchantId}`)
       data = {
@@ -86,6 +97,7 @@ test.beforeEach(async ({ context }) => {
   balances = [];
   statement = [];
   requests = [];
+  lookups = [];
   await context.addCookies([{ name: "fleetora_access", value: "isolated-merchant-detail-fixture", url: "http://localhost:3100", httpOnly: true }]);
 });
 
@@ -193,7 +205,7 @@ test("an active merchant shows balances and adjustments in the Finance tab with 
   balances = [{ currency: "ILS", balance: "83.00", eligible: "83.00", paid: "0.00" }];
   statement = [{ id: "10000000-0000-4000-8000-000000000009", kind: "DELIVERY_FEE", reason: "DELIVERY_FEE", amount: "-17.00", currency: "ILS", createdAt: timestamp }];
   await page.goto(`/app/merchants/${merchantId}?tab=finance`);
-  await expect(page.getByRole("link", { name: "Create parcel", exact: true })).toHaveAttribute("href", "/app/parcels/new");
+  await expect(page.getByRole("link", { name: "Create parcel", exact: true })).toHaveAttribute("href", `/app/parcels/new?merchant=${merchantId}`);
   await expect(page.getByText("83 ₪", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("-17 ₪", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record adjustment", exact: true })).toHaveCount(1);
@@ -234,4 +246,18 @@ test("tabs are reachable and selectable by keyboard and Back restores the previo
   await expect(terms).toHaveAttribute("aria-selected", "true");
   await page.goBack();
   await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the new-parcel page preselects a valid ?merchant= and ignores an invalid one", async ({ page }) => {
+  await page.goto(`/app/parcels/new?merchant=${merchantId}`);
+  const merchantField = page.getByRole("combobox", { name: "Merchants", exact: true });
+  await expect(merchantField).toHaveValue("Fixture Merchant");
+  expect(lookups).toContainEqual(expect.objectContaining({ kind: "merchants", activationStatus: "ACTIVE", selected: merchantId }));
+  for (const other of ["10000000-0000-4000-8000-0000000000ff", "not-a-uuid"]) {
+    lookups = [];
+    await page.goto(`/app/parcels/new?merchant=${other}`);
+    await expect(page.getByRole("combobox", { name: "Merchants", exact: true })).toHaveValue("");
+    // A malformed id never reaches the server; a well-formed foreign id is rejected there.
+    expect(lookups.some((query) => query.selected === "not-a-uuid")).toBe(false);
+  }
 });

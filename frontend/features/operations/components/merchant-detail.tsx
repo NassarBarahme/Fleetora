@@ -251,7 +251,7 @@ function PrimaryAction({
   if (action === "CREATE_PARCEL")
     return (
       <Button asChild variant="primary">
-        <Link href="/app/parcels/new">{t("merchantDetail.action.CREATE_PARCEL")}</Link>
+        <Link href={`/app/parcels/new?merchant=${id}`}>{t("merchantDetail.action.CREATE_PARCEL")}</Link>
       </Button>
     );
   if (action === "VIEW_PARCELS")

@@ -245,6 +245,10 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect(result.items.map(item => item.id)).toEqual([own]);
     expect((await lookup.search(actor, { kind: 'merchants', search: '0595607282' })).items.map(item => item.id)).toContain(pending);
     expect((await lookup.search(actor, { kind: 'merchants', selected: other })).selected).toBeNull();
+    // Parcel form ?merchant= preselect: only a same-company ACTIVE merchant resolves.
+    const preselect = (selected: string) => lookup.search(actor, { kind: 'merchants', activationStatus: 'ACTIVE', selected });
+    expect((await preselect(own)).selected?.id).toBe(own);
+    for (const id of [other, pending, randomUUID(), 'not-a-merchant']) expect((await preselect(id)).selected).toBeNull();
     for (let i = 0; i < 23; i++) await prisma.Worker.create({ companyId: actor.orgId, fullName: `فاطمة ${i}`, phone: `059000${i}` });
     expect((await lookup.search(actor, { kind: 'drivers' })).items).toHaveLength(10);
     expect((await lookup.search(actor, { kind: 'drivers', search: 'فاطمه' })).items).toHaveLength(20);
