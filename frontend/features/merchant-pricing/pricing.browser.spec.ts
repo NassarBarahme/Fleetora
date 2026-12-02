@@ -48,6 +48,7 @@ const merchant = {
 let server: Server;
 let role: string;
 let sessionCompany: string;
+let accessToken: string;
 let errorStatus: number;
 let zones: (typeof zone)[];
 let plans: (typeof plan)[];
@@ -60,6 +61,9 @@ let requests: {
 }[];
 test.beforeAll(async () => {
   server = createServer(async (req, res) => {
+    // Snapshot identity before awaiting the body. A server-component read can
+    // finish after the originating browser context has already closed.
+    const testRequests = req.headers.authorization === `Bearer ${accessToken}` ? requests : null;
     res.setHeader("Content-Type", "application/json");
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -79,7 +83,7 @@ test.beforeAll(async () => {
     };
     if (url.pathname === "/auth/session")
       return res.end(JSON.stringify({ success: true, data: user }));
-    requests.push({
+    testRequests?.push({
       path: url.pathname,
       method: req.method ?? "",
       body,
@@ -88,6 +92,8 @@ test.beforeAll(async () => {
           ? req.headers["x-fleetora-company-context"]
           : undefined,
     });
+    if (url.pathname === "/companies/me/headquarters" && req.method === "GET")
+      return res.end(JSON.stringify({ success: true, data: { companyId, headquarters: null } }));
     if (errorStatus)
       return res
         .writeHead(errorStatus)
@@ -176,7 +182,8 @@ test.beforeAll(async () => {
     server.listen(3101, "127.0.0.1", resolve);
   });
 });
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context }, testInfo) => {
+  accessToken = `fixture-pricing-${testInfo.testId}-${testInfo.repeatEachIndex}`;
   role = "COMPANY_ADMIN";
   sessionCompany = companyId;
   errorStatus = 0;
@@ -187,7 +194,7 @@ test.beforeEach(async ({ context }) => {
   await context.addCookies([
     {
       name: "fleetora_access",
-      value: "fixture-pricing-access",
+      value: accessToken,
       url: "http://localhost:3100",
       httpOnly: true,
     },
@@ -422,6 +429,8 @@ for (const denied of ["PLATFORM_ADMIN", "ACCOUNTANT", "MERCHANT"])
         }),
       ).toBeVisible();
     expect(
-      requests.filter((request) => !request.path.startsWith("/platform")),
+      // OD-38 allows the accountant's shared header to read HQ, even here.
+      // No pricing read or write is allowed; merchants cannot read HQ either.
+      requests.filter((request) => !request.path.startsWith("/platform") && !(denied === "ACCOUNTANT" && request.method === "GET" && request.path === "/companies/me/headquarters")),
     ).toHaveLength(0);
   });

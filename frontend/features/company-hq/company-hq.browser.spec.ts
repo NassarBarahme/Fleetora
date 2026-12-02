@@ -24,6 +24,7 @@ let patchStatus: number;
 let readStatus: number;
 let readGate: Promise<void> | null;
 let releaseRead: () => void;
+let formAudit = false;
 const company = () => ({ id: companyId, name: companyName, phone: "0591234567", address: "Company address", approvalStatus: "ACTIVE", suspended: false, status: "ACTIVE", rejectionReason: null, currency: "ILS", plan: "TRIAL", revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z" });
 const saved = (overrides: Partial<Headquarters> = {}): Headquarters => ({ latitude: 31.9038, longitude: 35.2034, address: null, locality: "Ramallah", street: "Al-Irsal Street", landmark: "Opposite the municipality", revision: 1, updatedAt: "2026-11-28T10:00:00.000Z", ...overrides });
 
@@ -37,6 +38,14 @@ test.beforeAll(async () => {
     if (url.pathname === "/auth/session")
       return respond({ id: "hq-user", name: "Fixture admin", email: "admin@example.invalid", role, orgId: companyId, company: { id: companyId, name: companyName, currency: "ILS", approvalStatus: "ACTIVE" } });
     if (url.pathname === "/company/profile") return respond({ company: company() });
+    if (formAudit) {
+      if (url.pathname === "/company/staff") return respond({ companyId, members: [], invitations: [] });
+      if (url.pathname === "/drivers/counts") return respond({ companyId, total: 0, counts: { ACTIVE: 0, SUSPENDED: 0, NO_VEHICLE: 0, APP_NOT_ACTIVATED: 0 } });
+      if (["/drivers", "/vehicles", "/warehouses", "/merchants/business"].includes(url.pathname))
+        return respond({ companyId, items: [], page: 1, pageSize: 20, hasNext: false });
+      if (url.pathname === "/parcels/config") return respond({ companyId, capabilities: { view: true, manageMerchants: true, manageParcels: true, viewFinance: true }, transitions: {}, currencies: ["ILS"] });
+      if (url.pathname === "/merchants/business/counts") return respond({ companyId, total: 0, counts: { ACTIVE: 0, PENDING_ACTIVATION: 0, NO_INVITATION: 0, PAUSED: 0 } });
+    }
     if (url.pathname === "/companies/me/headquarters" && request.method === "GET") {
       headquartersReads += 1;
       // OD-38: every staff role reads HQ; merchants do not.
@@ -66,6 +75,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (server?.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
 test.beforeEach(async ({ context, page }) => {
+  formAudit = false;
   role = "COMPANY_ADMIN"; companyName = "Fixture Logistics"; headquarters = null; patches = []; headquartersReads = 0; patchStatus = 200; readStatus = 200; readGate = null;
   await context.addCookies([{ name: "fleetora_access", value: "hq-ui-fixture", url: "http://localhost:3100" }, { name: "fleetora_locale", value: "en", url: "http://localhost:3100" }]);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -359,11 +369,17 @@ test("UI-00 forms never show native bubbles: our own message, aria-invalid and f
   await expect(email).not.toHaveAttribute("aria-invalid", "true");
 });
 
-test("UI-00 every form in the company app is noValidate", async ({ page }) => {
-  headquarters = saved();
-  for (const path of ["/app/settings", "/app/team", "/app/drivers", "/app/vehicles", "/app/warehouses", "/app/merchants"]) {
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
-    expect(await page.locator("form").evaluateAll(forms => forms.every(form => (form as HTMLFormElement).noValidate)), path).toBe(true);
-  }
-});
+for (const [route, editor] of [["/app/settings", null], ["/app/team", null], ["/app/drivers", "Add driver"], ["/app/vehicles", "Register vehicle"], ["/app/warehouses", "Add warehouse"], ["/app/merchants", "Create merchant"]] as const) {
+  test(`UI-00 every form is noValidate on ${route}`, async ({ page }) => {
+    formAudit = true;
+    headquarters = saved();
+    await page.goto(route);
+    // Inspect a real form, including the initially closed resource editors.
+    // A failed list read must not turn this audit into an empty assertion.
+    if (editor === "Create merchant") await page.getByRole("link", { name: editor, exact: true }).first().click();
+    else if (editor) await page.getByRole("button", { name: editor, exact: true }).first().click();
+    const forms = editor && editor !== "Create merchant" ? page.getByRole("dialog").locator("form") : page.getByRole("main").locator("form");
+    await forms.first().waitFor({ state: "visible" });
+    expect(await page.locator("form").evaluateAll(forms => forms.every(form => (form as HTMLFormElement).noValidate)), route).toBe(true);
+  });
+}

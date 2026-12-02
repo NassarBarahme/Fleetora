@@ -169,6 +169,10 @@ test.describe("shared DatePicker", () => {
     await expect(page.getByRole("grid")).toBeVisible();
     await page.getByRole("button", { name: /November 6th, 2026/ }).click();
     await expect(field).toHaveValue("03/11/2026 – 06/11/2026");
+    // The range value updates before the popover's close transition restores
+    // focus. Wait for that lifecycle before filling a different input.
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await expect(field).toBeFocused();
     await page.getByLabel("Payment time", { exact: true }).fill("28/11/2026");
     await page.getByLabel("Time for Payment time", { exact: true }).fill("1:05 PM");
     await page.getByRole("button", { name: "Save values" }).click();
