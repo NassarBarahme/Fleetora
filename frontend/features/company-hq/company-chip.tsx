@@ -6,7 +6,7 @@ import { Building2, ChevronDown, Settings2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useLocale } from "@/lib/i18n";
-import { localityName } from "@/lib/localities/search";
+import { useLocalityName } from "@/features/localities/localities.client";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { canAccessWorkspaceRoute } from "@/components/layout/workspace-access";
 import { requestHeadquartersEditor, useCompanyHeadquarters } from "./hq-client";
@@ -35,10 +35,10 @@ export function CompanyChip({ user }: { user: SessionUser }) {
   const router = useRouter();
   const canManage = user.role === "COMPANY_ADMIN" && canAccessWorkspaceRoute(user, "/app/settings");
   const { state } = useCompanyHeadquarters(user);
+  const city = useLocalityName(user.orgId ? { userId: user.id, companyId: user.orgId } : null, state.status === "ready" ? state.headquarters?.locality : null, locale);
   const company = user.company;
   if (!company) return null;
   const status = company.approvalStatus ?? "ACTIVE";
-  const city = state.status === "ready" && state.headquarters?.locality ? localityName(state.headquarters.locality, locale) : null;
   const initials = companyInitials(company.name);
 
   const avatar = <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{initials}</span>;

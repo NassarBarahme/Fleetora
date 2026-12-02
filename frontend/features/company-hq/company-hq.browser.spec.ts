@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Headquarters } from "@/features/fleet/fleet.types";
+import { localityFixture } from "@/tests/fixtures/localities";
 
 /** Evidence capture only when the screenshot env is set; works with a dialog or menu open. */
 async function shot(page: Page, name: string) {
@@ -38,6 +39,8 @@ test.beforeAll(async () => {
     if (url.pathname === "/auth/session")
       return respond({ id: "hq-user", name: "Fixture admin", email: "admin@example.invalid", role, orgId: companyId, company: { id: companyId, name: companyName, currency: "ILS", approvalStatus: "ACTIVE" } });
     if (url.pathname === "/company/profile") return respond({ company: company() });
+    const locality = localityFixture(url);
+    if (locality !== undefined) return respond(locality);
     if (formAudit) {
       if (url.pathname === "/company/staff") return respond({ companyId, members: [], invitations: [] });
       if (url.pathname === "/drivers/counts") return respond({ companyId, total: 0, counts: { ACTIVE: 0, SUSPENDED: 0, NO_VEHICLE: 0, APP_NOT_ACTIVATED: 0 } });

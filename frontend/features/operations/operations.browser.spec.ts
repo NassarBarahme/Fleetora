@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { translate } from "@/lib/i18n";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
+import { localityFixture } from "@/tests/fixtures/localities";
 
 const companyId = "10000000-0000-4000-8000-000000000001";
 const user = {
@@ -252,6 +253,9 @@ test.beforeAll(async () => {
           },
         }),
       );
+    // OD-105 locality reference reads (search, nearest, stored-label match).
+    const locality = localityFixture(new URL(req.url ?? "/", "http://fixture.invalid"));
+    if (locality !== undefined) return res.end(JSON.stringify({ success: true, data: locality }));
     if (req.url === "/companies/me/headquarters" && req.method === "GET") {
       headquartersReads.push(activeRole);
       // OD-38: the real backend lets every company staff role read its own HQ.

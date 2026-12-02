@@ -31,6 +31,8 @@ import {
   type PickupResult,
 } from "@/features/pickups/pickups.types";
 import type { DriverAccessResult } from "@/features/drivers/driver-access.types";
+import type { LocalityOperation, LocalityResult } from "@/features/localities/localities-contract";
+import { prepareLocalityOperation } from "@/features/localities/localities-contract";
 
 export type ReadOperations = {
   operations: Omit<Operation, "action" | "input"> & { action?: never; input?: never };
@@ -43,6 +45,7 @@ export type ReadOperations = {
   operationalPricing: Extract<PricingOperation, { kind: "quote" }>;
   driverPhone: { phone: string; excludeId?: string };
   driverAccess: { kind: "read"; id: string };
+  localities: LocalityOperation;
 };
 export type ReadResults = {
   operations: Result;
@@ -55,6 +58,7 @@ export type ReadResults = {
   operationalPricing: PricingResult;
   driverPhone: DriverPhoneCheckResult;
   driverAccess: DriverAccessResult;
+  localities: LocalityResult;
 };
 export type ReadRequest = {
   [K in keyof ReadOperations]: {
@@ -150,6 +154,8 @@ export function isReadRequest(value: unknown): value is ReadRequest {
         text(q.zoneId) &&
         text(q.finalCustomerAmount)
       );
+    case "localities":
+      return prepareLocalityOperation(q) !== null;
     case "driverPhone":
       return text(q.phone) && (q.excludeId === undefined || text(q.excludeId));
     default:

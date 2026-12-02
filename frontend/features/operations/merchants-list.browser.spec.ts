@@ -2,6 +2,7 @@ import path from "node:path";
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
+import { localityFixture } from "@/tests/fixtures/localities";
 
 // Isolated HTTP fixtures (mock-backed): these prove frontend behavior, not live backend integration.
 const companyId = "10000000-0000-4000-8000-000000000001";
@@ -61,6 +62,8 @@ test.beforeAll(async () => {
     if (req.method !== "GET") writes.push({ method: req.method ?? "", path: url.pathname, body: raw ? JSON.parse(raw) : {} });
     if (url.pathname === "/auth/session")
       return end({ id: "10000000-0000-4000-8000-000000000002", name: "Fixture admin", email: null, role, orgId: companyId, company: { id: companyId, name: "Fixture company", currency: "ILS" } });
+    const locality = localityFixture(url);
+    if (locality !== undefined) return end(locality);
     if (url.pathname === "/parcels/config") {
       const admin = role === "COMPANY_ADMIN";
       return end({ companyId, capabilities: { view: true, manageMerchants: admin, manageParcels: admin || role === "OPERATIONS", viewFinance: admin || role === "ACCOUNTANT" }, transitions: {}, currencies: ["ILS"] });

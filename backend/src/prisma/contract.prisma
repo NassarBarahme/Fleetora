@@ -337,6 +337,7 @@ model Company {
   deliveryZones DeliveryZone[] @relation("DeliveryZoneCompany")
   merchantPlans MerchantPlan[] @relation("MerchantPlanCompany")
   planZoneTariffs PlanZoneTariff[]
+  deliveryZoneLocalities DeliveryZoneLocality[]
   pickupRequests PickupRequest[]
   merchantImports MerchantImport[]
   merchantSettlementRequests MerchantSettlementRequest[] @relation("MerchantSettlementRequestCompany")
@@ -1240,6 +1241,7 @@ model DeliveryZone {
   companyCurrency Company @relation("DeliveryZoneCompanyCurrency", fields:[companyId,currency], references:[id,currency], onDelete:Restrict)
   tariffs PlanZoneTariff[]
   shipments Shipment[]
+  localities DeliveryZoneLocality[]
   @@unique([id,companyId])
   @@index([companyId,city,name])
   @@check(expression: "\"baseFeeMinor\" >= 0 AND \"revision\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD')", name:"delivery_zone_terms")
@@ -1283,6 +1285,40 @@ model PlanZoneTariff {
   @@index([companyId,zoneId])
   @@check(expression: "\"feeMinor\" >= 0 AND \"discountMinor\" >= 0 AND \"promotionDiscountMinor\" >= 0 AND \"feeMinor\" >= \"discountMinor\"+\"promotionDiscountMinor\" AND (\"promotionDiscountMinor\" = 0 OR (\"promotionLabel\" IS NOT NULL AND length(trim(\"promotionLabel\")) > 0))", name:"plan_zone_tariff_amounts")
   @@map("plan_zone_tariffs")
+}
+
+// OD-105 (Phase 4 PR-1): platform reference list of Palestinian localities, seeded from
+// ps-localities.v1 with the same ids. Not company-owned; companies cannot add rows.
+model Locality {
+  id String @id
+  nameAr String
+  nameEn String
+  governorate String
+  region String
+  latitude Float
+  longitude Float
+  sourceVersion String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  zoneLinks DeliveryZoneLocality[]
+  @@check(expression: "\"id\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND \"region\" IN ('west-bank','jerusalem','gaza') AND length(btrim(\"governorate\")) BETWEEN 1 AND 60 AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180", name:"locality_terms")
+  @@map("localities")
+}
+
+// OD-105: a locality belongs to at most one delivery zone per company.
+model DeliveryZoneLocality {
+  id String @id @default(uuid())
+  companyId String
+  zoneId String
+  localityId String
+  createdById String
+  createdAt DateTime @default(now())
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  zone DeliveryZone @relation(fields:[zoneId,companyId],references:[id,companyId],onDelete:Restrict)
+  locality Locality @relation(fields:[localityId],references:[id],onDelete:Restrict)
+  @@unique([companyId,localityId])
+  @@index([companyId,zoneId])
+  @@map("delivery_zone_localities")
 }
 
 model PickupRequest {

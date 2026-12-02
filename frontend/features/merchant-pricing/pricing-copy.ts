@@ -57,6 +57,18 @@ export const pricingEnglish = {
   updateTariff: "Add zone tariff",
   emptyOptions: "No matching active records on this page.",
   refresh: "Refresh records",
+  localities: "Cities and towns",
+  localitiesHelp:
+    "Link the cities and towns this zone serves. Each city or town can belong to one zone only.",
+  addLocality: "Add a city or town",
+  chooseLocality: "Search the list of cities and towns",
+  searchingLocalities: "Searching towns…",
+  noLocalityMatch: "No listed town matches.",
+  localitySearchError: "Town search is unavailable.",
+  noLocalities: "No towns linked yet.",
+  moreLocalities: "+{count} more",
+  removeLocality: "Remove {town}",
+  localityTaken: "This city or town already belongs to another zone. Remove it there first.",
 };
 export const pricingArabic: typeof pricingEnglish = {
   title: "تسعير التوصيل",
@@ -117,4 +129,16 @@ export const pricingArabic: typeof pricingEnglish = {
   updateTariff: "إضافة تعرفة منطقة",
   emptyOptions: "لا توجد سجلات نشطة مطابقة في هذه الصفحة.",
   refresh: "تحديث السجلات",
+  localities: "المدن والبلدات",
+  localitiesHelp:
+    "اربط المدن والبلدات التي تخدمها هذه المنطقة. كل مدينة أو بلدة تتبع منطقة واحدة فقط.",
+  addLocality: "إضافة مدينة أو بلدة",
+  chooseLocality: "ابحث في قائمة المدن والبلدات",
+  searchingLocalities: "جارٍ البحث عن البلدات…",
+  noLocalityMatch: "لا توجد بلدة مطابقة في القائمة.",
+  localitySearchError: "البحث عن البلدات غير متاح.",
+  noLocalities: "لا توجد بلدات مرتبطة بعد.",
+  moreLocalities: "+{count} أخرى",
+  removeLocality: "إزالة {town}",
+  localityTaken: "هذه المدينة أو البلدة تتبع منطقة أخرى. أزلها من هناك أولًا.",
 };

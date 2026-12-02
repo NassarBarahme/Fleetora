@@ -1,12 +1,15 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Inject,
   Param,
   ParseUUIDPipe,
   Patch,
+  type PipeTransform,
   Post,
   Put,
   Query,
@@ -27,8 +30,18 @@ import {
   TariffInputDto,
   ZoneEditDto,
   ZoneInputDto,
+  ZoneLocalityDto,
 } from './merchant-pricing.dto.js';
 import { MerchantPricingService } from './merchant-pricing.service.js';
+
+/** OD-105 locality ids are lowercase slugs; anything else is a 400. */
+class ParseLocalityIdPipe implements PipeTransform<string, string> {
+  transform(value: string) {
+    if (typeof value !== 'string' || value.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value))
+      throw new BadRequestException('Invalid locality id');
+    return value;
+  }
+}
 
 @ApiTags('merchant-pricing')
 @ApiBearerAuth()
@@ -58,6 +71,20 @@ export class MerchantPricingController {
     @Body() input: ZoneEditDto,
   ) {
     return this.pricing.saveZone(actor, input, id);
+  }
+  @Post('zones/:id/localities') linkLocality(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: ZoneLocalityDto,
+  ) {
+    return this.pricing.linkLocality(actor, id, input.localityId);
+  }
+  @Delete('zones/:id/localities/:localityId') unlinkLocality(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('localityId', new ParseLocalityIdPipe()) localityId: string,
+  ) {
+    return this.pricing.unlinkLocality(actor, id, localityId);
   }
   @Get('plans') @Header('Cache-Control', 'private, no-store') plans(
     @GetCurrentUser() actor: TokenPayload,

@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21'>;
+  StorageHashBase<'b49126e4fb70d5e21a17c982c275c7625559a99d63317db4d090b5294ecd4407'>;
 export type ExecutionHash =
-  ExecutionHashBase<'557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232'>;
+  ExecutionHashBase<'001ff81a0996f25d795813f1063c9466960d38f60c0432f5ac0c132a4ec7f6ac'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -389,6 +389,14 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly DeliveryZoneLocality: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly zoneId: CodecTypes['pg/text@1']['output'];
+      readonly localityId: CodecTypes['pg/text@1']['output'];
+      readonly createdById: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
     readonly DriverAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
@@ -433,6 +441,18 @@ export type FieldOutputTypes = {
       readonly accuracy: CodecTypes['pg/float8@1']['output'] | null;
       readonly speed: CodecTypes['pg/float8@1']['output'] | null;
       readonly heading: CodecTypes['pg/float8@1']['output'] | null;
+    };
+    readonly Locality: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly nameAr: CodecTypes['pg/text@1']['output'];
+      readonly nameEn: CodecTypes['pg/text@1']['output'];
+      readonly governorate: CodecTypes['pg/text@1']['output'];
+      readonly region: CodecTypes['pg/text@1']['output'];
+      readonly latitude: CodecTypes['pg/float8@1']['output'];
+      readonly longitude: CodecTypes['pg/float8@1']['output'];
+      readonly sourceVersion: CodecTypes['pg/text@1']['output'];
+      readonly active: CodecTypes['pg/bool@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly LocationEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1125,6 +1145,14 @@ export type FieldInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly DeliveryZoneLocality: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly zoneId: CodecTypes['pg/text@1']['input'];
+      readonly localityId: CodecTypes['pg/text@1']['input'];
+      readonly createdById: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly DriverAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
@@ -1169,6 +1197,18 @@ export type FieldInputTypes = {
       readonly accuracy: CodecTypes['pg/float8@1']['input'] | null;
       readonly speed: CodecTypes['pg/float8@1']['input'] | null;
       readonly heading: CodecTypes['pg/float8@1']['input'] | null;
+    };
+    readonly Locality: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly nameAr: CodecTypes['pg/text@1']['input'];
+      readonly nameEn: CodecTypes['pg/text@1']['input'];
+      readonly governorate: CodecTypes['pg/text@1']['input'];
+      readonly region: CodecTypes['pg/text@1']['input'];
+      readonly latitude: CodecTypes['pg/float8@1']['input'];
+      readonly longitude: CodecTypes['pg/float8@1']['input'];
+      readonly sourceVersion: CodecTypes['pg/text@1']['input'];
+      readonly active: CodecTypes['pg/bool@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly LocationEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -1849,6 +1889,14 @@ export type StorageColumnTypes = {
       readonly sequence: CodecTypes['pg/int4@1']['output'];
       readonly startsOn: CodecTypes['pg/text@1']['output'];
     };
+    readonly delivery_zone_localities: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly createdById: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly localityId: CodecTypes['pg/text@1']['output'];
+      readonly zoneId: CodecTypes['pg/text@1']['output'];
+    };
     readonly delivery_zones: {
       readonly active: CodecTypes['pg/bool@1']['output'];
       readonly baseFeeMinor: CodecTypes['pg/int8@1']['output'];
@@ -1905,6 +1953,18 @@ export type StorageColumnTypes = {
       readonly sharingStartedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly speed: CodecTypes['pg/float8@1']['output'] | null;
       readonly workerId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly localities: {
+      readonly active: CodecTypes['pg/bool@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly governorate: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly latitude: CodecTypes['pg/float8@1']['output'];
+      readonly longitude: CodecTypes['pg/float8@1']['output'];
+      readonly nameAr: CodecTypes['pg/text@1']['output'];
+      readonly nameEn: CodecTypes['pg/text@1']['output'];
+      readonly region: CodecTypes['pg/text@1']['output'];
+      readonly sourceVersion: CodecTypes['pg/text@1']['output'];
     };
     readonly location_events: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -2585,6 +2645,14 @@ export type StorageColumnInputTypes = {
       readonly sequence: CodecTypes['pg/int4@1']['input'];
       readonly startsOn: CodecTypes['pg/text@1']['input'];
     };
+    readonly delivery_zone_localities: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly createdById: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly localityId: CodecTypes['pg/text@1']['input'];
+      readonly zoneId: CodecTypes['pg/text@1']['input'];
+    };
     readonly delivery_zones: {
       readonly active: CodecTypes['pg/bool@1']['input'];
       readonly baseFeeMinor: CodecTypes['pg/int8@1']['input'];
@@ -2641,6 +2709,18 @@ export type StorageColumnInputTypes = {
       readonly sharingStartedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly speed: CodecTypes['pg/float8@1']['input'] | null;
       readonly workerId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly localities: {
+      readonly active: CodecTypes['pg/bool@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly governorate: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly latitude: CodecTypes['pg/float8@1']['input'];
+      readonly longitude: CodecTypes['pg/float8@1']['input'];
+      readonly nameAr: CodecTypes['pg/text@1']['input'];
+      readonly nameEn: CodecTypes['pg/text@1']['input'];
+      readonly region: CodecTypes['pg/text@1']['input'];
+      readonly sourceVersion: CodecTypes['pg/text@1']['input'];
     };
     readonly location_events: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -3367,6 +3447,7 @@ export namespace Models {
     currencySettlementRequests: public_MerchantSettlementRequest[];
     currencySettlements: public_MerchantSettlement[];
     currencyShipments: public_Shipment[];
+    deliveryZoneLocalities: public_DeliveryZoneLocality[];
     deliveryZones: public_DeliveryZone[];
     driverAccessEvents: public_DriverAccessEvent[];
     driverAccounts: public_DriverAccount[];
@@ -3417,6 +3498,7 @@ export namespace Models {
       | 'currencySettlementRequests'
       | 'currencySettlements'
       | 'currencyShipments'
+      | 'deliveryZoneLocalities'
       | 'deliveryZones'
       | 'driverAccessEvents'
       | 'driverAccounts'
@@ -4182,9 +4264,11 @@ export namespace Models {
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     company: public_Company;
     companyCurrency: public_Company;
+    localities: public_DeliveryZoneLocality[];
     shipments: public_Shipment[];
     tariffs: public_PlanZoneTariff[];
-    readonly [RelationKeys]?: 'company' | 'companyCurrency' | 'shipments' | 'tariffs';
+    readonly [RelationKeys]?:
+      'company' | 'companyCurrency' | 'localities' | 'shipments' | 'tariffs';
   };
   export type public_MerchantPlan = {
     id: CodecTypes['pg/text@1']['output'];
@@ -4215,6 +4299,32 @@ export namespace Models {
     plan: public_MerchantPlan;
     zone: public_DeliveryZone;
     readonly [RelationKeys]?: 'company' | 'plan' | 'zone';
+  };
+  export type public_Locality = {
+    id: CodecTypes['pg/text@1']['output'];
+    nameAr: CodecTypes['pg/text@1']['output'];
+    nameEn: CodecTypes['pg/text@1']['output'];
+    governorate: CodecTypes['pg/text@1']['output'];
+    region: CodecTypes['pg/text@1']['output'];
+    latitude: CodecTypes['pg/float8@1']['output'];
+    longitude: CodecTypes['pg/float8@1']['output'];
+    sourceVersion: CodecTypes['pg/text@1']['output'];
+    active: CodecTypes['pg/bool@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    zoneLinks: public_DeliveryZoneLocality[];
+    readonly [RelationKeys]?: 'zoneLinks';
+  };
+  export type public_DeliveryZoneLocality = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    zoneId: CodecTypes['pg/text@1']['output'];
+    localityId: CodecTypes['pg/text@1']['output'];
+    createdById: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    locality: public_Locality;
+    zone: public_DeliveryZone;
+    readonly [RelationKeys]?: 'company' | 'locality' | 'zone';
   };
   export type public_PickupRequest = {
     id: CodecTypes['pg/text@1']['output'];
@@ -4371,6 +4481,8 @@ export declare const models: {
     DeliveryZone: Models.public_DeliveryZone;
     MerchantPlan: Models.public_MerchantPlan;
     PlanZoneTariff: Models.public_PlanZoneTariff;
+    Locality: Models.public_Locality;
+    DeliveryZoneLocality: Models.public_DeliveryZoneLocality;
     PickupRequest: Models.public_PickupRequest;
     PickupParcel: Models.public_PickupParcel;
     MerchantImport: Models.public_MerchantImport;
@@ -5557,6 +5669,107 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly delivery_zone_localities: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly zoneId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly localityId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdById: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['companyId', 'localityId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'delivery_zone_localities_companyId_zoneId_idx_40e49cac';
+                  readonly prefix: 'delivery_zone_localities_companyId_zoneId_idx';
+                  readonly columns: readonly ['companyId', 'zoneId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'delivery_zone_localities_companyId_idx_33acc5ed';
+                  readonly prefix: 'delivery_zone_localities_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d';
+                  readonly prefix: 'delivery_zone_localities_zoneId_companyId_idx';
+                  readonly columns: readonly ['zoneId', 'companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'delivery_zone_localities_localityId_idx_aadd1fde';
+                  readonly prefix: 'delivery_zone_localities_localityId_idx';
+                  readonly columns: readonly ['localityId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_zone_localities';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_zone_localities';
+                    readonly columns: readonly ['zoneId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_zones';
+                    readonly columns: readonly ['id', 'companyId'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_zone_localities';
+                    readonly columns: readonly ['localityId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'localities';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly delivery_zones: {
               columns: {
                 readonly id: {
@@ -6055,6 +6268,69 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly localities: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly nameAr: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly nameEn: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly governorate: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly region: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly latitude: {
+                  readonly nativeType: 'float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                };
+                readonly longitude: {
+                  readonly nativeType: 'float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                };
+                readonly sourceVersion: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly active: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly location_events: {
               columns: {
@@ -10783,6 +11059,11 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PlanZoneTariff';
     };
+    readonly localities: { readonly namespace: 'public' & NamespaceId; readonly model: 'Locality' };
+    readonly delivery_zone_localities: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DeliveryZoneLocality';
+    };
     readonly pickup_requests: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PickupRequest';
@@ -11358,6 +11639,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id', 'currency'];
                   readonly targetFields: readonly ['companyId', 'currency'];
+                };
+              };
+              readonly deliveryZoneLocalities: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryZoneLocality';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
                 };
               };
               readonly deliveryZones: {
@@ -12413,6 +12705,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id', 'currency'];
                 };
               };
+              readonly localities: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryZoneLocality';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['zoneId', 'companyId'];
+                };
+              };
               readonly shipments: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -12450,6 +12753,87 @@ type ContractBase = Omit<
                 readonly revision: { readonly column: 'revision' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly DeliveryZoneLocality: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly zoneId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly localityId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly locality: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Locality';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['localityId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly zone: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryZone';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['zoneId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'delivery_zone_localities';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly zoneId: { readonly column: 'zoneId' };
+                readonly localityId: { readonly column: 'localityId' };
+                readonly createdById: { readonly column: 'createdById' };
+                readonly createdAt: { readonly column: 'createdAt' };
               };
             };
           };
@@ -12803,6 +13187,82 @@ type ContractBase = Omit<
                 readonly accuracy: { readonly column: 'accuracy' };
                 readonly speed: { readonly column: 'speed' };
                 readonly heading: { readonly column: 'heading' };
+              };
+            };
+          };
+          readonly Locality: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nameAr: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nameEn: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly governorate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly region: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly latitude: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly longitude: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly sourceVersion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly zoneLinks: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryZoneLocality';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['localityId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'localities';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly nameAr: { readonly column: 'nameAr' };
+                readonly nameEn: { readonly column: 'nameEn' };
+                readonly governorate: { readonly column: 'governorate' };
+                readonly region: { readonly column: 'region' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly longitude: { readonly column: 'longitude' };
+                readonly sourceVersion: { readonly column: 'sourceVersion' };
+                readonly active: { readonly column: 'active' };
+                readonly createdAt: { readonly column: 'createdAt' };
               };
             };
           };
@@ -17590,6 +18050,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly namespace: 'public';
             readonly table: 'company_plan_assignments';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'delivery_zone_localities';
             readonly column: 'id';
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
