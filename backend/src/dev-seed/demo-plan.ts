@@ -73,6 +73,7 @@ export const DEMO_MERCHANTS: readonly {
   { key: 'electro', name: 'إلكترونيات الشمال', contactName: 'باسل جرار', phone: '+970599300104', city: 'جنين', pickupAddress: 'جنين، شارع حيفا، مجمع الزهراء التجاري', activation: 'ACTIVE' },
   { key: 'perfume', name: 'عطور الخليل', contactName: 'نور التميمي', phone: '+970599300105', city: 'الخليل', pickupAddress: 'الخليل، شارع عين سارة', activation: 'PENDING_INVITED' },
   { key: 'pantry', name: 'بيت المونة البلدية', contactName: 'منى قعدان', phone: '+970569300106', city: 'طولكرم', pickupAddress: 'طولكرم، شارع نابلس، قرب البلدية', activation: 'PENDING' },
+  { key: 'olive', name: 'متجر الزيتون', contactName: 'أحمد صالح', phone: '+970599300107', city: 'نابلس', pickupAddress: 'نابلس، شارع فيصل، قرب البلدية', activation: 'ACTIVE' },
 ];
 export const merchantOwnerEmail = (key: string) =>
   `owner.${key}@${DEMO_EMAIL_DOMAIN}`;

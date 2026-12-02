@@ -1,5 +1,4 @@
 import { createServer, type Server } from "node:http";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { businessToday, shiftIsoDate } from "@/lib/date-time";
 
@@ -536,11 +535,7 @@ for (const locale of ["en", "ar"])
         ),
       ).toBe(true);
       await page.screenshot({
-        path: path.join(
-          process.env.INIT_CWD ?? testInfo.config.rootDir,
-          "../.task-work/today-work",
-          `${locale}-${width}.png`,
-        ),
+        path: testInfo.outputPath(`${locale}-${width}.png`),
         fullPage: true,
       });
       const summary = page.locator("main summary");

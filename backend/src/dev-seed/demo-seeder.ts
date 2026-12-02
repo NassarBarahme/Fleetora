@@ -27,6 +27,8 @@ import { HeadquartersInput } from '../modules/fleet/fleet.dto.js';
 import { WarehousesService } from '../modules/warehouses/warehouses.service.js';
 import { WarehouseInputDto } from '../modules/warehouses/dto/warehouse-input.dto.js';
 import { DriversService } from '../modules/drivers/drivers.service.js';
+import { DriverIdentityService } from '../modules/drivers/driver-identity.service.js';
+import { AcceptDriverInvitationDto } from '../modules/drivers/driver-identity.dto.js';
 import { DriverInputDto } from '../modules/drivers/dto/driver-input.dto.js';
 import { normalizeDriverPhone } from '../modules/drivers/driver-phone.js';
 import { VehiclesService } from '../modules/vehicles/vehicles.service.js';
@@ -64,6 +66,7 @@ import {
   AssignmentDto as ParcelAssignmentDto,
   CollectionDto,
   MerchantInputDto,
+  MerchantEditDto,
   MethodDto,
   ReturnInputDto,
   TransitionDto,
@@ -164,7 +167,7 @@ export class DemoSeeder {
     const accountant = await this.actorByEmail(companyId, demoStaffEmail('ACCOUNTANT'));
     await this.headquarters(companyId, admin);
     const warehouseId = await this.warehouse(companyId, admin);
-    const drivers = await this.drivers(companyId, admin);
+    const drivers = await this.drivers(companyId, admin, input.password);
     await this.vehicles(companyId, admin, operations, drivers);
     const zones = await this.zones(companyId, admin);
     const merchants = await this.merchants(companyId, admin, input.password);
@@ -304,7 +307,7 @@ export class DemoSeeder {
     return row.id;
   }
 
-  private async drivers(companyId: string, admin: TokenPayload) {
+  private async drivers(companyId: string, admin: TokenPayload, password: string) {
     const ids: string[] = [];
     for (const driver of DEMO_DRIVERS) {
       const phone = normalizeDriverPhone(driver.phone);
@@ -313,6 +316,15 @@ export class DemoSeeder {
       const row = await this.orm.Worker.where({ companyId, phone }).first();
       if (!row) throw new Error('Demo driver is missing');
       ids.push(row.id);
+    }
+    const workerId = ids[0];
+    if (!workerId) throw new Error('Demo driver is missing');
+    const identity = this.app.get(DriverIdentityService);
+    if (!(await identity.overview(admin, workerId)).linked) {
+      const invitation = await identity.issue(admin, workerId);
+      await identity.accept(dto(AcceptDriverInvitationDto, {
+        token: tokenFrom(invitation.url), password,
+      }));
     }
     return ids;
   }
@@ -388,6 +400,36 @@ export class DemoSeeder {
         );
       let merchant = await this.orm.Merchant.where({ companyId, name: spec.name }).first();
       if (!merchant) throw new Error('Demo merchant is missing');
+      // Existing demo rows used to be skipped entirely, leaving stale city /
+      // address pairs after a rerun. Repair only the fixture's pickup address;
+      // preserve its current commercial terms and use the normal audited write.
+      if (merchant.city !== spec.city || merchant.pickupAddress !== spec.pickupAddress) {
+        await operations.saveMerchant(admin, dto(MerchantEditDto, {
+          name: merchant.name,
+          contactName: merchant.contactName,
+          phone: merchant.phone,
+          secondaryPhone: merchant.secondaryPhone,
+          latitude: merchant.latitude,
+          longitude: merchant.longitude,
+          notes: merchant.notes,
+          active: merchant.active,
+          currency: merchant.currency,
+          returnFeePolicy: merchant.returnFeePolicy,
+          feePayer: merchant.feePayer,
+          paymentNotes: merchant.paymentNotes,
+          revision: merchant.revision,
+          city: spec.city,
+          pickupAddress: spec.pickupAddress,
+          pickupLocality: null,
+          pickupArea: null,
+          pickupLandmark: null,
+          deliveryFee: formatMinor(merchant.deliveryFeeMinor, merchant.currency),
+          returnFee: formatMinor(merchant.returnFeeMinor, merchant.currency),
+          serviceFee: formatMinor(merchant.serviceFeeMinor, merchant.currency),
+        }), merchant.id);
+        merchant = await this.orm.Merchant.where({ companyId, id: merchant.id }).first();
+        if (!merchant) throw new Error('Demo merchant is missing');
+      }
       const email = merchantOwnerEmail(spec.key);
       if (spec.activation === 'ACTIVE' && !merchant.planId) {
         await this.app.get(MerchantPricingService).assignPlan(
@@ -713,7 +755,7 @@ export class DemoSeeder {
     const users = await this.orm.User.where({ companyId }).all();
     return {
       companyId,
-      staff: users.filter((u) => u.role !== 'MERCHANT').length,
+      staff: users.filter((u) => u.role !== 'MERCHANT' && u.role !== 'DRIVER').length,
       drivers: (await this.orm.Worker.where({ companyId }).all()).length,
       vehicles: (await this.orm.Vehicle.where({ companyId }).all()).length,
       merchants: (await this.orm.Merchant.where({ companyId }).all()).length,

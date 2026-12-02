@@ -6,6 +6,7 @@ import { MailService } from '../modules/mail/mail.service.js';
 import { CompaniesModule } from '../modules/companies/companies.module.js';
 import { StaffModule } from '../modules/staff/staff.module.js';
 import { DriversModule } from '../modules/drivers/drivers.module.js';
+import { DriverIdentityModule } from '../modules/drivers/driver-identity.module.js';
 import { VehiclesModule } from '../modules/vehicles/vehicles.module.js';
 import { WarehousesModule } from '../modules/warehouses/warehouses.module.js';
 import { FleetModule } from '../modules/fleet/fleet.module.js';
@@ -47,6 +48,7 @@ class DevSeedMailModule {}
     CompaniesModule,
     StaffModule,
     DriversModule,
+    DriverIdentityModule,
     VehiclesModule,
     WarehousesModule,
     FleetModule,

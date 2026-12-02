@@ -1,8 +1,12 @@
 const fs = process.getBuiltinModule('node:fs');
+const load = process.getBuiltinModule('node:module').createRequire(__filename);
+load('./test-runtime.cjs').assertTestRuntime();
 const path = process.getBuiltinModule('node:path');
 const os = process.getBuiltinModule('node:os');
 const cp = process.getBuiltinModule('node:child_process');
 const net = process.getBuiltinModule('node:net');
+const { stopOwnedServer } = load('./stop-isolated-server.cjs');
+const { prepareIsolatedStyles } = load('./isolated-styles.cjs');
 
 const frontend = path.resolve(__dirname, '..');
 const arguments_ = process.argv.slice(2);
@@ -14,10 +18,11 @@ if (outputIndex >= 0) {
   fs.mkdirSync(target, { recursive: true });
 }
 for (const entry of fs.readdirSync(frontend, { withFileTypes: true })) {
-  if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name.startsWith('test-results') || entry.name === 'playwright-report' || entry.name.endsWith('.tsbuildinfo')) continue;
+  if ((entry.name.startsWith('.') && entry.name !== '.gitignore') || entry.name === 'node_modules' || entry.name.startsWith('test-results') || entry.name === 'playwright-report' || entry.name.endsWith('.tsbuildinfo')) continue;
   fs.cpSync(path.join(frontend, entry.name), path.join(target, entry.name), { recursive: true, errorOnExist: true });
 }
 fs.symlinkSync(path.join(frontend, 'node_modules'), path.join(target, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+prepareIsolatedStyles(target);
 // Match the app's default bundler. The copy and dependency junction must share
 // a filesystem root, as in build-isolated.cjs; production config stays intact.
 fs.renameSync(path.join(target, 'next.config.ts'), path.join(target, 'next.config.base.ts'));
@@ -76,10 +81,7 @@ async function run() {
 }
 run().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(async () => {
   if (server && server.exitCode === null) {
-    await new Promise(resolve => {
-      server.once('exit', resolve);
-      server.send('stop');
-    });
+    await stopOwnedServer(server);
     console.log('Owned isolated server stopped. Output retained.');
   }
 });

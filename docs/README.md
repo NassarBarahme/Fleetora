@@ -18,7 +18,7 @@ One source of truth per topic. If a document is not listed here as the source, d
 | App setup | [frontend/README.md](../frontend/README.md), [backend/README.md](../backend/README.md), [apps/merchant_app/README.md](../apps/merchant_app/README.md) | Local development. |
 | Archive | [docs/archive/](archive/) | Superseded. Do not use. |
 
-## Windows startup
+## Local dev
 
 Start Docker Desktop in Linux-container mode first. Copy the root `.env.example` to `.env` and replace its secret placeholders. Run these commands from the repository root (or double-click the batch files):
 
@@ -28,4 +28,10 @@ Start Docker Desktop in Linux-container mode first. Copy the root `.env.example`
 | `start-fleetora.bat neon` | Start only the API and web app, using `DATABASE_URL` from `backend/.env`. Does not start PostgreSQL or run migrations against Neon. |
 | `stop-fleetora.bat` | Stop the Compose stack and keep the database volume and local data. |
 
-Append `rebuild` to either start command when Dockerfiles, dependencies, or application source change (for example, `start-fleetora.bat neon rebuild`). Normal starts reuse existing images; Docker builds missing images automatically. Stop the stack before changing database modes. Ports 3000 and 3001 must be free. Startup polls the frontend every two seconds for up to 180 seconds; a timeout prints the last 30 backend and frontend log lines with secrets redacted. Neon migrations remain a separate, explicit operator action. Update Docker Desktop if Compose does not recognize the `!reset` or `!override` tags.
+Starts rebuild missing or changed images automatically; append `rebuild` to force it. Stop the stack before changing database modes. Ports 3000 and 3001 must be free. Local mail is captured in Mailpit at `http://127.0.0.1:8025` and is never forwarded to recipients. Neon mode does not start local PostgreSQL or Mailpit, and its migrations remain an explicit operator action.
+
+For the first local platform administrator, run `docker compose exec backend npm run platform:bootstrap -- --email owner@example.com`, then accept the invitation in Mailpit. After activation, run `docker compose exec -e DEV_SEED_PASSWORD backend npm run dev:seed -- --as owner@example.com` with `DEV_SEED_PASSWORD` set in the calling shell (6+ characters, including an uppercase letter). Seeding is local-only, requires an active platform SUPER_ADMIN, and is safe to rerun; it creates DEMO-Company, including an activated driver and an active merchant without parcels. It does not send invitations by email.
+
+For host-side tests, install dependencies with `npm ci` in each application. On Windows Node 24, use **24.20.0 or later**: earlier 24.x versions have the [upstream teardown assertion bug](https://github.com/nodejs/node/pull/61999). Frontend test commands reject affected versions. From `backend`, use `npm test`: its launcher canonicalizes the filesystem path before starting Vitest, so both `C:\Projects\Fleetora` and `c:\Projects\Fleetora` work. The regression check is `node --test test/windows-path.test.cjs`; avoid bypassing the launcher with a direct Vitest command from a lowercase drive.
+
+From `frontend`, `npm run test:actions` runs without a server; `npm run test:isolated -- --output <new-directory>` copies the app, uses an owned test server on port 3100 and API fixtures on 3101, runs actions/browser/harness tests, stops its own server and retains logs plus a JSON report. Both ports must be free. This runner uses mocked APIs and checksum-pinned Inter/Noto Sans Arabic font fixtures served over loopback; it does not use the local stack, Neon or Google Fonts. To run production builds without replacing a running app's output, use `npm run build:isolated` in each application. Agents must keep the project's server-start restrictions unless the task explicitly authorizes the isolated runner.
