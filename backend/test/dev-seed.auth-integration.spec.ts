@@ -127,8 +127,24 @@ describe('dev seed on disposable PostgreSQL', () => {
   }, 60_000);
 
   afterAll(async () => {
-    await app?.close();
-    await prisma?.db.close();
+    await guard.teardown(
+      async () => {
+        await guard.verify(() => readAuthPostgresIdentity(prisma));
+        // Account phones are global. Release our demo activation before other
+        // suites reuse their own phone fixtures in this disposable database.
+        if (first)
+          await prisma.db.orm.public.DriverAccount.where({
+            companyId: first.companyId,
+          }).deleteAll();
+      },
+      async () => {
+        try {
+          await app?.close();
+        } finally {
+          await prisma?.db.close();
+        }
+      },
+    );
   });
 
   it('refuses a platform user without active SUPER_ADMIN access', async () => {
