@@ -35,6 +35,14 @@ test("OD-40 displays Palestinian/Israeli phones in national groups and others in
   expect(formatPhoneDisplay("+972541234567")).toBe("054 123 4567");
   expect(formatPhoneDisplay("+97022334455")).toBe("02 233 4455");
   expect(formatPhoneDisplay("+14155550100")).toBe("+14155550100");
+  // Legacy rows stored in local form display the same way; stored data is unchanged.
+  expect(formatPhoneDisplay("0595607282")).toBe("059 560 7282");
+  expect(formatPhoneDisplay("0541234567")).toBe("054 123 4567");
+  expect(formatPhoneDisplay("022334455")).toBe("02 233 4455");
+  expect(formatPhoneDisplay("059-560 7282")).toBe("059 560 7282");
+  expect(formatPhoneDisplay("+970 599 100 202")).toBe("059 910 0202");
+  // Anything else keeps its stored form.
+  for (const value of ["0123", "00970599100202", "059560728", "+0000000001", "call me"]) expect(formatPhoneDisplay(value)).toBe(value);
   // Display only: the stored E.164 value stays in tel: links (OD-40).
   expect(phoneHref("+970599100202")).toBe("tel:+970599100202");
   for (const value of ["", null, undefined]) expect(formatPhoneDisplay(value)).toBe("—");

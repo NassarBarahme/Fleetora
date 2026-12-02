@@ -461,6 +461,8 @@ Verification: migration chain + `db verify --strict` on a disposable cluster (ma
 
 PR-3 follow-up (2026-12-02): live state omitted from non-admin responses (above); merchants list gets the same page reset, so clearing a search returns to page 1 (`merchants-list.tsx`, test "clearing a search returns to page 1", red before the fix). Backend **1,135 unit** and **42 driver integration**; frontend **630 action** and **101 browser** (drivers, driver identity, vehicles, merchants list); lint, typecheck and both production builds clean.
 
+PR-3 follow-up 2 (2026-12-02): UI-00 initials skip a leading Arabic article "ال" in a name part (إياد الشيخ → إش; `fe/features/drivers/driver-initials.ts`, `driver-initials.action.spec.ts`). OD-40: the shared `formatPhoneDisplay` also groups legacy local-form phones (0595607282 → "059 560 7282"; landline 0[2489]…), ignoring separators for matching only; unmatched values and stored data are unchanged (`fe/lib/phone.ts`, `merchants-list.action.spec.ts`). Frontend **632 action** and **113 browser** (drivers, merchants list, operations) passed; both builds clean.
+
 ## Known flaky tests (for a later cleanup PR)
 
 | Test | Seen | Notes |

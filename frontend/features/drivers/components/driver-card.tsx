@@ -3,15 +3,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { formatPhoneDisplay } from "@/lib/phone";
 import type { DriverListItem } from "../drivers.types";
+import { driverInitials } from "../driver-initials";
 import { DriverVehicleSummary } from "./driver-vehicle";
-
-/** Initials from the first and last name, by user-perceived character. */
-export function driverInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  const first = Array.from(parts[0])[0];
-  return parts.length > 1 ? first + Array.from(parts[parts.length - 1])[0] : first;
-}
 
 export function DriverCard({
   driver,
