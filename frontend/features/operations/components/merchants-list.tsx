@@ -43,6 +43,8 @@ function Merchants({ scope, permissions }: { scope: Scope; permissions: Permissi
   const searchState = useDebouncedSearch();
   const search = searchState.search;
   const [page, setPage] = useState({ group, search, value: 1 });
+  // A new search or tab returns to page 1, and an earlier page never comes back with it.
+  if (page.group !== group || page.search !== search) setPage({ group, search, value: 1 });
   const current = page.group === group && page.search === search ? page.value : 1;
   const goTo = (value: number) => setPage({ group, search, value });
   const list = useOperations(scope, { resource: "merchants", query: { page: String(current), pageSize: "25", ...(group ? { group } : {}), ...(search ? { search } : {}) } });

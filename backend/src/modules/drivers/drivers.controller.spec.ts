@@ -203,6 +203,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
             model: null,
             plateNumber: 'DEMO-101',
           },
+          accountState: 'ACTIVE',
           appActivated: true,
           workload: { assigned: 2, outForDelivery: 1 },
           presence: 'ONLINE',
@@ -213,6 +214,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
           phone: '+970599000002',
           status: 'OFFLINE',
           vehicle: null,
+          accountState: 'ACTIVE',
           appActivated: false,
           workload: { assigned: 0, outForDelivery: 0 },
           presence: 'OFFLINE',
@@ -307,6 +309,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
         name: 'Amina Driver',
         phone: '+970599000001',
         status: 'ACTIVE',
+        accountState: 'ACTIVE',
         vehicle: {
           id: '99999999-9999-4999-8999-999999999999',
           type: 'VAN',
@@ -393,6 +396,28 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
     expect(counts).toHaveBeenCalledWith(companyA, { search: 'amina' });
     expect(findOne).not.toHaveBeenCalled();
     await get(`/drivers/counts?search=${'x'.repeat(101)}`).expect(400);
+  });
+  it('OD-44/OD-38 never sends the live operational state to Operations in list, details or write responses', async () => {
+    actor.role = 'OPERATIONS';
+    const list = await get('/drivers').expect(200);
+    expect(list.body.data.items.map((item: { accountState: string }) => item.accountState)).toEqual(['ACTIVE', 'ACTIVE']);
+    for (const item of list.body.data.items) {
+      expect(item).not.toHaveProperty('status');
+      expect(item).not.toHaveProperty('presence');
+    }
+    const details = await get(`/drivers/${firstId}`).expect(200);
+    expect(details.body.data.driver).toMatchObject({ id: firstId, accountState: 'ACTIVE' });
+    expect(details.body.data.driver).not.toHaveProperty('status');
+    findOne.mockResolvedValueOnce({ ...rows[0], status: 'SUSPENDED' });
+    const suspended = await get(`/drivers/${firstId}`).expect(200);
+    expect(suspended.body.data.driver.accountState).toBe('SUSPENDED');
+    expect(suspended.body.data.driver).not.toHaveProperty('status');
+    for (const body of [JSON.stringify(list.body), JSON.stringify(details.body)])
+      expect(body).not.toMatch(/ONLINE|OFFLINE|ON_BREAK|"status"/);
+  });
+  it('OD-44 Company Admin receives the live state alongside the account state', async () => {
+    const details = await get(`/drivers/${firstId}`).expect(200);
+    expect(details.body.data.driver).toMatchObject({ status: 'ACTIVE', accountState: 'ACTIVE' });
   });
   it('OD-44/OD-38 hides the live presence badge from Operations while keeping workload and app state', async () => {
     actor.role = 'OPERATIONS';

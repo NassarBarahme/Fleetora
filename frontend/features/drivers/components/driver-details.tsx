@@ -2,6 +2,7 @@
 import { DriverAssignment } from "./driver-assignment";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { DriverStatusBadge } from "./driver-status";
 import { DriverVehicleSummary } from "./driver-vehicle";
 import type { DriverRequest, DriverScope } from "../drivers.types";
@@ -90,7 +91,11 @@ export function DriverDetails({
                   <p className="mb-2 text-xs font-medium text-muted-foreground">
                     {t("Driver status")}
                   </p>
-                  <DriverStatusBadge status={driver.status} />
+                  {driver.status ? (
+                    <DriverStatusBadge status={driver.status} />
+                  ) : (
+                    <StatusBadge value={driver.accountState}>{t(driver.accountState === "SUSPENDED" ? "Suspended" : "Active")}</StatusBadge>
+                  )}
                 </div>
                 <Button
                   type="button"
@@ -122,7 +127,7 @@ export function DriverDetails({
                 />
               </section>
               <DriverSuspension
-                key={driver.status}
+                key={driver.accountState}
                 driver={driver}
                 scope={scope}
                 onPending={setPending}

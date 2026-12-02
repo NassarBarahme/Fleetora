@@ -63,7 +63,7 @@ export function DriverCard({
               <bdi dir="ltr" className="tabular-nums">{formatPhoneDisplay(driver.phone)}</bdi>
             </p>
             <div className="mt-3 flex min-w-0 flex-wrap gap-2">
-              {driver.status === "SUSPENDED" && <StatusBadge value="SUSPENDED">{t("Suspended")}</StatusBadge>}
+              {driver.accountState === "SUSPENDED" && <StatusBadge value="SUSPENDED">{t("Suspended")}</StatusBadge>}
               {presence && <StatusBadge value={presence === "ONLINE" ? "ACTIVE" : presence}>{t(`driverPage.presence.${presence}`)}</StatusBadge>}
               {!driver.appActivated && (
                 <span className="rounded-md border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">{t("driverPage.appNotActivated")}</span>

@@ -88,6 +88,7 @@ test.beforeAll(async () => {
         name: "Invited Driver",
         phone: driverPhone,
         status: "OFFLINE",
+        accountState: "ACTIVE",
         vehicle: null,
       };
       data =

@@ -152,7 +152,16 @@ describe('driver list tabs, counts and workload against disposable PostgreSQL', 
   it('OD-44/OD-38 Operations reads the same list and counts without the live presence badge', async () => {
     const page = await service.list(operations, query());
     expect(page.items.map((item) => item.id)).toEqual([mona, zaid, ahmad]);
-    for (const item of page.items) expect(item).not.toHaveProperty('presence');
+    for (const item of page.items) {
+      expect(item).not.toHaveProperty('presence');
+      expect(item).not.toHaveProperty('status');
+    }
+    expect(page.items.map((item) => item.accountState)).toEqual(['ACTIVE', 'SUSPENDED', 'ACTIVE']);
+    const details = await service.details(operations, ahmad);
+    expect(details.driver).toMatchObject({ id: ahmad, accountState: 'ACTIVE' });
+    expect(details.driver).not.toHaveProperty('status');
+    expect(JSON.stringify(page) + JSON.stringify(details)).not.toMatch(/ONLINE|OFFLINE|ON_BREAK/);
+    expect((await service.details(admin, ahmad)).driver).toMatchObject({ status: 'ACTIVE', accountState: 'ACTIVE' });
     expect(page.items[2]).toMatchObject({ workload: { assigned: 2, outForDelivery: 1 }, appActivated: true });
     expect(await service.counts(operations, {})).toEqual(await service.counts(admin, {}));
   });

@@ -48,13 +48,20 @@ export class DriversService {
     return actor.orgId;
   }
 
-  private publicDriver(row: DriverRow, companyId: string): Driver {
+  // OD-44/OD-38: the live operational state (status, presence) leaves the
+  // server only for Company Admin; other roles get the account state.
+  private publicDriver(
+    row: DriverRow,
+    companyId: string,
+    role: TokenPayload['role'],
+  ): Driver {
     const vehicle = row.vehicle?.companyId === companyId ? row.vehicle : null;
     return {
       id: row.id,
       name: row.fullName,
       phone: row.phone,
-      status: row.status,
+      accountState: row.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+      ...(role === 'COMPANY_ADMIN' ? { status: row.status } : {}),
       vehicle: vehicle
         ? {
             id: vehicle.id,
@@ -75,7 +82,7 @@ export class DriversService {
     role: TokenPayload['role'],
   ): DriverListItem {
     return {
-      ...this.publicDriver(row, companyId),
+      ...this.publicDriver(row, companyId, role),
       appActivated: row.appActivated,
       workload: { assigned: row.assigned, outForDelivery: row.outForDelivery },
       ...(role === 'COMPANY_ADMIN' ? { presence: PRESENCE[row.status] } : {}),
@@ -129,7 +136,7 @@ export class DriversService {
     const companyId = this.companyId(actor);
     const row = await this.repository.findOne(companyId, id);
     if (!row) throw new NotFoundException('Driver not found');
-    return { companyId, driver: this.publicDriver(row, companyId) };
+    return { companyId, driver: this.publicDriver(row, companyId, actor.role) };
   }
 
   async create(

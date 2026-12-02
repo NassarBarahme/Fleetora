@@ -29,6 +29,7 @@ const driver = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Amina Driver",
   phone: "+970599000001",
+  accountState: "ACTIVE",
   status: "ACTIVE",
   vehicle: null,
 };
@@ -448,3 +449,26 @@ test("UI-00 reads tab counts with the same search and rejects partial, inconsist
     expect((await readDriversForSession(jar, scope, { kind: "counts", search: "" })).status).toBe(status);
   }
 });
+
+test("OD-44/OD-38 accepts rows and details without the live status for non-admin roles and never invents it", async () => {
+  const operationsRow: Partial<typeof listed> = { ...listed };
+  delete operationsRow.status;
+  delete operationsRow.presence;
+  replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [{ ...operationsRow, accountState: "SUSPENDED" }] } };
+  const result = await list();
+  expect(result.status).toBe("list");
+  const item = result.status === "list" ? result.data.items[0] : null;
+  expect(item).toMatchObject({ accountState: "SUSPENDED" });
+  expect(item).not.toHaveProperty("status");
+  expect(item).not.toHaveProperty("presence");
+  const operationsDriver: Partial<typeof driver> = { ...driver };
+  delete operationsDriver.status;
+  replies = [{ path: "/auth/session", body: identity }, { path: `/drivers/${driver.id}`, body: { success: true, data: { companyId: scope.companyId, driver: operationsDriver } } }];
+  const detail = await readDriversForSession(jar, scope, { kind: "detail", id: driver.id });
+  expect(detail).toEqual({ status: "detail", data: operationsDriver });
+});
+for (const [label, accountState] of [["missing", undefined], ["unknown", "PAUSED"]] as const)
+  test(`rejects a driver with ${label} account state`, async () => {
+    replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [{ ...listed, accountState }] } };
+    expect(await list()).toEqual({ status: "unavailable" });
+  });

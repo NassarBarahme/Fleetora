@@ -9,8 +9,15 @@ export type DriverRow = Pick<
   Models.public_Worker,
   'id' | 'fullName' | 'phone' | 'status'
 > & { vehicle: DriverVehicleRow | null };
-export type Driver = Omit<DriverRow, 'fullName' | 'vehicle'> & {
+/**
+ * OD-44/OD-38: `status` is the live operational state and is sent only to
+ * Company Admin. Every permitted role receives the account state.
+ */
+export type DriverAccountState = 'ACTIVE' | 'SUSPENDED';
+export type Driver = Omit<DriverRow, 'fullName' | 'vehicle' | 'status'> & {
   name: string;
+  accountState: DriverAccountState;
+  status?: DriverRow['status'];
   vehicle: DriverVehicle | null;
 };
 /** OD-44 account-state tabs. They overlap, so they are filters, not a partition. */

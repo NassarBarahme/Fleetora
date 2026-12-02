@@ -17,6 +17,7 @@ const driver: Driver = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Amina Driver",
   phone: "+970599000001",
+  accountState: "ACTIVE",
   status: "ACTIVE",
   vehicle: null,
 };
@@ -36,6 +37,11 @@ let writes: {
   body: Record<string, unknown>;
 }[];
 
+// Mirrors the backend: account state for every role, live status for Company Admin only (OD-44/OD-38).
+function shaped(item: Driver, role: string) {
+  const { status, ...rest } = item;
+  return { ...rest, accountState: status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE", ...(role === "COMPANY_ADMIN" ? { status } : {}) };
+}
 test.beforeAll(async () => {
   server = createServer(async (request, response) => {
     response.setHeader("Content-Type", "application/json");
@@ -68,6 +74,7 @@ test.beforeAll(async () => {
           id: "66666666-6666-4666-8666-666666666666",
           name: String(body.name),
           phone: String(body.phone),
+          accountState: "ACTIVE",
           status: "OFFLINE",
           vehicle: null,
         };
@@ -96,7 +103,7 @@ test.beforeAll(async () => {
         .end(
           JSON.stringify({
             success: true,
-            data: { companyId: user.orgId, driver: record },
+            data: { companyId: user.orgId, driver: shaped(record, user.role) },
           }),
         );
       return;
@@ -112,14 +119,14 @@ test.beforeAll(async () => {
       return;
     }
     const listed = (item: Driver) => ({
-      ...item,
+      ...shaped(item, requestUser.role),
       appActivated: item.status !== "SUSPENDED" && item.vehicle !== null,
       workload: { assigned: item.status === "ACTIVE" ? 2 : 0, outForDelivery: item.status === "ACTIVE" ? 1 : 0 },
       // The real backend sends presence to Company Admin only (OD-44).
-      ...(requestUser.role === "COMPANY_ADMIN" ? { presence: ({ ACTIVE: "ONLINE", ON_BREAK: "ON_BREAK", OFFLINE: "OFFLINE", SUSPENDED: null } as const)[item.status] } : {}),
+      ...(requestUser.role === "COMPANY_ADMIN" ? { presence: ({ ACTIVE: "ONLINE", ON_BREAK: "ON_BREAK", OFFLINE: "OFFLINE", SUSPENDED: null } as const)[item.status ?? "SUSPENDED"] } : {}),
     });
     const inGroup = (item: ReturnType<typeof listed>, group: string | null) =>
-      !group || (group === "ACTIVE" && item.status !== "SUSPENDED") || (group === "SUSPENDED" && item.status === "SUSPENDED") ||
+      !group || (group === "ACTIVE" && item.accountState !== "SUSPENDED") || (group === "SUSPENDED" && item.accountState === "SUSPENDED") ||
       (group === "NO_VEHICLE" && item.vehicle === null) || (group === "APP_NOT_ACTIVATED" && !item.appActivated);
     const all = () => (empty ? [] : (fleet ?? [{ ...driver, name: driverName }])).map(listed)
       .filter((item) => { const search = url.searchParams.get("search"); return !search || search !== "missing" && `${item.name} ${item.phone}`.toLowerCase().includes(search.toLowerCase()); });
@@ -156,7 +163,7 @@ test.beforeAll(async () => {
             pageSize: 20,
             hasNext: page === 1 && !fleet && items.length > 0 && !url.searchParams.get("search") && !url.searchParams.get("group"),
           }
-        : { companyId: requestUser.orgId, driver: record };
+        : { companyId: requestUser.orgId, driver: shaped(record, requestUser.role) };
     response.end(JSON.stringify({ success: true, data }));
   });
   await new Promise<void>((resolve, reject) => {
@@ -890,3 +897,29 @@ for (const locale of ["en", "ar"] as const)
     if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await page.screenshot({ path: test.info().outputPath(`drivers-390-${locale}.png`), fullPage: true });
   });
+
+for (const locale of ["en", "ar"] as const)
+  test(`labels the workload as parcels with the driver now, not today, in ${locale}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    fleet = team();
+    await page.goto("/app/drivers");
+    const card = page.getByRole("article", { name: "Amina Driver" });
+    await expect(card.getByText(locale === "en" ? "With driver now" : "معه الآن", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText(locale === "en" ? /today's workload/i : "اليوم");
+  });
+
+test("OD-44/OD-38 Operations driver details show account state only, never the live status", async ({ page }) => {
+  user = { ...admin, role: "OPERATIONS" };
+  fleet = team();
+  await directory(page);
+  await page.getByRole("button", { name: "Amina Driver", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Driver details" });
+  await expect(details.getByText("+970599000001", { exact: true })).toBeVisible();
+  await expect(details.getByText(/^(Online|Offline|On break)$/)).toHaveCount(0);
+  await expect(details.getByText("Active", { exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Suspend driver" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Lina Driver", exact: true }).click();
+  await expect(details.getByText("Suspended", { exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Reactivate driver" })).toBeVisible();
+});

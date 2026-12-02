@@ -13,11 +13,14 @@ export function isDriverStatus(value: unknown): value is DriverStatus {
     value === "SUSPENDED"
   );
 }
+/** OD-44/OD-38: every permitted role gets the account state; the live `status` is sent to Company Admin only. */
+export type DriverAccountState = "ACTIVE" | "SUSPENDED";
 export type Driver = {
   id: string;
   name: string;
   phone: string;
-  status: DriverStatus;
+  accountState: DriverAccountState;
+  status?: DriverStatus;
   vehicle: DriverVehicle | null;
 };
 export type DriverVehicle = {

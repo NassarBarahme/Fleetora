@@ -96,6 +96,7 @@ test.beforeAll(async () => {
       name: "Fictional Driver",
       phone: "+970599000001",
       status: "ACTIVE",
+      accountState: "ACTIVE",
       vehicle: vehicles.find((v) => v.id === assigned) ?? null,
     };
     let data: unknown;

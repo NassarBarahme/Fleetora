@@ -33,6 +33,7 @@ const driver = {
   id,
   name: "Amina Driver",
   phone: "+970 599 000001",
+  accountState: "ACTIVE",
   status: "OFFLINE",
   vehicle: null,
 };
@@ -175,7 +176,7 @@ test("edits and suspends through the matching endpoints", async () => {
     {
       method: "PUT",
       path: `/drivers/${id}/suspension`,
-      body: saved({ driver: { ...driver, status: "SUSPENDED" } }),
+      body: saved({ driver: { ...driver, accountState: "SUSPENDED", status: "SUSPENDED" } }),
     },
   );
   const suspended = await writeDriverForSession(jar, scope, {
@@ -183,7 +184,7 @@ test("edits and suspends through the matching endpoints", async () => {
     id,
     suspended: true, reason: 'Documented operational review',
   });
-  expect(suspended).toMatchObject({ status: "saved", data: { status: "SUSPENDED" } });
+  expect(suspended).toMatchObject({ status: "saved", data: { accountState: "SUSPENDED", status: "SUSPENDED" } });
   expect(seen.filter((item) => item.method !== "GET")).toEqual([
     {
       method: "PATCH",

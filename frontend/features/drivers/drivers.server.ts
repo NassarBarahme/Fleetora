@@ -93,7 +93,8 @@ function parseDriver(value: unknown): Driver | null {
     !uuid.test(value.id) ||
     typeof value.name !== "string" ||
     typeof value.phone !== "string" ||
-    !isDriverStatus(value.status)
+    (value.accountState !== "ACTIVE" && value.accountState !== "SUSPENDED") ||
+    (value.status !== undefined && !isDriverStatus(value.status))
   )
     return null;
   // Older backend responses may omit the additive vehicle field during rollout.
@@ -124,7 +125,9 @@ function parseDriver(value: unknown): Driver | null {
     id: value.id,
     name: value.name,
     phone: value.phone,
-    status: value.status,
+    accountState: value.accountState,
+    // Absent for roles that may not see the live state; never filled in here.
+    ...(value.status === undefined ? {} : { status: value.status }),
     vehicle,
   };
 }
