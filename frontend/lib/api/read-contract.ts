@@ -108,6 +108,7 @@ export function isReadRequest(value: unknown): value is ReadRequest {
           "events",
           "adjustments",
           "statusCounts",
+          "merchantCounts",
         ].includes(String(q.resource)) &&
         (q.id === undefined || text(q.id)) &&
         (q.query === undefined || stringQuery(q.query))

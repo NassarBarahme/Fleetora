@@ -1,5 +1,6 @@
 import "server-only";
 import { parcelValidationErrors } from "./parcel-validation";
+import { merchantValidationErrors } from "./merchant-validation";
 import {
   getBackendEndpoint,
   readBackendBody,
@@ -41,6 +42,7 @@ const resources = new Set([
   "events",
   "adjustments",
   "statusCounts",
+  "merchantCounts",
 ]);
 const queryFields = new Set([
   "kind", "selected", "manufacturer",
@@ -56,6 +58,7 @@ const queryFields = new Set([
   "currency",
   "active",
   "activationStatus",
+  "group",
   "remitted",
   "sort",
   "direction",
@@ -179,7 +182,8 @@ export async function operationsForSession(
       return { status: "unauthenticated" };
     }
     if (response.status === 400) {
-      const fieldErrors = operation.resource === "parcels" ? parcelValidationErrors(await readBackendBody(response)) : {};
+      const body = operation.resource === "parcels" || operation.resource === "merchants" ? await readBackendBody(response) : null;
+      const fieldErrors = operation.resource === "parcels" ? parcelValidationErrors(body) : operation.resource === "merchants" ? merchantValidationErrors(body) : {};
       return { status: "invalid", ...(Object.keys(fieldErrors).length ? { fieldErrors } : {}) };
     }
     if (response.status === 403) return { status: "forbidden" };

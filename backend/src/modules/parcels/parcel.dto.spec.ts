@@ -21,7 +21,7 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 const merchant = {
   name: ' Shop ',
   contactName: ' Contact ',
-  phone: '+97000000000',
+  phone: '+970599123456',
   pickupAddress: ' Address ',
   city: ' City ',
   currency: 'JOD',
@@ -50,6 +50,44 @@ describe('parcel input contracts', () => {
       ).rejects.toMatchObject({ status: 400 });
     },
   );
+  it('OD-28 merchant contact phones use the mobile rules and normalize to E.164', async () => {
+    const result = await parcelValidation.transform(
+      { ...merchant, phone: '0599 123 456', secondaryPhone: '00972541234567' },
+      { type: 'body', metatype: MerchantInputDto },
+    );
+    expect(result).toMatchObject({ phone: '+970599123456', secondaryPhone: '+972541234567' });
+    for (const field of ['phone', 'secondaryPhone'])
+      for (const value of ['+000000000', '022334455', 'not a phone'])
+        await expect(
+          parcelValidation.transform(
+            { ...merchant, phone: '+970599123456', [field]: value },
+            { type: 'body', metatype: MerchantInputDto },
+          ),
+        ).rejects.toMatchObject({ status: 400 });
+  });
+  it('OD-45 merchant pickup parts are optional, trimmed to null and bounded', async () => {
+    const valid = { ...merchant, phone: '+970599123456' };
+    const parts = await parcelValidation.transform(
+      { ...valid, city: undefined, pickupAddress: undefined, pickupLocality: ' نابلس ', pickupArea: ' ', pickupLandmark: ' قرب الدوار ' },
+      { type: 'body', metatype: MerchantInputDto },
+    );
+    expect(parts).toMatchObject({ pickupLocality: 'نابلس', pickupArea: null, pickupLandmark: 'قرب الدوار' });
+    // Older clients without a locality still send the free city and address.
+    for (const missing of ['city', 'pickupAddress'])
+      await expect(
+        parcelValidation.transform(
+          { ...valid, [missing]: undefined },
+          { type: 'body', metatype: MerchantInputDto },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+    for (const [field, length] of [['pickupLocality', 121], ['pickupArea', 201], ['pickupLandmark', 201]] as const)
+      await expect(
+        parcelValidation.transform(
+          { ...valid, [field]: 'x'.repeat(length) },
+          { type: 'body', metatype: MerchantInputDto },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+  });
   it('requires complete new parcel data and rejects arbitrary lifecycle fields', async () => {
     expect(
       await validate(plainToInstance(ParcelInputDto, {})),

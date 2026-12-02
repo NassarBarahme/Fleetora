@@ -1,0 +1,128 @@
+[
+  {
+    "id": "column.public.merchants.pickupArea",
+    "label": "Add column \"pickupArea\" to \"merchants\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "pickupArea",
+        "table": "merchants"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"pickupArea\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupArea"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"pickupArea\"",
+        "sql": "ALTER TABLE \"public\".\"merchants\" ADD COLUMN \"pickupArea\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"pickupArea\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupArea"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchants.pickupLandmark",
+    "label": "Add column \"pickupLandmark\" to \"merchants\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "pickupLandmark",
+        "table": "merchants"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"pickupLandmark\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupLandmark"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"pickupLandmark\"",
+        "sql": "ALTER TABLE \"public\".\"merchants\" ADD COLUMN \"pickupLandmark\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"pickupLandmark\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupLandmark"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchants.pickupLocality",
+    "label": "Add column \"pickupLocality\" to \"merchants\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "pickupLocality",
+        "table": "merchants"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"pickupLocality\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupLocality"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"pickupLocality\"",
+        "sql": "ALTER TABLE \"public\".\"merchants\" ADD COLUMN \"pickupLocality\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"pickupLocality\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchants",
+          "pickupLocality"
+        ]
+      }
+    ]
+  }
+]

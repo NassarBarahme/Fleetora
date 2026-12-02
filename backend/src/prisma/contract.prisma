@@ -743,6 +743,11 @@ model Merchant {
   secondaryPhone String?
   pickupAddress String
   city String
+  // OD-45: structured pickup address (same pattern as OD-36). The locality is a label from
+  // the OD-25 list; city/pickupAddress stay required and are composed from the parts.
+  pickupLocality String?
+  pickupArea String?
+  pickupLandmark String?
   latitude Float?
   longitude Float?
   notes String?

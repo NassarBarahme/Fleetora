@@ -24,8 +24,8 @@ import {
   valueText,
   type Field,
 } from "./operations-ui";
-import { merchantFields } from "./operation-forms";
 import { useProtectedSession, useCompanyCurrency } from "@/features/auth/session/session-context";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { CompanyMerchantInvitations } from "@/features/merchant-access/company-merchant-invitations";
 
 export function MerchantDetail({ id }: { id: string }) {
@@ -52,11 +52,8 @@ function MerchantContent({
   permissions: Permissions;
 }) {
   const { t } = useLocale();
-  const companyCurrency = useCompanyCurrency();
   const profileOnly = useProtectedSession().user.role === "OPERATIONS";
   const { result, retry } = useOperations(scope, { resource: "merchants", id });
-  const [editing, setEditing] = useState(false);
-  const [revision, setRevision] = useState(0);
   return (
     <ReadState result={result} retry={retry}>
       {(data) =>
@@ -67,8 +64,8 @@ function MerchantContent({
                 <Link href="/app/merchants">{t("Back")}</Link>
               </Button>
               {permissions.manageMerchants && (
-                <Button onClick={() => setEditing(true)}>
-                  {t("Edit merchant")}
+                <Button asChild>
+                  <Link href={`/app/merchants/${id}/edit`}>{t("Edit merchant")}</Link>
                 </Button>
               )}
             </PageIntro>
@@ -86,12 +83,14 @@ function MerchantContent({
                     {
                       label: "Phone",
                       value: (
-                        <bdi dir="ltr">{valueText(data.merchant, "phone")}</bdi>
+                        <bdi dir="ltr">{formatPhoneDisplay(valueText(data.merchant, "phone"))}</bdi>
                       ),
                     },
                     {
                       label: "Secondary phone",
-                      value: valueText(data.merchant, "secondaryPhone"),
+                      value: data.merchant.secondaryPhone ? (
+                        <bdi dir="ltr">{formatPhoneDisplay(valueText(data.merchant, "secondaryPhone"))}</bdi>
+                      ) : valueText(data.merchant, "secondaryPhone"),
                     },
                     {
                       label: "Status",
@@ -219,7 +218,6 @@ function MerchantContent({
                     />
                   </Panel>
                   <MerchantStatement
-                    key={revision}
                     id={id}
                     scope={scope}
                     editable={permissions.approveSettlements}
@@ -228,25 +226,6 @@ function MerchantContent({
                 </>
               )}
             </div>
-            {editing && (
-              <OperationDialog
-                title="Edit merchant"
-                scope={scope}
-                operation={{
-                  resource: "merchants",
-                  id,
-                  action: "edit",
-                  input: { revision: data.merchant.revision },
-                }}
-                fields={merchantFields(data.merchant, companyCurrency ?? "")}
-                onClose={() => setEditing(false)}
-                onSaved={() => {
-                  setEditing(false);
-                  retry();
-                  setRevision((value) => value + 1);
-                }}
-              />
-            )}
           </>
         ) : null
       }

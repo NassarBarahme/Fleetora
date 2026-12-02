@@ -25,6 +25,10 @@ import {
   MerchantInputDto,
   PageDto,
 } from '../parcels/parcel.dto.js';
+import {
+  BusinessMerchantCountsDto,
+  BusinessMerchantListDto,
+} from './dto/business-merchant-list.dto.js';
 @ApiTags('business-merchants')
 @ApiBearerAuth()
 @UseGuards(AccessTokenGuard)
@@ -39,9 +43,16 @@ export class BusinessMerchantsController {
   ) {}
   @Get() @Header('Cache-Control', 'private, no-store') list(
     @GetCurrentUser() actor: TokenPayload,
-    @Query() q: PageDto,
+    @Query() q: BusinessMerchantListDto,
   ) {
     return this.operations.merchants(actor, q);
+  }
+  /** OD-43 tab counts; declared before :id so "counts" is never read as an id. */
+  @Get('counts') @Header('Cache-Control', 'private, no-store') counts(
+    @GetCurrentUser() actor: TokenPayload,
+    @Query() q: BusinessMerchantCountsDto,
+  ) {
+    return this.operations.merchantCounts(actor, q);
   }
   @Get(':id') @Header('Cache-Control', 'private, no-store') details(
     @GetCurrentUser() actor: TokenPayload,

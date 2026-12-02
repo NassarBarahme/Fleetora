@@ -26,13 +26,21 @@ export type ParcelAddressInitial = {
   coordinate: Coordinate | null;
 };
 
+const FIELDS = {
+  delivery: { locality: "destinationLocality", area: "destinationArea", landmark: "destinationLandmark", mapLabel: "parcelPage.mapLabel", mapHint: "parcelPage.mapHint" },
+  // OD-45: the merchant pickup address uses the same parts and picker.
+  pickup: { locality: "pickupLocality", area: "pickupArea", landmark: "pickupLandmark", mapLabel: "merchantPage.pickupMapLabel", mapHint: "merchantPage.pickupMapHint" },
+} as const;
+
 /**
  * OD-36 destination address: a listed town (OD-25 ps-localities), area/street and
  * landmark, plus the exact pin from the shared fixed-centre map picker. Town names are
  * labels; the pin is the location. Coordinates are hidden under "manual coordinates".
+ * `variant="pickup"` serves the OD-45 merchant pickup address.
  */
-export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddressInitial; errors: ParcelFieldErrors }) {
+export function ParcelAddressFields({ initial, errors, variant = "delivery", onChange }: { initial: ParcelAddressInitial; errors: ParcelFieldErrors; variant?: keyof typeof FIELDS; onChange?: () => void }) {
   const { t, locale } = useLocale();
+  const names = FIELDS[variant];
   const ids = { locality: useId(), area: useId(), landmark: useId(), latitude: useId(), longitude: useId() };
   const [locality, setLocality] = useState<string | null>(initial.locality);
   const [coordinate, setCoordinate] = useState<Coordinate | null>(initial.coordinate);
@@ -57,6 +65,7 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
 
   // Hidden pin values change without a user input event; tell the form (unsaved-changes guard).
   function notify() {
+    onChange?.();
     requestAnimationFrame(() => hidden.current?.dispatchEvent(new Event("change", { bubbles: true })));
   }
   function place(next: Coordinate | null, zoom = HQ_STREET_ZOOM, flyTo = true) {
@@ -101,8 +110,8 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
       <Combobox id={ids.locality} label={t("parcelPage.locality")} placeholder={t("parcelPage.chooseLocality")} value={option(locality)} onChange={chooseLocality} search={search}
         required
         messages={{ loading: t("parcelPage.searchingTowns"), empty: t("parcelPage.noTown"), error: t("parcelPage.townError") }} />
-      <input type="hidden" name="destinationLocality" value={locality ?? ""} />
-      {error("destinationLocality") && <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error("destinationLocality")])}</p>}
+      <input type="hidden" name={names.locality} value={locality ?? ""} />
+      {error(names.locality) && <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.locality)])}</p>}
       {coordinate && nearest && !locality && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline"
         onClick={() => { setLocality(localityLabel(nearest.locality, locale)); notify(); }}>
         <MapPin aria-hidden="true" />{t("parcelPage.near", { place: localityLabel(nearest.locality, locale) })}
@@ -111,13 +120,13 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
 
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("parcelPage.pin")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></p>
-      <AddressMap initial={initial.coordinate} interactive flyRequest={fly} label={t("parcelPage.mapLabel")} className="h-56 sm:h-72"
+      <AddressMap initial={initial.coordinate} interactive flyRequest={fly} label={t(names.mapLabel)} className="h-56 sm:h-72"
         onCenter={(next) => place(next, HQ_STREET_ZOOM, false)}>
         <p data-testid="parcel-nearest" className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground shadow-sm">
           {!coordinate ? t("parcelPage.placePin") : nearest ? t("parcelPage.near", { place: localityLabel(nearest.locality, locale) }) : t("parcelPage.outside")}
         </p>
       </AddressMap>
-      <p className="text-xs leading-5 text-muted-foreground">{t("parcelPage.mapHint")}</p>
+      <p className="text-xs leading-5 text-muted-foreground">{t(names.mapHint)}</p>
       <input ref={hidden} type="hidden" name="latitude" value={coordinate ? String(roundCoordinate(coordinate.latitude)) : ""} />
       <input type="hidden" name="longitude" value={coordinate ? String(roundCoordinate(coordinate.longitude)) : ""} />
       <div className="flex flex-wrap gap-2">
@@ -136,16 +145,16 @@ export function ParcelAddressFields({ initial, errors }: { initial: ParcelAddres
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="space-y-2">
         <Label htmlFor={ids.area}>{t("parcelPage.area")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></Label>
-        <Input id={ids.area} name="destinationArea" maxLength={200} defaultValue={initial.area} placeholder={t("parcelPage.areaPlaceholder")} {...describe("destinationArea", ids.area)} />
-        {error("destinationArea") && <p id={`${ids.area}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error("destinationArea")])}</p>}
+        <Input id={ids.area} name={names.area} maxLength={200} defaultValue={initial.area} placeholder={t("parcelPage.areaPlaceholder")} {...describe(names.area, ids.area)} />
+        {error(names.area) && <p id={`${ids.area}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.area)])}</p>}
       </div>
       <div className="space-y-2">
         <Label htmlFor={ids.landmark}>{t("parcelPage.landmark")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></Label>
-        <Input id={ids.landmark} name="destinationLandmark" maxLength={200} defaultValue={initial.landmark} placeholder={t("parcelPage.landmarkPlaceholder")}
-          aria-describedby={[`${ids.landmark}-hint`, error("destinationLandmark") && `${ids.landmark}-error`].filter(Boolean).join(" ")}
-          aria-invalid={error("destinationLandmark") ? true : undefined} />
+        <Input id={ids.landmark} name={names.landmark} maxLength={200} defaultValue={initial.landmark} placeholder={t("parcelPage.landmarkPlaceholder")}
+          aria-describedby={[`${ids.landmark}-hint`, error(names.landmark) && `${ids.landmark}-error`].filter(Boolean).join(" ")}
+          aria-invalid={error(names.landmark) ? true : undefined} />
         <p id={`${ids.landmark}-hint`} className="text-xs leading-5 text-muted-foreground">{t("parcelPage.landmarkHint")}</p>
-        {error("destinationLandmark") && <p id={`${ids.landmark}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error("destinationLandmark")])}</p>}
+        {error(names.landmark) && <p id={`${ids.landmark}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.landmark)])}</p>}
       </div>
     </div>
 

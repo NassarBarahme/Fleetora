@@ -12,7 +12,6 @@ import { DateRangePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
-import { useProtectedSession, useCompanyCurrency } from "@/features/auth/session/session-context";
 import { useOperations } from "../use-operations";
 import type {
   Data,
@@ -42,23 +41,18 @@ import {
   type Column,
   type Field,
 } from "./operations-ui";
-import {
-  merchantFields,
-  paymentFields,
-  returnReasonOptions,
-} from "./operation-forms";
+import { paymentFields, returnReasonOptions } from "./operation-forms";
 
+// Business merchants have their own UI-00 list page (merchants-list.tsx).
 export type DirectoryResource =
-  "merchants" | "parcels" | "returns" | "collections" | "settlements";
+  "parcels" | "returns" | "collections" | "settlements";
 export const resourcePath: Record<DirectoryResource, string> = {
-  merchants: "/app/merchants",
   parcels: "/app/parcels",
   returns: "/app/returns",
   collections: "/app/collections",
   settlements: "/app/settlements",
 };
 const titles: Record<DirectoryResource, TranslationKey> = {
-  merchants: "Business merchants",
   parcels: "Parcels",
   returns: "Returns",
   collections: "COD & collections",
@@ -112,8 +106,6 @@ function Directory({
   permissions: Permissions;
 }) {
   const { t } = useLocale();
-  const companyCurrency = useCompanyCurrency();
-  const profileOnly = useProtectedSession().user.role === "OPERATIONS";
   const router = useRouter();
   const searchState = useDebouncedSearch(query.search ?? "");
   const request = { resource, query: { page: "1", pageSize: "25", ...query, search: searchState.search, ...(searchState.search !== (query.search ?? "") ? { page: "1" } : {}) } };
@@ -122,7 +114,6 @@ function Directory({
   const [saved, setSaved] = useState(false);
   const [now] = useState(() => Date.now());
   const empty: Record<DirectoryResource, TranslationKey> = {
-    merchants: "No merchants yet.",
     parcels: "No parcels yet.",
     returns: "No returns yet.",
     collections: "No collections yet.",
@@ -134,49 +125,13 @@ function Directory({
     if (
       data.kind === "saved" &&
       data.id &&
-      (resource === "merchants" ||
-        resource === "parcels" ||
-        resource === "settlements")
+      (resource === "parcels" || resource === "settlements")
     ) {
       router.push(`${resourcePath[resource]}/${data.id}`);
     } else retry();
   }
   const columns: Column[] =
-    resource === "merchants"
-      ? [
-          {
-            label: "Business name",
-            render: (row) => (
-              <Link
-                href={`/app/merchants/${row.id}`}
-                className="font-semibold text-brand-navy-hover underline-offset-4 hover:underline"
-              >
-                {valueText(row, "name")}
-              </Link>
-            ),
-          },
-          {
-            label: "Contact person",
-            render: (row) => (
-              <>
-                <p>{valueText(row, "contactName")}</p>
-                <bdi dir="ltr" className="text-xs text-muted-foreground">
-                  {valueText(row, "phone")}
-                </bdi>
-              </>
-            ),
-          },
-          { label: "City / region", render: (row) => valueText(row, "city") },
-          {
-            label: "Default delivery fee",
-            render: (row) => <Money row={row} field="deliveryFee" />,
-          },
-          {
-            label: "Status",
-            render: (row) => <StatusBadge value={row.active ? "ACTIVE" : "INACTIVE"}>{t(row.active ? "Active merchant" : "Inactive")}</StatusBadge>,
-          },
-        ]
-      : resource === "parcels"
+    resource === "parcels"
         ? [
             {
               label: "Tracking number",
@@ -337,19 +292,6 @@ function Directory({
         <Button variant="outline" onClick={retry}>
           {t("Refresh")}
         </Button>
-        {resource === "merchants" && permissions.manageMerchants && (
-          <Button variant="primary"
-            onClick={() =>
-              setDialog({
-                title: "Create merchant",
-                operation: { resource, action: "create" },
-                fields: merchantFields(null, companyCurrency ?? ""),
-              })
-            }
-          >
-            {t("Create merchant")}
-          </Button>
-        )}
         {resource === "parcels" && permissions.manageParcels && (
           <Button asChild variant="primary">
             <Link href="/app/parcels/new">{t("Create parcel")}</Link>
@@ -406,7 +348,7 @@ function Directory({
             <>
               <DataTable
                 items={data.data.items}
-                columns={resource === "merchants" && profileOnly ? columns.filter(column => column.label !== "Default delivery fee") : columns}
+                columns={columns}
                 empty={
                   Object.values(query).some(Boolean)
                     ? "No records match these filters."
@@ -414,8 +356,7 @@ function Directory({
                 }
                 actions={(row) => (
                   <div className="flex flex-wrap justify-end gap-2">
-                    {resource === "merchants" ||
-                    resource === "parcels" ||
+                    {resource === "parcels" ||
                     resource === "settlements" ? (
                       <DetailLink
                         href={`${resourcePath[resource]}/${row.id}`}
@@ -505,16 +446,6 @@ function Directory({
           ) : null
         }
       </ReadState>
-      {resource === "merchants" && permissions.manageMerchants && (
-        <p className="mt-5 text-xs">
-          <Link
-            href="/app/merchants/accounts"
-            className="text-brand-navy-hover underline underline-offset-4"
-          >
-            {t("Merchant accounts")}
-          </Link>
-        </p>
-      )}
       {dialog && (
         <OperationDialog
           {...dialog}

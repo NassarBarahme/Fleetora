@@ -85,18 +85,29 @@ export class MerchantInputDto {
   @MinLength(1)
   @MaxLength(150)
   contactName!: string;
-  @Transform(trim) @IsString() @MinLength(3) @MaxLength(40) phone!: string;
+  /** OD-28: the parcel/driver mobile rules, normalized to E.164. */
+  @ParcelMobilePhone()
+  phone!: string;
   @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(40)
+  @ParcelMobilePhone()
   secondaryPhone?: string;
+  /** Required unless a locality is given; then the server composes it (OD-45). */
+  @ValidateIf((o: { pickupLocality?: string | null }) => !o.pickupLocality)
   @Transform(trim)
   @IsString()
   @MinLength(1)
   @MaxLength(500)
-  pickupAddress!: string;
-  @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) city!: string;
+  pickupAddress?: string;
+  @ValidateIf((o: { pickupLocality?: string | null }) => !o.pickupLocality)
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) city?: string;
+  // OD-45: pickup address parts (same pattern as OD-36). The locality is a label from
+  // the OD-25 list; coordinates remain the authoritative location.
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(120)
+  pickupLocality?: string | null;
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(200)
+  pickupArea?: string | null;
+  @IsOptional() @Transform(trimToNull) @IsString() @MaxLength(200)
+  pickupLandmark?: string | null;
   @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(-90)
