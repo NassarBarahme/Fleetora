@@ -9,14 +9,25 @@ import {
 } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { DriversRepository } from './drivers.repository.js';
-import type { ListDriversDto } from './dto/list-drivers.dto.js';
+import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
 import type { DriverInputDto } from './dto/driver-input.dto.js';
 import type {
   Driver,
   DriverRow,
+  DriverCounts,
   DriverDetails,
+  DriverListItem,
+  DriverListRow,
   DriverPage,
+  DriverPresence,
 } from './drivers.types.js';
+
+const PRESENCE: Record<DriverRow['status'], DriverPresence> = {
+  ACTIVE: 'ONLINE',
+  ON_BREAK: 'ON_BREAK',
+  OFFLINE: 'OFFLINE',
+  SUSPENDED: null,
+};
 
 @Injectable()
 export class DriversService {
@@ -56,6 +67,21 @@ export class DriversService {
     };
   }
 
+  // OD-44/OD-38: the live presence badge is a Company Admin read; other roles
+  // receive the account-state fields only.
+  private listDriver(
+    row: DriverListRow,
+    companyId: string,
+    role: TokenPayload['role'],
+  ): DriverListItem {
+    return {
+      ...this.publicDriver(row, companyId),
+      appActivated: row.appActivated,
+      workload: { assigned: row.assigned, outForDelivery: row.outForDelivery },
+      ...(role === 'COMPANY_ADMIN' ? { presence: PRESENCE[row.status] } : {}),
+    };
+  }
+
   async list(actor: TokenPayload, query: ListDriversDto): Promise<DriverPage> {
     const companyId = this.companyId(actor);
     const rows = await this.repository.findPage(companyId, query);
@@ -63,11 +89,16 @@ export class DriversService {
       companyId,
       items: rows
         .slice(0, query.pageSize)
-        .map((row) => this.publicDriver(row, companyId)),
+        .map((row) => this.listDriver(row, companyId, actor.role)),
       page: query.page,
       pageSize: query.pageSize,
       hasNext: rows.length > query.pageSize,
     };
+  }
+
+  async counts(actor: TokenPayload, query: DriverCountsDto): Promise<DriverCounts> {
+    const companyId = this.companyId(actor);
+    return { companyId, ...(await this.repository.counts(companyId, { search: query.search })) };
   }
 
   async checkPhone(actor: TokenPayload, phone: string, excludeId?: string) {

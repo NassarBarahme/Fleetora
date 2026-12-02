@@ -111,6 +111,25 @@ test.beforeAll(async () => {
       response.end(JSON.stringify({ success: true, data: { companyId: requestUser.orgId, duplicate: duplicatePhone } }));
       return;
     }
+    const listed = (item: Driver) => ({
+      ...item,
+      appActivated: item.status !== "SUSPENDED" && item.vehicle !== null,
+      workload: { assigned: item.status === "ACTIVE" ? 2 : 0, outForDelivery: item.status === "ACTIVE" ? 1 : 0 },
+      // The real backend sends presence to Company Admin only (OD-44).
+      ...(requestUser.role === "COMPANY_ADMIN" ? { presence: ({ ACTIVE: "ONLINE", ON_BREAK: "ON_BREAK", OFFLINE: "OFFLINE", SUSPENDED: null } as const)[item.status] } : {}),
+    });
+    const inGroup = (item: ReturnType<typeof listed>, group: string | null) =>
+      !group || (group === "ACTIVE" && item.status !== "SUSPENDED") || (group === "SUSPENDED" && item.status === "SUSPENDED") ||
+      (group === "NO_VEHICLE" && item.vehicle === null) || (group === "APP_NOT_ACTIVATED" && !item.appActivated);
+    const all = () => (empty ? [] : (fleet ?? [{ ...driver, name: driverName }])).map(listed)
+      .filter((item) => { const search = url.searchParams.get("search"); return !search || search !== "missing" && `${item.name} ${item.phone}`.toLowerCase().includes(search.toLowerCase()); });
+    if (url.pathname === "/drivers/counts") {
+      if (status !== 200) { response.writeHead(status).end(JSON.stringify({ message: "private upstream detail" })); return; }
+      const items = all();
+      const counts = Object.fromEntries(["ACTIVE", "SUSPENDED", "NO_VEHICLE", "APP_NOT_ACTIVATED"].map((group) => [group, items.filter((item) => inGroup(item, group)).length]));
+      response.end(JSON.stringify({ success: true, data: { companyId: requestUser.orgId, total: items.length, counts } }));
+      return;
+    }
     const record = fleet?.find((item) => url.pathname.endsWith(item.id)) ?? {
       ...driver,
       name: driverName,
@@ -127,22 +146,15 @@ test.beforeAll(async () => {
       return;
     }
     const page = Number(url.searchParams.get("page") ?? 1);
+    const items = all().filter((item) => inGroup(item, url.searchParams.get("group")));
     const data =
       url.pathname === "/drivers"
         ? {
             companyId: requestUser.orgId,
-            items:
-              empty || url.searchParams.get("search") === "missing"
-                ? []
-                : (fleet ?? [
-                    {
-                      ...record,
-                      name: page > 1 ? "Second Page Driver" : record.name,
-                    },
-                  ]),
+            items: fleet || !items.length ? items : items.map((item) => ({ ...item, name: page > 1 ? "Second Page Driver" : item.name })),
             page,
             pageSize: 20,
-            hasNext: page === 1 && !empty && !url.searchParams.get("search"),
+            hasNext: page === 1 && !fleet && items.length > 0 && !url.searchParams.get("search") && !url.searchParams.get("group"),
           }
         : { companyId: requestUser.orgId, driver: record };
     response.end(JSON.stringify({ success: true, data }));
@@ -230,7 +242,7 @@ for (const locale of ["en", "ar"] as const) test(`warns about shared phones duri
   await expect(editor.getByText(warning, { exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: c("Add driver", "إضافة سائق"), exact: true })).toBeEnabled();
   await editor.getByRole("button", { name: c("Cancel", "إلغاء"), exact: true }).click();
-  await page.getByRole("button", { name: c("View Amina Driver", "عرض Amina Driver"), exact: true }).click();
+  await page.getByRole("button", { name: "Amina Driver", exact: true }).click();
   await page.getByRole("button", { name: c("Edit details", "تعديل البيانات"), exact: true }).click();
   editor = page.getByRole("dialog", { name: c("Edit driver", "تعديل السائق"), exact: true });
   await editor.getByLabel(c("Phone number", "رقم الهاتف")).fill("+970599000002");
@@ -241,7 +253,7 @@ for (const locale of ["en", "ar"] as const) test(`warns about shared phones duri
 });
 test("places the suspension assignment notice under its action as associated helper text", async ({ page }) => {
   await directory(page);
-  await page.getByRole("button", { name: "View Amina Driver", exact: true }).click();
+  await page.getByRole("button", { name: "Amina Driver", exact: true }).click();
   const button = page.getByRole("button", { name: "Suspend driver", exact: true });
   await expect(button).toHaveAttribute("aria-describedby", "driver-suspension-hint");
   await expect(page.locator("#driver-suspension-hint")).toHaveText("Suspended drivers cannot receive new parcel assignments.");
@@ -326,51 +338,32 @@ test("adds, edits, suspends, and reactivates a driver record", async ({
     },
   ]);
 });
-test("supports backend search, URL pagination, and detail lookup", async ({
+test("UX-01/UI-00 searches as you type without a Search button or URL change, pages in place, and opens details", async ({
   page,
 }) => {
   await directory(page);
-  await page.getByRole("link", { name: "Next", exact: true }).click();
-  await expect(page).toHaveURL(/page=2/);
-  await expect(
-    page
-      .getByRole("main")
-      .getByText("Second Page Driver", { exact: true })
-      .first(),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("main").getByText("Second Page Driver", { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/drivers$/);
+  expect(requests.some((url) => url.pathname === "/drivers" && url.searchParams.get("page") === "2")).toBe(true);
   await page.getByRole("searchbox", { name: "Search drivers" }).fill("Amina");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("searchbox").first()).toHaveValue("Amina");
-  await expect(
-    page.getByRole("main").getByText("Amina Driver", { exact: true }).first(),
-  ).toBeVisible();
-  const view = page.getByRole("button", {
-    name: "View Amina Driver",
-    exact: true,
-  });
+  await expect.poll(() => requests.some((url) => url.pathname === "/drivers" && url.searchParams.get("search") === "Amina" && url.searchParams.get("page") === "1")).toBe(true);
+  await expect.poll(() => requests.some((url) => url.pathname === "/drivers/counts" && url.searchParams.get("search") === "Amina")).toBe(true);
+  await expect(page).toHaveURL(/\/app\/drivers$/);
+  const view = page.getByRole("button", { name: "Amina Driver", exact: true });
   await view.first().click();
   const dialog = page.getByRole("dialog", { name: "Driver details" });
-  await expect(
-    dialog.getByText("+970599000001", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Close details" }),
-  ).toBeFocused();
+  await expect(dialog.getByText("+970599000001", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close details" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(view.first()).toBeFocused();
-  expect(requests.some((url) => url.pathname === `/drivers/${driver.id}`)).toBe(
-    true,
-  );
   await page.getByRole("searchbox", { name: "Search drivers" }).fill("missing");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(
-    page.getByText("No drivers match your search.", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Clear search", exact: true }).click();
-  await expect(
-    page.getByRole("main").getByText("Amina Driver", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(page.getByText("No drivers match your search.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "Search drivers" })).toHaveValue("");
+  await expect(page.getByRole("main").getByText("Amina Driver", { exact: true }).first()).toBeVisible();
 });
 test("shows loading, empty, and safe retry states", async ({ page }) => {
   delay = 700;
@@ -488,7 +481,7 @@ test("keeps mobile layout, navigation, and details usable", async ({
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "View Amina Driver", exact: true })
+    .getByRole("button", { name: "Amina Driver", exact: true })
     .click();
   const details = page.getByRole("dialog", { name: "Driver details" });
   await expect(
@@ -541,7 +534,7 @@ test("clears driver details on cross-tab invalidation and logout", async ({
   context,
 }) => {
   await directory(page);
-  await page.getByRole("button", { name: "View Amina Driver" }).click();
+  await page.getByRole("button", { name: "Amina Driver" }).click();
   await expect(
     page
       .getByRole("dialog", { name: "Driver details" })
@@ -589,7 +582,7 @@ test("keeps long driver names within the mobile viewport", async ({ page }) => {
     ),
   ).toBe(true);
   await page
-    .getByRole("button", { name: `View ${driverName}`, exact: true })
+    .getByRole("button", { name: driverName, exact: true })
     .click();
   await expect(
     page.getByRole("dialog").getByText(driverName, { exact: true }),
@@ -604,7 +597,7 @@ for (const code of [404, 503, 403]) {
     ).toBeVisible();
     status = code;
     await page
-      .getByRole("button", { name: "View Amina Driver", exact: true })
+      .getByRole("button", { name: "Amina Driver", exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "Driver details" });
     if (code === 403)
@@ -628,18 +621,15 @@ for (const code of [404, 503, 403]) {
   });
 }
 
-test("validates URL parameters and recovers without sending an invalid API query", async ({
-  page,
-}) => {
-  await page.goto("/app/drivers?page=abc");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Check the search and page values",
-  );
-  expect(requests).toHaveLength(0);
-  await page.getByRole("link", { name: "Reset search" }).click();
-  await expect(
-    page.getByRole("main").getByText("Amina Driver", { exact: true }),
-  ).toBeVisible();
+test("ignores an unknown tab and seeds only a single deep-linked search", async ({ page }) => {
+  await page.goto("/app/drivers?group=ONLINE&search=a&search=b");
+  await expect(page.getByRole("main").getByText("Amina Driver", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("searchbox", { name: "Search drivers" })).toHaveValue("");
+  expect(requests.every((url) => !url.searchParams.has("group") && !url.searchParams.has("search"))).toBe(true);
+  await page.goto("/app/drivers?search=Amina");
+  await expect(page.getByRole("searchbox", { name: "Search drivers" })).toHaveValue("Amina");
+  await expect.poll(() => requests.some((url) => url.searchParams.get("search") === "Amina")).toBe(true);
 });
 
 test("provides labeled keyboard controls and readable text contrast", async ({
@@ -652,16 +642,15 @@ test("provides labeled keyboard controls and readable text contrast", async ({
   await search.focus();
   await expect(search).toBeFocused();
   await page.keyboard.press("Tab");
-  const submit = page.getByRole("button", { name: "Search", exact: true });
-  await expect(submit).toBeFocused();
+  await expect(page.getByRole("button", { name: "Amina Driver" })).toBeFocused();
   for (const target of [
-    submit,
-    main.getByText("+970599000001", { exact: true }),
-    main.getByText("Active", { exact: true }),
+    main.getByText("059 900 0001", { exact: true }),
+    main.getByText("Online", { exact: true }),
+    main.getByRole("button", { name: /^Active/ }),
   ]) {
     expect(await contrastRatio(target)).toBeGreaterThanOrEqual(4.5);
   }
-  await page.getByRole("button", { name: "View Amina Driver" }).focus();
+  await page.getByRole("button", { name: "Amina Driver" }).focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Driver details" });
   await expect(
@@ -677,7 +666,7 @@ test("provides labeled keyboard controls and readable text contrast", async ({
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "View Amina Driver" }),
+    page.getByRole("button", { name: "Amina Driver" }),
   ).toBeFocused();
 });
 
@@ -729,7 +718,7 @@ test("renders the real assigned vehicle summary, every status, and unassigned ca
   const cards = page.getByRole("list", { name: "Drivers", exact: true });
   await expect(cards.getByRole("article")).toHaveCount(4);
   for (const text of [
-    "Active",
+    "Online",
     "On break",
     "Suspended",
     "Offline",
@@ -773,7 +762,7 @@ test("renders the real assigned vehicle summary, every status, and unassigned ca
     fullPage: true,
   });
   await cards
-    .getByRole("button", { name: "View Amina Driver", exact: true })
+    .getByRole("button", { name: "Amina Driver", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Driver details" });
   await expect(dialog.getByText("DEMO-101", { exact: true })).toBeVisible();
@@ -790,3 +779,114 @@ test("renders the real assigned vehicle summary, every status, and unassigned ca
  await page.goto("/app/drivers");
  await typeWithoutNavigation(page, page.getByRole("searchbox", { name: "Search drivers", exact: true }));
 });
+
+const team = (): Driver[] => [
+  { ...driver, name: "Amina Driver", status: "ACTIVE", vehicle: { id: "99999999-9999-4999-8999-999999999999", type: "VAN", plateNumber: "DEMO-101" } },
+  { ...driver, id: "44444444-4444-4444-8444-444444444444", name: "Omar Rider", phone: "+14155550100", status: "OFFLINE", vehicle: null },
+  { ...driver, id: "55555555-5555-4555-8555-555555555555", name: "Lina Driver", status: "SUSPENDED", vehicle: null },
+];
+
+for (const locale of ["en", "ar"] as const)
+  test(`OD-44 account-state tabs show counts equal to the list, sync to the URL and Back, in ${locale}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    const c = (en: string, ar: string) => (locale === "en" ? en : ar);
+    fleet = team();
+    await page.goto("/app/drivers");
+    const tabs = page.getByRole("navigation", { name: c("Driver account state", "حالة حساب السائق") });
+    const cards = page.getByRole("list", { name: c("Drivers", "السائقون"), exact: true }).getByRole("article");
+    await expect(cards).toHaveCount(3);
+    const expected: [string, string, number][] = [
+      ["All", "الكل", 3], ["Active", "نشط", 2], ["Suspended", "موقوف", 1], ["No vehicle", "بدون مركبة", 2], ["App not activated", "التطبيق غير مفعّل", 2],
+    ];
+    for (const [en, ar, count] of expected) {
+      const tab = tabs.getByRole("button", { name: `${c(en, ar)} ${count}`, exact: true });
+      await expect(tab).toBeVisible();
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-pressed", "true");
+      await expect(cards).toHaveCount(count);
+    }
+    await expect(page).toHaveURL(/\?group=APP_NOT_ACTIVATED$/);
+    expect(requests.filter((url) => url.pathname === "/drivers").at(-1)?.searchParams.get("group")).toBe("APP_NOT_ACTIVATED");
+    await page.goBack();
+    await expect(page).toHaveURL(/\?group=NO_VEHICLE$/);
+    await expect(tabs.getByRole("button", { name: new RegExp(`^${c("No vehicle", "بدون مركبة")}`) })).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(cards).toHaveCount(2);
+  });
+
+test("OD-44/OD-40/OD-46 Company Admin cards show initials, national phone, vehicle, workload and the live badge, without cash", async ({ page }) => {
+  fleet = team();
+  await directory(page);
+  const list = page.getByRole("list", { name: "Drivers", exact: true });
+  const amina = list.getByRole("article", { name: "Amina Driver" });
+  await expect(amina.getByText("AD", { exact: true })).toBeVisible();
+  await expect(amina.getByText("059 900 0001", { exact: true })).toHaveAttribute("dir", "ltr");
+  await expect(amina.getByText("DEMO-101", { exact: true })).toBeVisible();
+  const workload = amina.getByRole("definition");
+  await expect(workload).toHaveText(["2", "1"]);
+  await expect(amina.getByText("Online", { exact: true })).toBeVisible();
+  const omar = list.getByRole("article", { name: "Omar Rider" });
+  await expect(omar.getByText("+14155550100", { exact: true })).toBeVisible();
+  await expect(omar.getByText("Offline", { exact: true })).toBeVisible();
+  await expect(omar.getByText("App not activated", { exact: true })).toBeVisible();
+  const lina = list.getByRole("article", { name: "Lina Driver" });
+  await expect(lina.getByText("Suspended", { exact: true })).toBeVisible();
+  await expect(lina.getByText(/Online|Offline|On break/)).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/cash|COD|₪/i);
+});
+
+test("OD-44/OD-38 Operations sees the same list without any live Online/Offline badge", async ({ page }) => {
+  user = { ...admin, role: "OPERATIONS" };
+  fleet = team();
+  await directory(page);
+  const list = page.getByRole("list", { name: "Drivers", exact: true });
+  await expect(list.getByRole("article")).toHaveCount(3);
+  await expect(list.getByText(/^(Online|Offline|On break)$/)).toHaveCount(0);
+  await expect(list.getByText("Suspended", { exact: true })).toBeVisible();
+  await expect(list.getByRole("article", { name: "Amina Driver" }).getByRole("definition")).toHaveText(["2", "1"]);
+});
+
+test("UI-00 the whole card opens the driver by pointer and the name by keyboard", async ({ page }) => {
+  fleet = team();
+  await directory(page);
+  const amina = page.getByRole("article", { name: "Amina Driver" });
+  await amina.getByText("DEMO-101", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Driver details" });
+  await expect(dialog.getByText("+970599000001", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Omar Rider", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+});
+
+test("UI-00 Add driver dialog has a single close control and keeps phone validation", async ({ page }) => {
+  await directory(page);
+  await page.getByRole("button", { name: "Add driver" }).first().click();
+  const editor = page.getByRole("dialog", { name: "Add driver" });
+  await expect(editor.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(1);
+  await editor.getByLabel("Full name").fill("Lina Haddad");
+  await editor.getByLabel("Phone number").fill("+000");
+  await editor.getByRole("button", { name: "Add driver" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Check the driver name and phone number");
+  expect(writes).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+});
+
+for (const locale of ["en", "ar"] as const)
+  test(`UI-00 at 390px the tabs wrap into a grid and nothing scrolls sideways in ${locale}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    fleet = team();
+    await page.goto("/app/drivers");
+    const list = page.getByRole("list", { name: locale === "en" ? "Drivers" : "السائقون", exact: true });
+    await expect(list.getByRole("article")).toHaveCount(3);
+    const grid = page.getByRole("navigation", { name: locale === "en" ? "Driver account state" : "حالة حساب السائق" }).getByRole("list");
+    expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(3);
+    expect(await grid.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await page.screenshot({ path: test.info().outputPath(`drivers-390-${locale}.png`), fullPage: true });
+  });

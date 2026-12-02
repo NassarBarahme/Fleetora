@@ -12,6 +12,8 @@ import {
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
 import {
+  DRIVER_LIST_GROUPS,
+  isDriverListGroup,
   isDriverStatus,
   isValidDriverInput,
   normalizeDriverInput,
@@ -19,6 +21,8 @@ import {
 } from "./drivers.types";
 import type {
   Driver,
+  DriverCounts,
+  DriverListItem,
   DriverQuery,
   DriverRequest,
   DriverResult,
@@ -47,8 +51,40 @@ function validQuery(query: DriverQuery): boolean {
     query.page <= 10000 &&
     Number.isInteger(query.pageSize) &&
     query.pageSize >= 1 &&
-    query.pageSize <= 50
+    query.pageSize <= 50 &&
+    (query.group === undefined || isDriverListGroup(query.group))
   );
+}
+function count(value: unknown): value is number {
+  return Number.isInteger(value) && typeof value === "number" && value >= 0;
+}
+/** List rows must carry the server-derived list fields; presence only when sent. */
+function parseListItem(value: unknown): DriverListItem | null {
+  const driver = parseDriver(value);
+  if (!driver || !object(value) || typeof value.appActivated !== "boolean") return null;
+  const workload = value.workload;
+  if (!object(workload) || !count(workload.assigned) || !count(workload.outForDelivery)) return null;
+  const presence = value.presence;
+  if (presence !== undefined && presence !== null && presence !== "ONLINE" && presence !== "ON_BREAK" && presence !== "OFFLINE") return null;
+  return {
+    ...driver,
+    appActivated: value.appActivated,
+    workload: { assigned: workload.assigned, outForDelivery: workload.outForDelivery },
+    ...(presence === undefined ? {} : { presence }),
+  };
+}
+/** OD-44 counts: every tab present, non-negative, each at most the total. */
+function parseCounts(data: Record<string, unknown>): DriverCounts | null {
+  const counts = data.counts;
+  if (!count(data.total) || !object(counts)) return null;
+  const total = data.total;
+  const parsed = {} as Record<(typeof DRIVER_LIST_GROUPS)[number], number>;
+  for (const group of DRIVER_LIST_GROUPS) {
+    const value = counts[group];
+    if (!count(value) || value > total) return null;
+    parsed[group] = value;
+  }
+  return { total, counts: parsed };
 }
 function parseDriver(value: unknown): Driver | null {
   if (
@@ -193,13 +229,15 @@ export async function readDriversForSession(
 ): Promise<DriverResult> {
   if (
     !object(request) ||
-    (request.kind !== "list" && request.kind !== "detail")
+    (request.kind !== "list" && request.kind !== "detail" && request.kind !== "counts")
   )
     return { status: "invalid" };
   if (
     request.kind === "list"
       ? !validQuery(request.query)
-      : typeof request.id !== "string" || !uuid.test(request.id)
+      : request.kind === "counts"
+        ? typeof request.search !== "string" || request.search.length > 100
+        : typeof request.id !== "string" || !uuid.test(request.id)
   )
     return { status: "invalid" };
   const authorized = await authorizeDriverSession(jar, expected);
@@ -207,7 +245,7 @@ export async function readDriversForSession(
   const { bearer, companyId } = authorized;
   try {
     const path =
-      request.kind === "detail" ? `drivers/${request.id}` : "drivers";
+      request.kind === "detail" ? `drivers/${request.id}` : request.kind === "counts" ? "drivers/counts" : "drivers";
     const endpoint = getBackendEndpoint(path);
     if (!endpoint) return { status: "unavailable" };
     if (request.kind === "list") {
@@ -215,7 +253,10 @@ export async function readDriversForSession(
       endpoint.searchParams.set("pageSize", String(request.query.pageSize));
       if (request.query.search.trim())
         endpoint.searchParams.set("search", request.query.search.trim());
+      if (request.query.group) endpoint.searchParams.set("group", request.query.group);
     }
+    if (request.kind === "counts" && request.search.trim())
+      endpoint.searchParams.set("search", request.search.trim());
     const response = await requestBackend(endpoint, { method: "GET", bearer });
     if (response.status === 401) {
       clearSessionCookies(jar);
@@ -239,6 +280,10 @@ export async function readDriversForSession(
         ? { status: "detail", data: parsed }
         : { status: "unavailable" };
     }
+    if (request.kind === "counts") {
+      const counts = parseCounts(data);
+      return counts ? { status: "counts", data: counts } : { status: "unavailable" };
+    }
     if (
       !Array.isArray(data.items) ||
       data.items.length > request.query.pageSize ||
@@ -247,9 +292,9 @@ export async function readDriversForSession(
       typeof data.hasNext !== "boolean"
     )
       return { status: "unavailable" };
-    const items: Driver[] = [];
+    const items: DriverListItem[] = [];
     for (const item of data.items) {
-      const parsed = parseDriver(item);
+      const parsed = parseListItem(item);
       if (!parsed) return { status: "unavailable" };
       items.push(parsed);
     }
