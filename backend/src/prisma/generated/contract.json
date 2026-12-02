@@ -124,6 +124,10 @@
       "model": "Notification",
       "namespace": "public"
     },
+    "onboarding_dismissals": {
+      "model": "OnboardingDismissal",
+      "namespace": "public"
+    },
     "parcel_attempts": {
       "model": "ParcelAttempt",
       "namespace": "public"
@@ -3924,6 +3928,27 @@
                   "kind": "scalar"
                 }
               },
+              "pickupArea": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pickupLandmark": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pickupLocality": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "planId": {
                 "nullable": true,
                 "type": {
@@ -4286,6 +4311,15 @@
                 },
                 "pickupAddress": {
                   "column": "pickupAddress"
+                },
+                "pickupArea": {
+                  "column": "pickupArea"
+                },
+                "pickupLandmark": {
+                  "column": "pickupLandmark"
+                },
+                "pickupLocality": {
+                  "column": "pickupLocality"
                 },
                 "planId": {
                   "column": "planId"
@@ -6421,6 +6455,66 @@
               },
               "namespaceId": "public",
               "table": "notifications"
+            }
+          },
+          "OnboardingDismissal": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "dismissedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "dismissedAt": {
+                  "column": "dismissedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "onboarding_dismissals"
             }
           },
           "ParcelAttempt": {
@@ -10065,6 +10159,24 @@
                 },
                 "to": {
                   "model": "Notification",
+                  "namespace": "public"
+                }
+              },
+              "onboardingDismissal": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "userId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "OnboardingDismissal",
                   "namespace": "public"
                 }
               },
@@ -15184,6 +15296,21 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "pickupArea": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "pickupLandmark": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "pickupLocality": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "planId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -15548,6 +15675,73 @@
                 ]
               },
               "uniques": []
+            },
+            "onboarding_dismissals": {
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "dismissedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "onboarding_dismissals"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "onboarding_dismissals_companyId_idx_33acc5ed",
+                  "prefix": "onboarding_dismissals_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "companyId"
+                  ]
+                }
+              ]
             },
             "parcel_attempts": {
               "columns": {
@@ -19249,7 +19443,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "41b4d2965044d3ba15c39ac90d341ce279880fa60323a9a19437cfc29d86ed5a"
+    "storageHash": "f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21"
   },
   "execution": {
     "executionHash": "557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232",

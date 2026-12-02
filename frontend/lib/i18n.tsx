@@ -7,19 +7,27 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { operationsArabic, operationsEnglish } from "@/features/operations/operations-copy";
 import { overviewArabic, overviewEnglish } from "@/features/dashboard/overview-copy";
+import { onboardingArabic, onboardingEnglish } from "@/features/dashboard/onboarding-copy";
 import { driversArabic, driversEnglish } from "@/features/drivers/drivers-copy";
 import { warehousesArabic, warehousesEnglish } from "@/features/warehouses/warehouses-copy";
 import { parcelHistoryArabic, parcelHistoryEnglish } from "@/features/operations/parcel-history-copy";
 import { todayWorkArabic, todayWorkEnglish } from "@/features/operations/today-work-copy";
 import { parcelPageArabic, parcelPageEnglish } from "@/features/operations/parcel-page-copy";
+import { merchantPageArabic, merchantPageEnglish } from "@/features/operations/merchant-page-copy";
+import { merchantDetailArabic, merchantDetailEnglish } from "@/features/merchants/merchant-detail-copy";
+import { driverPageArabic, driverPageEnglish } from "@/features/drivers/driver-page-copy";
 
 export type Locale = "en" | "ar";
 
 const english = {
   ...parcelPageEnglish,
+  ...merchantPageEnglish,
+  ...merchantDetailEnglish,
+  ...driverPageEnglish,
   ...todayWorkEnglish,
   ...operationsEnglish,
   ...overviewEnglish,
+  ...onboardingEnglish,
   ...driversEnglish,
   ...warehousesEnglish,
   ...parcelHistoryEnglish,
@@ -363,6 +371,7 @@ const english = {
   "Sign in to continue to your Fleetora workspace.": "Sign in to continue to your Fleetora workspace.",
   "Your password has been updated. Sign in with your new password.": "Your password has been updated. Sign in with your new password.",
   "You're signed out on this device. We couldn't confirm that the server ended the session.": "You're signed out on this device. We couldn't confirm that the server ended the session.",
+  "Your session ended, please sign in again": "Your session ended, please sign in again",
   "Work email": "Work email",
   "Operating currency": "Operating currency",
   "Your company uses one currency for fees, COD and settlements.": "Your company uses one currency for fees, COD and settlements.",
@@ -487,7 +496,6 @@ const english = {
   "Signing out…": "Signing out…",
   "Checking your session…": "Checking your session…",
   "We couldn’t verify your session": "We couldn’t verify your session",
-  "Your session changed while it was being checked. Please try again.": "Your session changed while it was being checked. Please try again.",
   "Fleetora couldn’t reach the session service. Please try again.": "Fleetora couldn’t reach the session service. Please try again.",
   "Vehicle icon: {name}, {type}": "Vehicle icon: {name}, {type}",
   "Vehicle type icon: {type}": "Vehicle type icon: {type}",
@@ -501,8 +509,12 @@ export type TranslationKey = keyof typeof english;
 
 const arabic: Record<TranslationKey, string> = {
   ...parcelPageArabic,
+  ...merchantPageArabic,
+  ...merchantDetailArabic,
+  ...driverPageArabic,
   ...todayWorkArabic,
   ...overviewArabic,
+  ...onboardingArabic,
   ...driversArabic,
   ...warehousesArabic,
   ...parcelHistoryArabic,
@@ -847,6 +859,7 @@ const arabic: Record<TranslationKey, string> = {
   "Sign in to continue to your Fleetora workspace.": "سجّل الدخول للمتابعة إلى مساحة عملك في Fleetora.",
   "Your password has been updated. Sign in with your new password.": "تم تحديث كلمة المرور. سجّل الدخول باستخدام كلمة المرور الجديدة.",
   "You're signed out on this device. We couldn't confirm that the server ended the session.": "تم تسجيل خروجك من هذا الجهاز. تعذر تأكيد إنهاء الجلسة على الخادم.",
+  "Your session ended, please sign in again": "انتهت الجلسة، سجّل الدخول مرة ثانية",
   "Work email": "بريد العمل الإلكتروني",
   "Operating currency": "العملة التشغيلية",
   "Your company uses one currency for fees, COD and settlements.": "تستخدم شركتك عملة واحدة للرسوم والتحصيل عند التسليم والتسويات.",
@@ -971,7 +984,6 @@ const arabic: Record<TranslationKey, string> = {
   "Signing out…": "جارٍ تسجيل الخروج…",
   "Checking your session…": "جارٍ التحقق من جلستك…",
   "We couldn’t verify your session": "تعذر التحقق من جلستك",
-  "Your session changed while it was being checked. Please try again.": "تغيرت جلستك أثناء التحقق منها. يرجى إعادة المحاولة.",
   "Fleetora couldn’t reach the session service. Please try again.": "تعذر على Fleetora الاتصال بخدمة الجلسات. يرجى إعادة المحاولة.",
   "Vehicle icon: {name}, {type}": "أيقونة مركبة: {name}، {type}",
   "Vehicle type icon: {type}": "أيقونة نوع المركبة: {type}",

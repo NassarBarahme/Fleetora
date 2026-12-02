@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -158,6 +159,17 @@ export class CompanyMerchantInvitationController {
     @Body() input: CompanyMerchantInvitationDto,
   ) {
     return this.access.issueByAdmin(actor, merchantId, input);
+  }
+
+  /** OD-50: replaces the open link with a new one for the same invitee. */
+  @Post(':id/resend')
+  @Header('Cache-Control', 'no-store')
+  resend(
+    @GetCurrentUser() actor: MerchantIdentity,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.access.resendByAdmin(actor, merchantId, id);
   }
 
   @Delete(':id')

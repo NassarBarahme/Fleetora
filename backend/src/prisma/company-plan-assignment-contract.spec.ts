@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import contract from './generated/contract.json' with { type: 'json' };
-import previous from '../../migrations/snapshots/0c2c0f4f629b1db29170478244b31f6f041f8b19f539d27796533a804e2e35e7/contract.json' with { type: 'json' };
+import previous from '../../migrations/snapshots/de67dfa329185b1c82e75ff161a1a610b083b5e2119937d388d8cda67ce255a8/contract.json' with { type: 'json' };
 
 type Table = {
   columns: Record<string, { nullable: boolean; nativeType?: string }>;

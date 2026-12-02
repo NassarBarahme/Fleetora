@@ -96,6 +96,7 @@ test.beforeAll(async () => {
       name: "Fictional Driver",
       phone: "+970599000001",
       status: "ACTIVE",
+      accountState: "ACTIVE",
       vehicle: vehicles.find((v) => v.id === assigned) ?? null,
     };
     let data: unknown;
@@ -107,10 +108,12 @@ test.beforeAll(async () => {
         driver.vehicle = vehicles.find((v) => v.id === assigned) ?? null;
       }
       data =
-        url.pathname === "/drivers"
+        url.pathname === "/drivers/counts"
+          ? { companyId: user.orgId, total: 1, counts: { ACTIVE: 1, SUSPENDED: 0, NO_VEHICLE: driver.vehicle ? 0 : 1, APP_NOT_ACTIVATED: 1 } }
+          : url.pathname === "/drivers"
           ? {
               companyId: user.orgId,
-              items: [driver],
+              items: [{ ...driver, appActivated: false, workload: { assigned: 0, outForDelivery: 0 } }],
               page: 1,
               pageSize: 20,
               hasNext: false,
@@ -272,7 +275,7 @@ test("assigned vehicle deletion warns about unassignment and refreshes driver da
 }) => {
   assigned = first;
   await page.goto("/app/drivers");
-  await page.getByRole("button", { name: "View Fictional Driver" }).click();
+  await page.getByRole("button", { name: "Fictional Driver", exact: true }).click();
   const driver = page.getByRole("dialog", { name: "Driver details" });
   await expect(
     driver.getByText("Toyota Corolla", { exact: true }),
@@ -537,7 +540,7 @@ test("assigns, confirms replacement, cancels replacement and unassigns with card
   page,
 }) => {
   await page.goto("/app/drivers");
-  await page.getByRole("button", { name: "View Fictional Driver" }).click();
+  await page.getByRole("button", { name: "Fictional Driver", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Driver details" });
   await dialog
     .getByRole("button", { name: "Assign vehicle", exact: true })
@@ -629,8 +632,8 @@ test("redirects missing session and drops old-company catalog on identity change
 }) => {
   await context.clearCookies();
   await page.goto("/app/vehicles");
-  await page.waitForURL(/\/login$/);
-  await expect(page).toHaveURL(/\/login$/);
+  await page.waitForURL("/login?next=%2Fapp%2Fvehicles");
+  await expect(page).toHaveURL("/login?next=%2Fapp%2Fvehicles");
   await context.addCookies([
     {
       name: "fleetora_access",
@@ -693,7 +696,7 @@ test("reports assignment conflicts, preserves the current vehicle and refreshes 
 }) => {
   assigned = first;
   await page.goto("/app/drivers");
-  await page.getByRole("button", { name: "View Fictional Driver" }).click();
+  await page.getByRole("button", { name: "Fictional Driver", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Driver details" });
   await dialog.getByRole("button", { name: "Change vehicle" }).click();
   await dialog.getByRole("combobox", { name: "Search available vehicles" }).click();
@@ -995,7 +998,7 @@ test("mobile keyboard selection, escape and dark-mode colors remain usable", asy
 });
 test("UX-01 vehicle assignment and manufacturer/model keep focus without applying draft text", async ({ page }) => {
   await page.goto("/app/drivers");
-  await page.getByRole("button", { name: "View Fictional Driver" }).click();
+  await page.getByRole("button", { name: "Fictional Driver", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Assign vehicle", exact: true }).click();
   const input = page.getByRole("dialog").getByRole("combobox", { name: "Search available vehicles" });
   await typeWithoutNavigation(page, input);

@@ -246,6 +246,10 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect(result.items.map(item => item.id)).toEqual([own]);
     expect((await lookup.search(actor, { kind: 'merchants', search: '0595607282' })).items.map(item => item.id)).toContain(pending);
     expect((await lookup.search(actor, { kind: 'merchants', selected: other })).selected).toBeNull();
+    // Parcel form ?merchant= preselect: only a same-company ACTIVE merchant resolves.
+    const preselect = (selected: string) => lookup.search(actor, { kind: 'merchants', activationStatus: 'ACTIVE', selected });
+    expect((await preselect(own)).selected?.id).toBe(own);
+    for (const id of [other, pending, randomUUID(), 'not-a-merchant']) expect((await preselect(id)).selected).toBeNull();
     for (let i = 0; i < 23; i++) await prisma.Worker.create({ companyId: actor.orgId, fullName: `فاطمة ${i}`, phone: `059000${i}` });
     expect((await lookup.search(actor, { kind: 'drivers' })).items).toHaveLength(10);
     expect((await lookup.search(actor, { kind: 'drivers', search: 'فاطمه' })).items).toHaveLength(20);
@@ -495,6 +499,8 @@ describe('parcel operations on disposable PostgreSQL', () => {
           ).deleteAll();
           await prisma.Shipment.where({ companyId }).deleteAll();
           await prisma.db.orm.public.PickupRequest.where({ companyId }).deleteAll();
+          // OD-50 journey fixtures insert owner invitations.
+          await prisma.db.orm.public.MerchantInvitation.where({ companyId }).deleteAll();
           await prisma.db.orm.public.Merchant.where({ companyId }).deleteAll();
           await prisma.db.orm.public.PlanZoneTariff.where({
             companyId,
@@ -1305,6 +1311,134 @@ describe('parcel operations on disposable PostgreSQL', () => {
     await expect(
       finance.preview(actor, { merchantId: foreignMerchant }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+  /** Fixture shortcut back to PENDING, to prove every money path rechecks activation. */
+  async function demoted(merchantId: string) {
+    await prisma.db.orm.public.Merchant.where({ id: merchantId, companyId: actor.orgId }).update({
+      activationStatus: 'PENDING',
+      legacyActivation: false,
+    });
+  }
+  it('OD-13: adjustments, reversals, settlement finalize and pay are rejected for a PENDING merchant', async () => {
+    const merchantId = await merchant();
+    const { collectionId } = await collected(merchantId);
+    await finance.remit(actor, collectionId, {
+      amount: '100.00',
+      method: 'CASH',
+      reference: 'Company receipt',
+      idempotencyKey: key(),
+    });
+    const adjustment = await finance.adjustment(actor, {
+      merchantId,
+      amount: '3.00',
+      reason: 'Fixture adjustment',
+      idempotencyKey: key(),
+    });
+    const draft = await finance.draft(actor, await draftInput(merchantId));
+    const settlementId = str(draft.settlement.id);
+    const ledger = async () =>
+      (await prisma.db.orm.public.MerchantLedgerEntry.where({ companyId: actor.orgId, merchantId }).all()).length;
+    const before = await ledger();
+    await demoted(merchantId);
+    const pending = { status: 409 };
+    await expect(
+      finance.adjustment(actor, { merchantId, amount: '1.00', reason: 'Blocked adjustment', idempotencyKey: key() }),
+    ).rejects.toMatchObject(pending);
+    await expect(
+      finance.reversal(actor, str(adjustment.entry.id), { reason: 'Blocked reversal', idempotencyKey: key() }),
+    ).rejects.toMatchObject(pending);
+    await expect(
+      finance.finalize(actor, settlementId, { revision: 1, idempotencyKey: key() }),
+    ).rejects.toMatchObject(pending);
+    expect(await ledger()).toBe(before);
+    // Once ACTIVE again the same draft finalizes; payment is rechecked separately.
+    await activated(merchantId);
+    await finance.finalize(actor, settlementId, { revision: 1, idempotencyKey: key() });
+    await demoted(merchantId);
+    await expect(
+      finance.pay(actor, settlementId, {
+        revision: 2,
+        amount: '80.00',
+        method: 'BANK_TRANSFER',
+        reference: 'Blocked payout',
+        paidAt: new Date().toISOString(),
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject(pending);
+    expect(
+      (await prisma.db.orm.public.MerchantSettlement.where({ id: settlementId }).first())?.status,
+    ).toBe('FINALIZED');
+  });
+  it('OD-50: merchant details carry the derived journey only for a persisted company administrator', async () => {
+    const merchantId = await pendingMerchant();
+    const journey = async (who = actor) => (await ops.merchant(who, merchantId)).journey;
+    expect(await journey()).toEqual({
+      steps: [
+        { step: 'ADDED', state: 'done' },
+        { step: 'INVITATION', state: 'current' },
+        { step: 'ACTIVE', state: 'upcoming' },
+        { step: 'FIRST_PARCEL', state: 'upcoming' },
+      ],
+      invitation: { state: 'NONE', invitationId: null },
+      nextAction: 'INVITE',
+    });
+    const invite = (over: Record<string, unknown> = {}) =>
+      prisma.db.orm.public.MerchantInvitation.create({
+        companyId: actor.orgId!,
+        merchantId,
+        email: `${key()}@example.invalid`,
+        role: 'OWNER',
+        permissions: [],
+        tokenHash: key().replaceAll('-', '').padEnd(64, '0'),
+        issuedById: actor.sub,
+        expiresAt: Temporal.Now.instant().add({ hours: 48 }),
+        ...over,
+      });
+    const expired = await invite({ expiresAt: Temporal.Now.instant().subtract({ minutes: 1 }) });
+    expect((await journey())?.invitation).toEqual({ state: 'EXPIRED', invitationId: expired.id });
+    expect((await journey())?.nextAction).toBe('RESEND');
+    const open = await invite();
+    expect(await journey()).toMatchObject({
+      invitation: { state: 'PENDING', invitationId: open.id },
+      nextAction: 'RESEND',
+    });
+    // Employee invitations never stand in for the owner invitation.
+    await invite({ role: 'EMPLOYEE', expiresAt: Temporal.Now.instant().add({ hours: 1 }) });
+    expect((await journey())?.invitation.invitationId).toBe(open.id);
+    // A foreign company's invitation for its own merchant never leaks into this one.
+    const foreignMerchant = await pendingMerchant(foreign);
+    await prisma.db.orm.public.MerchantInvitation.create({
+      companyId: foreign.orgId!,
+      merchantId: foreignMerchant,
+      email: `${key()}@example.invalid`,
+      role: 'OWNER',
+      permissions: [],
+      tokenHash: key().replaceAll('-', '').padEnd(64, '1'),
+      issuedById: foreign.sub,
+      expiresAt: Temporal.Now.instant().add({ hours: 48 }),
+    });
+    await expect(ops.merchant(actor, foreignMerchant)).rejects.toMatchObject({ status: 404 });
+    // The parcel step counts this merchant's parcels only.
+    await activated(merchantId);
+    expect(await journey()).toMatchObject({
+      invitation: { state: 'NOT_REQUIRED' },
+      nextAction: 'CREATE_PARCEL',
+    });
+    await parcel(merchantId);
+    await parcel(await merchant());
+    const detail = await ops.merchant(actor, merchantId);
+    expect(detail.statistics.total).toBe(1);
+    expect(detail.journey?.steps.at(-1)).toEqual({ step: 'FIRST_PARCEL', state: 'done' });
+    expect(detail.journey?.nextAction).toBe('VIEW_PARCELS');
+    for (const role of ['OPERATIONS', 'ACCOUNTANT', 'WAREHOUSE'] as const) {
+      await prisma.User.where({ id: actor.sub }).update({ role });
+      try {
+        const other = await ops.merchant({ ...actor, role }, merchantId);
+        expect(other).not.toHaveProperty('journey');
+      } finally {
+        await prisma.User.where({ id: actor.sub }).update({ role: 'COMPANY_ADMIN' });
+      }
+    }
   });
   it('OD-13/BR-093: no parcels, COD or settlements for a PENDING merchant', async () => {
     const merchantId = await pendingMerchant();

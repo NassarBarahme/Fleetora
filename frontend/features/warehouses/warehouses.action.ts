@@ -1,6 +1,6 @@
 "use server";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect.server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import {
   readWarehousesForSession,
   writeWarehouseForSession,
@@ -20,7 +20,7 @@ export async function readWarehousesAction(
     expected,
     query,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }
 
@@ -33,6 +33,6 @@ export async function writeWarehouseAction(
     expected,
     operation,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }

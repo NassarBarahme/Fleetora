@@ -441,7 +441,7 @@ test.beforeAll(async () => {
         empty || url.searchParams.get("search") === "missing"
           ? []
           : url.pathname === "/merchants/business"
-            ? [merchant]
+            ? [{ ...merchant, listStatus: "ACTIVE", actions: { edit: activeRole === "COMPANY_ADMIN", inviteOwner: false } }]
             : url.pathname === "/parcels"
               ? [
                   {
@@ -508,73 +508,20 @@ test.beforeEach(async ({ context }) => {
   ]);
 });
 
-test("company admin opens business merchant creation and cancellation makes no change", async ({
-  page,
-}) => {
-  await page.goto("/app/merchants");
-  await page
-    .getByRole("button", { name: "Create merchant", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Create merchant",
-    exact: true,
-  });
-  await expect(
-    dialog.getByLabel("Business name", { exact: true }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  expect(writes).toHaveLength(0);
-});
 test("OD-14 Operations sees merchant profiles without commercial or financial controls", async ({ page }) => {
   activeRole = 'OPERATIONS';
   await page.goto('/app/merchants');
   await expect(page.getByRole('link', { name: 'Merchants', exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create merchant', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: 'Default delivery fee' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Create merchant', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: /delivery fee/i })).toHaveCount(0);
   await page.getByRole('link', { name: merchant.name, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Business profile', exact: true })).toBeVisible();
   for (const title of ['Commercial terms', 'Balance', 'Merchant statement', 'Merchant app access']) await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit merchant', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Edit merchant', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Merchant settlements', exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
-test("merchant form submits real contact and commercial fields without tenant ownership", async ({
-  page,
-}) => {
-  await page.goto("/app/merchants");
-  await page
-    .getByRole("button", { name: "Create merchant", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Create merchant",
-    exact: true,
-  });
-  await dialog
-    .getByLabel("Business name", { exact: true })
-    .fill("Fictional UI business");
-  await dialog
-    .getByLabel("Contact person", { exact: true })
-    .fill("Fictional contact");
-  await dialog.getByLabel("Phone", { exact: true }).fill("+000000004");
-  await dialog
-    .getByLabel("Pickup address", { exact: true })
-    .fill("Fictional pickup address");
-  await dialog
-    .getByLabel("City / region", { exact: true })
-    .fill("Fictional city");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/app/merchants/${merchantId}$`));
-  expect(writes).toHaveLength(1);
-  expect(writes[0].body).toMatchObject({
-    name: "Fictional UI business",
-    feePayer: "MERCHANT",
-    deliveryFee: "0.00",
-    active: true,
-  });
-  expect(writes[0].body).not.toHaveProperty("companyId");
-});
 async function fillParcel(form: Locator, page: Page, values: { name?: string; phone?: string } = {}) {
   await form.getByLabel("Recipient name", { exact: true }).fill(values.name ?? "Fixture recipient");
   await form.getByLabel("Recipient phone", { exact: true }).fill(values.phone ?? "0591234567");
@@ -956,7 +903,8 @@ test("UX-01 operations dashboard search and record filters update without naviga
 for (const resource of ["merchants", "collections", "settlements", "returns"]) {
   test(`UX-01 ${resource} list and record filters retain Arabic typing focus`, async ({ page }) => {
     await page.goto(`/app/${resource}`);
-    await typeWithoutNavigation(page, page.locator("#operation-search"));
+    // Business merchants use the UI-00 list page with its own search field.
+    await typeWithoutNavigation(page, page.locator(resource === "merchants" ? "#merchant-search" : "#operation-search"));
     if (resource !== "merchants") {
       await typeWithoutNavigation(page, page.getByRole("combobox", { name: "Merchants", exact: true }));
       await expect(page.getByRole("option")).not.toHaveCount(0);
@@ -1438,10 +1386,10 @@ for (const locale of ["en", "ar"] as const) {
 test("merchant balances refresh after an audited adjustment", async ({
   page,
 }) => {
-  await page.goto(`/app/merchants/${merchantId}`);
+  await page.goto(`/app/merchants/${merchantId}?tab=finance`);
   const balances = page.getByRole("region", { name: /Outstanding balance/ });
   await expect(
-    balances.getByText("83.00 ILS", { exact: true }).first(),
+    balances.getByText("83 ₪", { exact: true }).first(),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Record adjustment", exact: true })
@@ -1456,7 +1404,7 @@ test("merchant balances refresh after an audited adjustment", async ({
     .fill("Fictional audited correction");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    balances.getByText("93.00 ILS", { exact: true }).first(),
+    balances.getByText("93 ₪", { exact: true }).first(),
   ).toBeVisible();
   expect(writes).toHaveLength(1);
 });

@@ -294,3 +294,57 @@ test("treats an unknown delivery as not emailed rather than claiming success", a
   });
   expect(result).toMatchObject({ status: "issued", emailed: false, token });
 });
+
+test("OD-50 resend posts to the selected invitation and returns the one-time link", async () => {
+  const result = await merchantInvitationsForSession(jar, scope, merchantId, {
+    action: "resend",
+    id: invitationId,
+  });
+  expect(result).toMatchObject({
+    status: "issued",
+    token,
+    activationUrl: `https://app.fleetora.test/merchant/activate#token=${token}`,
+    invitation: { id: invitationId, email: "owner@example.com", role: "OWNER", state: "PENDING" },
+  });
+  expect(requests[1]).toMatchObject({
+    path: `/operations/merchants/${merchantId}/invitations/${invitationId}/resend`,
+    method: "POST",
+    context: companyId,
+  });
+  expect(requests[1].body).toBeNull();
+  expect(JSON.stringify(result)).not.toContain("private");
+});
+test("OD-50 resend rejects malformed ids and extra fields without dispatch", async () => {
+  for (const operation of [
+    { action: "resend", id: "not-a-uuid" },
+    { action: "resend", id: invitationId, email: "x@example.com" },
+  ])
+    expect(
+      await merchantInvitationsForSession(
+        jar,
+        scope,
+        merchantId,
+        operation as Parameters<typeof merchantInvitationsForSession>[3],
+      ),
+    ).toEqual({ status: "invalid" });
+  expect(requests).toHaveLength(0);
+});
+for (const [code, expected] of [
+  [409, "conflict"],
+  [404, "not-found"],
+  [403, "forbidden"],
+  [500, "uncertain"],
+] as const)
+  test(`OD-50 resend maps backend ${code} to ${expected}`, async () => {
+    status = code;
+    expect(
+      await merchantInvitationsForSession(jar, scope, merchantId, { action: "resend", id: invitationId }),
+    ).toEqual({ status: expected });
+  });
+test("OD-50 resend for a non-admin session never reaches the backend", async () => {
+  role = "ACCOUNTANT";
+  expect(
+    await merchantInvitationsForSession(jar, scope, merchantId, { action: "resend", id: invitationId }),
+  ).toEqual({ status: "forbidden" });
+  expect(requests.filter((request) => request.path.includes("/invitations"))).toHaveLength(0);
+});

@@ -14,6 +14,7 @@ import { StaffModule } from './modules/staff/staff.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { PlatformPlansModule } from './modules/platform-plans/platform-plans.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { PlatformPlansModule } from './modules/platform-plans/platform-plans.mod
     PlatformModule,
     CompaniesModule,
     PlatformPlansModule,
+    OnboardingModule,
   ],
 })
 export class AppModule {}

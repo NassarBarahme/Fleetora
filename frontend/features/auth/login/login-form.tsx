@@ -15,7 +15,7 @@ import { LanguageSwitcher, useLocale } from "@/lib/i18n";
 
 const initialState: LoginState = { status: "idle" };
 
-export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, platform = false }: { logoutUnconfirmed?: boolean; passwordReset?: boolean; platform?: boolean }) {
+export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, platform = false, sessionEnded = false, returnTo = null }: { logoutUnconfirmed?: boolean; passwordReset?: boolean; platform?: boolean; sessionEnded?: boolean; returnTo?: string | null }) {
   const { t, tMessage, locale } = useLocale();
   const [state, action, pending] = useActionState(loginAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
@@ -42,9 +42,11 @@ export function LoginForm({ logoutUnconfirmed = false, passwordReset = false, pl
                   <p className="mt-2 text-sm leading-5 text-muted-foreground">{platform ? locale === 'ar' ? 'حسابات فريق منصة Fleetora فقط.' : 'For Fleetora platform staff accounts.' : t("Sign in to continue to your Fleetora workspace.")}</p>
                 </div>
                 {passwordReset && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-success-border bg-success-background p-3 text-sm text-foreground`}>{t("Your password has been updated. Sign in with your new password.")}</p>}
+                {sessionEnded && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-warning-border bg-warning-background p-3 text-sm text-foreground`}>{t("Your session ended, please sign in again")}</p>}
                 {logoutUnconfirmed && <p role="status" className={`${authStyles["auth-feedback"]} mb-5 rounded-md border border-warning-border bg-warning-background p-3 text-sm text-foreground`}>{t("You're signed out on this device. We couldn't confirm that the server ended the session.")}</p>}
                 <form noValidate action={action} aria-busy={pending} className="space-y-5">
                   {platform && <input type="hidden" name="workspace" value="platform" />}
+                  {returnTo && <input type="hidden" name="next" value={returnTo} />}
                   {state.status === "error" && state.message && <div role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm`}>{tMessage(state.message)}</div>}
                   <fieldset disabled={pending} className={`${authStyles["auth-fields"]} space-y-5`}>
                     <div className="space-y-2">

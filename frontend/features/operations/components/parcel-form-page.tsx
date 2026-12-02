@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, unstable_rethrow } from "next/navigation";
+import { useRouter, useSearchParams, unstable_rethrow } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { ParcelAddressFields, type ParcelAddressInitial } from "./parcel-address
 import { QuoteInputs, QuoteSummary, useParcelQuote } from "./parcel-pricing-fields";
 
 const LIST = "/app/parcels";
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const SECTIONS: { title: TranslationKey; fields: string[] }[] = [
   { title: "parcelPage.merchant", fields: ["merchantId"] },
   { title: "parcelPage.recipient", fields: ["recipientName", "recipientPhone", "secondaryPhone"] },
@@ -50,8 +51,12 @@ export function ParcelFormPage({ id }: { id?: string }) {
 
 function CreateParcel({ scope }: { scope: Scope }) {
   const { t } = useLocale();
+  // ?merchant=<id> preselects a merchant; the lookup's `selected` read resolves it only for a
+  // same-company ACTIVE merchant, otherwise the field stays empty. Malformed ids are not sent.
+  const requested = useSearchParams().get("merchant");
+  const preselected = requested && UUID.test(requested) ? requested : undefined;
   // "Create and add another" remounts a clean form that keeps the merchant.
-  const [round, setRound] = useState<{ count: number; merchantId?: string; createdId?: string }>({ count: 0 });
+  const [round, setRound] = useState<{ count: number; merchantId?: string; createdId?: string }>({ count: 0, merchantId: preselected });
   return <>
     <Breadcrumb label={t("parcelPage.breadcrumb")} items={[{ label: t("parcelPage.parcels"), href: LIST }, { label: t("parcelPage.newParcel") }]} />
     <PageHeader title={t("parcelPage.newParcel")} hint={t("Price is calculated from the merchant's plan and the destination zone.")} />

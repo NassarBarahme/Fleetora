@@ -1,4 +1,14 @@
+import { Temporal } from 'temporal-polyfill';
+import { deriveMerchantJourney, ownerInvitationState } from './merchant-journey.js';
 import { parcelAddress } from './parcel-address.js';
+import { merchantPickupAddress } from '../merchants/merchant-address.js';
+import { normalizeLookupSearch } from './lookup-search.js';
+import {
+  MERCHANT_LIST_GROUPS,
+  type BusinessMerchantCountsDto,
+  type BusinessMerchantListDto,
+  type MerchantListGroup,
+} from '../merchants/dto/business-merchant-list.dto.js';
 import {
   BadRequestException,
   ConflictException,
@@ -79,9 +89,16 @@ function merchantView(actor: TokenPayload, merchant: Parameters<typeof wire>[0])
   const row = wire(merchant);
   if (actor.role !== 'OPERATIONS') return row;
   const fields = ['id', 'companyId', 'name', 'contactName', 'phone', 'secondaryPhone',
-    'pickupAddress', 'city', 'latitude', 'longitude', 'active', 'activationStatus',
+    'pickupAddress', 'city', 'pickupLocality', 'pickupArea', 'pickupLandmark',
+    'latitude', 'longitude', 'active', 'activationStatus',
     'revision', 'createdAt', 'updatedAt'];
   return Object.fromEntries(fields.filter(key => key in row).map(key => [key, row[key]]));
+}
+/** UI-00 merchant search terms: folded text and a local-or-E.164 phone fragment. */
+function merchantSearch(search: string | undefined) {
+  const term = normalizeLookupSearch(search ?? '');
+  const digits = (search ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return { term, phone: digits.length >= 3 ? digits : '' };
 }
 function status(value: string): asserts value is ParcelRow['status'] {
   if (!Object.hasOwn(TRANSITIONS, value))
@@ -102,31 +119,79 @@ export class ParcelOperationsRepository {
     @Inject(MerchantPricingService)
     private readonly pricing: MerchantPricingService,
   ) {}
-  async merchants(actor: TokenPayload, q: PageDto) {
+  /**
+   * UI-00 / OD-43 merchant list. The same SQL predicate (company, search, grouping)
+   * feeds merchantCounts, so each tab count equals its filtered list. Search folds
+   * Arabic like LookupRepository on name and contact; a phone typed in local form
+   * (0599...) matches the stored E.164 number. strpos keeps % and _ literal.
+   */
+  async merchants(actor: TokenPayload, q: BusinessMerchantListDto) {
     const companyId = company(actor);
-    let query = this.store.orm.Merchant.where({ companyId });
-    if (q.search)
-      query = query.where((m) =>
-        or(
-          m.name.ilike(pattern(q.search!)),
-          m.phone.ilike(pattern(q.search!)),
-          m.contactName.ilike(pattern(q.search!)),
-        ),
-      );
-    if (q.active !== undefined) query = query.where({ active: q.active });
-    if (q.activationStatus)
-      query = query.where({ activationStatus: q.activationStatus });
+    const raw = this.store.prisma.db.raw;
+    const { term, phone } = merchantSearch(q.search);
+    const active = q.active === undefined ? '' : String(q.active),
+      activation = q.activationStatus ?? '',
+      group = q.group ?? '';
+    const found = await this.store.prisma.db.runtime().query(
+      raw.sql`WITH listed AS (SELECT m.id, m.name, CASE WHEN NOT m.active THEN 'PAUSED' WHEN m."activationStatus"='ACTIVE' THEN 'ACTIVE'
+        WHEN EXISTS (SELECT 1 FROM merchant_invitations i WHERE i."companyId"=m."companyId" AND i."merchantId"=m.id AND i.role='OWNER' AND i."acceptedAt" IS NULL AND i."revokedAt" IS NULL AND i."expiresAt">now()) THEN 'PENDING_ACTIVATION'
+        ELSE 'NO_INVITATION' END AS "listStatus"
+        FROM merchants m WHERE m."companyId"=${companyId}
+        AND (${term}='' OR strpos(lower(translate(regexp_replace(m.name || ' ' || m."contactName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+          OR (${phone}<>'' AND (strpos(m.phone, ${phone})>0 OR strpos(coalesce(m."secondaryPhone", ''), ${phone})>0)))
+        AND (${active}='' OR m.active=(${active}='true'))
+        AND (${activation}='' OR m."activationStatus"=${activation}))
+      SELECT id, "listStatus" FROM listed WHERE (${group}='' OR "listStatus"=${group})
+      ORDER BY name ASC, id ASC LIMIT ${q.pageSize + 1} OFFSET ${(q.page - 1) * q.pageSize}`
+        .returnsRow({ id: 'pg/text@1', listStatus: 'pg/text@1' })
+        .build(),
+    );
+    const rows = found.length
+      ? await this.store.orm.Merchant.where({ companyId })
+          .where((m) => m.id.in(found.map((row) => row.id)))
+          .all()
+      : [];
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const manage = capabilities(actor.role).manageMerchants;
     return page(
       companyId,
-      (
-        await query
-          .orderBy([(m) => m.name.asc(), (m) => m.id.asc()])
-          .offset((q.page - 1) * q.pageSize)
-          .limit(q.pageSize + 1)
-          .all()
-      ).map(merchant => merchantView(actor, merchant)),
+      found.flatMap(({ id, listStatus }) => {
+        const merchant = byId.get(id);
+        return merchant
+          ? [{
+              ...merchantView(actor, merchant),
+              listStatus,
+              // Server-reported row actions; the endpoints still decide.
+              actions: { edit: manage, inviteOwner: manage && listStatus === 'NO_INVITATION' },
+            }]
+          : [];
+      }),
       q,
     );
+  }
+  /** OD-43 tab counts with the same company, search and grouping as merchants(). */
+  async merchantCounts(actor: TokenPayload, q: BusinessMerchantCountsDto) {
+    const companyId = company(actor);
+    const raw = this.store.prisma.db.raw;
+    const { term, phone } = merchantSearch(q.search);
+    const rows = await this.store.prisma.db.runtime().query(
+      raw.sql`WITH listed AS (SELECT m.id, m.name, CASE WHEN NOT m.active THEN 'PAUSED' WHEN m."activationStatus"='ACTIVE' THEN 'ACTIVE'
+        WHEN EXISTS (SELECT 1 FROM merchant_invitations i WHERE i."companyId"=m."companyId" AND i."merchantId"=m.id AND i.role='OWNER' AND i."acceptedAt" IS NULL AND i."revokedAt" IS NULL AND i."expiresAt">now()) THEN 'PENDING_ACTIVATION'
+        ELSE 'NO_INVITATION' END AS "listStatus"
+        FROM merchants m WHERE m."companyId"=${companyId}
+        AND (${term}='' OR strpos(lower(translate(regexp_replace(m.name || ' ' || m."contactName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+          OR (${phone}<>'' AND (strpos(m.phone, ${phone})>0 OR strpos(coalesce(m."secondaryPhone", ''), ${phone})>0))))
+      SELECT "listStatus", count(*)::int AS count FROM listed GROUP BY "listStatus"`
+        .returnsRow({ listStatus: 'pg/text@1', count: 'pg/int4@1' })
+        .build(),
+    );
+    const counts = Object.fromEntries(
+      MERCHANT_LIST_GROUPS.map((group) => [
+        group,
+        rows.find((row) => row.listStatus === group)?.count ?? 0,
+      ]),
+    ) as Record<MerchantListGroup, number>;
+    return { companyId, total: rows.reduce((sum, row) => sum + row.count, 0), counts };
   }
   async merchant(actor: TokenPayload, id: string) {
     const companyId = company(actor);
@@ -145,14 +210,47 @@ export class ParcelOperationsRepository {
         })
         .build(),
     );
+    const statistics = rows[0];
     return {
       companyId,
       merchant: merchantView(actor, merchant),
-      statistics: rows[0],
+      statistics,
       balances: capabilities(actor.role).viewFinance
         ? await this.ledger.balances(companyId, id)
         : [],
+      // OD-50: invitations are COMPANY_ADMIN data (OD-14), so only admins get the journey.
+      ...(actor.role === 'COMPANY_ADMIN'
+        ? {
+            journey: deriveMerchantJourney({
+              activationStatus: merchant.activationStatus,
+              legacyActivation: merchant.legacyActivation,
+              active: merchant.active,
+              invitation: await this.ownerInvitation(companyId, id),
+              parcels: statistics?.total ?? 0,
+            }),
+          }
+        : {}),
     };
+  }
+  private async ownerInvitation(companyId: string, merchantId: string) {
+    const now = Temporal.Now.instant();
+    const rows = await this.store.orm.MerchantInvitation.where({
+      companyId,
+      merchantId,
+      role: 'OWNER',
+    })
+      .select('id', 'acceptedAt', 'revokedAt', 'expiresAt')
+      .orderBy((row) => row.createdAt.desc())
+      .limit(200)
+      .all();
+    return ownerInvitationState(
+      rows.map((row) => ({
+        id: row.id,
+        accepted: row.acceptedAt !== null,
+        revoked: row.revokedAt !== null,
+        expired: Temporal.Instant.compare(row.expiresAt, now) <= 0,
+      })),
+    );
   }
   async saveMerchant(
     actor: TokenPayload,
@@ -170,8 +268,8 @@ export class ParcelOperationsRepository {
           contactName: input.contactName,
           phone: input.phone,
           secondaryPhone: input.secondaryPhone ?? null,
-          pickupAddress: input.pickupAddress,
-          city: input.city,
+          // OD-45: city/pickupAddress stay required and compatible.
+          ...merchantPickupAddress(input),
           latitude: input.latitude ?? null,
           longitude: input.longitude ?? null,
           notes: input.notes ?? null,

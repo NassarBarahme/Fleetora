@@ -146,6 +146,6 @@ describe('implemented authentication API (disposable PostgreSQL)', () => {
     const rotated = await request(app.getHttpServer()).post('/auth/refresh').set('Authorization', `Bearer ${login.body.data.refreshToken}`).expect(200);
     await request(app.getHttpServer()).post('/auth/refresh').set('Authorization', `Bearer ${login.body.data.refreshToken}`).expect(403);
     await request(app.getHttpServer()).post('/auth/logout').set('Authorization', `Bearer ${rotated.body.data.accessToken}`).expect(200);
-    await request(app.getHttpServer()).post('/auth/refresh').set('Authorization', `Bearer ${rotated.body.data.refreshToken}`).expect(403);
+    await request(app.getHttpServer()).post('/auth/refresh').set('Authorization', `Bearer ${rotated.body.data.refreshToken}`).expect(401); // OD-61: logout cleared the stored session
   });
 });

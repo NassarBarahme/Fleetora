@@ -8,9 +8,12 @@ export async function handleSession(request: NextRequest) {
   if (!hasSameOrigin(request)) {
     return jsonSessionResponse({ message: "Request origin could not be verified." }, 403);
   }
-  const session = await resolveSession({ access: request.cookies.get(accessCookie)?.value, refresh: request.cookies.get(refreshCookie)?.value });
+  const access = request.cookies.get(accessCookie)?.value;
+  const refresh = request.cookies.get(refreshCookie)?.value;
+  const session = await resolveSession({ access, refresh });
   if (session.status === "unauthenticated") {
-    const response = jsonSessionResponse({ message: "Please sign in again." }, 401);
+    // OD-61: presented credentials were rejected, so a session ended (not a first visit).
+    const response = jsonSessionResponse({ message: "Please sign in again.", ...(access || refresh ? { reason: "expired" } : {}) }, 401);
     clearSessionCookies(response.cookies);
     return response;
   }

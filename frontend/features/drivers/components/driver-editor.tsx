@@ -107,6 +107,7 @@ export function DriverEditor({
       aria-describedby="driver-editor-description"
       className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-lg border border-border bg-surface p-5 text-foreground shadow-lg backdrop:bg-sidebar-navy/55 sm:p-6"
     >
+      {/* UI-00: one close control; the footer Cancel (and Escape) closes the dialog. */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="driver-editor-title" className="text-lg font-semibold">
@@ -121,15 +122,6 @@ export function DriverEditor({
             )}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={() => dialog.current?.close()}
-        >
-          {t("Close")}
-        </Button>
       </div>
       <form
         noValidate data-validation="custom"

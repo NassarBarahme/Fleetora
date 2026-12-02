@@ -1,6 +1,6 @@
 "use server";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect.server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { driverAccessForSession } from "./driver-access.server";
 import type { DriverScope } from "./drivers.types";
 import type { DriverAccessOperation } from "./driver-access.types";
@@ -13,6 +13,6 @@ export async function driverAccessAction(
     scope,
     operation,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }

@@ -126,7 +126,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
           .send({
             name: 'Fictional merchant',
             contactName: 'Fictional contact',
-            phone: '+000000000',
+            phone: '+970599100200',
             city: 'Fixture city',
             pickupAddress: 'Fixture merchant pickup',
             latitude: 31.9,

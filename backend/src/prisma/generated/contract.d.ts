@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'41b4d2965044d3ba15c39ac90d341ce279880fa60323a9a19437cfc29d86ed5a'>;
+  StorageHashBase<'f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21'>;
 export type ExecutionHash =
   ExecutionHashBase<'557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232'>;
 export type ProfileHash =
@@ -452,6 +452,9 @@ export type FieldOutputTypes = {
       readonly secondaryPhone: CodecTypes['pg/text@1']['output'] | null;
       readonly pickupAddress: CodecTypes['pg/text@1']['output'];
       readonly city: CodecTypes['pg/text@1']['output'];
+      readonly pickupLocality: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
@@ -626,6 +629,11 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly userId: CodecTypes['pg/text@1']['output'] | null;
       readonly workerId: CodecTypes['pg/text@1']['output'] | null;
+    };
+    readonly OnboardingDismissal: {
+      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly dismissedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly ParcelAttempt: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1180,6 +1188,9 @@ export type FieldInputTypes = {
       readonly secondaryPhone: CodecTypes['pg/text@1']['input'] | null;
       readonly pickupAddress: CodecTypes['pg/text@1']['input'];
       readonly city: CodecTypes['pg/text@1']['input'];
+      readonly pickupLocality: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['input'] | null;
       readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
@@ -1354,6 +1365,11 @@ export type FieldInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'] | null;
       readonly workerId: CodecTypes['pg/text@1']['input'] | null;
+    };
+    readonly OnboardingDismissal: {
+      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly dismissedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly ParcelAttempt: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -2051,6 +2067,9 @@ export type StorageColumnTypes = {
       readonly paymentNotes: CodecTypes['pg/text@1']['output'] | null;
       readonly phone: CodecTypes['pg/text@1']['output'];
       readonly pickupAddress: CodecTypes['pg/text@1']['output'];
+      readonly pickupArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
+      readonly pickupLocality: CodecTypes['pg/text@1']['output'] | null;
       readonly planId: CodecTypes['pg/text@1']['output'] | null;
       readonly pricingDiscountMinor: CodecTypes['pg/int8@1']['output'];
       readonly returnFeeMinor: CodecTypes['pg/int8@1']['output'];
@@ -2082,6 +2101,11 @@ export type StorageColumnTypes = {
         | 'APPROVAL_REQUIRED';
       readonly userId: CodecTypes['pg/text@1']['output'] | null;
       readonly workerId: CodecTypes['pg/text@1']['output'] | null;
+    };
+    readonly onboarding_dismissals: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly dismissedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'];
     };
     readonly parcel_attempts: {
       readonly actorId: CodecTypes['pg/text@1']['output'];
@@ -2779,6 +2803,9 @@ export type StorageColumnInputTypes = {
       readonly paymentNotes: CodecTypes['pg/text@1']['input'] | null;
       readonly phone: CodecTypes['pg/text@1']['input'];
       readonly pickupAddress: CodecTypes['pg/text@1']['input'];
+      readonly pickupArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLandmark: CodecTypes['pg/text@1']['input'] | null;
+      readonly pickupLocality: CodecTypes['pg/text@1']['input'] | null;
       readonly planId: CodecTypes['pg/text@1']['input'] | null;
       readonly pricingDiscountMinor: CodecTypes['pg/int8@1']['input'];
       readonly returnFeeMinor: CodecTypes['pg/int8@1']['input'];
@@ -2810,6 +2837,11 @@ export type StorageColumnInputTypes = {
         | 'APPROVAL_REQUIRED';
       readonly userId: CodecTypes['pg/text@1']['input'] | null;
       readonly workerId: CodecTypes['pg/text@1']['input'] | null;
+    };
+    readonly onboarding_dismissals: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly dismissedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'];
     };
     readonly parcel_attempts: {
       readonly actorId: CodecTypes['pg/text@1']['input'];
@@ -3499,6 +3531,7 @@ export namespace Models {
     issuedPlatformGrants: public_PlatformAdminGrant[];
     merchantMembership: public_MerchantMembership | null;
     notifications: public_Notification[];
+    onboardingDismissal: public_OnboardingDismissal | null;
     platformAdminGrant: public_PlatformAdminGrant | null;
     platformStaff: public_PlatformStaff | null;
     primaryAdminFor: public_Company[];
@@ -3513,6 +3546,7 @@ export namespace Models {
       | 'issuedPlatformGrants'
       | 'merchantMembership'
       | 'notifications'
+      | 'onboardingDismissal'
       | 'platformAdminGrant'
       | 'platformStaff'
       | 'primaryAdminFor'
@@ -3836,6 +3870,9 @@ export namespace Models {
     secondaryPhone: CodecTypes['pg/text@1']['output'] | null;
     pickupAddress: CodecTypes['pg/text@1']['output'];
     city: CodecTypes['pg/text@1']['output'];
+    pickupLocality: CodecTypes['pg/text@1']['output'] | null;
+    pickupArea: CodecTypes['pg/text@1']['output'] | null;
+    pickupLandmark: CodecTypes['pg/text@1']['output'] | null;
     latitude: CodecTypes['pg/float8@1']['output'] | null;
     longitude: CodecTypes['pg/float8@1']['output'] | null;
     notes: CodecTypes['pg/text@1']['output'] | null;
@@ -4274,6 +4311,13 @@ export namespace Models {
     shipment: public_Shipment;
     readonly [RelationKeys]?: 'company' | 'merchant' | 'shipment';
   };
+  export type public_OnboardingDismissal = {
+    userId: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    dismissedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
 }
 
 export declare const models: {
@@ -4332,6 +4376,7 @@ export declare const models: {
     MerchantImport: Models.public_MerchantImport;
     MerchantSettlementRequest: Models.public_MerchantSettlementRequest;
     MerchantParcelRequest: Models.public_MerchantParcelRequest;
+    OnboardingDismissal: Models.public_OnboardingDismissal;
   };
 };
 
@@ -7438,6 +7483,21 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
+                readonly pickupLocality: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly pickupArea: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly pickupLandmark: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
                 readonly latitude: {
                   readonly nativeType: 'float8';
                   readonly codecId: 'pg/float8@1';
@@ -7767,6 +7827,50 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'workers';
                     readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly onboarding_dismissals: {
+              columns: {
+                readonly userId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly dismissedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['userId'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'companyId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'onboarding_dismissals_companyId_idx_33acc5ed';
+                  readonly prefix: 'onboarding_dismissals_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'onboarding_dismissals';
+                    readonly columns: readonly ['userId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id', 'companyId'];
                   };
                 },
               ];
@@ -10699,6 +10803,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'MerchantParcelRequest';
     };
+    readonly onboarding_dismissals: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OnboardingDismissal';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -12792,6 +12900,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly pickupLocality: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pickupArea: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pickupLandmark: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly latitude: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
@@ -13051,6 +13171,9 @@ type ContractBase = Omit<
                 readonly secondaryPhone: { readonly column: 'secondaryPhone' };
                 readonly pickupAddress: { readonly column: 'pickupAddress' };
                 readonly city: { readonly column: 'city' };
+                readonly pickupLocality: { readonly column: 'pickupLocality' };
+                readonly pickupArea: { readonly column: 'pickupArea' };
+                readonly pickupLandmark: { readonly column: 'pickupLandmark' };
                 readonly latitude: { readonly column: 'latitude' };
                 readonly longitude: { readonly column: 'longitude' };
                 readonly notes: { readonly column: 'notes' };
@@ -14390,6 +14513,45 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly userId: { readonly column: 'userId' };
                 readonly workerId: { readonly column: 'workerId' };
+              };
+            };
+          };
+          readonly OnboardingDismissal: {
+            readonly fields: {
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dismissedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'onboarding_dismissals';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly userId: { readonly column: 'userId' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly dismissedAt: { readonly column: 'dismissedAt' };
               };
             };
           };
@@ -16637,6 +16799,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly onboardingDismissal: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OnboardingDismissal';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['userId', 'companyId'];
                 };
               };
               readonly platformAdminGrant: {

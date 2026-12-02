@@ -1,6 +1,6 @@
 "use server";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect.server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { merchantInvitationsForSession } from "./merchant-invitations.server";
 import type {
   InvitationOperation,
@@ -18,6 +18,6 @@ export async function merchantInvitationsAction(
     merchantId,
     operation,
   );
-  if (result.status === "unauthenticated") redirect("/login");
+  if (result.status === "unauthenticated") return redirectToSignIn();
   return result;
 }

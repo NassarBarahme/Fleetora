@@ -1,0 +1,164 @@
+[
+  {
+    "id": "table.onboarding_dismissals",
+    "label": "Create table \"onboarding_dismissals\"",
+    "summary": "Creates table \"onboarding_dismissals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "onboarding_dismissals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"onboarding_dismissals\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"onboarding_dismissals\"",
+        "sql": "CREATE TABLE \"public\".\"onboarding_dismissals\" (\n  \"companyId\" text NOT NULL,\n  \"dismissedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"userId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"onboarding_dismissals\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.onboarding_dismissals.onboarding_dismissals_userId_companyId_key",
+    "label": "Add unique constraint on \"onboarding_dismissals\" (userId, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "onboarding_dismissals_userId_companyId_key",
+        "table": "onboarding_dismissals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"onboarding_dismissals_userId_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "onboarding_dismissals_userId_companyId_key",
+          "public",
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"onboarding_dismissals_userId_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"onboarding_dismissals\" ADD CONSTRAINT \"onboarding_dismissals_userId_companyId_key\" UNIQUE (\"userId\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"onboarding_dismissals_userId_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "onboarding_dismissals_userId_companyId_key",
+          "public",
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.onboarding_dismissals.onboarding_dismissals_companyId_idx_33acc5ed",
+    "label": "Create index \"onboarding_dismissals_companyId_idx_33acc5ed\" on \"onboarding_dismissals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "onboarding_dismissals_companyId_idx_33acc5ed",
+        "table": "onboarding_dismissals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"onboarding_dismissals_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"onboarding_dismissals_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"onboarding_dismissals_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"onboarding_dismissals_companyId_idx_33acc5ed\" ON \"public\".\"onboarding_dismissals\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"onboarding_dismissals_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"onboarding_dismissals_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.onboarding_dismissals.onboarding_dismissals_userId_companyId_fkey",
+    "label": "Add foreign key \"onboarding_dismissals_userId_companyId_fkey\" on \"onboarding_dismissals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "onboarding_dismissals_userId_companyId_fkey",
+        "table": "onboarding_dismissals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"onboarding_dismissals_userId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "onboarding_dismissals_userId_companyId_fkey",
+          "public",
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"onboarding_dismissals_userId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"onboarding_dismissals\"\nADD CONSTRAINT \"onboarding_dismissals_userId_companyId_fkey\"\nFOREIGN KEY (\"userId\", \"companyId\")\nREFERENCES \"public\".\"users\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"onboarding_dismissals_userId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "onboarding_dismissals_userId_companyId_fkey",
+          "public",
+          "\"public\".\"onboarding_dismissals\""
+        ]
+      }
+    ]
+  }
+]

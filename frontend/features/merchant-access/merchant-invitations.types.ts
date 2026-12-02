@@ -11,7 +11,9 @@ export type Invitation = {
 export type InvitationOperation =
   | { action: "list" }
   | { action: "issue"; email: string }
-  | { action: "revoke"; id: string };
+  | { action: "revoke"; id: string }
+  /** OD-50: replaces the open link with a new one for the same invitee. */
+  | { action: "resend"; id: string };
 export type InvitationFailure =
   | "unauthenticated"
   | "changed"
