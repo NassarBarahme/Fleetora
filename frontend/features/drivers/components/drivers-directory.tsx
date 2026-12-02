@@ -1,228 +1,207 @@
 "use client";
-import { EmptyState } from "@/components/ui/empty-state";
-import { useDebouncedSearch } from "@/lib/use-debounced-search";
-
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import { useProtectedSession } from "@/features/auth/session/session-context";
 import { useLocale } from "@/lib/i18n";
-import { DriverCard, DriverCardSkeletons } from "./driver-card";
-import type { DriverQuery, DriverRequest, DriverScope } from "../drivers.types";
+import { useDebouncedSearch } from "@/lib/use-debounced-search";
+import { cn } from "@/lib/utils";
+import {
+  DRIVER_LIST_GROUPS,
+  isDriverListGroup,
+  type DriverListGroup,
+  type DriverRequest,
+  type DriverScope,
+} from "../drivers.types";
 import { useDriverRead } from "../use-driver-read";
+import { DriverCard, DriverCardSkeletons } from "./driver-card";
 import { DriverDetails } from "./driver-details";
-import { DriverAccessDenied, DriverReadError } from "./driver-feedback";
 import { DriverEditor } from "./driver-editor";
+import { DriverAccessDenied, DriverReadError } from "./driver-feedback";
 
-function location(search: string, page = 1) {
-  const params = new URLSearchParams();
-  if (search) params.set("search", search);
-  if (page !== 1) params.set("page", String(page));
-  return `/app/drivers${params.size ? `?${params}` : ""}`;
-}
+const PAGE_SIZE = 20;
+const pill = "rounded-full bg-primary-soft px-2 text-xs font-medium tabular-nums text-foreground";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-export function DriversDirectory({ query }: { query: DriverQuery }) {
+/** UI-00 list page pattern for drivers with the OD-44 account-state tabs. */
+export function DriversDirectory() {
   const { user } = useProtectedSession();
-  if (
-    !["COMPANY_ADMIN", "OPERATIONS"].includes(user.role) ||
-    !user.company ||
-    !user.orgId
-  )
+  if (!["COMPANY_ADMIN", "OPERATIONS"].includes(user.role) || !user.company || !user.orgId)
     return <DriverAccessDenied />;
   return (
     <DriverList
-      key={JSON.stringify([user.id, user.orgId, query])}
+      key={`${user.id}:${user.orgId}`}
       scope={{ userId: user.id, companyId: user.orgId }}
-      query={query}
+      // OD-44/OD-38: the live presence badge is a Company Admin view only.
+      showPresence={user.role === "COMPANY_ADMIN"}
     />
   );
 }
 
-function DriverList({
-  scope,
-  query: initialQuery,
-}: {
-  scope: DriverScope;
-  query: DriverQuery;
-}) {
-  const { locale, t } = useLocale();
-  const searchState = useDebouncedSearch(initialQuery.search);
-  const query = useMemo(() => ({ ...initialQuery, search: searchState.search, page: searchState.search === initialQuery.search ? initialQuery.page : 1 }), [initialQuery, searchState.search]);
-  const request = useMemo<DriverRequest>(
-    () => ({ kind: "list", query }),
-    [query],
+function DriverList({ scope, showPresence }: { scope: DriverScope; showPresence: boolean }) {
+  const { t } = useLocale();
+  const params = useSearchParams();
+  const raw = params.get("group");
+  const group: DriverListGroup | null = isDriverListGroup(raw) ? raw : null;
+  // UX-01: a deep-linked ?search= only seeds the field; typing never changes the URL.
+  const [seed] = useState(() => (params.getAll("search").length === 1 ? (params.get("search") ?? "").trim().slice(0, 100) : ""));
+  const searchState = useDebouncedSearch(seed);
+  const search = searchState.search;
+  const [page, setPage] = useState({ group, search, value: 1 });
+  // A new search or tab returns to page 1, and an earlier page never comes back with it.
+  if (page.group !== group || page.search !== search) setPage({ group, search, value: 1 });
+  const current = page.group === group && page.search === search ? page.value : 1;
+  const goTo = (value: number) => setPage({ group, search, value });
+
+  const listRequest = useMemo<DriverRequest>(
+    () => ({ kind: "list", query: { search, page: current, pageSize: PAGE_SIZE, ...(group ? { group } : {}) } }),
+    [search, current, group],
   );
-  const { result, retry } = useDriverRead(request, scope);
+  const countsRequest = useMemo<DriverRequest>(() => ({ kind: "counts", search }), [search]);
+  const list = useDriverRead(listRequest, scope);
+  const counts = useDriverRead(countsRequest, scope);
+  const countData = counts.result?.status === "counts" ? counts.result.data : null;
+  const data = list.result?.status === "list" ? list.result.data : null;
+  const refresh = () => {
+    list.retry();
+    counts.retry();
+  };
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const data = result?.status === "list" ? result.data : null;
+
+  const choose = (next: DriverListGroup | null) => {
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("group", next);
+    else url.searchParams.delete("group");
+    window.history.pushState(null, "", `${url.pathname}${url.search}`);
+  };
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {t("Drivers")}
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            {t("Find, add, and manage the delivery drivers in your company.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!result}
-            onClick={retry}
-          >
-            <RefreshCw aria-hidden="true" />
-            {t("Refresh")}
-          </Button>
+      <PageHeader
+        title={t("Drivers")}
+        hint={t("Find, add, and manage the delivery drivers in your company.")}
+        primaryAction={
           <Button variant="primary" type="button" onClick={() => setCreating(true)}>
             <Plus aria-hidden="true" />
             {t("Add driver")}
           </Button>
-        </div>
-      </div>
-      <form noValidate
-        role="search"
-        className="my-6 flex min-w-0 flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4"
-        onSubmit={(event) => { event.preventDefault(); searchState.apply(); }}
+        }
       >
-        <div className="min-w-0 flex-1 basis-56 space-y-2 sm:max-w-lg">
-          <Label htmlFor="driver-search">{t("Search drivers")}</Label>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground"
-            />
-            <Input
-              id="driver-search"
-              type="search"
-              name="search"
-              maxLength={100}
-              value={searchState.text} onChange={event => searchState.setText(event.target.value)}
-              placeholder={t("Search by name or phone")}
-              className="bg-surface ps-9"
-            />
-          </div>
-        </div>
-        <Button type="submit" variant="outline">
-          {t("Search")}
+        <Button type="button" variant="outline" disabled={!list.result} onClick={refresh}>
+          {t("Refresh")}
         </Button>
-        {query.search && (
-          <Button asChild variant="ghost">
-            <Link href="/app/drivers">{t("Clear search")}</Link>
-          </Button>
-        )}
+      </PageHeader>
+      <nav aria-label={t("driverPage.statusNav")} className="mb-4 min-w-0">
+        <ul className="grid grid-cols-3 border-b sm:flex sm:gap-2">
+          {([null, ...DRIVER_LIST_GROUPS] as const).map((item) => {
+            const pressed = item === group;
+            const count = countData ? (item ? countData.counts[item] : countData.total) : null;
+            return (
+              <li key={item ?? "all"} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => choose(item)}
+                  className={cn(
+                    "-mb-px flex min-h-12 w-full flex-col items-center justify-center gap-1 border-b-2 px-1 text-center text-xs leading-4 break-words sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
+                    focusRing,
+                    pressed ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{t(item ? `driverPage.tab.${item}` : "driverPage.tab.all")}</span>
+                  {count !== null && <span className={pill}>{count.toLocaleString("en")}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <form
+        noValidate
+        role="search"
+        className="mb-4 min-w-0 rounded-lg border bg-surface p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          searchState.apply();
+        }}
+      >
+        <Label htmlFor="driver-search">{t("driverPage.search")}</Label>
+        <Input
+          id="driver-search"
+          name="search"
+          type="search"
+          maxLength={100}
+          className="mt-2"
+          value={searchState.text}
+          onChange={(event) => searchState.setText(event.target.value)}
+          placeholder={t("driverPage.searchPlaceholder")}
+        />
       </form>
 
-      {!result ? (
+      {!list.result ? (
         <DriverCardSkeletons label={t("Loading drivers...")} />
       ) : !data ? (
-        <DriverReadError status={result.status} retry={retry} />
-      ) : (
-        <>
-          {data.items.length === 0 ? (
-            <EmptyState title={<>
-                {query.page > 1
-                  ? t("No drivers on this page.")
-                  : query.search
-                    ? t("No drivers match your search.")
-                    : t("No drivers yet.")}
-               </>} hint={<>
-                {query.search
-                  ? t("Try a different name or phone.")
-                  : query.page > 1
-                    ? t("There are no drivers to display on this page.")
-                    : t(
-                        "Add your first driver to start assigning vehicles and parcels.",
-                      )}
-               </>} action={<div className="flex flex-wrap gap-3">
-              {!query.search && query.page === 1 && (
-                <Button
-                  type="button"
-                  className="mt-4"
-                  onClick={() => setCreating(true)}
-                >
+        <DriverReadError status={list.result.status} retry={refresh} />
+      ) : data.items.length === 0 ? (
+        <div role="status">
+          {search && current === 1 ? (
+            <EmptyState
+              title={t("driverPage.noMatch")}
+              hint={t("driverPage.noMatchHint")}
+              action={<Button variant="outline" onClick={() => searchState.setText("")}>{t("driverPage.clearSearch")}</Button>}
+            />
+          ) : current > 1 ? (
+            <EmptyState
+              title={t("driverPage.emptyPage")}
+              hint={t("driverPage.emptyPageHint")}
+              action={<Button variant="outline" onClick={() => goTo(1)}>{t("driverPage.firstPage")}</Button>}
+            />
+          ) : group ? (
+            <EmptyState
+              title={t(`driverPage.empty.${group}`)}
+              hint={t("driverPage.empty.tabHint")}
+              action={<Button variant="outline" onClick={() => choose(null)}>{t("driverPage.showAll")}</Button>}
+            />
+          ) : (
+            <EmptyState
+              title={t("driverPage.empty.all")}
+              hint={t("driverPage.empty.allHint")}
+              action={
+                <Button variant="outline" onClick={() => setCreating(true)}>
                   <Plus aria-hidden="true" />
                   {t("Add driver")}
                 </Button>
-              )}
-              {query.page > 1 && (
-                <Button asChild variant="outline" className="mt-4">
-                  <Link href={location(query.search)}>
-                    {t("Back to first page")}
-                  </Link>
-                </Button>
-              )}
-            <Button variant="outline" onClick={retry}>{t("Refresh")} {t("Drivers")}</Button></div>} />
-          ) : (
-            <ul
-              aria-label={t("Drivers")}
-              className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-            >
-              {data.items.map((driver) => (
-                <DriverCard
-                  key={driver.id}
-                  driver={driver}
-                  onSelect={() => setSelected(driver.id)}
-                />
-              ))}
-            </ul>
+              }
+            />
           )}
-          <nav
-            aria-label={t("Driver pagination")}
-            className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"
-          >
-            <p className="text-sm text-muted-foreground">
-              {t("Page {page}", { page: data.page.toLocaleString(locale) })}
-            </p>
-            <div className="flex gap-2">
-              {data.page > 1 ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link
-                    aria-label={t("Previous")}
-                    href={location(query.search, data.page - 1)}
-                  >
-                    {t("Previous")}
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={t("Previous")}
-                  disabled
-                >
-                  {t("Previous")}
-                </Button>
-              )}
-              {data.hasNext ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link
-                    aria-label={t("Next")}
-                    href={location(query.search, data.page + 1)}
-                  >
-                    {t("Next")}
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={t("Next")}
-                  disabled
-                >
-                  {t("Next")}
-                </Button>
-              )}
-            </div>
-          </nav>
+        </div>
+      ) : (
+        <>
+          <ul aria-label={t("driverPage.list")} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {data.items.map((driver) => (
+              <DriverCard key={driver.id} driver={driver} showPresence={showPresence} onSelect={() => setSelected(driver.id)} />
+            ))}
+          </ul>
+          {(current > 1 || data.hasNext) && (
+            <nav
+              aria-label={t("driverPage.pagination")}
+              className="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3"
+            >
+              <Button variant="outline" disabled={current === 1} onClick={() => goTo(current - 1)}>
+                {t("driverPage.previous")}
+              </Button>
+              <span className="text-xs tabular-nums text-muted-foreground">{t("driverPage.page", { page: current })}</span>
+              <Button variant="outline" disabled={!data.hasNext} onClick={() => goTo(current + 1)}>
+                {t("driverPage.next")}
+              </Button>
+            </nav>
+          )}
         </>
       )}
       {creating && (
@@ -232,19 +211,12 @@ function DriverList({
           onClose={() => setCreating(false)}
           onSaved={(driver) => {
             setCreating(false);
-            retry();
+            refresh();
             setSelected(driver.id);
           }}
         />
       )}
-      {selected && (
-        <DriverDetails
-          id={selected}
-          scope={scope}
-          onUpdated={retry}
-          onClose={() => setSelected(null)}
-        />
-      )}
+      {selected && <DriverDetails id={selected} scope={scope} onUpdated={refresh} onClose={() => setSelected(null)} />}
     </div>
   );
 }

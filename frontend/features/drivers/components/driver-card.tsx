@@ -1,66 +1,84 @@
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
+import type { MouseEvent } from "react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useLocale } from "@/lib/i18n";
-import type { Driver } from "../drivers.types";
-import { DriverStatusBadge } from "./driver-status";
+import { formatPhoneDisplay } from "@/lib/phone";
+import type { DriverListItem } from "../drivers.types";
+import { driverInitials } from "../driver-initials";
 import { DriverVehicleSummary } from "./driver-vehicle";
 
 export function DriverCard({
   driver,
+  showPresence,
   onSelect,
 }: {
-  driver: Driver;
+  driver: DriverListItem;
+  /** OD-44/OD-38: Company Admin only. */
+  showPresence: boolean;
   onSelect: () => void;
 }) {
   const { t } = useLocale();
   const name = driver.name.trim() || t("Name not provided");
-  const parts = driver.name.trim().split(/\s+/).filter(Boolean);
-  const initials = parts.length
-    ? Array.from(parts[0])[0] +
-      (parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : "")
-    : "?";
+  // UI-00: the whole card opens the driver; inner controls keep their own action.
+  const open = (event: MouseEvent<HTMLElement>) => {
+    if (event.target instanceof Element && event.target.closest("a,button,input,label,[role=menuitem]")) return;
+    onSelect();
+  };
+  const openFromName = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    onSelect();
+  };
+  const presence = showPresence ? driver.presence : undefined;
   return (
     <li className="min-w-0">
       <article
         aria-labelledby={`driver-${driver.id}`}
-        className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 motion-reduce:transition-none"
+        onClick={open}
+        className="flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 motion-reduce:transition-none"
       >
         <div className="flex flex-1 items-start gap-3 p-5">
           <span
             aria-hidden="true"
             className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface-secondary text-sm font-semibold uppercase text-foreground"
           >
-            {initials}
+            {driverInitials(driver.name)}
           </span>
           <div className="min-w-0 flex-1">
-            <h3
-              id={`driver-${driver.id}`}
-              className="text-base font-semibold leading-6 [overflow-wrap:anywhere]"
-            >
-              <bdi>{name}</bdi>
+            <h3 id={`driver-${driver.id}`} className="text-base font-semibold leading-6 [overflow-wrap:anywhere]">
+              <button
+                type="button"
+                onClick={openFromName}
+                className="rounded-sm text-start text-brand-navy-hover underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <bdi>{name}</bdi>
+              </button>
             </h3>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-              <bdi>{driver.phone || t("Phone not provided")}</bdi>
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">
+              <bdi dir="ltr" className="tabular-nums">{formatPhoneDisplay(driver.phone)}</bdi>
             </p>
-            <div className="mt-3">
-              <DriverStatusBadge status={driver.status} />
+            <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+              {driver.accountState === "SUSPENDED" && <StatusBadge value="SUSPENDED">{t("Suspended")}</StatusBadge>}
+              {presence && <StatusBadge value={presence === "ONLINE" ? "ACTIVE" : presence}>{t(`driverPage.presence.${presence}`)}</StatusBadge>}
+              {!driver.appActivated && (
+                <span className="rounded-md border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">{t("driverPage.appNotActivated")}</span>
+              )}
             </div>
           </div>
         </div>
         <div className="border-y border-border bg-surface-secondary/60 px-5 py-4">
           <DriverVehicleSummary vehicle={driver.vehicle} compact />
         </div>
-        <div className="px-3 py-2">
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={t("View {name}", { name: driver.name || t("Driver") })}
-            className="min-h-10 w-full justify-between text-accent-foreground"
-            onClick={onSelect}
-          >
-            {t("View details")}
-            <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
-          </Button>
+        <div className="px-5 py-3">
+        <p id={`driver-${driver.id}-workload`} className="text-xs font-medium text-foreground">{t("driverPage.workload")}</p>
+        <dl aria-labelledby={`driver-${driver.id}-workload`} className="mt-2 grid grid-cols-2 gap-3 text-sm">
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t("driverPage.assigned")}</dt>
+            <dd className="font-semibold tabular-nums">{driver.workload.assigned.toLocaleString("en")}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t("driverPage.outForDelivery")}</dt>
+            <dd className="font-semibold tabular-nums">{driver.workload.outForDelivery.toLocaleString("en")}</dd>
+          </div>
+        </dl>
         </div>
       </article>
     </li>

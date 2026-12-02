@@ -114,6 +114,11 @@ export function isReadRequest(value: unknown): value is ReadRequest {
         (q.query === undefined || stringQuery(q.query))
       );
     case "drivers":
+      return q.kind === "list"
+        ? pageQuery(q.query)
+        : q.kind === "counts"
+          ? text(q.search)
+          : q.kind === "detail" && text(q.id);
     case "merchants":
       return q.kind === "list"
         ? pageQuery(q.query)

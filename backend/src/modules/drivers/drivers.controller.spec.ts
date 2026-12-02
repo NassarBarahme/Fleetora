@@ -41,6 +41,9 @@ const rows = [
       plateNumber: 'DEMO-101',
       privateField: 'fixture-private',
     },
+    appActivated: true,
+    assigned: 2,
+    outForDelivery: 1,
     password: 'fixture-private',
     refreshToken: 'fixture-private',
     verificationToken: 'fixture-private',
@@ -52,6 +55,9 @@ const rows = [
     phone: '+970599000002',
     status: 'OFFLINE',
     vehicle: null,
+    appActivated: false,
+    assigned: 0,
+    outForDelivery: 0,
   },
   {
     id: otherId,
@@ -59,6 +65,9 @@ const rows = [
     fullName: 'Other Company Driver',
     phone: '+970599000003',
     status: 'SUSPENDED',
+    appActivated: false,
+    assigned: 0,
+    outForDelivery: 0,
   },
 ];
 
@@ -78,6 +87,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
   const isCompanyActiveForUser = vi.fn();
   const findPage = vi.fn();
   const findOne = vi.fn();
+  const counts = vi.fn();
   const create = vi.fn();
   const update = vi.fn();
   const setSuspended = vi.fn();
@@ -102,7 +112,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
       .overrideProvider(VehiclesRepository)
       .useValue({ assign: vi.fn() })
       .overrideProvider(DriversRepository)
-      .useValue({ findPage, findOne, create, update, setSuspended })
+      .useValue({ findPage, findOne, counts, create, update, setSuspended })
       .compile();
     app = module.createNestApplication();
     app.useGlobalPipes(
@@ -193,6 +203,10 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
             model: null,
             plateNumber: 'DEMO-101',
           },
+          accountState: 'ACTIVE',
+          appActivated: true,
+          workload: { assigned: 2, outForDelivery: 1 },
+          presence: 'ONLINE',
         },
         {
           id: rows[1].id,
@@ -200,6 +214,10 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
           phone: '+970599000002',
           status: 'OFFLINE',
           vehicle: null,
+          accountState: 'ACTIVE',
+          appActivated: false,
+          workload: { assigned: 0, outForDelivery: 0 },
+          presence: 'OFFLINE',
         },
       ],
       page: 1,
@@ -291,6 +309,7 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
         name: 'Amina Driver',
         phone: '+970599000001',
         status: 'ACTIVE',
+        accountState: 'ACTIVE',
         vehicle: {
           id: '99999999-9999-4999-8999-999999999999',
           type: 'VAN',
@@ -356,6 +375,72 @@ describe('Company Admin driver directory API (isolated fixtures)', () => {
     it(`rejects invalid pagination/search: ${query.slice(0, 35)}`, async () => {
       await get(`/drivers?${query}`).expect(400);
       expect(findPage).not.toHaveBeenCalled();
+    });
+  }
+  it('OD-44 passes the account-state tab to the company-scoped read and rejects unknown tabs', async () => {
+    for (const group of ['ACTIVE', 'SUSPENDED', 'NO_VEHICLE', 'APP_NOT_ACTIVATED']) {
+      await get(`/drivers?group=${group}&companyId=${companyB}`).expect(200);
+      expect(findPage).toHaveBeenLastCalledWith(companyA, expect.objectContaining({ group }));
+    }
+    findPage.mockClear();
+    for (const group of ['ONLINE', 'active', 'PAUSED', ''])
+      await get(`/drivers?group=${group}`).expect(400);
+    await get('/drivers?group=ACTIVE&group=SUSPENDED').expect(400);
+    expect(findPage).not.toHaveBeenCalled();
+  });
+  it('UI-00 serves tab counts from the trusted company with the same search, before the :id route', async () => {
+    counts.mockResolvedValue({ total: 2, counts: { ACTIVE: 2, SUSPENDED: 0, NO_VEHICLE: 1, APP_NOT_ACTIVATED: 1 } });
+    const response = await get(`/drivers/counts?search=%20amina%20&companyId=${companyB}`).expect(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body.data).toEqual({ companyId: companyA, total: 2, counts: { ACTIVE: 2, SUSPENDED: 0, NO_VEHICLE: 1, APP_NOT_ACTIVATED: 1 } });
+    expect(counts).toHaveBeenCalledWith(companyA, { search: 'amina' });
+    expect(findOne).not.toHaveBeenCalled();
+    await get(`/drivers/counts?search=${'x'.repeat(101)}`).expect(400);
+  });
+  it('OD-44/OD-38 never sends the live operational state to Operations in list, details or write responses', async () => {
+    actor.role = 'OPERATIONS';
+    const list = await get('/drivers').expect(200);
+    expect(list.body.data.items.map((item: { accountState: string }) => item.accountState)).toEqual(['ACTIVE', 'ACTIVE']);
+    for (const item of list.body.data.items) {
+      expect(item).not.toHaveProperty('status');
+      expect(item).not.toHaveProperty('presence');
+    }
+    const details = await get(`/drivers/${firstId}`).expect(200);
+    expect(details.body.data.driver).toMatchObject({ id: firstId, accountState: 'ACTIVE' });
+    expect(details.body.data.driver).not.toHaveProperty('status');
+    findOne.mockResolvedValueOnce({ ...rows[0], status: 'SUSPENDED' });
+    const suspended = await get(`/drivers/${firstId}`).expect(200);
+    expect(suspended.body.data.driver.accountState).toBe('SUSPENDED');
+    expect(suspended.body.data.driver).not.toHaveProperty('status');
+    for (const body of [JSON.stringify(list.body), JSON.stringify(details.body)])
+      expect(body).not.toMatch(/ONLINE|OFFLINE|ON_BREAK|"status"/);
+  });
+  it('OD-44 Company Admin receives the live state alongside the account state', async () => {
+    const details = await get(`/drivers/${firstId}`).expect(200);
+    expect(details.body.data.driver).toMatchObject({ status: 'ACTIVE', accountState: 'ACTIVE' });
+  });
+  it('OD-44/OD-38 hides the live presence badge from Operations while keeping workload and app state', async () => {
+    actor.role = 'OPERATIONS';
+    const response = await get('/drivers', token({ role: 'COMPANY_ADMIN' })).expect(200);
+    expect(response.body.data.items).toHaveLength(2);
+    for (const item of response.body.data.items) expect(item).not.toHaveProperty('presence');
+    expect(response.body.data.items[0]).toMatchObject({ appActivated: true, workload: { assigned: 2, outForDelivery: 1 } });
+    counts.mockResolvedValue({ total: 0, counts: { ACTIVE: 0, SUSPENDED: 0, NO_VEHICLE: 0, APP_NOT_ACTIVATED: 0 } });
+    await get('/drivers/counts').expect(200);
+  });
+  it('maps every live operational status to the admin presence badge and none for suspended drivers', async () => {
+    findPage.mockResolvedValue(
+      (['ACTIVE', 'ON_BREAK', 'OFFLINE', 'SUSPENDED'] as const).map((status, index) => ({ ...rows[1], id: `5555555${index}-5555-4555-8555-555555555555`, status })),
+    );
+    const response = await get('/drivers').expect(200);
+    expect(response.body.data.items.map((item: { presence: unknown }) => item.presence)).toEqual(['ONLINE', 'ON_BREAK', 'OFFLINE', null]);
+  });
+  for (const role of ['PLATFORM_ADMIN', 'MERCHANT', 'ACCOUNTANT', 'WAREHOUSE'] as const) {
+    it(`denies ${role} tab counts even when JWT claims Company Admin`, async () => {
+      actor.role = role;
+      if (role === 'PLATFORM_ADMIN') actor.companyId = null;
+      await get('/drivers/counts', token({ role: 'COMPANY_ADMIN', orgId: companyA })).expect(403);
+      expect(counts).not.toHaveBeenCalled();
     });
   }
   it('rejects malformed IDs', async () => {

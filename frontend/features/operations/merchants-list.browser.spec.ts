@@ -31,7 +31,7 @@ const merchants = [
   },
 ];
 let backend: Server;
-let role: string, empty: boolean;
+let role: string, empty: boolean, paged: boolean;
 let writes: { method: string; path: string; body: Record<string, unknown> }[];
 let listQueries: URLSearchParams[], countSearches: (string | null)[];
 
@@ -74,7 +74,8 @@ test.beforeAll(async () => {
     }
     if (url.pathname === "/merchants/business" && req.method === "GET") {
       listQueries.push(url.searchParams);
-      return end({ companyId, items: visible(url.searchParams.get("search"), url.searchParams.get("group")).map(row), page: 1, pageSize: 25, hasNext: false });
+      const requested = Number(url.searchParams.get("page") ?? 1);
+      return end({ companyId, items: visible(url.searchParams.get("search"), url.searchParams.get("group")).map(row), page: requested, pageSize: 25, hasNext: paged && requested === 1 && !url.searchParams.get("search") });
     }
     if (url.pathname === "/merchants/business" && req.method === "POST")
       return end({ companyId, merchant: { ...merchants[0], ...JSON.parse(raw), id: merchantId, revision: 1 } });
@@ -100,6 +101,7 @@ test.afterAll(async () => {
 test.beforeEach(async ({ context }) => {
   role = "COMPANY_ADMIN";
   empty = false;
+  paged = false;
   writes = [];
   listQueries = [];
   countSearches = [];
@@ -163,6 +165,21 @@ test("UI-00 / UX-01 merchant search updates as you type, keeps the URL and count
   await emptyState.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(search).toHaveValue("");
   await expect(merchantsTable(page).getByRole("link", { name: "Fixture Rafidia Boutique", exact: true })).toBeVisible();
+});
+
+test("UI-00 clearing a search returns to page 1, never to the page shown before the search", async ({ page }) => {
+  paged = true;
+  await page.goto("/app/merchants");
+  await page.getByRole("navigation", { name: "Pagination" }).getByRole("button", { name: "Next", exact: true }).click();
+  await expect.poll(() => listQueries.at(-1)?.get("page")).toBe("2");
+  const search = page.getByLabel("Search merchants", { exact: true });
+  await search.fill("Rafidia");
+  await expect.poll(() => listQueries.at(-1)?.get("search")).toBe("Rafidia");
+  expect(listQueries.at(-1)?.get("page")).toBe("1");
+  await search.fill("");
+  await expect.poll(() => listQueries.at(-1)?.get("search") ?? "").toBe("");
+  expect(listQueries.at(-1)?.get("page")).toBe("1");
+  await expect(page.getByText("Page 2", { exact: true })).toHaveCount(0);
 });
 
 test("UI-00 an empty company list offers one create action and no pagination", async ({ page }) => {

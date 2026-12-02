@@ -29,12 +29,14 @@ const driver = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Amina Driver",
   phone: "+970599000001",
+  accountState: "ACTIVE",
   status: "ACTIVE",
   vehicle: null,
 };
+const listed = { ...driver, appActivated: true, workload: { assigned: 2, outForDelivery: 1 }, presence: "ONLINE" as const };
 const query = { search: "", page: 1, pageSize: 20 };
 const identity = { success: true, data: user };
-const page = { items: [driver], page: 1, pageSize: 20, hasNext: false };
+const page = { items: [listed], page: 1, pageSize: 20, hasNext: false };
 
 test.beforeAll(async () => {
   server = createServer((request, response) => {
@@ -112,7 +114,7 @@ test("returns only allowlisted driver data and never sends client company scope"
       companyId: scope.companyId,
       ...page,
       password: "private-detail",
-      items: [{ ...driver, refreshToken: "private-detail" }],
+      items: [{ ...listed, refreshToken: "private-detail" }],
     },
   };
   expect(await list()).toEqual({ status: "list", data: page });
@@ -334,7 +336,7 @@ for (const kind of ["list", "detail"] as const) {
       model: "Corolla",
     };
     const record = {
-      ...driver,
+      ...listed,
       vehicle: {
         ...vehicle,
 
@@ -360,7 +362,7 @@ for (const kind of ["list", "detail"] as const) {
     );
     expect(result).toEqual(
       kind === "list"
-        ? { status: "list", data: { ...page, items: [{ ...driver, vehicle }] } }
+        ? { status: "list", data: { ...page, items: [{ ...listed, vehicle }] } }
         : { status: "detail", data: { ...driver, vehicle } },
     );
   });
@@ -384,7 +386,7 @@ for (const vehicle of [
       data: {
         companyId: scope.companyId,
         ...page,
-        items: [{ ...driver, vehicle }],
+        items: [{ ...listed, vehicle }],
       },
     };
     expect(await list()).toEqual({ status: "unavailable" });
@@ -392,7 +394,7 @@ for (const vehicle of [
 }
 
 test("supports an older backend that omits the additive vehicle summary", async () => {
-  const { vehicle: omitted, ...legacy } = driver;
+  const { vehicle: omitted, ...legacy } = listed;
   expect(omitted).toBeNull();
   replies[1].body = {
     success: true,
@@ -400,3 +402,73 @@ test("supports an older backend that omits the additive vehicle summary", async 
   };
   expect(await list()).toEqual({ status: "list", data: page });
 });
+
+test("OD-44 sends the account-state tab and reads workload, app state and the admin presence", async () => {
+  const result = await readDriversForSession(jar, scope, { kind: "list", query: { ...query, group: "NO_VEHICLE" } });
+  expect(result).toEqual({ status: "list", data: page });
+  expect(Object.fromEntries(new URL(paths[1], "http://fixture.invalid").searchParams)).toEqual({ page: "1", pageSize: "20", group: "NO_VEHICLE" });
+});
+test("OD-44 keeps rows without presence for non-admin roles and never invents one", async () => {
+  const { presence: omitted, ...withoutPresence } = listed;
+  expect(omitted).toBe("ONLINE");
+  replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [withoutPresence, { ...listed, id: "55555555-5555-4555-8555-555555555555", status: "SUSPENDED", presence: null }] } };
+  const result = await list();
+  expect(result.status === "list" && result.data.items[0]).not.toHaveProperty("presence");
+  expect(result.status === "list" && result.data.items[1].presence).toBeNull();
+});
+for (const [label, bad] of [
+  ["missing appActivated", { appActivated: undefined }],
+  ["text appActivated", { appActivated: "yes" }],
+  ["missing workload", { workload: undefined }],
+  ["negative workload", { workload: { assigned: -1, outForDelivery: 0 } }],
+  ["fractional workload", { workload: { assigned: 1.5, outForDelivery: 0 } }],
+  ["unknown presence", { presence: "AWAY" }],
+] as const) {
+  test(`rejects a list row with ${label}`, async () => {
+    replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [{ ...listed, ...bad }] } };
+    expect(await list()).toEqual({ status: "unavailable" });
+  });
+}
+test("rejects an unknown tab before transport", async () => {
+  const result = await readDriversForSession(jar, scope, { kind: "list", query: { ...query, group: "ONLINE" as never } });
+  expect(result.status).toBe("invalid");
+  expect(paths).toHaveLength(0);
+});
+test("UI-00 reads tab counts with the same search and rejects partial, inconsistent or foreign counts", async () => {
+  const counts = { ACTIVE: 2, SUSPENDED: 1, NO_VEHICLE: 2, APP_NOT_ACTIVATED: 2 };
+  replies[1] = { path: "/drivers/counts", body: { success: true, data: { companyId: scope.companyId, total: 3, counts } } };
+  expect(await readDriversForSession(jar, scope, { kind: "counts", search: " احمد " })).toEqual({ status: "counts", data: { total: 3, counts } });
+  expect(paths[1]).toBe(`/drivers/counts?search=${encodeURIComponent("احمد")}`);
+  for (const [data, status] of [
+    [{ companyId: scope.companyId, total: 3, counts: { ACTIVE: 2, SUSPENDED: 1, NO_VEHICLE: 2 } }, "unavailable"],
+    [{ companyId: scope.companyId, total: 1, counts }, "unavailable"],
+    [{ companyId: scope.companyId, total: 3, counts: { ...counts, SUSPENDED: -1 } }, "unavailable"],
+    [{ companyId: "company-b", total: 3, counts }, "changed"],
+  ] as const) {
+    replies = [{ path: "/auth/session", body: identity }, { path: "/drivers/counts", body: { success: true, data } }];
+    expect((await readDriversForSession(jar, scope, { kind: "counts", search: "" })).status).toBe(status);
+  }
+});
+
+test("OD-44/OD-38 accepts rows and details without the live status for non-admin roles and never invents it", async () => {
+  const operationsRow: Partial<typeof listed> = { ...listed };
+  delete operationsRow.status;
+  delete operationsRow.presence;
+  replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [{ ...operationsRow, accountState: "SUSPENDED" }] } };
+  const result = await list();
+  expect(result.status).toBe("list");
+  const item = result.status === "list" ? result.data.items[0] : null;
+  expect(item).toMatchObject({ accountState: "SUSPENDED" });
+  expect(item).not.toHaveProperty("status");
+  expect(item).not.toHaveProperty("presence");
+  const operationsDriver: Partial<typeof driver> = { ...driver };
+  delete operationsDriver.status;
+  replies = [{ path: "/auth/session", body: identity }, { path: `/drivers/${driver.id}`, body: { success: true, data: { companyId: scope.companyId, driver: operationsDriver } } }];
+  const detail = await readDriversForSession(jar, scope, { kind: "detail", id: driver.id });
+  expect(detail).toEqual({ status: "detail", data: operationsDriver });
+});
+for (const [label, accountState] of [["missing", undefined], ["unknown", "PAUSED"]] as const)
+  test(`rejects a driver with ${label} account state`, async () => {
+    replies[1].body = { success: true, data: { companyId: scope.companyId, ...page, items: [{ ...listed, accountState }] } };
+    expect(await list()).toEqual({ status: "unavailable" });
+  });

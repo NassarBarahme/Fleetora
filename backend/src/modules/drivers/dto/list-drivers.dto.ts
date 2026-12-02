@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -7,13 +8,25 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { DRIVER_LIST_GROUPS, type DriverListGroup } from '../drivers.types.js';
 
-export class ListDriversDto {
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+/** OD-44 tab counts use the same company and search as the list. */
+export class DriverCountsDto {
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trim)
   @IsString()
   @MaxLength(100)
   search?: string;
+}
+
+export class ListDriversDto extends DriverCountsDto {
+  /** OD-44 account-state tab; absent means All. */
+  @IsOptional()
+  @IsIn(DRIVER_LIST_GROUPS)
+  group?: DriverListGroup;
 
   @Transform(({ value }) =>
     typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value,

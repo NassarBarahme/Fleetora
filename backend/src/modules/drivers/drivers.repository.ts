@@ -1,13 +1,20 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { normalizeDriverPhone } from './driver-phone.js';
 import { Temporal } from 'temporal-polyfill';
-import { or } from '@prisma/orm-postgres/orm-client';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
 import type { DriverInputDto } from './dto/driver-input.dto.js';
-import type { ListDriversDto } from './dto/list-drivers.dto.js';
-import type { DriverRow } from './drivers.types.js';
+import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
+import type { DriverListGroup, DriverListRow, DriverRow } from './drivers.types.js';
+import { normalizeLookupSearch } from '../parcels/lookup-search.js';
+
+/** Name term folded like normalizeLookupSearch; phone digits without leading zeros. */
+function driverSearch(search: string | undefined) {
+  const term = normalizeLookupSearch(search ?? '');
+  const digits = (search ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return { term, phone: digits.length >= 3 ? digits : '' };
+}
 
 @Injectable()
 export class DriversRepository {
@@ -51,18 +58,41 @@ export class DriversRepository {
     return rows[0].duplicate;
   }
 
+  /**
+   * UI-00 / OD-44 driver list. listDrivers() and counts() share the same company,
+   * search and account-state flags, so each tab count equals its filtered list.
+   * Search folds Arabic like normalizeLookupSearch on the name; a phone typed in
+   * local form (0599...) matches stored digits. strpos keeps % and _ literal.
+   * Workload counts open parcels the driver holds in this company.
+   */
   async findPage(
     companyId: string,
     query: ListDriversDto,
-  ): Promise<DriverRow[]> {
-    const scoped = this.prisma.Worker.where({ companyId });
-    const pattern = `%${(query.search ?? '').replace(/[\\%_]/g, '\\$&')}%`;
-    const filtered = query.search
-      ? scoped.where((worker) =>
-          or(worker.fullName.ilike(pattern), worker.phone.ilike(pattern)),
-        )
-      : scoped;
-    return await filtered
+  ): Promise<DriverListRow[]> {
+    const { term, phone } = driverSearch(query.search);
+    const group = query.group ?? '';
+    const found = await this.prisma.db.runtime().query(
+      this.prisma.db.raw.sql`WITH listed AS (SELECT w.id, w."fullName",
+          w.status='SUSPENDED' AS suspended,
+          NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.id=w."vehicleId" AND v."companyId"=w."companyId") AS "noVehicle",
+          EXISTS (SELECT 1 FROM driver_accounts a JOIN users u ON u.id=a."userId" AND u."companyId"=a."companyId"
+            WHERE a."workerId"=w.id AND a."companyId"=w."companyId" AND u."isActive") AS "appActivated"
+        FROM workers w WHERE w."companyId"=${companyId}
+        AND (${term}='' OR strpos(lower(translate(regexp_replace(w."fullName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)))
+      SELECT l.id, l."appActivated",
+        (SELECT count(*)::int FROM shipments s WHERE s."companyId"=${companyId} AND s."workerId"=l.id AND s.status='ASSIGNED') AS assigned,
+        (SELECT count(*)::int FROM shipments s WHERE s."companyId"=${companyId} AND s."workerId"=l.id AND s.status='OUT_FOR_DELIVERY') AS "outForDelivery"
+      FROM listed l WHERE ${group}=''
+        OR (${group}='ACTIVE' AND NOT l.suspended) OR (${group}='SUSPENDED' AND l.suspended)
+        OR (${group}='NO_VEHICLE' AND l."noVehicle") OR (${group}='APP_NOT_ACTIVATED' AND NOT l."appActivated")
+      ORDER BY l."fullName" ASC, l.id ASC LIMIT ${query.pageSize + 1} OFFSET ${(query.page - 1) * query.pageSize}`
+        .returnsRow({ id: 'pg/text@1', appActivated: 'pg/bool@1', assigned: 'pg/int4@1', outForDelivery: 'pg/int4@1' })
+        .build(),
+    );
+    if (!found.length) return [];
+    const rows = await this.prisma.Worker.where({ companyId })
+      .where((worker) => worker.id.in(found.map((row) => row.id)))
       .select('id', 'fullName', 'phone', 'status')
       .include('vehicle', (vehicle) =>
         vehicle
@@ -76,10 +106,48 @@ export class DriversRepository {
             'model',
           ),
       )
-      .orderBy([(worker) => worker.fullName.asc(), (worker) => worker.id.asc()])
-      .offset((query.page - 1) * query.pageSize)
-      .limit(query.pageSize + 1)
       .all();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return found.flatMap(({ id, appActivated, assigned, outForDelivery }) => {
+      const row = byId.get(id);
+      return row ? [{ ...row, appActivated, assigned, outForDelivery }] : [];
+    });
+  }
+
+  /** OD-44 tab counts with the same company, search and flags as findPage(). */
+  async counts(
+    companyId: string,
+    query: DriverCountsDto,
+  ): Promise<{ total: number; counts: Record<DriverListGroup, number> }> {
+    const { term, phone } = driverSearch(query.search);
+    const rows = await this.prisma.db.runtime().query(
+      this.prisma.db.raw.sql`WITH listed AS (SELECT w.id, w."fullName",
+          w.status='SUSPENDED' AS suspended,
+          NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.id=w."vehicleId" AND v."companyId"=w."companyId") AS "noVehicle",
+          EXISTS (SELECT 1 FROM driver_accounts a JOIN users u ON u.id=a."userId" AND u."companyId"=a."companyId"
+            WHERE a."workerId"=w.id AND a."companyId"=w."companyId" AND u."isActive") AS "appActivated"
+        FROM workers w WHERE w."companyId"=${companyId}
+        AND (${term}='' OR strpos(lower(translate(regexp_replace(w."fullName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)))
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE NOT suspended)::int AS active,
+        count(*) FILTER (WHERE suspended)::int AS suspended,
+        count(*) FILTER (WHERE "noVehicle")::int AS "noVehicle",
+        count(*) FILTER (WHERE NOT "appActivated")::int AS "appNotActivated"
+      FROM listed`
+        .returnsRow({ total: 'pg/int4@1', active: 'pg/int4@1', suspended: 'pg/int4@1', noVehicle: 'pg/int4@1', appNotActivated: 'pg/int4@1' })
+        .build(),
+    );
+    const row = rows[0];
+    return {
+      total: row.total,
+      counts: {
+        ACTIVE: row.active,
+        SUSPENDED: row.suspended,
+        NO_VEHICLE: row.noVehicle,
+        APP_NOT_ACTIVATED: row.appNotActivated,
+      },
+    };
   }
 
   async findOne(companyId: string, id: string): Promise<DriverRow | null> {

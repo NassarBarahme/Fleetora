@@ -26,7 +26,7 @@ describe('driver query isolation (offline ORM plans, no database)', () => {
     const module = await Test.createTestingModule({
       providers: [
         DriversRepository,
-        { provide: PrismaService, useValue: { Worker: client.public.Worker } },
+        { provide: PrismaService, useValue: { Worker: client.public.Worker, db: { raw: postgres<Contract>({ contractJson }).raw, runtime: () => runtime } } },
       ],
     }).compile();
     repository = module.get(DriversRepository);
@@ -59,45 +59,40 @@ describe('driver query isolation (offline ORM plans, no database)', () => {
     expect(ast).toContain('plateNumber');
     expect(ast).toContain('vehicles');
   }
-  function whereClause() {
-    const ast: unknown = JSON.parse(JSON.stringify(plans[0].ast));
-    if (!ast || typeof ast !== 'object' || !('where' in ast)) {
-      throw new Error('Driver reads must have an ownership predicate');
-    }
-    return JSON.stringify(ast.where);
+  // findPage/counts use one raw SQL predicate (behaviour is exercised against real
+  // PostgreSQL in test/driver-list.auth-integration.spec.ts); here only the plan.
+  function rawPlan(index = 0) {
+    const ast = plans[index].ast as unknown as { kind: string; parts: (string | { kind: string; value: unknown })[] };
+    const text = ast.parts.map((part) => (typeof part === 'string' ? part : '$')).join('');
+    const params = ast.parts.flatMap((part) => (typeof part === 'string' ? [] : [part.value]));
+    return { kind: ast.kind, text, params };
   }
-  it('scopes ordered bounded pages at the SQL boundary and binds escaped literal search', async () => {
+  it('UI-00 binds company, folded search and phone digits as parameters on a bounded page', async () => {
     await expect(
-      repository.findPage('company-a', {
-        search: "A%_\\'",
-        page: 2,
-        pageSize: 10,
-      }),
+      repository.findPage('company-a', { search: " أحمد%_'", group: 'NO_VEHICLE', page: 2, pageSize: 10 }),
     ).resolves.toEqual([]);
     expect(plans).toHaveLength(1);
-    assertPublicProjection();
-    expect(whereClause()).toContain('phone');
-    expect(whereClause()).toContain('fullName');
-    expect(whereClause()).toContain('companyId');
-    expect(values()).toContain("%A\\%\\_\\\\'%");
-    const ast: unknown = JSON.parse(JSON.stringify(plans[0].ast));
-    expect(ast).toMatchObject({
-      where: { kind: 'and' },
-      limit: 11,
-      offset: 10,
-      orderBy: [
-        { expr: { column: 'fullName' }, dir: 'asc' },
-        { expr: { column: 'id' }, dir: 'asc' },
-      ],
-    });
+    const { kind, text, params } = rawPlan();
+    expect(kind).toBe('raw-query');
+    expect(text).toContain('FROM workers w WHERE w."companyId"=$');
+    expect(text).toContain('v."companyId"=w."companyId"');
+    expect(text).toContain('a."companyId"=w."companyId"');
+    expect(text).toContain('s."companyId"=$');
+    expect(text).toContain('ORDER BY l."fullName" ASC, l.id ASC LIMIT $ OFFSET $');
+    expect(text).not.toMatch(/password|refreshToken|verificationToken|successRate/);
+    expect(params.filter((value) => value === 'company-a')).toHaveLength(3);
+    expect(params).toContain("احمد%_'");
+    expect(params).toContain('NO_VEHICLE');
+    expect(params).toEqual(expect.arrayContaining([11, 10]));
   });
-  it('preserves the company predicate when listing without search', async () => {
-    await expect(
-      repository.findPage('company-a', { page: 1, pageSize: 20 }),
-    ).resolves.toEqual([]);
-    assertPublicProjection();
-    expect(whereClause()).toContain('companyId');
-    expect(plans[0].ast).toMatchObject({ limit: 21, offset: 0 });
+  it('counts with the same company and search predicate as the list', async () => {
+    await repository.findPage('company-a', { search: '0599', page: 1, pageSize: 20 }).catch(() => undefined);
+    await repository.counts('company-a', { search: '0599' }).catch(() => undefined);
+    const list = rawPlan(0), counts = rawPlan(1);
+    const predicate = (text: string) => text.slice(0, text.indexOf('SELECT l.id') >= 0 ? text.indexOf('SELECT l.id') : text.indexOf('SELECT count'));
+    expect(predicate(counts.text)).toBe(predicate(list.text));
+    expect(counts.params.slice(0, 5)).toEqual(list.params.slice(0, 5));
+    expect(counts.params).toContain('599');
   });
   it('keeps detail lookup constrained by company and requested ID', async () => {
     await expect(

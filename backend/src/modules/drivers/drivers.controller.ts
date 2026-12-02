@@ -19,7 +19,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
-import { ListDriversDto } from './dto/list-drivers.dto.js';
+import { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
 import { DriverInputDto, DriverPhoneCheckDto, DriverSuspensionDto } from './dto/driver-input.dto.js';
 import { DriversService } from './drivers.service.js';
 
@@ -41,6 +41,13 @@ export class DriversController {
   @Header('Cache-Control', 'private, no-store')
   list(@GetCurrentUser() actor: TokenPayload, @Query() query: ListDriversDto) {
     return this.drivers.list(actor, query);
+  }
+
+  // Declared before ':id' so the literal path is never parsed as a driver id.
+  @Get('counts')
+  @Header('Cache-Control', 'private, no-store')
+  counts(@GetCurrentUser() actor: TokenPayload, @Query() query: DriverCountsDto) {
+    return this.drivers.counts(actor, query);
   }
 
   @Get('phone-check')

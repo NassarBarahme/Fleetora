@@ -13,11 +13,14 @@ export function isDriverStatus(value: unknown): value is DriverStatus {
     value === "SUSPENDED"
   );
 }
+/** OD-44/OD-38: every permitted role gets the account state; the live `status` is sent to Company Admin only. */
+export type DriverAccountState = "ACTIVE" | "SUSPENDED";
 export type Driver = {
   id: string;
   name: string;
   phone: string;
-  status: DriverStatus;
+  accountState: DriverAccountState;
+  status?: DriverStatus;
   vehicle: DriverVehicle | null;
 };
 export type DriverVehicle = {
@@ -27,18 +30,37 @@ export type DriverVehicle = {
   type: "MOTORCYCLE" | "CAR" | "VAN" | "TRUCK";
   plateNumber: string;
 };
-export type DriverQuery = { search: string; page: number; pageSize: number };
+/** OD-44 account-state tabs; they overlap, so each is a filter. */
+export const DRIVER_LIST_GROUPS = ["ACTIVE", "SUSPENDED", "NO_VEHICLE", "APP_NOT_ACTIVATED"] as const;
+export type DriverListGroup = (typeof DRIVER_LIST_GROUPS)[number];
+export function isDriverListGroup(value: unknown): value is DriverListGroup {
+  return typeof value === "string" && (DRIVER_LIST_GROUPS as readonly string[]).includes(value);
+}
+/** Live badge, sent by the server only to Company Admin (OD-44/OD-38). */
+export type DriverPresence = "ONLINE" | "ON_BREAK" | "OFFLINE";
+export type DriverListItem = Driver & {
+  appActivated: boolean;
+  /** Open parcels the driver holds now. */
+  workload: { assigned: number; outForDelivery: number };
+  /** Absent for roles that may not see it; null while suspended. */
+  presence?: DriverPresence | null;
+};
+export type DriverCounts = { total: number; counts: Record<DriverListGroup, number> };
+export type DriverQuery = { search: string; page: number; pageSize: number; group?: DriverListGroup };
 export type DriverPage = {
-  items: Driver[];
+  items: DriverListItem[];
   page: number;
   pageSize: number;
   hasNext: boolean;
 };
 export type DriverScope = { userId: string; companyId: string };
 export type DriverRequest =
-  { kind: "list"; query: DriverQuery } | { kind: "detail"; id: string };
+  | { kind: "list"; query: DriverQuery }
+  | { kind: "counts"; search: string }
+  | { kind: "detail"; id: string };
 export type DriverResult =
   | { status: "list"; data: DriverPage }
+  | { status: "counts"; data: DriverCounts }
   | { status: "detail"; data: Driver }
   | {
       status:

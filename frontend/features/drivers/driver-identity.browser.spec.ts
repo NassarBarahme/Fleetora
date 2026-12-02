@@ -88,13 +88,16 @@ test.beforeAll(async () => {
         name: "Invited Driver",
         phone: driverPhone,
         status: "OFFLINE",
+        accountState: "ACTIVE",
         vehicle: null,
       };
       data =
-        path === "/drivers"
+        path === "/drivers/counts"
+          ? { companyId, total: 1, counts: { ACTIVE: 1, SUSPENDED: 0, NO_VEHICLE: 1, APP_NOT_ACTIVATED: accessActive ? 0 : 1 } }
+          : path === "/drivers"
           ? {
               companyId,
-              items: [driver],
+              items: [{ ...driver, appActivated: accessActive, workload: { assigned: 0, outForDelivery: 0 } }],
               page: 1,
               pageSize: 20,
               hasNext: false,
@@ -296,7 +299,7 @@ test("development driver invitations keep HTTP loopback links usable", async ({ 
   issuedUrl = `http://localhost:3100/driver/activate#token=${token}`;
   await context.addCookies([{ name: "fleetora_access", value: "driver-operations-fixture", url: "http://localhost:3100", httpOnly: true }]);
   await page.goto("/app/drivers");
-  await page.getByRole("button", { name: "View Invited Driver", exact: true }).click();
+  await page.getByRole("button", { name: "Invited Driver", exact: true }).click();
   await page.getByRole("button", { name: "Create driver invitation", exact: true }).click();
   await expect(page.getByLabel("Driver activation link")).toHaveValue(issuedUrl);
 });
@@ -314,7 +317,7 @@ test("Operations shares an HTTPS invitation through WhatsApp and offboards with 
   ]);
   await page.goto("/app/drivers");
   await page
-    .getByRole("button", { name: "View Invited Driver", exact: true })
+    .getByRole("button", { name: "Invited Driver", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Create driver invitation", exact: true })

@@ -22,7 +22,7 @@ export function DriverSuspension({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
-  const suspended = driver.status === "SUSPENDED";
+  const suspended = driver.accountState === "SUSPENDED";
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
