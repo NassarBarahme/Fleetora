@@ -41,7 +41,18 @@ describe('OD-57/OD-62 baseline plan assignment migration', () => {
     await guard.verify(() => readAuthPostgresIdentity(prisma));
   });
   afterAll(async () => {
-    await prisma?.db.close();
+    if (prisma) {
+      // The fixture's custom plan is not part of the catalogue the behaviour specs assert on
+      // (e.g. "only the plans this test created"), so remove it once its migration outcome is checked.
+      // RESTRICT (OD-62): the company's assignments go first, then the company, then the plan.
+      guard.assertVerified();
+      const orm = prisma.db.orm.public;
+      await orm.CompanyPlanAssignment.where({ companyId: 'od62-custom-old-version' }).deleteAll();
+      await orm.Company.where({ id: 'od62-custom-old-version' }).deleteAll();
+      await orm.PlatformPlanVersion.where({ planId: 'od62-custom-plan' }).deleteAll();
+      await orm.PlatformPlan.where({ id: 'od62-custom-plan' }).deleteAll();
+      await prisma.db.close();
+    }
   });
   async function legacyV1() {
     const plan = await prisma.db.orm.public.PlatformPlan.where({ systemKey: 'LEGACY' }).first();
