@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsUUID,
   IsEmail,
   IsIn,
   IsInt,
@@ -47,4 +48,6 @@ export class CompanyPageDto {
   @IsOptional()
   @IsIn(['PENDING', 'ACTIVE', 'REJECTED', 'SUSPENDED'])
   status?: string;
+  /** OD-75: filter by platform plan (any version of it). */
+  @IsOptional() @IsUUID() planId?: string;
 }

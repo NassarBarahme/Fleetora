@@ -16,6 +16,7 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
+import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
 import {
   legacyPlanVersionId,
   recordPlanLink,
@@ -156,40 +157,74 @@ export class CompaniesRepository {
       details,
     });
   }
+  /** City for each company from its headquarters locality (OD-25); one batched read. */
+  private async cities(ids: string[]) {
+    const rows = ids.length
+      ? await this.prisma.db.orm.public.CompanyHeadquarters.where((h) => h.companyId.in(ids)).all()
+      : [];
+    return new Map(rows.map((row) => [row.companyId, row]));
+  }
   async list(actor: TokenPayload, query: CompanyPageDto) {
     await this.authorize(actor);
     const term = normalizeLookupSearch(query.search ?? ''),
-      status = query.status ?? '';
-    const ids = await this.prisma.db.runtime().query(
-      this.prisma.db.raw.sql`
+      status = query.status ?? '',
+      planId = query.planId ?? '';
+    const raw = this.prisma.db.raw;
+    const runtime = this.prisma.db.runtime();
+    const [ids, grouped] = await Promise.all([
+      runtime.query(
+        raw.sql`
       SELECT c.id FROM companies c
-      WHERE (${status}='' OR (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus" END)=${status})
-      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      WHERE (${status}='' OR (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END)=${status})
+      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
       ORDER BY c."createdAt" DESC,c.id LIMIT ${query.pageSize + 1} OFFSET ${(query.page - 1) * query.pageSize}
     `
-        .returnsRow({ id: 'pg/text@1' })
-        .build(),
-    );
-    const rows = ids.length
-      ? await this.prisma.Company.where((c) =>
-          c.id.in(ids.map((row) => row.id)),
-        ).all()
+          .returnsRow({ id: 'pg/text@1' })
+          .build(),
+      ),
+      // OD-75: tab counts use the same search and plan filters, ignoring the status tab.
+      runtime.query(
+        raw.sql`
+      SELECT (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END) AS status, count(*)::int AS count
+      FROM companies c
+      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
+      GROUP BY 1
+    `
+          .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
+          .build(),
+      ),
+    ]);
+    const counts = { PENDING: 0, ACTIVE: 0, SUSPENDED: 0, REJECTED: 0 };
+    for (const row of grouped)
+      if (row.status === 'PENDING' || row.status === 'ACTIVE' || row.status === 'SUSPENDED' || row.status === 'REJECTED')
+        counts[row.status] = row.count;
+    const all = counts.PENDING + counts.ACTIVE + counts.SUSPENDED + counts.REJECTED;
+    const page = ids.slice(0, query.pageSize).map((row) => row.id);
+    const rows = page.length
+      ? await this.prisma.Company.where((c) => c.id.in(page)).all()
       : [];
-    const plans = await this.linkedPlans(rows);
+    const [plans, cities] = await Promise.all([this.linkedPlans(rows), this.cities(page)]);
     const byId = new Map(
       rows.map((row) => [
         row.id,
-        profile(row, plans.get(row.platformPlanVersionId ?? '') ?? null),
+        {
+          ...profile(row, plans.get(row.platformPlanVersionId ?? '') ?? null),
+          city: cities.get(row.id)?.locality ?? null,
+        },
       ]),
     );
     return {
-      items: ids.slice(0, query.pageSize).flatMap((row) => {
-        const item = byId.get(row.id);
+      items: page.flatMap((id) => {
+        const item = byId.get(id);
         return item ? [item] : [];
       }),
       page: query.page,
       pageSize: query.pageSize,
       hasNext: ids.length > query.pageSize,
+      total: status === 'PENDING' || status === 'ACTIVE' || status === 'SUSPENDED' || status === 'REJECTED' ? counts[status] : all,
+      counts: { ALL: all, ...counts },
     };
   }
   async details(actor: TokenPayload, id: string) {
@@ -204,12 +239,25 @@ export class CompaniesRepository {
       .orderBy((u) => u.createdAt.asc())
       .limit(20)
       .all();
-    const events = await this.prisma.db.orm.public.CompanyAccessEvent.where({
-      companyId: id,
-    })
-      .orderBy((e) => e.createdAt.desc())
-      .limit(50)
-      .all();
+    const orm = this.prisma.db.orm.public;
+    const [events, statusEvents, headquarters] = await Promise.all([
+      orm.CompanyAccessEvent.where({ companyId: id })
+        .orderBy((e) => e.createdAt.desc())
+        .limit(50)
+        .all(),
+      // OD-76: status history from the company's own audit events, newest first.
+      orm.CompanyAccessEvent.where({ companyId: id })
+        .where((e) => e.action.in([...STATUS_EVENT_ACTIONS]))
+        .orderBy((e) => e.createdAt.desc())
+        .limit(100)
+        .all(),
+      orm.CompanyHeadquarters.where({ companyId: id }).first(),
+    ]);
+    const actorIds = [...new Set(statusEvents.map((e) => e.actorId))];
+    const actors = actorIds.length
+      ? await this.prisma.User.where((u) => u.id.in(actorIds)).select('id', 'fullName').all()
+      : [];
+    const names = new Map(actors.map((u) => [u.id, u.fullName]));
     return {
       company: await this.view(company),
       primaryAdminId: company.primaryAdminId,
@@ -220,6 +268,15 @@ export class CompaniesRepository {
         active: u.isActive,
         verified: u.isEmailVerified,
       })),
+      // OD-25: city and headquarters address only; coordinates are not returned.
+      headquarters: headquarters
+        ? { locality: headquarters.locality, street: headquarters.street, landmark: headquarters.landmark }
+        : null,
+      statusHistory: companyStatusHistory(
+        statusEvents.map((e) => ({ id: e.id, action: e.action, createdAt: e.createdAt.toString(), details: e.details, actorId: e.actorId })),
+        names,
+        company.createdAt.toString(),
+      ),
       events: events.map((e) => ({
         id: e.id,
         action: e.action,

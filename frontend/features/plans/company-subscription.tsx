@@ -1,6 +1,11 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker, DateRangePicker } from "@/components/ui/date-picker";
@@ -19,12 +24,12 @@ import {
   NOTE_MAX,
   PAYMENT_CURRENCIES,
   REASON_MAX,
-  effectiveRaised,
   isSubscription,
   minorDigits,
   type Limits,
   type Subscription,
 } from "./subscription-contract";
+import { lastPayment, planChip, type PlanChip } from "./subscription-view";
 
 type Copy = [string, string];
 const limitCopy: Record<PlanLimit, Copy> = {
@@ -57,17 +62,13 @@ const notices: Record<Notice, Copy> = {
   "payment-recorded": ["Payment recorded.", "سُجّلت الدفعة."],
   "payment-voided": ["Payment voided.", "أُلغيت الدفعة."],
 };
-const stateCopy: Record<"ACTIVE" | "ENDED" | "REMOVED", Copy> = {
-  ACTIVE: ["Active", "نشط"],
-  ENDED: ["Ended", "منتهٍ"],
-  REMOVED: ["Removed", "أُزيل"],
-};
 type Dialog = "plan" | "exception" | "payment" | null;
 type Exception = Subscription["exceptions"][number];
 type Payment = Subscription["payments"][number];
 
 /** OD-62..OD-68: a company's platform subscription, SUPER_ADMIN only (OD-55). */
-export function CompanySubscription({ companyId }: { companyId: string }) {
+/** `planRequest`: incremented by the page header (OD-74) to open the plan dialog. */
+export function CompanySubscription({ companyId, planRequest = 0 }: { companyId: string; planRequest?: number }) {
   const { locale } = useLocale(),
     ar = locale === "ar",
     c = (en: string, arabic: string) => (ar ? arabic : en),
@@ -117,6 +118,9 @@ export function CompanySubscription({ companyId }: { companyId: string }) {
     }
   }, [request, companyId, reload]);
   const openDialog = (next: Dialog) => { setFormError(""); setNotice(null); setDialog(next); };
+  // OD-74: the header primary action opens this section's plan dialog once the subscription is loaded.
+  const [handledPlanRequest, setHandledPlanRequest] = useState(0);
+  if (planRequest > handledPlanRequest && sub?.current) { setHandledPlanRequest(planRequest); openDialog("plan"); }
   const closeDialog = () => { if (!busy) setDialog(null); };
   const date = (value: string | null) => (value ? formatDate(value, locale) : "");
   const period = (payment: Payment) => `${date(payment.periodFrom)} – ${date(payment.periodTo)}`;
@@ -137,119 +141,139 @@ export function CompanySubscription({ companyId }: { companyId: string }) {
     );
   }
   const current = sub.current;
+  const chip = current ? planChip(current, sub.today) : null;
+  const limits = sub.limits;
+  const paid = lastPayment(sub.payments);
+  const exceptionFor = (key: PlanLimit) => sub.exceptions.find((exception) => exception.limitKey === key && exception.state !== "REMOVED") ?? null;
+  const chipLabel = (value: PlanChip) => value.status === "ENDED" ? c("Ended", "منتهية")
+    : value.status === "ENDING_SOON" ? (value.daysLeft === 0 ? c("Ends today", "تنتهي اليوم") : c(`Ends in ${value.daysLeft} days`, `تنتهي خلال ${value.daysLeft} يومًا`))
+    : c("Active", "نشطة");
+  const removeMenu = (exception: Exception) => <RowMenu label={c(`Actions for ${limitCopy[exception.limitKey][0]}`, `إجراءات ${limitCopy[exception.limitKey][1]}`)} disabled={busy}
+    items={[{ label: c("Remove exception", "إزالة الاستثناء"), onSelect: () => { setNotice(null); setPageError(""); setRemoving(exception); } }]} />;
+  const voidMenu = (payment: Payment) => <RowMenu label={c(`Actions for payment ${period(payment)}`, `إجراءات الدفعة ${period(payment)}`)} disabled={busy}
+    items={[{ label: c("Void payment", "إلغاء الدفعة"), onSelect: () => { setFormError(""); setNotice(null); setVoiding(payment); } }]} />;
+  const exceptionText = (exception: Exception | null) => exception ? <>
+    <bdi className="tabular-nums font-medium">{limitValue(exception.value)}</bdi>
+    {exception.endsOn && <> · {c("until", "حتى")} <bdi>{date(exception.endsOn)}</bdi></>}
+    {exception.state === "ENDED" && <> <StatusBadge value="ENDED">{c("Ended", "منتهٍ")}</StatusBadge></>}
+    <span className="block break-words text-xs text-muted-foreground">{exception.reason}</span>
+  </> : "—";
+  const paymentStatus = (payment: Payment) => <>
+    <StatusBadge value={payment.voidedAt ? "VOIDED" : "RECORDED"}>{payment.voidedAt ? c("Voided", "ملغاة") : c("Recorded", "مسجّلة")}</StatusBadge>
+    {payment.voidedAt && <span className="mt-1 block break-words text-xs text-muted-foreground">{payment.voidReason} · {payment.voidedByName ?? "—"}</span>}
+  </>;
+  const amount = (payment: Payment) => <>
+    <bdi dir="ltr" className="tabular-nums font-medium">{payment.amount} {payment.currency}</bdi>
+    {payment.note && <span className="block break-words text-xs text-muted-foreground">{payment.note}</span>}
+  </>;
+  const cardHeader = (id: string, title: string, action?: ReactNode) => <div className="flex flex-wrap items-center justify-between gap-3">
+    <h3 id={id} className="text-lg font-semibold text-brand-navy">{title}</h3>{action}
+  </div>;
   return (
-    <section aria-labelledby={titleId} className="min-w-0 space-y-6 rounded-xl border border-border bg-surface p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 id={titleId} className="text-lg font-semibold">{c("Subscription", "الاشتراك")}</h2>
-        {current && <Button variant="primary" disabled={busy} onClick={() => openDialog("plan")}>{c("Change plan", "تغيير الباقة")}</Button>}
-      </div>
+    <section aria-labelledby={titleId} className="min-w-0 space-y-4">
+      <h2 id={titleId} className="sr-only">{c("Subscription", "الاشتراك")}</h2>
       <div aria-live="polite">{notice && <p role="status" className="rounded-md border border-success-border bg-success-background p-3 text-sm">{pick(notices[notice])}</p>}</div>
       {pageError && <p role="alert" className="rounded-md border border-danger-border p-3 text-sm text-danger-foreground">{pick(errors[pageError] ?? errors.unavailable)}</p>}
 
-      {current && (
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <Item label={c("Current plan", "الباقة الحالية")}>
-            {versionName(current)} · {c("Version", "الإصدار")} <bdi className="tabular-nums">{current.version}</bdi>
-          </Item>
-          <Item label={c("Starts", "تاريخ البدء")}><bdi>{date(current.startsOn)}</bdi></Item>
-          <Item label={c("Ends", "تاريخ الانتهاء")}>
-            {current.endsOn ? <bdi>{date(current.endsOn)}</bdi> : c("No end date", "بلا تاريخ انتهاء")}
-            {current.ended && <> <StatusBadge value="ENDED">{c("Ended", "منتهٍ")}</StatusBadge></>}
-          </Item>
-        </dl>
-      )}
-
-      {sub.limits && (
-        <div role="group" aria-labelledby={`${titleId}-limits`} className="space-y-3">
-          <h3 id={`${titleId}-limits`} className="font-semibold">{c("Effective limits", "الحدود الفعلية")}</h3>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {PLAN_LIMITS.map((limit) => (
-              <Item key={limit} label={pick(limitCopy[limit])}>
-                <bdi className="tabular-nums">{limitValue(sub.limits!.effective[limit])}</bdi>
-                {effectiveRaised(sub.limits!, limit) && (
-                  <span className="block text-xs text-muted-foreground">{c("Plan", "الباقة")}: <bdi className="tabular-nums">{limitValue(sub.limits!.plan[limit])}</bdi></span>
-                )}
-              </Item>
-            ))}
+      {current && chip && (
+        <Card aria-labelledby={`${titleId}-current`} className="space-y-4">
+          {cardHeader(`${titleId}-current`, c("Current plan", "الباقة الحالية"),
+            <Button variant="outline" disabled={busy} onClick={() => openDialog("plan")}>{c("Change plan", "تغيير الباقة")}</Button>)}
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-base font-semibold">{versionName(current)} · {c("Version", "الإصدار")} <bdi className="tabular-nums">{current.version}</bdi></span>
+            <StatusBadge value={chip.status}>{chipLabel(chip)}</StatusBadge>
+          </p>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Fact label={c("Starts", "تاريخ البدء")}><bdi>{date(current.startsOn)}</bdi></Fact>
+            <Fact label={c("Ends", "تاريخ الانتهاء")}>{current.endsOn ? <bdi>{date(current.endsOn)}</bdi> : c("No end date", "بلا تاريخ انتهاء")}</Fact>
+            <Fact label={c("Days left", "الأيام المتبقية")}>{chip.daysLeft === null ? "—" : <bdi className="tabular-nums">{chip.daysLeft}</bdi>}</Fact>
+            <Fact label={c("Last payment", "آخر دفعة")}>{paid ? <bdi>{date(paid.createdAt)}</bdi> : c("None yet", "لا يوجد بعد")}</Fact>
           </dl>
-        </div>
+        </Card>
       )}
 
-      <Subsection title={c("Limit exceptions", "استثناءات الحدود")}
-        action={current && <Button variant="outline" disabled={busy} onClick={() => openDialog("exception")}>{c("Add exception", "إضافة استثناء")}</Button>}>
-        {sub.exceptions.length ? (
-          <ul aria-label={c("Limit exceptions", "استثناءات الحدود")} className="divide-y divide-border">
-            {sub.exceptions.map((exception) => (
-              <li key={exception.id} className="flex min-w-0 flex-wrap items-start justify-between gap-3 py-3">
-                <div className="min-w-0 space-y-1">
-                  <p className="font-medium">{pick(limitCopy[exception.limitKey])}: <bdi className="tabular-nums">{limitValue(exception.value)}</bdi>{" "}
-                    <StatusBadge value={exception.state}>{pick(stateCopy[exception.state])}</StatusBadge></p>
-                  <p className="break-words text-sm">{exception.reason}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {exception.endsOn ? <>{c("Ends", "ينتهي")} <bdi>{date(exception.endsOn)}</bdi></> : c("No end date", "بلا تاريخ انتهاء")}
-                    {" · "}{c("Added by", "أضافه")} {exception.createdByName ?? "—"} · <bdi>{date(exception.createdAt)}</bdi>
-                    {exception.removedAt && <> · {c("Removed by", "أزاله")} {exception.removedByName ?? "—"} · <bdi>{date(exception.removedAt)}</bdi></>}
-                  </p>
+      {limits && (
+        <Card aria-labelledby={`${titleId}-limits`} className="space-y-4">
+          {cardHeader(`${titleId}-limits`, c("Limits", "الحدود"),
+            current ? <Button variant="outline" disabled={busy} onClick={() => openDialog("exception")}>{c("Add exception", "إضافة استثناء")}</Button> : undefined)}
+          <div className="hidden sm:block">
+            <Table aria-label={c("Limit values", "قيم الحدود")}>
+              <thead><tr>
+                {[c("Limit", "الحد"), c("Plan", "الباقة"), c("Exception", "الاستثناء"), c("Effective", "الفعلي")].map((label) => <TableHead key={label}>{label}</TableHead>)}
+                <TableHead><span className="sr-only">{c("Actions", "الإجراءات")}</span></TableHead>
+              </tr></thead>
+              <tbody>
+                {PLAN_LIMITS.map((limit) => {
+                  const exception = exceptionFor(limit);
+                  return <tr key={limit}>
+                    <TableCell className="font-medium">{pick(limitCopy[limit])}</TableCell>
+                    <TableCell><bdi className="tabular-nums">{limitValue(limits.plan[limit])}</bdi></TableCell>
+                    <TableCell className="max-w-72">{exceptionText(exception)}</TableCell>
+                    <TableCell className="font-semibold"><bdi className="tabular-nums">{limitValue(limits.effective[limit])}</bdi></TableCell>
+                    <TableCell className="text-end">{exception && removeMenu(exception)}</TableCell>
+                  </tr>;
+                })}
+              </tbody>
+            </Table>
+          </div>
+          <ul aria-label={c("Limits", "الحدود")} className="space-y-3 sm:hidden">
+            {PLAN_LIMITS.map((limit) => {
+              const exception = exceptionFor(limit);
+              return <li key={limit} className="rounded-lg border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-semibold">{pick(limitCopy[limit])}</p>
+                  {exception && removeMenu(exception)}
                 </div>
-                {exception.state !== "REMOVED" && (
-                  <Button variant="outline" disabled={busy} aria-label={c(`Remove exception for ${limitCopy[exception.limitKey][0]}`, `إزالة استثناء ${limitCopy[exception.limitKey][1]}`)}
-                    onClick={() => { setNotice(null); setPageError(""); setRemoving(exception); }}>
-                    {c("Remove", "إزالة")}
-                  </Button>
-                )}
-              </li>
-            ))}
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{c("Plan", "الباقة")}</dt><dd><bdi className="tabular-nums">{limitValue(limits.plan[limit])}</bdi></dd>
+                  <dt className="text-muted-foreground">{c("Exception", "الاستثناء")}</dt><dd className="min-w-0">{exceptionText(exception)}</dd>
+                  <dt className="text-muted-foreground">{c("Effective", "الفعلي")}</dt><dd className="font-semibold"><bdi className="tabular-nums">{limitValue(limits.effective[limit])}</bdi></dd>
+                </dl>
+              </li>;
+            })}
           </ul>
-        ) : <p className="text-sm text-muted-foreground">{c("No exceptions. The plan limits apply.", "لا توجد استثناءات. تُطبَّق حدود الباقة.")}</p>}
-      </Subsection>
+        </Card>
+      )}
 
-      <Subsection title={c("Payments", "الدفعات")}
-        action={<Button variant="outline" disabled={busy} onClick={() => openDialog("payment")}>{c("Record payment", "تسجيل دفعة")}</Button>}>
-        {sub.payments.length ? (
-          <ul aria-label={c("Payments", "الدفعات")} className="divide-y divide-border">
-            {sub.payments.map((payment) => (
-              <li key={payment.id} className="flex min-w-0 flex-wrap items-start justify-between gap-3 py-3">
-                <div className="min-w-0 space-y-1">
-                  <p className="font-medium"><bdi dir="ltr" className="tabular-nums">{payment.amount} {payment.currency}</bdi>{" "}
-                    {payment.voidedAt && <StatusBadge value="VOIDED">{c("Voided", "ملغاة")}</StatusBadge>}</p>
-                  <p className="text-sm">{c("Period", "الفترة")} <bdi>{period(payment)}</bdi></p>
-                  {payment.note && <p className="break-words text-sm">{payment.note}</p>}
-                  <p className="text-sm text-muted-foreground">{c("Recorded by", "سجّلها")} {payment.recordedByName ?? "—"} · <bdi>{date(payment.createdAt)}</bdi></p>
-                  {payment.voidedAt && (
-                    <p className="break-words text-sm text-muted-foreground">
-                      {c("Voided by", "ألغاها")} {payment.voidedByName ?? "—"} · <bdi>{date(payment.voidedAt)}</bdi> · {payment.voidReason}
-                    </p>
-                  )}
-                </div>
-                {!payment.voidedAt && (
-                  <Button variant="outline" disabled={busy} aria-label={c(`Void payment for ${period(payment)}`, `إلغاء الدفعة ${period(payment)}`)}
-                    onClick={() => { setFormError(""); setNotice(null); setVoiding(payment); }}>
-                    {c("Void", "إلغاء")}
-                  </Button>
-                )}
-              </li>
-            ))}
+      <Card aria-labelledby={`${titleId}-payments`} className="space-y-4">
+        {cardHeader(`${titleId}-payments`, c("Payments", "الدفعات"),
+          sub.payments.length ? <Button variant="outline" disabled={busy} onClick={() => openDialog("payment")}>{c("Record payment", "تسجيل دفعة")}</Button> : undefined)}
+        {sub.payments.length ? <>
+          <div className="hidden sm:block">
+            <Table aria-label={c("Payment records", "سجلات الدفع")}>
+              <thead><tr>
+                {[c("Period", "الفترة"), c("Amount", "المبلغ"), c("Recorded by", "سجّلها"), c("Date", "التاريخ"), c("Status", "الحالة")].map((label) => <TableHead key={label}>{label}</TableHead>)}
+                <TableHead><span className="sr-only">{c("Actions", "الإجراءات")}</span></TableHead>
+              </tr></thead>
+              <tbody>
+                {sub.payments.map((payment) => <tr key={payment.id}>
+                  <TableCell className="whitespace-nowrap"><bdi>{period(payment)}</bdi></TableCell>
+                  <TableCell className="max-w-56">{amount(payment)}</TableCell>
+                  <TableCell>{payment.recordedByName ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap"><bdi>{date(payment.createdAt)}</bdi></TableCell>
+                  <TableCell className="max-w-56">{paymentStatus(payment)}</TableCell>
+                  <TableCell className="text-end">{!payment.voidedAt && voidMenu(payment)}</TableCell>
+                </tr>)}
+              </tbody>
+            </Table>
+          </div>
+          <ul aria-label={c("Payments", "الدفعات")} className="space-y-3 sm:hidden">
+            {sub.payments.map((payment) => <li key={payment.id} className="rounded-lg border p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">{amount(payment)}</div>
+                {!payment.voidedAt && voidMenu(payment)}
+              </div>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                <dt className="text-muted-foreground">{c("Period", "الفترة")}</dt><dd><bdi>{period(payment)}</bdi></dd>
+                <dt className="text-muted-foreground">{c("Recorded by", "سجّلها")}</dt><dd>{payment.recordedByName ?? "—"}</dd>
+                <dt className="text-muted-foreground">{c("Date", "التاريخ")}</dt><dd><bdi>{date(payment.createdAt)}</bdi></dd>
+                <dt className="text-muted-foreground">{c("Status", "الحالة")}</dt><dd className="min-w-0">{paymentStatus(payment)}</dd>
+              </dl>
+            </li>)}
           </ul>
-        ) : <p className="text-sm text-muted-foreground">{c("No payments recorded.", "لا توجد دفعات مسجّلة.")}</p>}
-      </Subsection>
-
-      <Subsection title={c("Plan history", "سجل الباقات")}>
-        <ol aria-label={c("Plan history", "سجل الباقات")} className="divide-y divide-border">
-          {sub.assignments.map((assignment) => (
-            <li key={assignment.id} className="min-w-0 space-y-1 py-3">
-              <p className="font-medium">
-                {assignment.from ? `${versionName(assignment.from)} ${ar ? "←" : "→"} ` : ""}{versionName(assignment.to)}
-                {assignment.to && <> · {c("Version", "الإصدار")} <bdi className="tabular-nums">{assignment.to.version}</bdi></>}
-              </p>
-              <p className="text-sm">
-                <bdi>{date(assignment.startsOn)}</bdi> – {assignment.endsOn ? <bdi>{date(assignment.endsOn)}</bdi> : c("No end date", "بلا تاريخ انتهاء")}
-              </p>
-              <p className="break-words text-sm">{assignment.reason}</p>
-              <p className="text-sm text-muted-foreground">{assignment.actorName ?? c("System", "النظام")} · <bdi>{date(assignment.createdAt)}</bdi></p>
-            </li>
-          ))}
-        </ol>
-      </Subsection>
+        </> : <EmptyState title={c("No payments recorded", "لا توجد دفعات مسجّلة")} hint={c("Record a payment received outside Fleetora. No invoice is created.", "سجّل دفعة مستلمة خارج Fleetora. لا تُنشأ فاتورة.")}
+          action={<Button variant="outline" disabled={busy} onClick={() => openDialog("payment")}>{c("Record payment", "تسجيل دفعة")}</Button>} />}
+      </Card>
 
       {current && (
         <PlanDialog open={dialog === "plan"} busy={busy} today={sub.today} error={formError} onClose={closeDialog}
@@ -305,23 +329,25 @@ export function CompanySubscription({ companyId }: { companyId: string }) {
   );
 }
 
-function Item({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="break-words font-medium">{children}</dd>
+      <dd className="mt-1 break-words font-medium">{children}</dd>
     </div>
   );
 }
-function Subsection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** The row menu (List page pattern): only the actions allowed for that row. */
+function RowMenu({ label, items, disabled }: { label: string; items: { label: string; onSelect: () => void }[]; disabled: boolean }) {
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="min-h-10 min-w-10" aria-label={label} disabled={disabled}><MoreHorizontal aria-hidden="true" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {items.map((item) => <DropdownMenuItem key={item.label} onSelect={item.onSelect} className="flex min-h-10 cursor-pointer items-center rounded-sm px-3 text-sm outline-none focus:bg-secondary">{item.label}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 function ReasonField({ id }: { id: string }) {
@@ -349,7 +375,7 @@ function PlanDialog({ open, busy, error, onClose, ...form }: DialogShell & Omit<
   const c = translate(useLocale().locale);
   return (
     <CompanyDialog open={open} busy={busy} onOpenChange={(next) => { if (!next) onClose(); }} title={c("Change plan", "تغيير الباقة")}
-      description={c("The plan's current version starts today. The change is kept in the plan history.", "يبدأ الإصدار الحالي للباقة اليوم. يُحفظ التغيير في سجل الباقات.")}>
+      description={c("The plan's current version starts today. The change is kept in the company History.", "يبدأ الإصدار الحالي للباقة اليوم. يُحفظ التغيير في سجل الشركة.")}>
       {open && <PlanForm busy={busy} error={error} {...form} />}
     </CompanyDialog>
   );

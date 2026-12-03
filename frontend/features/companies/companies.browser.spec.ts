@@ -74,7 +74,7 @@ test.beforeAll(async () => {
     if (req.method !== "GET") writes.push({ path: url.pathname, body });
     if (url.pathname === "/platform/companies" && req.method === "GET") {
       searches.push(url.searchParams.get("search") ?? "");
-      if (countReadFails && url.searchParams.get("pageSize") === "100") return res.writeHead(503).end("{}");
+      if (countReadFails) return res.writeHead(503).end("{}");
       return res.end(
         JSON.stringify({
           success: true,
@@ -83,6 +83,8 @@ test.beforeAll(async () => {
             page: Number(url.searchParams.get("page") ?? 1),
             pageSize: 25,
             hasNext: false,
+            total: 1,
+            counts: { ALL: 1, PENDING: company.status === "PENDING" ? 1 : 0, ACTIVE: company.status === "ACTIVE" ? 1 : 0, SUSPENDED: company.status === "SUSPENDED" ? 1 : 0, REJECTED: company.status === "REJECTED" ? 1 : 0 },
           },
         }),
       );
@@ -116,6 +118,10 @@ test.beforeAll(async () => {
       company.status = company.suspended ? "SUSPENDED" : company.approvalStatus;
       return res.end(JSON.stringify({ success: true, data: { company } }));
     }
+    if (url.pathname === `/platform/companies/${companyId}/usage`)
+      return res.end(JSON.stringify({ success: true, data: { companyId, month: { month: "2026-12", from: "2026-11-30T22:00:00Z", to: "2026-12-31T22:00:00Z" }, items: [
+        { key: "drivers", limitKey: "maxDrivers", used: 0, limit: null, level: "UNLIMITED" }, { key: "staffUsers", limitKey: "maxStaffUsers", used: 1, limit: null, level: "UNLIMITED" },
+        { key: "merchants", limitKey: "maxMerchants", used: 0, limit: null, level: "UNLIMITED" }, { key: "parcelsThisMonth", limitKey: "maxParcelsPerMonth", used: 0, limit: null, level: "UNLIMITED" } ] } }));
     if (url.pathname === `/platform/companies/${companyId}`)
       return res.end(
         JSON.stringify({
@@ -133,6 +139,10 @@ test.beforeAll(async () => {
               },
             ],
             events,
+            headquarters: null,
+            statusHistory: events.length
+              ? [...events].reverse().map((event) => ({ id: event.id, action: event.action, from: null, to: event.action === "COMPANY_SUSPEND" ? "SUSPENDED" : "ACTIVE", reason: event.details.reason ?? null, actorName: "Platform fixture", at: event.createdAt }))
+              : [{ id: "since-registration", action: "SINCE_REGISTRATION", from: null, to: "ACTIVE", reason: null, actorName: null, at: company.createdAt }],
           },
         }),
       );
@@ -393,9 +403,9 @@ test("suspension requires a reason and records the selected revision", async ({
   company.approvalStatus = "ACTIVE";
   company.status = "ACTIVE";
   await page.goto(`/platform/companies/${companyId}`);
-  await page
-    .getByRole("button", { name: "Suspend company", exact: true })
-    .click();
+  // OD-74: Suspend is in the ⋯ menu for an active company.
+  await page.getByRole("button", { name: `More actions for ${company.name}` }).click();
+  await page.getByRole("menuitem", { name: "Suspend company", exact: true }).click();
   expect(writes).toHaveLength(0);
   await page.getByLabel("Reason", { exact: true }).fill("Security review");
   await page
@@ -405,10 +415,11 @@ test("suspension requires a reason and records the selected revision", async ({
     page.getByText("Suspended", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    page.getByText("Security review", { exact: true }),
-  ).toBeVisible();
-  await expect(
     page.getByRole("status").filter({ hasText: "Company suspended." }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(
+    page.getByText("Security review", { exact: true }),
   ).toBeVisible();
   expect(writes[0].body).toMatchObject({
     action: "suspend",
@@ -506,17 +517,17 @@ for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
     await expect(page.getByRole("link", { name: company.name, exact: true })).toBeVisible();
     await d2Screenshot(page, `companies-${locale}-${width}`);
     await expect(page.getByPlaceholder(locale === "ar" ? "ابحث باسم الشركة أو الهاتف" : "Search by company name or phone")).toBeVisible();
-    await expect(page.getByText(locale === "ar" ? "الإجمالي: 1" : "Total: 1", { exact: true })).toBeVisible();
+    await expect(page.getByText(locale === "ar" ? "عرض 1–1 من 1" : "Showing 1–1 of 1", { exact: true })).toBeVisible();
   });
 }
 
-test("D2 company count failures retain the directory and offer a working retry", async ({ page }) => {
+test("OD-75 a failed list read shows an error with a working retry, never an empty list", async ({ page }) => {
   countReadFails = true;
   await page.goto("/platform/companies");
-  await expect(page.getByRole("link", { name: company.name, exact: true })).toBeVisible();
-  await expect(page.getByText("Total unavailable.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Companies could not be loaded" })).toBeVisible();
+  await expect(page.getByText("No companies yet.")).toHaveCount(0);
   countReadFails = false;
-  await page.getByRole("button", { name: "Retry company total", exact: true }).click();
-  await expect(page.getByText("Total: 1", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry company total", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("link", { name: company.name, exact: true })).toBeVisible();
+  await expect(page.getByText("Showing 1–1 of 1", { exact: true })).toBeVisible();
 });

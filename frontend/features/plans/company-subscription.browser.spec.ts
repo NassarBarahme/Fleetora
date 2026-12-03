@@ -1,4 +1,3 @@
-import { d2Screenshot } from "@/tests/d2-screenshots";
 import { chooseSelect } from "@/tests/select-option";
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
@@ -26,11 +25,11 @@ const company = {
 function initialSubscription() {
   return {
     companyId, currency: "JOD", today,
-    current: { sequence: 2, planId: basicId, versionId: basic.versionId, nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: today, endsOn: "2027-11-30", ended: false },
+    current: { sequence: 2, planId: basicId, versionId: basic.versionId, nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: today, endsOn: "2027-11-30" as string | null, ended: false },
     limits: { plan: { maxDrivers: 5, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 }, effective: { maxDrivers: 12, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 } },
     assignments: [
-      { id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 1 }, startsOn: today, endsOn: "2027-11-30", reason: "Upgrade after pilot", actorName: "Platform Owner", createdAt: "2026-12-01T08:00:00Z" },
-      { id: "a1", sequence: 1, from: null, to: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, startsOn: "2026-01-16", endsOn: null, reason: "Initial plan link (OD-57)", actorName: null, createdAt: "2026-01-16T08:00:00Z" },
+      { id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 1 }, startsOn: today, endsOn: "2027-11-30", reason: "Upgrade after pilot", actorName: "Platform Owner", system: false, createdAt: "2026-12-01T08:00:00Z" },
+      { id: "a1", sequence: 1, from: null, to: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, startsOn: "2026-01-16", endsOn: null, reason: "Initial plan link (OD-57)", actorName: null, system: true, createdAt: "2026-01-16T08:00:00Z" },
     ],
     exceptions: [
       { id: exceptionId, limitKey: "maxDrivers", value: 12, reason: "Ramadan peak", endsOn: "2027-03-31", state: "ACTIVE", revision: 1, createdByName: "Platform Owner", createdAt: "2026-12-01T08:00:00Z", removedAt: null as string | null, removedByName: null as string | null },
@@ -102,7 +101,8 @@ test.beforeEach(async ({ context }) => {
 });
 async function open(page: Page, locale: "en" | "ar" = "en") {
   await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-  await page.goto(`/platform/companies/${companyId}`);
+  // OD-74: the subscription section is the Subscription tab of the company details page.
+  await page.goto(`/platform/companies/${companyId}?tab=subscription`);
   const section = page.getByRole("region", { name: locale === "ar" ? "الاشتراك" : "Subscription" });
   await expect(section).toBeVisible();
   await expect(section.getByText(locale === "ar" ? "الأساسية · الإصدار 1" : "Basic · Version 1", { exact: true })).toBeVisible();
@@ -119,40 +119,66 @@ async function dialogShot(page: Page, name: string) {
   await page.screenshot({ path: path.join(root, stage!, `${name}.png`), animations: "disabled", caret: "initial" });
 }
 
+const card = (page: Page, name: string) => page.getByRole("region", { name });
+const shotV2 = async (page: Page, name: string) => {
+  const root = process.env.FLEETORA_V2_SCREENSHOT_DIR;
+  if (!root) return;
+  await mkdir(root, { recursive: true });
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(root, `${name}.png`), fullPage: true, animations: "disabled", caret: "initial" });
+};
+
 for (const locale of ["en", "ar"] as const)
-  test(`OD-62/OD-66 shows the current plan, OD-21 dates, effective limits, exceptions, payments and history (${locale})`, async ({ page }) => {
-    const section = await open(page, locale);
+  test(`OD-62/OD-78 current plan, limits and payments cards (${locale})`, async ({ page }) => {
+    await open(page, locale);
     const ar = locale === "ar";
-    await expect(section).toContainText("01/12/2026");
-    await expect(section).toContainText("30/11/2027");
-    const limits = section.getByRole("group", { name: ar ? "الحدود الفعلية" : "Effective limits" });
-    await expect(limits).toContainText(ar ? "السائقون" : "Drivers");
-    await expect(limits).toContainText("12");
-    await expect(limits).toContainText(ar ? "الباقة: 5" : "Plan: 5");
-    await expect(limits.getByText(ar ? "بلا حدود" : "Unlimited", { exact: true })).toHaveCount(1);
-    await expect(section.getByRole("list", { name: ar ? "استثناءات الحدود" : "Limit exceptions" })).toContainText("Ramadan peak");
-    const payments = section.getByRole("list", { name: ar ? "الدفعات" : "Payments" });
-    await expect(payments).toContainText("150.250 JOD");
-    await expect(payments).toContainText("01/12/2026 – 31/12/2026");
-    const history = section.getByRole("list", { name: ar ? "سجل الباقات" : "Plan history" });
-    await expect(history.getByRole("listitem")).toHaveCount(2);
-    await expect(history).toContainText("Upgrade after pilot");
-    await expect(history).toContainText(ar ? "الباقة القديمة ← الأساسية" : "Legacy → Basic");
+    const current = card(page, ar ? "الباقة الحالية" : "Current plan");
+    await expect(current).toContainText(ar ? "نشطة" : "Active");
+    await expect(current).toContainText("01/12/2026");
+    await expect(current).toContainText("30/11/2027");
+    await expect(current).toContainText("364");
+    await expect(current.getByText(ar ? "آخر دفعة" : "Last payment")).toBeVisible();
+    await expect(current.getByRole("button")).toHaveText([ar ? "تغيير الباقة" : "Change plan"]);
+    const limits = card(page, ar ? "الحدود" : "Limits");
+    await expect(limits.getByRole("columnheader")).toHaveText(ar ? ["الحد", "الباقة", "الاستثناء", "الفعلي", "الإجراءات"] : ["Limit", "Plan", "Exception", "Effective", "Actions"]);
+    const drivers = limits.getByRole("row", { name: ar ? /السائقون/ : /Drivers/ });
+    await expect(drivers).toContainText("5");
+    await expect(drivers).toContainText("31/03/2027");
+    await expect(drivers).toContainText("Ramadan peak");
+    await expect(drivers).toContainText("12");
+    const payments = card(page, ar ? "الدفعات" : "Payments");
+    await expect(payments.getByRole("columnheader")).toHaveText(ar ? ["الفترة", "المبلغ", "سجّلها", "التاريخ", "الحالة", "الإجراءات"] : ["Period", "Amount", "Recorded by", "Date", "Status", "Actions"]);
+    await expect(payments.getByRole("row", { name: /150\.250 JOD/ })).toContainText(ar ? "مسجّلة" : "Recorded");
+    // Plan history moved to the History tab; internal codes never appear.
+    await expect(page.getByRole("tabpanel")).not.toContainText(/Plan history|سجل الباقات/);
+    await expect(page.locator("main")).not.toContainText(/OD-\d/);
     await expect(page.locator("main .bg-action-background:visible")).toHaveCount(1);
     if (ar) await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await d2Screenshot(page, `subscription-${locale}-1440`);
   });
 
+test("OD-78 chip: Ends in N days at 30 days or fewer, Ended after the end date, Legacy always Active", async ({ page }) => {
+  sub = { ...sub, current: { ...sub.current, endsOn: "2026-12-20" } };
+  await open(page);
+  await expect(card(page, "Current plan")).toContainText("Ends in 19 days");
+  sub = { ...sub, current: { ...sub.current, endsOn: "2026-11-30", ended: true } };
+  await page.reload();
+  await expect(card(page, "Current plan")).toContainText("Ended");
+  sub = { ...sub, current: { ...sub.current, legacy: true, endsOn: null, ended: false } };
+  await page.reload();
+  await expect(card(page, "Current plan")).toContainText("Active");
+  await expect(card(page, "Current plan")).toContainText("No end date");
+});
+
 test("OD-62/OD-65 changes the plan through the server-searched plan picker, starting today", async ({ page }) => {
-  const section = await open(page);
-  await section.getByRole("button", { name: "Change plan" }).click();
+  await open(page);
+  await card(page, "Current plan").getByRole("button", { name: "Change plan" }).click();
   const form = dialog(page, "Change plan");
   await expect(form).toContainText("Starts today: 01/12/2026");
   await form.getByRole("button", { name: "Save plan change" }).click();
   await expect(form.getByText("Choose a plan.")).toBeVisible();
   expect(writes).toEqual([]);
-  const picker = form.getByRole("combobox", { name: "Plan" });
-  await picker.fill("bas");
+  await form.getByRole("combobox", { name: "Plan" }).fill("bas");
   await expect.poll(() => searches).toContain("bas");
   await page.getByRole("option", { name: /Basic/ }).click();
   await form.getByRole("textbox", { name: "End date (optional)" }).fill("31/12/2027");
@@ -160,13 +186,12 @@ test("OD-62/OD-65 changes the plan through the server-searched plan picker, star
   await form.getByRole("button", { name: "Save plan change" }).click();
   await expect(form).toBeHidden();
   expect(writes).toEqual([{ path: "/assignments", body: { planId: basicId, endsOn: "2027-12-31", reason: "Annual renewal", expectedSequence: 2 } }]);
-  await expect(section.getByRole("status")).toContainText("Plan changed.");
-  await expect(section.getByRole("list", { name: "Plan history" }).getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("status").filter({ hasText: "Plan changed." })).toBeVisible();
 });
 
 test("OD-64 Legacy has no end date; OD-60/stale rejections show their own messages and reload", async ({ page }) => {
-  const section = await open(page);
-  await section.getByRole("button", { name: "Change plan" }).click();
+  await open(page);
+  await card(page, "Current plan").getByRole("button", { name: "Change plan" }).click();
   const form = dialog(page, "Change plan");
   await form.getByRole("combobox", { name: "Plan" }).fill("leg");
   await page.getByRole("option", { name: /Legacy/ }).click();
@@ -182,9 +207,10 @@ test("OD-64 Legacy has no end date; OD-60/stale rejections show their own messag
   expect(writes.map((w) => w.body.endsOn)).toEqual([null, null]);
 });
 
-test("OD-66 adds a raise-only exception with our own validation messages, and removes one with confirmation", async ({ page }) => {
-  const section = await open(page);
-  await section.getByRole("button", { name: "Add exception" }).click();
+test("OD-66 adds a raise-only exception from the Limits card and removes one from its row menu with confirmation", async ({ page }) => {
+  await open(page);
+  const limits = card(page, "Limits");
+  await limits.getByRole("button", { name: "Add exception" }).click();
   const form = dialog(page, "Add limit exception");
   await chooseSelect(form.getByRole("combobox", { name: "Limit" }), "maxStaffUsers");
   await expect(form).toContainText("Plan value: 3. The new limit must be higher.");
@@ -197,26 +223,19 @@ test("OD-66 adds a raise-only exception with our own validation messages, and re
   await form.getByRole("button", { name: "Add the exception" }).click();
   await expect(form).toBeHidden();
   expect(writes).toEqual([{ path: "/exceptions", body: { limitKey: "maxStaffUsers", value: 6, reason: "Seasonal staff", endsOn: null } }]);
-  await section.getByRole("button", { name: "Add exception" }).click();
-  await chooseSelect(form.getByRole("combobox", { name: "Limit" }), "maxParcelsPerMonth");
-  await form.getByLabel("Unlimited").check();
-  await expect(form.getByLabel("New limit")).toHaveCount(0);
-  await form.getByLabel("Reason").fill("Pilot");
-  await form.getByRole("button", { name: "Add the exception" }).click();
-  await expect(form).toBeHidden();
-  expect(writes[1].body).toMatchObject({ limitKey: "maxParcelsPerMonth", value: null });
-  await section.getByRole("button", { name: "Remove exception for Drivers" }).click();
+  await limits.getByRole("button", { name: "Actions for Drivers" }).click();
+  await page.getByRole("menuitem", { name: "Remove exception" }).click();
   const confirm = page.getByRole("dialog", { name: "Remove exception?" });
   await expect(confirm).toContainText("Drivers returns to the plan value");
   await confirm.getByRole("button", { name: "Remove exception" }).click();
   await expect(confirm).toBeHidden();
-  expect(writes[2]).toEqual({ path: `/exceptions/${exceptionId}/remove`, body: { revision: 1 } });
-  await expect(section.getByRole("list", { name: "Limit exceptions" })).toContainText("Removed");
+  expect(writes[1]).toEqual({ path: `/exceptions/${exceptionId}/remove`, body: { revision: 1 } });
 });
 
-test("OD-18/OD-63/OD-67 records a payment in the company currency by default and voids one with a reason", async ({ page }) => {
-  const section = await open(page);
-  await section.getByRole("button", { name: "Record payment" }).click();
+test("OD-18/OD-63/OD-67 records a payment from the Payments card and voids one from its row menu with a reason", async ({ page }) => {
+  await open(page);
+  const payments = card(page, "Payments");
+  await payments.getByRole("button", { name: "Record payment" }).click();
   const form = dialog(page, "Record payment");
   await expect(form.getByRole("combobox", { name: "Currency" })).toContainText("JOD");
   await form.getByRole("textbox", { name: "Period" }).fill("01/01/2027 - 31/01/2027");
@@ -229,41 +248,57 @@ test("OD-18/OD-63/OD-67 records a payment in the company currency by default and
   await form.getByRole("button", { name: "Record the payment" }).click();
   await expect(form).toBeHidden();
   expect(writes).toEqual([{ path: "/payments", body: { periodFrom: "2027-01-01", periodTo: "2027-01-31", amount: "75.500", currency: "JOD", note: "Cash at office" } }]);
-  await section.getByRole("button", { name: "Void payment for 01/12/2026 – 31/12/2026" }).click();
+  await payments.getByRole("button", { name: "Actions for payment 01/12/2026 – 31/12/2026" }).click();
+  await page.getByRole("menuitem", { name: "Void payment" }).click();
   const voiding = dialog(page, "Void payment");
   await voiding.getByLabel("Reason").fill("Duplicate entry");
   await voiding.getByRole("button", { name: "Void the payment" }).click();
   await expect(voiding).toBeHidden();
   expect(writes[1]).toEqual({ path: `/payments/${paymentId}/void`, body: { revision: 1, reason: "Duplicate entry" } });
-  const voided = section.getByRole("list", { name: "Payments" }).getByRole("listitem").filter({ hasText: "150.250 JOD" });
+  const voided = payments.getByRole("row", { name: /150\.250 JOD/ });
   await expect(voided).toContainText("Voided");
   await expect(voided).toContainText("Duplicate entry");
   await expect(voided.getByRole("button")).toHaveCount(0);
 });
 
+test("UI-00 the period calendar opens fully inside the payment dialog without scrolling or clipping it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await card(page, "Payments").getByRole("button", { name: "Record payment" }).click();
+  const form = dialog(page, "Record payment");
+  await form.getByRole("button", { name: "Open calendar for Period" }).click();
+  const calendar = page.getByRole("dialog", { name: /Calendar for Period/ });
+  await expect(calendar.getByRole("button", { name: /31/ }).first()).toBeInViewport({ ratio: 1 });
+  await expect(form.getByRole("textbox", { name: "Period" })).toBeInViewport({ ratio: 1 });
+  expect(await form.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 for (const locale of ["en", "ar"] as const)
   for (const width of [1440, 390])
-    test(`UI-00 section and every dialog fit ${width}px in ${locale}`, async ({ page }) => {
+    test(`UI-00 subscription cards and dialogs fit ${width}px in ${locale}; tables become stacked cards at 390px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      const section = await open(page, locale);
+      await open(page, locale);
       const ar = locale === "ar";
       expect(await noHorizontalScroll(page)).toBe(true);
-      await d2Screenshot(page, `subscription-section-${locale}-${width}`);
-      const dialogs: [string, string, string][] = [
-        [ar ? "تغيير الباقة" : "Change plan", ar ? "تغيير الباقة" : "Change plan", "change-plan"],
-        [ar ? "إضافة استثناء" : "Add exception", ar ? "إضافة استثناء للحد" : "Add limit exception", "add-exception"],
-        [ar ? "تسجيل دفعة" : "Record payment", ar ? "تسجيل دفعة" : "Record payment", "record-payment"],
-        [ar ? "إلغاء الدفعة 01/12/2026 – 31/12/2026" : "Void payment for 01/12/2026 – 31/12/2026", ar ? "إلغاء الدفعة" : "Void payment", "void-payment"],
-        [ar ? "إزالة استثناء السائقون" : "Remove exception for Drivers", ar ? "إزالة الاستثناء؟" : "Remove exception?", "remove-exception"],
+      const tables = page.getByRole("tabpanel").getByRole("table");
+      if (width === 390) {
+        await expect(tables).toHaveCount(0);
+        await expect(page.getByRole("list", { name: ar ? "الدفعات" : "Payments" }).getByRole("listitem")).toHaveCount(1);
+      } else await expect(tables).toHaveCount(2);
+      await shotV2(page, `subscription-${locale}-${width}`);
+      const dialogs: [string, string, string, string?][] = [
+        [ar ? "الباقة الحالية" : "Current plan", ar ? "تغيير الباقة" : "Change plan", ar ? "تغيير الباقة" : "Change plan"],
+        [ar ? "الحدود" : "Limits", ar ? "إضافة استثناء" : "Add exception", ar ? "إضافة استثناء للحد" : "Add limit exception"],
+        [ar ? "الدفعات" : "Payments", ar ? "تسجيل دفعة" : "Record payment", ar ? "تسجيل دفعة" : "Record payment"],
       ];
-      for (const [button, title, name] of dialogs) {
-        await section.getByRole("button", { name: button, exact: true }).click();
-        const open = page.getByRole("dialog", { name: title });
-        await expect(open).toBeVisible();
+      for (const [region, button, title] of dialogs) {
+        await card(page, region).getByRole("button", { name: button, exact: true }).click();
+        const opened = page.getByRole("dialog", { name: title });
+        await expect(opened).toBeVisible();
         expect(await noHorizontalScroll(page)).toBe(true);
-        await dialogShot(page, `subscription-${name}-${locale}-${width}`);
+        await dialogShot(page, `subscription-${title.replace(/\s+/g, "-").toLowerCase()}-${locale}-${width}`);
         await page.keyboard.press("Escape");
-        await expect(open).toBeHidden();
+        await expect(opened).toBeHidden();
       }
       expect(writes).toEqual([]);
     });
