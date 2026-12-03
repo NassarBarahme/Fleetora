@@ -19,6 +19,7 @@ import type { ParcelTransaction } from '../parcels/parcel-store.js';
 import {
   type CompanyOperation,
   enforcePlanLimit,
+  enforceSubscriptionPhase,
   lockCompany,
   readPlanUsage,
 } from '../companies/company-access.gate.js';
@@ -49,6 +50,8 @@ export class MerchantPortalStore {
           context.merchantId !== initial.merchantId
         )
           throw new ForbiddenException('Merchant context changed');
+        // OD-97/OD-98: a READ_ONLY subscription refuses this write with the merchant message.
+        await enforceSubscriptionPhase(tx, context.companyId, access, 'merchant');
         return operation(tx, context);
       }));
     } catch (error) {

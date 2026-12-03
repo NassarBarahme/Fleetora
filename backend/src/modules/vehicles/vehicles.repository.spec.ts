@@ -18,6 +18,11 @@ let users: Row[],
   locks: Lock[],
   updates: Row[];
 let repository: VehiclesRepository;
+/** OD-95: no plan assignment and no platform settings row, so the company has no end date (ACTIVE). */
+function noSubscription() {
+  const query = { where: () => query, orderBy: () => query, select: () => query, first: async () => null };
+  return query;
+}
 function collection(rows: Row[]) {
   function query(filters: unknown[]) {
     const matches = () =>
@@ -151,6 +156,8 @@ describe('fleet mutation transaction workflow (isolated ORM fixture, no database
               Company: collection(companies),
               Worker: collection(workers),
               Vehicle: collection(vehicles),
+              CompanyPlanAssignment: noSubscription(),
+              PlatformSetting: noSubscription(),
             },
           },
         };

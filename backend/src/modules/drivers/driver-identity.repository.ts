@@ -317,7 +317,7 @@ export class DriverIdentityRepository {
     try {
       return await this.prisma.db.transaction(async (tx): Promise<DriverActivationOutcome> => {
         const { companyId, workerId } = initial;
-        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.activate');
+        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.activate', { audience: 'driver' });
         if (!gate.decision.allowed) return 'INVALID';
         const worker = await this.lockWorker(tx, workerId, companyId);
         await tx.execute(

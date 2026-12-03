@@ -368,7 +368,7 @@ export class MerchantAccessService {
       );
       // The merchant app hands the code over itself; no email is sent here.
       return { ...invitation, delivery: 'MANUAL' as const };
-    }, this.session(actor, 'Merchant or company is inactive'));
+    }, this.session(actor, 'Merchant or company is inactive'), 'merchant');
   }
 
   private async issue(
@@ -510,7 +510,7 @@ export class MerchantAccessService {
         companyId: current.companyId,
         merchantId: scopedMerchantId,
       };
-    }, this.session(actor, merchantId ? 'Company is inactive' : 'Merchant or company is inactive'));
+    }, this.session(actor, merchantId ? 'Company is inactive' : 'Merchant or company is inactive'), merchantId ? 'company' : 'merchant');
   }
 
   /**
@@ -758,7 +758,7 @@ export class MerchantAccessService {
         merchantId: invite.merchantId,
         companyId: invite.companyId,
       };
-    });
+    }, undefined, 'merchant');
   }
 
   async employees(actor: MerchantIdentity) {
@@ -844,6 +844,6 @@ export class MerchantAccessService {
         },
       );
       return { id, status, permissions: granted };
-    }, this.session(actor, 'Merchant or company is inactive'));
+    }, this.session(actor, 'Merchant or company is inactive'), 'merchant');
   }
 }

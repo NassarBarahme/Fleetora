@@ -75,6 +75,7 @@ export class DriverTelemetryService {
         // OD-83: the signed company version is compared under the company lock.
         const gate = await enterCompany(prisma, tx, actor.companyId, access, {
           tokenVersion: actor.companyVersion,
+          audience: 'driver',
         });
         await tx.execute(
           prisma.db.raw

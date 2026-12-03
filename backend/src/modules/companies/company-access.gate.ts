@@ -165,9 +165,8 @@ export function companyApprovalAllows(
  * company access version) for every authenticated session (OD-83); omit it
  * only where no session exists yet: sign-in and invitation acceptance.
  *
- * Step 3 (OD-17 expiry, grace and read-only) extends this decision: the
- * subscription phase joins the state, and after grace only `inflight`, `read`
- * and session operations stay allowed.
+ * The subscription phase (OD-95..OD-97) is not part of this decision: it is
+ * enforced by `enforceSubscriptionPhase` with its own 409 response.
  */
 export function decideCompanyAccess(
   company: CompanyAccessState | null | undefined,
@@ -222,6 +221,11 @@ export function readCompanyAccess(tx: CompanyTransaction, companyId: string) {
  * Locks the company, reads its state in the same transaction and decides.
  * The caller maps a denial to its established response.
  *
+ * OD-97/OD-98: when the company is otherwise allowed, an operation that a
+ * READ_ONLY subscription denies throws `SubscriptionReadOnlyException` (409)
+ * here, under the lock, with the message for `audience` (default `company`).
+ * It never becomes a denial reason, so no call site can map it to 401/403.
+ *
  * Plan limits (OD-87) are checked by `enforcePlanLimit` after the caller has
  * verified its actor, in the same transaction and under this lock.
  */
@@ -230,14 +234,13 @@ export async function enterCompany(
   tx: CompanyTransaction,
   companyId: string,
   operation: CompanyOperation,
-  options: { lock?: 'update' | 'share'; tokenVersion?: number } = {},
+  options: { lock?: 'update' | 'share'; tokenVersion?: number; audience?: ReadOnlyAudience } = {},
 ) {
   await lockCompany(prisma, tx, companyId, options.lock ?? 'update');
   const company = await readCompanyAccess(tx, companyId);
-  return {
-    company,
-    decision: decideCompanyAccess(company, operation, options.tokenVersion),
-  };
+  const decision = decideCompanyAccess(company, operation, options.tokenVersion);
+  if (decision.allowed) await enforceSubscriptionPhase(tx, companyId, operation, options.audience ?? 'company');
+  return { company, decision };
 }
 
 /** OD-87: the plan limit each creation operation consumes; other operations consume none. */
@@ -335,7 +338,8 @@ export const SUBSCRIPTION_READ_ONLY = 'SUBSCRIPTION_READ_ONLY';
 /** OD-98/OD-91: merchant users never see the company's plan or its dates. */
 export const MERCHANT_READ_ONLY_MESSAGE =
   'The company cannot accept this change right now — please contact the company';
-export type ReadOnlyAudience = 'company' | 'merchant';
+/** Who receives a READ_ONLY refusal: company staff see dates; merchant users and drivers get the generic message. */
+export type ReadOnlyAudience = 'company' | 'merchant' | 'driver';
 export type ReadOnlyDetails = { endedOn: string; readOnlySince: string };
 
 /**
@@ -346,7 +350,7 @@ export type ReadOnlyDetails = { endedOn: string; readOnlySince: string };
 export class SubscriptionReadOnlyException extends ConflictException {
   constructor(details: ReadOnlyDetails, audience: ReadOnlyAudience) {
     super(
-      audience === 'merchant'
+      audience !== 'company'
         ? { code: SUBSCRIPTION_READ_ONLY, message: MERCHANT_READ_ONLY_MESSAGE }
         : {
             code: SUBSCRIPTION_READ_ONLY,

@@ -10,6 +10,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   type CompanyOperation,
+  type ReadOnlyAudience,
   enterCompany,
 } from '../companies/company-access.gate.js';
 
@@ -35,6 +36,7 @@ export class MerchantAccessRepository {
     access: CompanyOperation,
     operation: (tx: MerchantTransaction) => Promise<T>,
     session?: { tokenVersion: number; staleMessage: string },
+    audience: ReadOnlyAudience = 'company',
   ): Promise<T> {
     try {
       return await this.prisma.db.transaction(async (tx) => {
@@ -43,7 +45,7 @@ export class MerchantAccessRepository {
           tx,
           companyId,
           access,
-          session ? { tokenVersion: session.tokenVersion } : {},
+          { ...(session ? { tokenVersion: session.tokenVersion } : {}), audience },
         );
         if (!gate.decision.allowed) {
           if (session && gate.decision.reason === 'STALE_VERSION')

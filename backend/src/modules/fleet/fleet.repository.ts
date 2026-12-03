@@ -22,6 +22,7 @@ import { isStaffRole } from '../staff/staff.types.js';
 import {
   type CompanyOperation,
   decideCompanyAccess,
+  enforceSubscriptionPhase,
   lockCompany,
 } from '../companies/company-access.gate.js';
 
@@ -172,6 +173,7 @@ export class FleetRepository {
           );
         }
         await this.validateActor(tx, actor, companyId, access, companyOperation);
+        await enforceSubscriptionPhase(tx, companyId, companyOperation, 'company');
         return operation(tx, companyId);
       }),
     );
