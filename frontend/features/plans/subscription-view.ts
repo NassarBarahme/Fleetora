@@ -1,6 +1,8 @@
 /** OD-78: "Ends in N days" at 30 days or fewer; Legacy and no end date are always Active. */
 export const ENDING_SOON_DAYS = 30;
-export type PlanChip = { status: "ACTIVE" | "ENDING_SOON" | "ENDED"; daysLeft: number | null };
+/** OD-99: after the end date the chip shows the subscription phase (GRACE or READ_ONLY) instead of "Ended". */
+export type PlanChip = { status: "ACTIVE" | "ENDING_SOON" | "GRACE" | "READ_ONLY"; daysLeft: number | null };
+type ChipInput = { legacy: boolean; endsOn: string | null; phase: "ACTIVE" | "GRACE" | "READ_ONLY"; graceEndsOn: string | null };
 
 /** Whole Asia/Hebron calendar days between two YYYY-MM-DD dates (server `today` is already a Hebron day). */
 function daysBetween(from: string, to: string): number {
@@ -8,10 +10,13 @@ function daysBetween(from: string, to: string): number {
   return Math.round((day(to) - day(from)) / 86_400_000);
 }
 
-export function planChip(current: { legacy: boolean; endsOn: string | null }, today: string): PlanChip {
+export function planChip(current: ChipInput, today: string): PlanChip {
+  // OD-95: the server computes the phase; the chip never derives it from the end date alone.
+  if (current.phase === "READ_ONLY") return { status: "READ_ONLY", daysLeft: 0 };
+  if (current.phase === "GRACE")
+    return { status: "GRACE", daysLeft: current.graceEndsOn ? Math.max(0, daysBetween(today, current.graceEndsOn)) : 0 };
   if (current.legacy || current.endsOn === null) return { status: "ACTIVE", daysLeft: null };
-  const daysLeft = daysBetween(today, current.endsOn);
-  if (daysLeft < 0) return { status: "ENDED", daysLeft: 0 };
+  const daysLeft = Math.max(0, daysBetween(today, current.endsOn));
   return { status: daysLeft <= ENDING_SOON_DAYS ? "ENDING_SOON" : "ACTIVE", daysLeft };
 }
 

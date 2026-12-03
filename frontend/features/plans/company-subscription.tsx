@@ -141,7 +141,9 @@ export function CompanySubscription({ companyId, planRequest = 0 }: { companyId:
   const limits = sub.limits;
   const paid = lastPayment(sub.payments);
   const exceptionFor = (key: PlanLimit) => sub.exceptions.find((exception) => exception.limitKey === key && exception.state !== "REMOVED") ?? null;
-  const chipLabel = (value: PlanChip) => value.status === "ENDED" ? c("Ended", "منتهية")
+  // OD-99: GRACE and READ_ONLY replace "Ended" (amends OD-78).
+  const chipLabel = (value: PlanChip) => value.status === "READ_ONLY" ? c("Read-only", "للقراءة فقط")
+    : value.status === "GRACE" ? (value.daysLeft === 0 ? c("Grace ends today", "تنتهي فترة السماح اليوم") : c(`Grace, ${value.daysLeft} days left`, `فترة سماح، متبقٍ ${value.daysLeft} يومًا`))
     : value.status === "ENDING_SOON" ? (value.daysLeft === 0 ? c("Ends today", "تنتهي اليوم") : c(`Ends in ${value.daysLeft} days`, `تنتهي خلال ${value.daysLeft} يومًا`))
     : c("Active", "نشطة");
   const removeMenu = (exception: Exception) => <RowMenu label={c(`Actions for ${limitCopy[exception.limitKey][0]}`, `إجراءات ${limitCopy[exception.limitKey][1]}`)} disabled={busy}
