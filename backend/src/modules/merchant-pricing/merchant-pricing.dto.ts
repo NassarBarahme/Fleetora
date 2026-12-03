@@ -66,3 +66,44 @@ export class ZoneLocalityDto {
   // OD-105 platform locality id (ps-localities.v1 ids), e.g. "ramallah".
   @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) localityId!: string;
 }
+const MONEY = /^\d{1,14}(?:\.\d{1,3})?$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Phase 4 PR-3: merchant pricing terms proposed by the company (OD-100, OD-106). */
+export class MerchantVersionInputDto {
+  @IsUUID() planId!: string;
+  /** Published plan version number; the latest when omitted. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000000) planVersion?: number;
+  @IsString() @Matches(MONEY) discountAmount = '0';
+  @IsString() @Matches(MONEY) returnFee!: string;
+  @IsIn(['NONE', 'ON_MERCHANT_HANDOFF']) returnFeePolicy!: 'NONE' | 'ON_MERCHANT_HANDOFF';
+  @IsString() @Matches(MONEY) failureFee = '0';
+  /** Asia/Hebron calendar date the terms take effect (00:00), today or later (OD-101). */
+  @IsString() @Matches(DATE) effectiveOn!: string;
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) note?: string;
+  /** Propose to the merchant now instead of saving a draft. */
+  @IsOptional() @IsBoolean() submit?: boolean;
+}
+export class MerchantVersionEditDto {
+  @IsInt() @Min(1) revision!: number;
+  @IsUUID() planId!: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000000) planVersion?: number;
+  @IsString() @Matches(MONEY) discountAmount = '0';
+  @IsString() @Matches(MONEY) returnFee!: string;
+  @IsIn(['NONE', 'ON_MERCHANT_HANDOFF']) returnFeePolicy!: 'NONE' | 'ON_MERCHANT_HANDOFF';
+  @IsString() @Matches(MONEY) failureFee = '0';
+  @IsString() @Matches(DATE) effectiveOn!: string;
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) note?: string;
+}
+export class VersionRevisionDto {
+  @IsInt() @Min(1) revision!: number;
+}
+/** OD-108: propose a published plan version to every merchant on the plan. */
+export class PlanVersionProposalDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(1000000) version!: number;
+  @IsString() @Matches(DATE) effectiveOn!: string;
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) note?: string;
+}
+/** OD-104: the company default plan for new merchants. */
+export class DefaultPlanDto {
+  @IsBoolean() isDefault!: boolean;
+}

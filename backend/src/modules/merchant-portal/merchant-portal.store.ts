@@ -27,7 +27,7 @@ export class MerchantPortalStore {
   }
   async write<T>(
     actor: TokenPayload,
-    permission: MerchantPermission,
+    permission: MerchantPermission | undefined,
     operation: (tx: ParcelTransaction, context: MerchantContext) => Promise<T>,
   ) {
     const initial = await this.access.resolve(actor, permission);

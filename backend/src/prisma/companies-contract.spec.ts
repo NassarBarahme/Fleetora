@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import contract from './generated/contract.json' with { type: 'json' };
+// Pinned to the contract before Phase 4 PR-3; later migrations are checked by their own specs.
+import contract from '../../migrations/snapshots/c1dc000324311b425442673c59626969bfd80485354ce51d1e7199cec82c76aa/contract.json' with { type: 'json' };
 import previous from '../../migrations/snapshots/229f7301133a8fb5405ab776de74cea418da9d41a4044c6c44b57ef3c54910f4/contract.json' with { type: 'json' };
 describe('BR-045/047/068 additive company lifecycle storage', () => {
   const tables = contract.storage.namespaces.public.entries.table;

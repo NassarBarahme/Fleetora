@@ -30,6 +30,12 @@ export class OnboardingRepository {
           (SELECT count(*)::int FROM delivery_zones z
             WHERE z."companyId"=${companyId} AND z.active AND z."baseFeeMinor">0) AS "activeZonesWithFee",
           (SELECT count(*)::int FROM plan_zone_tariffs t WHERE t."companyId"=${companyId}) AS "planZoneTariffs",
+          (SELECT count(*)::int FROM delivery_zones z
+            WHERE z."companyId"=${companyId}
+              AND ((z.active AND z."baseFeeMinor">0) OR EXISTS (
+                SELECT 1 FROM plan_zone_tariffs t WHERE t."companyId"=z."companyId" AND t."zoneId"=z.id))
+              AND EXISTS (SELECT 1 FROM delivery_zone_localities l
+                WHERE l."companyId"=z."companyId" AND l."zoneId"=z.id)) AS "linkedPricedZones",
           (SELECT count(*)::int FROM driver_accounts a
             JOIN users u ON u.id=a."userId" AND u."companyId"=a."companyId"
             WHERE a."companyId"=${companyId} AND u."isActive") AS "activatedDrivers",
@@ -47,6 +53,7 @@ export class OnboardingRepository {
           headquartersSet: 'pg/bool@1',
           activeZonesWithFee: 'pg/int4@1',
           planZoneTariffs: 'pg/int4@1',
+          linkedPricedZones: 'pg/int4@1',
           activatedDrivers: 'pg/int4@1',
           invitedMerchants: 'pg/int4@1',
           activeMerchants: 'pg/int4@1',

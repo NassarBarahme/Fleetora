@@ -11,9 +11,10 @@ import {
 } from './merchant-access.controller.js';
 import { MerchantAccessGuard } from './merchant-access.guard.js';
 import { INVITATION_PREVIEW_LIMITER } from './merchant-access.types.js';
+import { MerchantPricingModule } from '../merchant-pricing/merchant-pricing.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, MerchantPricingModule],
   providers: [
     MerchantAccessRepository,
     MerchantAccessService,

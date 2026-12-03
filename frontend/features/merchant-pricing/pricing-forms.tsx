@@ -122,6 +122,8 @@ export function EditPricing({
       onClose={onClose}
       onSaved={onSaved}
       confirm={!!row}
+      // OD-108: plan edits publish a new version; merchants move only by accepting a proposal.
+      note={kind === "plan" ? c.afterApproval : undefined}
       operation={(data) => {
         const selectedCurrency = data.get("currency");
         if (!currency(selectedCurrency)) return null;
@@ -226,6 +228,9 @@ export function AssignPlan({
       title={`${c.assign}: ${valueText(merchant, "name")}`}
       scope={scope}
       confirm
+      // OD-100/OD-104: the backend records a proposal the merchant must accept.
+      note={c.proposalHelp}
+      submitLabel={c.sendProposal}
       onClose={onClose}
       onSaved={onSaved}
       operation={(data) =>
