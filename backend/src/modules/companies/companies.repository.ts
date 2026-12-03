@@ -176,7 +176,7 @@ export class CompaniesRepository {
         raw.sql`
       SELECT c.id FROM companies c
       WHERE (${status}='' OR (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END)=${status})
-      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
       ORDER BY c."createdAt" DESC,c.id LIMIT ${query.pageSize + 1} OFFSET ${(query.page - 1) * query.pageSize}
     `
@@ -188,7 +188,7 @@ export class CompaniesRepository {
         raw.sql`
       SELECT (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END) AS status, count(*)::int AS count
       FROM companies c
-      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
       GROUP BY 1
     `
