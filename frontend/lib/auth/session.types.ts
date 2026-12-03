@@ -16,11 +16,38 @@ export const sessionRoleLabels: Record<SessionRole, string> = {
 /** OD-02 / BR-066: each company operates in exactly one of these currencies. */
 export const COMPANY_CURRENCIES = ["ILS", "USD", "EUR", "JOD"] as const;
 export type CompanyCurrency = (typeof COMPANY_CURRENCIES)[number];
+/** OD-95/OD-98: the company subscription phase; dates for company users only (merchants get the phase, OD-91). */
+export const SUBSCRIPTION_PHASES = ["ACTIVE", "GRACE", "READ_ONLY"] as const;
+export type SubscriptionPhase = (typeof SUBSCRIPTION_PHASES)[number];
+export type SessionSubscription = {
+  phase: SubscriptionPhase;
+  endsOn?: string | null;
+  graceEndsOn?: string | null;
+  readOnlySince?: string | null;
+};
+const SUBSCRIPTION_DATES = ["endsOn", "graceEndsOn", "readOnlySince"] as const;
+export function isSessionSubscription(value: unknown): value is SessionSubscription {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const subscription = value as Record<string, unknown>;
+  return SUBSCRIPTION_PHASES.some((phase) => phase === subscription.phase) &&
+    SUBSCRIPTION_DATES.every((key) => {
+      const date = subscription[key];
+      return date === undefined || date === null || (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date));
+    });
+}
+/** Only the known subscription fields reach the browser. */
+export function publicSubscription(subscription: SessionSubscription): SessionSubscription {
+  return {
+    phase: subscription.phase,
+    ...Object.fromEntries(SUBSCRIPTION_DATES.filter((key) => subscription[key] !== undefined).map((key) => [key, subscription[key]])),
+  };
+}
 export type SessionCompany = {
   id: string;
   name: string;
   currency: CompanyCurrency;
   approvalStatus?: "PENDING" | "ACTIVE" | "REJECTED";
+  subscription?: SessionSubscription;
 };
 export type SessionUser = {
   id: string;
@@ -70,6 +97,7 @@ export function isSessionUser(value: unknown): value is SessionUser {
     typeof company.currency === "string" &&
     (COMPANY_CURRENCIES as readonly string[]).includes(company.currency) &&
     (company.approvalStatus === undefined || ["PENDING","ACTIVE","REJECTED"].includes(String(company.approvalStatus))) &&
+    (company.subscription === undefined || isSessionSubscription(company.subscription)) &&
     company.id === user.orgId
   );
 }
