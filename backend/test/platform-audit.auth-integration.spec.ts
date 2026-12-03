@@ -46,7 +46,8 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
   const password = 'SubsPass1';
   let prisma: PrismaService, app: INestApplication, platform: PlatformService, owner: string;
   const companies: string[] = [], users: string[] = [], plans: string[] = [];
-  const email = () => `${randomUUID()}@example.invalid`;
+  // Addresses are shown in audit details (OD-80); keep them unlike internal UUIDs so the no-identifier check stays meaningful.
+  const email = () => `audit-${randomUUID().replaceAll('-', '')}@example.invalid`;
   const api = () => request(app.getHttpServer());
   const tokenOf = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get('token')!;
   const call = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token = owner) =>
