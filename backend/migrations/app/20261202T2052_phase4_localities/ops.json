@@ -1,0 +1,432 @@
+[
+  {
+    "id": "table.delivery_zone_localities",
+    "label": "Create table \"delivery_zone_localities\"",
+    "summary": "Creates table \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"delivery_zone_localities\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"delivery_zone_localities\"",
+        "sql": "CREATE TABLE \"public\".\"delivery_zone_localities\" (\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdById\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"localityId\" text NOT NULL,\n  \"zoneId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"delivery_zone_localities\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.localities",
+    "label": "Create table \"localities\"",
+    "summary": "Creates table \"localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"localities\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"localities\"",
+        "sql": "CREATE TABLE \"public\".\"localities\" (\n  \"active\" bool DEFAULT true NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"governorate\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"latitude\" float8 NOT NULL,\n  \"longitude\" float8 NOT NULL,\n  \"nameAr\" text NOT NULL,\n  \"nameEn\" text NOT NULL,\n  \"region\" text NOT NULL,\n  \"sourceVersion\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"locality_terms_ccf0c522\" CHECK (\"id\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND \"region\" IN ('west-bank','jerusalem','gaza') AND length(btrim(\"governorate\")) BETWEEN 1 AND 60 AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"localities\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.delivery_zone_localities.delivery_zone_localities_companyId_localityId_key",
+    "label": "Add unique constraint on \"delivery_zone_localities\" (companyId, localityId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "delivery_zone_localities_companyId_localityId_key",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"delivery_zone_localities_companyId_localityId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_companyId_localityId_key",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"delivery_zone_localities_companyId_localityId_key\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_zone_localities\" ADD CONSTRAINT \"delivery_zone_localities_companyId_localityId_key\" UNIQUE (\"companyId\", \"localityId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"delivery_zone_localities_companyId_localityId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_companyId_localityId_key",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_zone_localities.delivery_zone_localities_companyId_idx_33acc5ed",
+    "label": "Create index \"delivery_zone_localities_companyId_idx_33acc5ed\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_zone_localities_companyId_idx_33acc5ed",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_zone_localities_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_zone_localities_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"delivery_zone_localities_companyId_idx_33acc5ed\" ON \"public\".\"delivery_zone_localities\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_zone_localities_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_zone_localities.delivery_zone_localities_companyId_zoneId_idx_40e49cac",
+    "label": "Create index \"delivery_zone_localities_companyId_zoneId_idx_40e49cac\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_zone_localities_companyId_zoneId_idx_40e49cac",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_zone_localities_companyId_zoneId_idx_40e49cac\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_companyId_zoneId_idx_40e49cac\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_zone_localities_companyId_zoneId_idx_40e49cac\"",
+        "sql": "CREATE INDEX \"delivery_zone_localities_companyId_zoneId_idx_40e49cac\" ON \"public\".\"delivery_zone_localities\" (\"companyId\", \"zoneId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_zone_localities_companyId_zoneId_idx_40e49cac\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_companyId_zoneId_idx_40e49cac\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_zone_localities.delivery_zone_localities_localityId_idx_aadd1fde",
+    "label": "Create index \"delivery_zone_localities_localityId_idx_aadd1fde\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_zone_localities_localityId_idx_aadd1fde",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_zone_localities_localityId_idx_aadd1fde\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_localityId_idx_aadd1fde\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_zone_localities_localityId_idx_aadd1fde\"",
+        "sql": "CREATE INDEX \"delivery_zone_localities_localityId_idx_aadd1fde\" ON \"public\".\"delivery_zone_localities\" (\"localityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_zone_localities_localityId_idx_aadd1fde\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_localityId_idx_aadd1fde\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_zone_localities.delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d",
+    "label": "Create index \"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\"",
+        "sql": "CREATE INDEX \"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\" ON \"public\".\"delivery_zone_localities\" (\"zoneId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_zone_localities.delivery_zone_localities_companyId_fkey",
+    "label": "Add foreign key \"delivery_zone_localities_companyId_fkey\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_zone_localities_companyId_fkey",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_zone_localities_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_zone_localities_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_zone_localities\"\nADD CONSTRAINT \"delivery_zone_localities_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_zone_localities_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_zone_localities.delivery_zone_localities_zoneId_companyId_fkey",
+    "label": "Add foreign key \"delivery_zone_localities_zoneId_companyId_fkey\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_zone_localities_zoneId_companyId_fkey",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_zone_localities_zoneId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_zoneId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_zone_localities_zoneId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_zone_localities\"\nADD CONSTRAINT \"delivery_zone_localities_zoneId_companyId_fkey\"\nFOREIGN KEY (\"zoneId\", \"companyId\")\nREFERENCES \"public\".\"delivery_zones\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_zone_localities_zoneId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_zoneId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_zone_localities.delivery_zone_localities_localityId_fkey",
+    "label": "Add foreign key \"delivery_zone_localities_localityId_fkey\" on \"delivery_zone_localities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_zone_localities_localityId_fkey",
+        "table": "delivery_zone_localities"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_zone_localities_localityId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_localityId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_zone_localities_localityId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_zone_localities\"\nADD CONSTRAINT \"delivery_zone_localities_localityId_fkey\"\nFOREIGN KEY (\"localityId\")\nREFERENCES \"public\".\"localities\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_zone_localities_localityId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_zone_localities_localityId_fkey",
+          "public",
+          "\"public\".\"delivery_zone_localities\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.localities.ps_localities_v1",
+    "label": "Seed the platform locality list from ps-localities.v1 (OD-105, OD-25)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "localities"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "insert the 179 ps-localities.v1 localities once",
+        "sql": "INSERT INTO \"public\".\"localities\" (\"id\",\"nameAr\",\"nameEn\",\"governorate\",\"region\",\"latitude\",\"longitude\",\"sourceVersion\",\"active\",\"createdAt\")\nSELECT v.\"id\",v.\"nameAr\",v.\"nameEn\",v.\"governorate\",v.\"region\",v.\"latitude\"::float8,v.\"longitude\"::float8,'ps-localities.v1',true,now()\nFROM (VALUES\n  ('jerusalem','القدس','Jerusalem','jerusalem','jerusalem',31.778,35.2354),\n  ('beit-hanina','بيت حنينا','Beit Hanina','jerusalem','jerusalem',31.829,35.219),\n  ('shuafat','شعفاط','Shu''fat','jerusalem','jerusalem',31.817,35.235),\n  ('silwan','سلوان','Silwan','jerusalem','jerusalem',31.768,35.237),\n  ('al-eizariya','العيزرية','Al-Eizariya','jerusalem','jerusalem',31.771,35.266),\n  ('abu-dis','أبو ديس','Abu Dis','jerusalem','jerusalem',31.762,35.262),\n  ('al-ram','الرام','Al-Ram','jerusalem','jerusalem',31.85,35.233),\n  ('anata','عناتا','Anata','jerusalem','jerusalem',31.811,35.261),\n  ('hizma','حزما','Hizma','jerusalem','jerusalem',31.834,35.262),\n  ('qalandiya','قلنديا','Qalandiya','jerusalem','jerusalem',31.865,35.215),\n  ('bir-nabala','بير نبالا','Bir Nabala','jerusalem','jerusalem',31.853,35.205),\n  ('beit-iksa','بيت إكسا','Beit Iksa','jerusalem','jerusalem',31.819,35.189),\n  ('jaba-jerusalem','جبع (القدس)','Jaba'' (Jerusalem)','jerusalem','jerusalem',31.859,35.26),\n  ('al-jib','الجيب','Al-Jib','jerusalem','jerusalem',31.847,35.186),\n  ('beit-safafa','بيت صفافا','Beit Safafa','jerusalem','jerusalem',31.74,35.205),\n  ('sur-baher','صور باهر','Sur Baher','jerusalem','jerusalem',31.74,35.23),\n  ('jabal-al-mukabbir','جبل المكبر','Jabal al-Mukabbir','jerusalem','jerusalem',31.754,35.242),\n  ('al-tur','الطور','At-Tur','jerusalem','jerusalem',31.779,35.244),\n  ('wadi-al-joz','وادي الجوز','Wadi al-Joz','jerusalem','jerusalem',31.788,35.234),\n  ('kafr-aqab','كفر عقب','Kafr Aqab','jerusalem','jerusalem',31.875,35.219),\n  ('sheikh-jarrah','الشيخ جراح','Sheikh Jarrah','jerusalem','jerusalem',31.793,35.231),\n  ('ras-al-amud','راس العمود','Ras al-Amud','jerusalem','jerusalem',31.77,35.244),\n  ('biddu','بدو','Biddu','jerusalem','jerusalem',31.825,35.156),\n  ('qatanna','قطنة','Qatanna','jerusalem','jerusalem',31.819,35.118),\n  ('beit-surik','بيت سوريك','Beit Surik','jerusalem','jerusalem',31.82,35.142),\n  ('al-sawahra','السواحرة الشرقية','As-Sawahira ash-Sharqiya','jerusalem','jerusalem',31.75,35.255),\n  ('ramallah','رام الله','Ramallah','ramallah','west-bank',31.9038,35.2034),\n  ('al-bireh','البيرة','Al-Bireh','ramallah','west-bank',31.91,35.216),\n  ('beitunia','بيتونيا','Beitunia','ramallah','west-bank',31.896,35.164),\n  ('birzeit','بيرزيت','Birzeit','ramallah','west-bank',31.972,35.196),\n  ('silwad','سلواد','Silwad','ramallah','west-bank',31.98,35.26),\n  ('sinjil','سنجل','Sinjil','ramallah','west-bank',32.033,35.266),\n  ('turmus-ayya','ترمسعيا','Turmus Ayya','ramallah','west-bank',32.036,35.286),\n  ('al-mazraa-ash-sharqiya','المزرعة الشرقية','Al-Mazra''a ash-Sharqiya','ramallah','west-bank',31.997,35.273),\n  ('deir-dibwan','دير دبوان','Deir Dibwan','ramallah','west-bank',31.91,35.27),\n  ('beit-rima','بيت ريما','Beit Rima','ramallah','west-bank',32.033,35.095),\n  ('kafr-malik','كفر مالك','Kafr Malik','ramallah','west-bank',31.945,35.315),\n  ('ein-yabrud','عين يبرود','Ein Yabrud','ramallah','west-bank',31.948,35.244),\n  ('nilin','نعلين','Ni''lin','ramallah','west-bank',31.95,35.023),\n  ('bilin','بلعين','Bil''in','ramallah','west-bank',31.927,35.073),\n  ('deir-abu-mashal','دير أبو مشعل','Deir Abu Mash''al','ramallah','west-bank',32.017,35.073),\n  ('abwein','عبوين','Abwein','ramallah','west-bank',32.045,35.203),\n  ('jifna','جفنا','Jifna','ramallah','west-bank',31.964,35.214),\n  ('al-jalazone','الجلزون','Al-Jalazone','ramallah','west-bank',31.944,35.214),\n  ('beit-liqya','بيت لقيا','Beit Liqya','ramallah','west-bank',31.872,35.065),\n  ('kafr-nima','كفر نعمة','Kafr Ni''ma','ramallah','west-bank',31.915,35.115),\n  ('al-mughayyir','المغير','Al-Mughayyir','ramallah','west-bank',32.017,35.33),\n  ('rantis','رنتيس','Rantis','ramallah','west-bank',32.047,35.017),\n  ('beit-sira','بيت سيرا','Beit Sira','ramallah','west-bank',31.882,35.045),\n  ('taybeh','الطيبة','Taybeh','ramallah','west-bank',31.953,35.301),\n  ('deir-jarir','دير جرير','Deir Jarir','ramallah','west-bank',31.966,35.328),\n  ('al-mazraa-al-qibliya','المزرعة القبلية','Al-Mazra''a al-Qibliya','ramallah','west-bank',31.957,35.138),\n  ('kobar','كوبر','Kobar','ramallah','west-bank',32.008,35.165),\n  ('atara','عطارة','Atara','ramallah','west-bank',32.006,35.192),\n  ('nablus','نابلس','Nablus','nablus','west-bank',32.2211,35.2544),\n  ('huwara','حوارة','Huwara','nablus','west-bank',32.153,35.257),\n  ('beita','بيتا','Beita','nablus','west-bank',32.144,35.287),\n  ('asira-ash-shamaliya','عصيرة الشمالية','Asira ash-Shamaliya','nablus','west-bank',32.25,35.26),\n  ('qabalan','قبلان','Qabalan','nablus','west-bank',32.1,35.283),\n  ('aqraba','عقربا','Aqraba','nablus','west-bank',32.127,35.344),\n  ('beit-furik','بيت فوريك','Beit Furik','nablus','west-bank',32.205,35.338),\n  ('sebastia','سبسطية','Sebastia','nablus','west-bank',32.277,35.193),\n  ('burin','بورين','Burin','nablus','west-bank',32.183,35.243),\n  ('jammain','جماعين','Jamma''in','nablus','west-bank',32.129,35.2),\n  ('awarta','عورتا','Awarta','nablus','west-bank',32.161,35.286),\n  ('beit-iba','بيت إيبا','Beit Iba','nablus','west-bank',32.229,35.2),\n  ('talluza','طلوزة','Talluza','nablus','west-bank',32.266,35.293),\n  ('balata','بلاطة','Balata','nablus','west-bank',32.212,35.286),\n  ('al-lubban-ash-sharqiya','اللبن الشرقية','Al-Lubban ash-Sharqiya','nablus','west-bank',32.073,35.238),\n  ('qusra','قصرة','Qusra','nablus','west-bank',32.087,35.317),\n  ('duma','دوما','Duma','nablus','west-bank',32.063,35.364),\n  ('tell','تل','Tell','nablus','west-bank',32.203,35.21),\n  ('beit-dajan','بيت دجن','Beit Dajan','nablus','west-bank',32.197,35.36),\n  ('salem','سالم','Salem','nablus','west-bank',32.215,35.33),\n  ('jenin','جنين','Jenin','jenin','west-bank',32.4594,35.3009),\n  ('qabatiya','قباطية','Qabatiya','jenin','west-bank',32.41,35.281),\n  ('yabad','يعبد','Ya''bad','jenin','west-bank',32.447,35.171),\n  ('arraba','عرابة','Arraba','jenin','west-bank',32.404,35.2),\n  ('silat-al-harithiya','سيلة الحارثية','Silat al-Harithiya','jenin','west-bank',32.511,35.231),\n  ('burqin','برقين','Burqin','jenin','west-bank',32.456,35.26),\n  ('al-yamun','اليامون','Al-Yamun','jenin','west-bank',32.487,35.231),\n  ('jaba-jenin','جبع (جنين)','Jaba'' (Jenin)','jenin','west-bank',32.322,35.219),\n  ('meithalun','ميثلون','Meithalun','jenin','west-bank',32.35,35.273),\n  ('zababdeh','الزبابدة','Zababdeh','jenin','west-bank',32.387,35.326),\n  ('silat-ad-dhahr','سيلة الظهر','Silat ad-Dhahr','jenin','west-bank',32.315,35.183),\n  ('kafr-rai','كفر راعي','Kafr Ra''i','jenin','west-bank',32.379,35.15),\n  ('deir-abu-daif','دير أبو ضعيف','Deir Abu Da''if','jenin','west-bank',32.46,35.36),\n  ('faqqua','فقوعة','Faqqu''a','jenin','west-bank',32.505,35.37),\n  ('kafr-dan','كفر دان','Kafr Dan','jenin','west-bank',32.483,35.256),\n  ('ajja','عجة','Ajja','jenin','west-bank',32.35,35.238),\n  ('tubas','طوباس','Tubas','tubas','west-bank',32.3209,35.3698),\n  ('tammun','طمون','Tammun','tubas','west-bank',32.285,35.385),\n  ('aqqaba','عقابا','Aqqaba','tubas','west-bank',32.34,35.333),\n  ('tayasir','تياسير','Tayasir','tubas','west-bank',32.342,35.4),\n  ('bardala','بردلة','Bardala','tubas','west-bank',32.412,35.495),\n  ('tulkarm','طولكرم','Tulkarm','tulkarm','west-bank',32.3104,35.0286),\n  ('anabta','عنبتا','Anabta','tulkarm','west-bank',32.307,35.117),\n  ('bala','بلعا','Bal''a','tulkarm','west-bank',32.333,35.108),\n  ('attil','عتيل','Attil','tulkarm','west-bank',32.368,35.073),\n  ('deir-al-ghusun','دير الغصون','Deir al-Ghusun','tulkarm','west-bank',32.354,35.08),\n  ('qaffin','قفين','Qaffin','tulkarm','west-bank',32.433,35.083),\n  ('illar','علار','Illar','tulkarm','west-bank',32.37,35.107),\n  ('zeita','زيتا','Zeita','tulkarm','west-bank',32.406,35.064),\n  ('kafr-al-labad','كفر اللبد','Kafr al-Labad','tulkarm','west-bank',32.3,35.13),\n  ('qalqilya','قلقيلية','Qalqilya','qalqilya','west-bank',32.1897,34.9706),\n  ('azzun','عزون','Azzun','qalqilya','west-bank',32.175,35.058),\n  ('hableh','حبلة','Habla','qalqilya','west-bank',32.166,34.979),\n  ('kafr-thulth','كفر ثلث','Kafr Thulth','qalqilya','west-bank',32.166,35.043),\n  ('jayyus','جيوس','Jayyus','qalqilya','west-bank',32.199,35.035),\n  ('kafr-qaddum','كفر قدوم','Kafr Qaddum','qalqilya','west-bank',32.219,35.117),\n  ('imatain','إماتين','Immatain','qalqilya','west-bank',32.184,35.13),\n  ('salfit','سلفيت','Salfit','salfit','west-bank',32.0846,35.1813),\n  ('bidya','بديا','Bidya','salfit','west-bank',32.113,35.079),\n  ('kifl-haris','كفل حارس','Kifl Haris','salfit','west-bank',32.115,35.158),\n  ('deir-istiya','دير استيا','Deir Istiya','salfit','west-bank',32.131,35.136),\n  ('az-zawiya','الزاوية','Az-Zawiya','salfit','west-bank',32.087,35.03),\n  ('kafr-ad-dik','كفر الديك','Kafr ad-Dik','salfit','west-bank',32.08,35.09),\n  ('jericho','أريحا','Jericho','jericho','west-bank',31.857,35.444),\n  ('al-auja','العوجا','Al-Auja','jericho','west-bank',31.95,35.46),\n  ('al-jiftlik','الجفتلك','Al-Jiftlik','jericho','west-bank',32.14,35.49),\n  ('aqabat-jabr','عقبة جبر','Aqabat Jabr','jericho','west-bank',31.847,35.438),\n  ('bethlehem','بيت لحم','Bethlehem','bethlehem','west-bank',31.7054,35.2024),\n  ('beit-jala','بيت جالا','Beit Jala','bethlehem','west-bank',31.715,35.187),\n  ('beit-sahour','بيت ساحور','Beit Sahour','bethlehem','west-bank',31.7,35.225),\n  ('al-khader','الخضر','Al-Khader','bethlehem','west-bank',31.692,35.166),\n  ('tuqu','تقوع','Tuqu''','bethlehem','west-bank',31.64,35.216),\n  ('zatara','زعترة','Za''tara','bethlehem','west-bank',31.67,35.258),\n  ('beit-fajjar','بيت فجار','Beit Fajjar','bethlehem','west-bank',31.624,35.156),\n  ('husan','حوسان','Husan','bethlehem','west-bank',31.708,35.133),\n  ('nahalin','نحالين','Nahalin','bethlehem','west-bank',31.689,35.122),\n  ('battir','بتير','Battir','bethlehem','west-bank',31.729,35.137),\n  ('al-ubeidiya','العبيدية','Al-Ubeidiya','bethlehem','west-bank',31.717,35.293),\n  ('artas','أرطاس','Artas','bethlehem','west-bank',31.691,35.189),\n  ('ad-doha','الدوحة','Ad-Doha','bethlehem','west-bank',31.698,35.18),\n  ('dar-salah','دار صلاح','Dar Salah','bethlehem','west-bank',31.717,35.26),\n  ('hebron','الخليل','Hebron','hebron','west-bank',31.5326,35.0998),\n  ('halhul','حلحول','Halhul','hebron','west-bank',31.58,35.099),\n  ('dura','دورا','Dura','hebron','west-bank',31.507,35.028),\n  ('yatta','يطا','Yatta','hebron','west-bank',31.446,35.089),\n  ('bani-naim','بني نعيم','Bani Na''im','hebron','west-bank',31.516,35.164),\n  ('sair','سعير','Sa''ir','hebron','west-bank',31.58,35.145),\n  ('ash-shuyukh','الشيوخ','Ash-Shuyukh','hebron','west-bank',31.56,35.15),\n  ('beit-ummar','بيت أمر','Beit Ummar','hebron','west-bank',31.62,35.103),\n  ('ad-dhahiriya','الظاهرية','Ad-Dhahiriya','hebron','west-bank',31.41,34.97),\n  ('as-samu','السموع','As-Samu''','hebron','west-bank',31.4,35.064),\n  ('tarqumiya','ترقوميا','Tarqumiya','hebron','west-bank',31.576,35.017),\n  ('idhna','إذنا','Idhna','hebron','west-bank',31.559,34.975),\n  ('beit-kahil','بيت كاحل','Beit Kahil','hebron','west-bank',31.554,35.043),\n  ('taffuh','تفوح','Taffuh','hebron','west-bank',31.539,35.049),\n  ('surif','صوريف','Surif','hebron','west-bank',31.65,35.065),\n  ('kharas','خاراس','Kharas','hebron','west-bank',31.615,35.043),\n  ('beit-awwa','بيت عوا','Beit Awwa','hebron','west-bank',31.508,34.948),\n  ('al-karmil','الكرمل','Al-Karmil','hebron','west-bank',31.427,35.131),\n  ('deir-samit','دير سامت','Deir Samit','hebron','west-bank',31.513,34.971),\n  ('beit-ula','بيت أولا','Beit Ula','hebron','west-bank',31.597,35.017),\n  ('al-arroub','العروب','Al-Arroub','hebron','west-bank',31.622,35.132),\n  ('nuba','نوبا','Nuba','hebron','west-bank',31.619,35.023),\n  ('gaza','غزة','Gaza City','gaza','gaza',31.5017,34.4668),\n  ('al-rimal','الرمال','Al-Rimal','gaza','gaza',31.52,34.445),\n  ('shujaiyya','الشجاعية','Ash-Shuja''iyya','gaza','gaza',31.5,34.48),\n  ('al-zeitoun','الزيتون','Az-Zeitoun','gaza','gaza',31.49,34.46),\n  ('sheikh-radwan','الشيخ رضوان','Sheikh Radwan','gaza','gaza',31.525,34.47),\n  ('tel-al-hawa','تل الهوى','Tel al-Hawa','gaza','gaza',31.505,34.45),\n  ('al-shati','الشاطئ','Al-Shati','gaza','gaza',31.53,34.445),\n  ('jabalia','جباليا','Jabalia','north-gaza','gaza',31.53,34.483),\n  ('beit-lahia','بيت لاهيا','Beit Lahia','north-gaza','gaza',31.546,34.495),\n  ('beit-hanoun','بيت حانون','Beit Hanoun','north-gaza','gaza',31.54,34.537),\n  ('deir-al-balah','دير البلح','Deir al-Balah','deir-al-balah','gaza',31.417,34.35),\n  ('nuseirat','النصيرات','Nuseirat','deir-al-balah','gaza',31.447,34.392),\n  ('al-bureij','البريج','Al-Bureij','deir-al-balah','gaza',31.44,34.403),\n  ('al-maghazi','المغازي','Al-Maghazi','deir-al-balah','gaza',31.422,34.387),\n  ('az-zawayda','الزوايدة','Az-Zawayda','deir-al-balah','gaza',31.433,34.37),\n  ('khan-yunis','خان يونس','Khan Yunis','khan-yunis','gaza',31.3462,34.3063),\n  ('bani-suheila','بني سهيلا','Bani Suheila','khan-yunis','gaza',31.342,34.326),\n  ('abasan-al-kabira','عبسان الكبيرة','Abasan al-Kabira','khan-yunis','gaza',31.32,34.345),\n  ('khuzaa','خزاعة','Khuza''a','khan-yunis','gaza',31.309,34.36),\n  ('al-qarara','القرارة','Al-Qarara','khan-yunis','gaza',31.378,34.338),\n  ('rafah','رفح','Rafah','rafah','gaza',31.2969,34.2455),\n  ('al-shoka','الشوكة','Al-Shoka','rafah','gaza',31.29,34.28)\n) AS v(\"id\",\"nameAr\",\"nameEn\",\"governorate\",\"region\",\"latitude\",\"longitude\")\nON CONFLICT (\"id\") DO NOTHING",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure all 179 ps-localities.v1 localities exist",
+        "sql": "SELECT (SELECT count(*) FROM \"public\".\"localities\" WHERE \"sourceVersion\" = 'ps-localities.v1') = 179 AS \"result\"",
+        "params": []
+      }
+    ]
+  }
+]

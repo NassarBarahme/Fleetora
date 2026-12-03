@@ -14,7 +14,9 @@ export type Plan = {
   active: boolean;
   revision: number;
 };
-export type Zone = Plan & { city: string; baseFee: string };
+/** OD-105: a platform locality linked to a zone (at most one zone per locality). */
+export type ZoneLocality = { id: string; nameAr: string; nameEn: string };
+export type Zone = Plan & { city: string; baseFee: string; localities?: ZoneLocality[] };
 export type Tariff = {
   id: string;
   companyId: string;
@@ -62,7 +64,8 @@ export type PricingOperation =
       merchantId: string;
       zoneId: string;
       finalCustomerAmount: string;
-    };
+    }
+  | { kind: "link-locality" | "unlink-locality"; id: string; localityId: string };
 export type Quote = {
   deliveryZoneId: string;
   zoneName: string;
@@ -96,6 +99,17 @@ const text = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const decimal = (value: unknown): value is string =>
   typeof value === "string" && /^\d{1,14}(?:\.\d{1,3})?$/.test(value);
+const localityId = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);
+function parseZoneLocalities(value: unknown): ZoneLocality[] | null {
+  if (!Array.isArray(value) || value.length > 500) return null;
+  const rows: ZoneLocality[] = [];
+  for (const row of value) {
+    if (!object(row) || !localityId(row.id) || !text(row.nameAr, 120) || !text(row.nameEn, 120)) return null;
+    rows.push({ id: row.id, nameAr: row.nameAr, nameEn: row.nameEn });
+  }
+  return rows;
+}
 const only = (value: Record<string, unknown>, fields: string[]) =>
   Object.keys(value).every((key) => fields.includes(key));
 
@@ -103,7 +117,7 @@ export function preparePricingOperation(
   value: unknown,
 ): {
   path: string;
-  method: "GET" | "POST" | "PATCH" | "PUT";
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   readOnly?: boolean;
 } | null {
@@ -143,6 +157,15 @@ export function preparePricingOperation(
     only(value, ["kind", "id"])
   )
     return { path: `merchant-pricing/plans/${value.id}`, method: "GET" };
+  if (
+    (value.kind === "link-locality" || value.kind === "unlink-locality") &&
+    pricingId(value.id) &&
+    only(value, ["kind", "id", "localityId"]) &&
+    localityId(value.localityId)
+  )
+    return value.kind === "link-locality"
+      ? { path: `merchant-pricing/zones/${value.id}/localities`, method: "POST", body: { localityId: value.localityId } }
+      : { path: `merchant-pricing/zones/${value.id}/localities/${value.localityId}`, method: "DELETE" };
   const input = value.input;
   if (!object(input)) return null;
   if (value.kind === "save-zone" || value.kind === "save-plan") {
@@ -237,13 +260,19 @@ export function parsePlan(value: unknown, companyId: string): Plan | null {
 }
 export function parseZone(value: unknown, companyId: string): Zone | null {
   const plan = parsePlan(value, companyId);
-  return plan &&
-    object(value) &&
-    text(value.city, 100) &&
-    decimal(value.baseFee) &&
-    validMoneyInput(value.baseFee, plan.currency)
-    ? { ...plan, city: value.city, baseFee: value.baseFee }
-    : null;
+  if (
+    !plan ||
+    !object(value) ||
+    !text(value.city, 100) ||
+    !decimal(value.baseFee) ||
+    !validMoneyInput(value.baseFee, plan.currency)
+  )
+    return null;
+  const zone: Zone = { ...plan, city: value.city, baseFee: value.baseFee };
+  // Zone lists carry their linked localities; mutation and operational reads do not.
+  if (value.localities === undefined) return zone;
+  const localities = parseZoneLocalities(value.localities);
+  return localities ? { ...zone, localities } : null;
 }
 function parseTariff(
   value: unknown,
@@ -414,6 +443,14 @@ export function confirmedPricingMutation(
       value.tariff.zoneId === operation.zoneId &&
       value.tariff.companyId === companyId
     );
+  if (operation.kind === "link-locality" || operation.kind === "unlink-locality") {
+    const localities = parseZoneLocalities(value.localities);
+    return (
+      value.zoneId === operation.id &&
+      !!localities &&
+      localities.some((row) => row.id === operation.localityId) === (operation.kind === "link-locality")
+    );
+  }
   if (operation.kind === "assignment")
     return (
       value.merchantId === operation.id &&

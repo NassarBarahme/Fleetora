@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -263,13 +264,83 @@ export class MerchantPricingService {
   }
   zones(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) =>
-      pricingPage(
+    return this.repository.write(actor, async (tx, companyId) => {
+      const zones = await this.repository.zones(tx, companyId, query);
+      const links = await this.repository.zoneLocalities(
+        tx,
         companyId,
-        (await this.repository.zones(tx, companyId, query)).map(zoneWire),
+        zones.slice(0, query.pageSize).map((zone) => zone.id),
+      );
+      return pricingPage(
+        companyId,
+        zones.map((zone) => ({
+          ...zoneWire(zone),
+          localities: links
+            .filter((link) => link.zoneId === zone.id)
+            .map(({ id, nameAr, nameEn }) => ({ id, nameAr, nameEn })),
+        })),
         query,
-      ),
-    );
+      );
+    });
+  }
+  private async zoneLocalityResult(
+    tx: ParcelTransaction,
+    companyId: string,
+    zoneId: string,
+  ) {
+    const links = await this.repository.zoneLocalities(tx, companyId, [zoneId]);
+    return {
+      companyId,
+      zoneId,
+      localities: links.map(({ id, nameAr, nameEn }) => ({
+        id,
+        nameAr,
+        nameEn,
+      })),
+    };
+  }
+  /** OD-105: a locality belongs to at most one zone per company. */
+  linkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, async (tx, companyId) => {
+      await this.zone(tx, companyId, zoneId);
+      const locality = await this.repository.locality(tx, localityId);
+      if (!locality) throw new NotFoundException('Locality not found');
+      const existing = await this.repository.localityLink(
+        tx,
+        companyId,
+        localityId,
+      );
+      if (existing && existing.zoneId !== zoneId)
+        throw new ConflictException(
+          'This locality already belongs to another delivery zone',
+        );
+      if (!existing)
+        await this.repository.linkLocality(
+          tx,
+          companyId,
+          zoneId,
+          localityId,
+          actor.sub,
+        );
+      return this.zoneLocalityResult(tx, companyId, zoneId);
+    });
+  }
+  unlinkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, async (tx, companyId) => {
+      await this.zone(tx, companyId, zoneId);
+      if (
+        !(await this.repository.unlinkLocality(
+          tx,
+          companyId,
+          zoneId,
+          localityId,
+        ))
+      )
+        throw new NotFoundException('Locality is not linked to this zone');
+      return this.zoneLocalityResult(tx, companyId, zoneId);
+    });
   }
   plans(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);

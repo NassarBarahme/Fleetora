@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
 import { useLocale } from "@/lib/i18n";
 import { headquartersAddressLine } from "./hq-address";
+import { useLocalityName } from "@/features/localities/localities.client";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { formatCoordinate } from "./coordinate-input";
 import { onHeadquartersEditorRequest, useCompanyHeadquarters } from "./hq-client";
@@ -40,7 +41,8 @@ export function HeadquartersCard({ user }: { user: SessionUser }) {
     return onHeadquartersEditorRequest(() => { section.current?.scrollIntoView({ block: "start" }); setSaved(false); setEditing(true); });
   }, [ready]);
 
-  const address = headquarters ? headquartersAddressLine(headquarters, locale) : "";
+  const town = useLocalityName(user.orgId ? { userId: user.id, companyId: user.orgId } : null, headquarters?.locality, locale);
+  const address = headquarters ? headquartersAddressLine(headquarters, locale, town) : "";
   return <section ref={section} id="headquarters" aria-labelledby="headquarters-heading" className="space-y-4 rounded-xl border border-border bg-surface p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">

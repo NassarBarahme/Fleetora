@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Crosshair, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
@@ -11,8 +11,8 @@ import { useCompanyHeadquarters } from "@/features/company-hq/hq-client";
 import { formatCoordinate, parseCoordinate, roundCoordinate, type CoordinateError } from "@/features/company-hq/coordinate-input";
 import { HQ_STREET_ZOOM, type Coordinate, type FlyRequest } from "@/features/company-hq/hq-map";
 import { geolocationErrorMessage, useGeolocation } from "@/features/company-hq/use-geolocation";
-import { PS_LOCALITIES } from "@/lib/localities/ps-localities.v1";
-import { findLocality, governorateLabel, localityLabel, nearestLocality, searchLocalities } from "@/lib/localities/search";
+import { localityLabel } from "@/features/localities/localities-contract";
+import { knownLocality, localityOption, searchLocalityOptions, useLocalityMatch, useNearestLocality } from "@/features/localities/localities.client";
 import { useLocale } from "@/lib/i18n";
 import { parcelFieldErrorMessages, type ParcelFieldErrors } from "../parcel-validation";
 
@@ -33,7 +33,7 @@ const FIELDS = {
 } as const;
 
 /**
- * OD-36 destination address: a listed town (OD-25 ps-localities), area/street and
+ * OD-36 destination address: a listed town (OD-105 platform localities), area/street and
  * landmark, plus the exact pin from the shared fixed-centre map picker. Town names are
  * labels; the pin is the location. Coordinates are hidden under "manual coordinates".
  * `variant="pickup"` serves the OD-45 merchant pickup address.
@@ -53,6 +53,7 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
   const flyId = useRef(0);
   const hidden = useRef<HTMLInputElement>(null);
   const { user } = useProtectedSession();
+  const scope = useMemo(() => (user.orgId ? { userId: user.id, companyId: user.orgId } : null), [user.id, user.orgId]);
   const headquarters = useCompanyHeadquarters(user).state;
   const hq = headquarters.status === "ready" ? headquarters.headquarters : null;
   // OD-23/OD-38: without a pin, frame the company headquarters when it is known (all staff can read it).
@@ -77,18 +78,18 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
   }
   const geolocation = useGeolocation((fix) => place({ latitude: roundCoordinate(fix.latitude), longitude: roundCoordinate(fix.longitude) }, 17));
 
+  // A stored label shows in the active language once the backend resolves it to a listed town.
+  const storedMatch = useLocalityMatch(scope, locality);
   const option = (name: string | null): ComboboxOption | null => {
     if (!name) return null;
-    const match = findLocality(name);
-    return match ? { value: match.id, label: localityLabel(match, locale), detail: governorateLabel(match, locale) } : { value: STORED, label: name };
+    return storedMatch ? localityOption(storedMatch, locale) : { value: STORED, label: name };
   };
-  const search = async (query: string): Promise<ComboboxOption[]> =>
-    searchLocalities(query).map((item) => ({ value: item.id, label: localityLabel(item, locale), detail: governorateLabel(item, locale) }));
+  const search = async (query: string): Promise<ComboboxOption[]> => (scope ? searchLocalityOptions(scope, query, locale) : []);
   function chooseLocality(next: ComboboxOption | null) {
     if (!next) { setLocality(null); notify(); return; }
     if (next.value === STORED) return;
     setLocality(next.label);
-    const match = PS_LOCALITIES.find((item) => item.id === next.value);
+    const match = scope ? knownLocality(scope, next.value) : null;
     // The town positions the map only; the pin is set by the user.
     if (match && !coordinate) setFly({ id: ++flyId.current, coordinate: { latitude: match.latitude, longitude: match.longitude }, zoom: 14 });
     notify();
@@ -99,7 +100,8 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
     if (latitude.ok && longitude.ok) place({ latitude: latitude.value, longitude: longitude.value });
   }
   const coordinateMessage = (axis: "latitude" | "longitude") => t(axis === "latitude" ? "Enter a latitude from -90 to 90." : "Enter a longitude from -180 to 180.");
-  const nearest = coordinate ? nearestLocality(coordinate) : null;
+  const nearest = useNearestLocality(scope, coordinate);
+  const nearbyTown = coordinate && !locality ? nearest.current : null;
   const accuracy = geolocation.state.status === "located" ? geolocation.state.fix.accuracy : null;
   const error = (name: string) => errors[name];
   const describe = (name: string, id: string) => (error(name) ? { "aria-invalid": true as const, "aria-describedby": `${id}-error` } : {});
@@ -112,9 +114,9 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
         messages={{ loading: t("parcelPage.searchingTowns"), empty: t("parcelPage.noTown"), error: t("parcelPage.townError") }} />
       <input type="hidden" name={names.locality} value={locality ?? ""} />
       {error(names.locality) && <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.locality)])}</p>}
-      {coordinate && nearest && !locality && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline"
-        onClick={() => { setLocality(localityLabel(nearest.locality, locale)); notify(); }}>
-        <MapPin aria-hidden="true" />{t("parcelPage.near", { place: localityLabel(nearest.locality, locale) })}
+      {nearbyTown && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline"
+        onClick={() => { setLocality(localityLabel(nearbyTown, locale)); notify(); }}>
+        <MapPin aria-hidden="true" />{t("parcelPage.near", { place: localityLabel(nearbyTown, locale) })}
       </Button>}
     </div>
 
@@ -123,7 +125,7 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
       <AddressMap initial={initial.coordinate} interactive flyRequest={fly} label={t(names.mapLabel)} className="h-56 sm:h-72"
         onCenter={(next) => place(next, HQ_STREET_ZOOM, false)}>
         <p data-testid="parcel-nearest" className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground shadow-sm">
-          {!coordinate ? t("parcelPage.placePin") : nearest ? t("parcelPage.near", { place: localityLabel(nearest.locality, locale) }) : t("parcelPage.outside")}
+          {!coordinate ? t("parcelPage.placePin") : nearest.latest === undefined ? t("parcelPage.findingTown") : nearest.latest ? t("parcelPage.near", { place: localityLabel(nearest.latest, locale) }) : t("parcelPage.outside")}
         </p>
       </AddressMap>
       <p className="text-xs leading-5 text-muted-foreground">{t(names.mapHint)}</p>

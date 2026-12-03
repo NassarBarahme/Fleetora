@@ -124,3 +124,21 @@ Flutter merchant app audit only; no Dart/generated/localization files are change
 | OD-66 | Ibrahim, 2026-12-01: a per-company limit exception can only raise a limit or make it unlimited, with a reason and an optional end date; it is audited and removable (the row is kept). The effective limit is the higher of the plan version value and the active exception, and unlimited wins, so a later plan upgrade is never reduced by an old exception. At most one open exception per limit. Enforcement remains out of scope. | BR-050, OD-17 | platform/plan-assignment |
 | OD-67 | Ibrahim, 2026-12-01: payments are immutable. A payment can be voided with a reason (voidedAt, voidedById, voidReason); voided payments stay listed and marked, and are never deleted. | OD-18, BR-053 | platform/plan-assignment |
 | OD-68 | Ibrahim, 2026-12-01: a plan can be assigned to a company in any state (pending, active, rejected, suspended); security suspension stays separate (BR-047). | OD-16, OD-17, BR-047 | platform/plan-assignment |
+
+## Phase 4 — merchant delivery pricing (owner-approved 2026-12-02)
+
+Merchant delivery pricing plans are a different concept from platform subscription plans (OD-17, OD-56..OD-68) and stay strictly separate.
+
+| ID | Decision | Rules | Target phase |
+| --- | --- | --- | --- |
+| OD-100 | Owner, 2026-12-02: only the company proposes a merchant price change; merchants ask for changes through the existing merchant requests. A Company Admin proposal counts as the company's approval. | BR-094, OD-01, FR-ME-03 | Phase 4 PR-3 |
+| OD-101 | Owner, 2026-12-02: an approved version takes effect at 00:00 Asia/Hebron (OD-29) on its effectiveFrom date; if the merchant accepts after that date it takes effect at acceptance time (never retroactive). Proposals expire after 14 days (EXPIRED status, audited). | BR-094, OD-29 | Phase 4 PR-3 |
+| OD-102 | Owner, 2026-12-02: percentage discounts are approved. One discount type per merchant version (percent OR fixed, never both); percent is 0–100 and rounds half-up to the minor unit; the final fee is never below 0. Order: plan tariff → merchant discount → promotion. | BR-005, FR-ME-02 | Phase 4 PR-4 |
+| OD-103 | Owner, 2026-12-02: promotions are company-scoped and dated, and apply to one zone or to all zones; at most one active promotion per zone at a time (overlaps rejected). Promotions may only lower the fee, need no merchant approval and merchants are notified. Applied after the merchant discount, floor 0. | BR-005, BR-094 | Phase 4 PR-4 |
+| OD-104 | Owner, 2026-12-02: each company has one default merchant pricing plan for new merchants; accepting the invitation/agreement approves the initial pricing version (consistent with OD-13). | BR-005, BR-093, OD-13 | Phase 4 PR-3 |
+| OD-105 | Owner, 2026-12-02: localities are a platform reference list (seeded from ps-localities.v1 with the same ids); companies cannot add localities (a platform admin may add later). A locality belongs to at most one zone per company. A parcel's zone is derived from its locality, not chosen manually; a locality outside every zone is blocked as "outside delivery area". Replaces the OD-25 static list. | FR-SH-02, BR-005, OD-25, OD-36 | Phase 4 PR-1 (list, zone links); PR-3 (derivation) |
+| OD-106 | Owner, 2026-12-02: once a merchant has a pricing version, the flat merchant delivery fee stops applying to new parcels; return and failure fees become part of the version (BR-007). Merchants without a version keep their current terms until a proposal is accepted. | BR-006, BR-007, BR-008 | Phase 4 PR-7 |
+| OD-107 | Owner, 2026-12-02: parcel amendments re-price with the parcel's ORIGINAL pricing version. | BR-094, FR-SH-08 | Phase 4 PR-3 |
+| OD-108 | Owner, 2026-12-02: a new plan version creates one proposal per merchant on that plan (bulk propose); each merchant accepts separately; merchants who do not accept stay on their current version. | BR-094 | Phase 4 PR-3 |
+
+PR order approved: PR-1 localities, PR-2 plan versions + baseline, PR-3 merchant versions + two-party approval + quote engine, PR-4 % discounts + promotions, PR-5 company web screens, PR-6 merchant approval screens, PR-7 flat fees + OD-48/mismatch.

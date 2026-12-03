@@ -48,6 +48,10 @@
       "model": "CompanyPlanAssignment",
       "namespace": "public"
     },
+    "delivery_zone_localities": {
+      "model": "DeliveryZoneLocality",
+      "namespace": "public"
+    },
     "delivery_zones": {
       "model": "DeliveryZone",
       "namespace": "public"
@@ -66,6 +70,10 @@
     },
     "driver_tracking_states": {
       "model": "DriverTrackingState",
+      "namespace": "public"
+    },
+    "localities": {
+      "model": "Locality",
       "namespace": "public"
     },
     "location_events": {
@@ -1457,6 +1465,21 @@
                 },
                 "to": {
                   "model": "Shipment",
+                  "namespace": "public"
+                }
+              },
+              "deliveryZoneLocalities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
                   "namespace": "public"
                 }
               },
@@ -3075,6 +3098,23 @@
                   "namespace": "public"
                 }
               },
+              "localities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "zoneId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
+                  "namespace": "public"
+                }
+              },
               "shipments": {
                 "cardinality": "1:N",
                 "on": {
@@ -3145,6 +3185,128 @@
               },
               "namespaceId": "public",
               "table": "delivery_zones"
+            }
+          },
+          "DeliveryZoneLocality": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "localityId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "zoneId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "locality": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "localityId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Locality",
+                  "namespace": "public"
+                }
+              },
+              "zone": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZone",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "localityId": {
+                  "column": "localityId"
+                },
+                "zoneId": {
+                  "column": "zoneId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "delivery_zone_localities"
             }
           },
           "DriverAccessEvent": {
@@ -3699,6 +3861,133 @@
               },
               "namespaceId": "public",
               "table": "driver_tracking_states"
+            }
+          },
+          "Locality": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "governorate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "latitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameAr": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameEn": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "region": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "zoneLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "localityId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "active": {
+                  "column": "active"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "governorate": {
+                  "column": "governorate"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
+                "nameAr": {
+                  "column": "nameAr"
+                },
+                "nameEn": {
+                  "column": "nameEn"
+                },
+                "region": {
+                  "column": "region"
+                },
+                "sourceVersion": {
+                  "column": "sourceVersion"
+                }
+              },
+              "namespaceId": "public",
+              "table": "localities"
             }
           },
           "LocationEvent": {
@@ -12576,6 +12865,148 @@
                 }
               ]
             },
+            "delivery_zone_localities": {
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "localityId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "zoneId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "zoneId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zones"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "localityId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "localities"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "delivery_zone_localities_companyId_idx_33acc5ed",
+                  "prefix": "delivery_zone_localities_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "zoneId"
+                  ],
+                  "name": "delivery_zone_localities_companyId_zoneId_idx_40e49cac",
+                  "prefix": "delivery_zone_localities_companyId_zoneId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "localityId"
+                  ],
+                  "name": "delivery_zone_localities_localityId_idx_aadd1fde",
+                  "prefix": "delivery_zone_localities_localityId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "name": "delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d",
+                  "prefix": "delivery_zone_localities_zoneId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "companyId",
+                    "localityId"
+                  ]
+                }
+              ]
+            },
             "delivery_zones": {
               "checks": [
                 {
@@ -13268,6 +13699,83 @@
                   ]
                 }
               ]
+            },
+            "localities": {
+              "checks": [
+                {
+                  "expression": "\"id\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND \"region\" IN ('west-bank','jerusalem','gaza') AND length(btrim(\"governorate\")) BETWEEN 1 AND 60 AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180",
+                  "name": "locality_terms_ccf0c522",
+                  "prefix": "locality_terms"
+                }
+              ],
+              "columns": {
+                "active": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "governorate": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "nameAr": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "nameEn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "region": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "sourceVersion": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "location_events": {
               "columns": {
@@ -19443,10 +19951,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21"
+    "storageHash": "b49126e4fb70d5e21a17c982c275c7625559a99d63317db4d090b5294ecd4407"
   },
   "execution": {
-    "executionHash": "557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232",
+    "executionHash": "001ff81a0996f25d795813f1063c9466960d38f60c0432f5ac0c132a4ec7f6ac",
     "mutations": {
       "defaults": [
         {
@@ -19602,6 +20110,17 @@
             "column": "id",
             "namespace": "public",
             "table": "company_plan_assignments"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "delivery_zone_localities"
           }
         },
         {

@@ -13,6 +13,7 @@ import { readWarehousesForSession } from "@/features/warehouses/warehouses.serve
 import { pricingForSession } from "@/features/merchant-pricing/pricing.server";
 import { pickupsForSession } from "@/features/pickups/pickups.server";
 import { driverAccessForSession } from "@/features/drivers/driver-access.server";
+import { localitiesForSession } from "@/features/localities/localities.server";
 
 export async function handleRead(request: NextRequest) {
   const headers = { "Cache-Control": "private, no-store" };
@@ -37,7 +38,7 @@ export async function handleRead(request: NextRequest) {
   };
   const { scope } = input;
   const result =
-    input.area === "driverAccess" ? await driverAccessForSession(jar, scope, input.operation) : input.area === "operations"
+    input.area === "driverAccess" ? await driverAccessForSession(jar, scope, input.operation) : input.area === "localities" ? await localitiesForSession(jar, scope, input.operation) : input.area === "operations"
       ? await operationsForSession(jar, scope, input.operation)
       : input.area === "drivers"
         ? await readDriversForSession(jar, scope, input.operation)

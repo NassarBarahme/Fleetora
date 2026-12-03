@@ -62,3 +62,7 @@ export class PricingPreviewDto {
   @IsUUID() zoneId!: string;
   @IsString() @Matches(/^\d{1,14}(?:\.\d{1,3})?$/) finalCustomerAmount!: string;
 }
+export class ZoneLocalityDto {
+  // OD-105 platform locality id (ps-localities.v1 ids), e.g. "ramallah".
+  @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) localityId!: string;
+}

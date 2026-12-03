@@ -349,3 +349,38 @@ test("rejects malformed quote requests and responses that do not match the zone 
     })).status,
   ).toBe("changed");
 });
+test("OD-105 zone locality links map to the admin pricing endpoints and confirm the server result", async () => {
+  const { confirmedPricingMutation, parseZone } = await import("./pricing-contract");
+  expect(preparePricingOperation({ kind: "link-locality", id, localityId: "ramallah" }))
+    .toEqual({ path: `merchant-pricing/zones/${id}/localities`, method: "POST", body: { localityId: "ramallah" } });
+  expect(preparePricingOperation({ kind: "unlink-locality", id, localityId: "khan-yunis" }))
+    .toEqual({ path: `merchant-pricing/zones/${id}/localities/khan-yunis`, method: "DELETE" });
+  for (const invalid of [
+    { kind: "link-locality", id: "not-a-uuid", localityId: "ramallah" },
+    { kind: "link-locality", id, localityId: "../plans" },
+    { kind: "link-locality", id, localityId: "Ramallah" },
+    { kind: "unlink-locality", id, localityId: "ramallah", companyId: "company-b" },
+  ])
+    expect(preparePricingOperation(invalid)).toBeNull();
+  const ramallah = { id: "ramallah", nameAr: "رام الله", nameEn: "Ramallah" };
+  const link = { kind: "link-locality" as const, id, localityId: "ramallah" };
+  expect(confirmedPricingMutation(link, { companyId: scope.companyId, zoneId: id, localities: [ramallah] }, scope.companyId)).toBe(true);
+  expect(confirmedPricingMutation(link, { companyId: scope.companyId, zoneId: id, localities: [] }, scope.companyId)).toBe(false);
+  expect(confirmedPricingMutation(link, { companyId: scope.companyId, zoneId: planId, localities: [ramallah] }, scope.companyId)).toBe(false);
+  expect(confirmedPricingMutation({ ...link, kind: "unlink-locality" }, { companyId: scope.companyId, zoneId: id, localities: [] }, scope.companyId)).toBe(true);
+  // Zone lists carry validated localities; other zone reads may omit them.
+  expect(parseZone({ ...zone, localities: [ramallah] }, scope.companyId)?.localities).toEqual([ramallah]);
+  expect(parseZone(zone, scope.companyId)?.localities).toBeUndefined();
+  expect(parseZone({ ...zone, localities: [{ ...ramallah, id: "Bad Id" }] }, scope.companyId)).toBeNull();
+});
+test("OD-105 a taken locality is reported as a conflict without claiming success", async () => {
+  status = 409;
+  expect(await pricingForSession(jar, scope, { kind: "link-locality", id, localityId: "nablus" })).toEqual({ status: "conflict" });
+  expect(requests.at(-1)).toMatchObject({ path: `/merchant-pricing/zones/${id}/localities`, method: "POST", body: { localityId: "nablus" }, context: scope.companyId });
+  role = "OPERATIONS";
+  status = 200;
+  requests = [];
+  expect(await pricingForSession(jar, scope, { kind: "link-locality", id, localityId: "nablus" })).toEqual({ status: "forbidden" });
+  // Only the session is read; nothing is sent to the pricing endpoint.
+  expect(requests.map((request) => request.path)).toEqual(["/auth/session"]);
+});

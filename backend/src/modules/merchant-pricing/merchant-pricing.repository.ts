@@ -194,4 +194,68 @@ export class MerchantPricingRepository {
     }).update({ planId, pricingDiscountMinor, revision: revision + 1 });
     return this.merchant(tx, companyId, merchantId);
   }
+  /** OD-105: the zone links of the given company zones, with locality names. */
+  async zoneLocalities(
+    tx: ParcelTransaction,
+    companyId: string,
+    zoneIds: readonly string[],
+  ) {
+    if (!zoneIds.length) return [];
+    const links = await tx.orm.public.DeliveryZoneLocality.where({ companyId })
+      .where((row) => row.zoneId.in([...zoneIds]))
+      .include('locality', (locality) =>
+        locality.select('id', 'nameAr', 'nameEn'),
+      )
+      .select('zoneId', 'localityId')
+      .all();
+    return links
+      .flatMap((link) =>
+        link.locality ? [{ zoneId: link.zoneId, ...link.locality }] : [],
+      )
+      .sort(
+        (a, b) => a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id),
+      );
+  }
+  locality(tx: ParcelTransaction, id: string) {
+    return tx.orm.public.Locality.where({ id, active: true })
+      .select('id', 'nameAr', 'nameEn')
+      .first();
+  }
+  localityLink(tx: ParcelTransaction, companyId: string, localityId: string) {
+    return tx.orm.public.DeliveryZoneLocality.where({ companyId, localityId })
+      .include('zone', (zone) => zone.where({ companyId }).select('name'))
+      .first();
+  }
+  linkLocality(
+    tx: ParcelTransaction,
+    companyId: string,
+    zoneId: string,
+    localityId: string,
+    createdById: string,
+  ) {
+    return tx.orm.public.DeliveryZoneLocality.create({
+      companyId,
+      zoneId,
+      localityId,
+      createdById,
+    });
+  }
+  async unlinkLocality(
+    tx: ParcelTransaction,
+    companyId: string,
+    zoneId: string,
+    localityId: string,
+  ) {
+    const link = await tx.orm.public.DeliveryZoneLocality.where({
+      companyId,
+      zoneId,
+      localityId,
+    }).first();
+    if (!link) return false;
+    await tx.orm.public.DeliveryZoneLocality.where({
+      companyId,
+      id: link.id,
+    }).delete();
+    return true;
+  }
 }
