@@ -2,7 +2,7 @@ import {
   expect as browserExpect,
   type Locator,
   type Page,
-} from '../../frontend/node_modules/@playwright/test/index.js';
+} from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { closeSync, openSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
