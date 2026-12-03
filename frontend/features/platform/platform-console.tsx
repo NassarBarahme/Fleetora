@@ -14,6 +14,7 @@ import { PlatformShell } from "./platform-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { PageHeader } from "@/components/ui/page-header";
 import { notifySessionChange } from "@/features/auth/session/session-events";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { Button } from "@/components/ui/button";
@@ -238,10 +239,7 @@ function Console() {
   }
   return (
     <PlatformShell identity={identity}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">
-            {c("Platform team", "فريق المنصة")}
-          </h1>
+        <PageHeader as="h1" title={c("Platform team", "فريق المنصة")}>
           <Button
             variant="outline"
             disabled={busy}
@@ -252,7 +250,7 @@ function Console() {
           >
             {c("Refresh", "تحديث")}
           </Button>
-        </div>
+        </PageHeader>
         {error && (
           <p
             role="alert"

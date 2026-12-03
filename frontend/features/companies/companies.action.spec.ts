@@ -70,7 +70,7 @@ test.beforeAll(async () => {
           req.url === "/company/admin-invitations/accept"
             ? { accepted: true }
             : req.url?.startsWith("/platform/companies?")
-              ? { items: [company], page: 1, pageSize: 25, hasNext: false }
+              ? { items: [company], page: 1, pageSize: 25, hasNext: false, total: 1, counts: { ALL: 1, PENDING: 1, ACTIVE: 0, SUSPENDED: 0, REJECTED: 0 } }
               : {
                   company: foreignResponse
                     ? { ...company, id: userId }

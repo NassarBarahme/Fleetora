@@ -18,6 +18,8 @@ import {
   isPlatformOverview,
   record,
 } from "./platform-contract";
+import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
+import { parsePlatformAnalytics } from "./platform-analytics-contract";
 import {
   isPlanAction,
   planConflicts,
@@ -59,6 +61,10 @@ export async function handlePlatform(request: NextRequest) {
       const dispatch = subscriptionDispatch(input);
       if (!dispatch) return reply("invalid", 400);
       ({ path, method, body } = dispatch);
+    } else if (input.action === "overviewAnalytics") {
+      if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
+      path = "platform/analytics/overview";
+      method = "GET";
     } else if (["me", "staff", "audit"].includes(String(input.action))) {
       path = `platform/${input.action}`;
       method = "GET";
@@ -104,10 +110,18 @@ export async function handlePlatform(request: NextRequest) {
         typeof input.status !== "string" ||
         !["", "PENDING", "ACTIVE", "REJECTED", "SUSPENDED"].includes(
           input.status,
-        )
+        ) ||
+        // OD-75: optional plan filter (a plan id).
+        (input.planId !== undefined &&
+          (typeof input.planId !== "string" || !uuid.test(input.planId)))
       )
         return reply("invalid", 400);
-      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}) })}`;
+      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}), ...(typeof input.planId === "string" ? { planId: input.planId } : {}) })}`;
+      method = "GET";
+    } else if (input.action === "companyUsage") {
+      // OD-69..OD-73: aggregate usage against effective limits (display only).
+      if (typeof input.id !== "string" || !uuid.test(input.id)) return reply("invalid", 400);
+      path = `platform/companies/${input.id}/usage`;
       method = "GET";
     } else if (input.action === "createCompany") {
       if (
@@ -264,6 +278,10 @@ export async function handlePlatform(request: NextRequest) {
     }
     if (!record(result) || result.success !== true || !record(result.data))
       return reply("unavailable", 503);
+    if (input.action === "overviewAnalytics") {
+      const analytics = parsePlatformAnalytics(result.data);
+      return analytics ? reply("ready", 200, analytics) : reply("unavailable", 503);
+    }
     if (
       (input.action === "me" &&
         (!isPlatformMe(result.data) ||
@@ -271,7 +289,9 @@ export async function handlePlatform(request: NextRequest) {
       (input.action === "staff" && !isPlatformOverview(result.data)) ||
       (isPlanAction(input.action) && !validPlanData(input.action, result.data)) ||
       (isSubscriptionAction(input.action) &&
-        !validSubscriptionData(input.action, result.data))
+        !validSubscriptionData(input.action, result.data)) ||
+      (input.action === "companyUsage" && !isCompanyUsage(result.data)) ||
+      (input.action === "companies" && !isCompanyPage(result.data))
     )
       return reply("unavailable", 503);
     return reply("ready", 200, result.data);

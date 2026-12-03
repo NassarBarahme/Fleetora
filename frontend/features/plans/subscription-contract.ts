@@ -20,7 +20,7 @@ export type Subscription = {
   limits: { plan: Limits; effective: Limits } | null;
   assignments: {
     id: string; sequence: number; from: VersionLabel | null; to: VersionLabel | null; startsOn: string; endsOn: string | null;
-    reason: string; actorName: string | null; createdAt: string;
+    reason: string; actorName: string | null; system: boolean; createdAt: string;
   }[];
   exceptions: {
     id: string; limitKey: PlanLimit; value: number | null; reason: string; endsOn: string | null; state: "ACTIVE" | "ENDED" | "REMOVED";
@@ -75,7 +75,7 @@ export function isPayment(value: unknown): value is Subscription["payments"][num
 }
 function isAssignment(value: unknown) {
   return record(value) && text(value.id) && positive(value.sequence) && isLabel(value.from) && isLabel(value.to) && date(value.startsOn) &&
-    optionalDate(value.endsOn) && text(value.reason) && optionalText(value.actorName) && text(value.createdAt);
+    optionalDate(value.endsOn) && text(value.reason) && optionalText(value.actorName) && typeof value.system === "boolean" && text(value.createdAt);
 }
 export function isSubscription(value: unknown): value is Subscription {
   return record(value) && text(value.companyId) && text(value.currency) && date(value.today) && isCurrent(value.current) &&

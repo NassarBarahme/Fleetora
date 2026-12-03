@@ -21,6 +21,7 @@ import {
   paymentMinor,
   paymentPeriod,
   subscriptionToday,
+  systemAssignment,
   type LimitKey,
   type Limits,
 } from './subscription-policy.js';
@@ -140,6 +141,7 @@ export class CompanySubscriptionRepository {
         endsOn: a.endsOn,
         reason: a.reason,
         actorName: nameOf(a.actorId),
+        system: systemAssignment(a.actorId),
         createdAt: a.createdAt.toString(),
       })),
       exceptions: exceptions.map((e) => ({
