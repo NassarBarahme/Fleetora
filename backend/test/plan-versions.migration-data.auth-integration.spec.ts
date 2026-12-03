@@ -65,7 +65,7 @@ describe('Phase 4 PR-2 plan-version baseline migration', () => {
     }
   }
 
-  it('proves every merchant x zone x amount quote is identical to the pre-versioning quote (BigInt minor units and pricingVersion)', async () => {
+  it('proves every merchant x zone x amount quote is identical to the pre-versioning quote in BigInt minor units after the PR-2 and PR-3 migrations', async () => {
     let compared = 0, priced = 0;
     for (const [companyId, amounts] of Object.entries(COMPANIES))
       for (const merchantId of MERCHANTS)
@@ -73,7 +73,12 @@ describe('Phase 4 PR-2 plan-version baseline migration', () => {
           for (const finalAmount of amounts) {
             const before = await legacyQuote(prisma, companyId, merchantId, zoneId, finalAmount);
             const after = await versioned(companyId, merchantId, zoneId, finalAmount);
-            expect(after, `${companyId} ${merchantId} ${zoneId} ${finalAmount}`).toEqual(before);
+            // Phase 4 PR-3 binds the pricingVersion token to the merchant and plan version ids
+            // (stale tokens are refused once at deploy); every amount stays identical.
+            if (before.ok && after.ok) {
+              expect(after.pricingVersion).toMatch(/^[a-f0-9]{64}$/);
+              expect({ ...after, pricingVersion: '' }, `${companyId} ${merchantId} ${zoneId} ${finalAmount}`).toEqual({ ...before, pricingVersion: '' });
+            } else expect(after, `${companyId} ${merchantId} ${zoneId} ${finalAmount}`).toEqual(before);
             compared += 1;
             if (before.ok) priced += 1;
           }

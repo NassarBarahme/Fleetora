@@ -36,6 +36,7 @@ import {
   AssignmentDto as VehicleAssignmentDto,
   VehicleInputDto,
 } from '../modules/vehicles/vehicles.dto.js';
+import { localityByName } from '../modules/localities/locality-search.js';
 import { MerchantPricingService } from '../modules/merchant-pricing/merchant-pricing.service.js';
 import {
   AssignMerchantPlanDto,
@@ -365,6 +366,10 @@ export class DemoSeeder {
       const row = await this.orm.DeliveryZone.where({ companyId, city: zone.city }).first();
       if (!row) throw new Error('Demo zone is missing');
       ids.set(zone.city, row.id);
+      // OD-105: each demo zone serves its listed city, so a parcel's town determines its zone.
+      const locality = localityByName(await this.orm.Locality.where({ active: true }).all(), zone.city);
+      if (locality && !(await this.orm.DeliveryZoneLocality.where({ companyId, localityId: locality.id }).first()))
+        await pricing.linkLocality(admin, row.id, locality.id);
     }
     if (!(await this.orm.MerchantPlan.where({ companyId, name: DEMO_COMPANY.plan }).first()))
       await pricing.savePlan(admin, dto(PlanInputDto, { name: DEMO_COMPANY.plan, currency: 'ILS' }));

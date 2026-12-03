@@ -227,8 +227,9 @@ export class MerchantParcelsRepository {
       merchantReference: input.merchantReference ?? null,
       customerNotes: input.notes ?? null,
       collectionMode: input.collectionMode,
-      returnFeeMinor: old?.returnFeeMinor ?? merchant.returnFeeMinor,
-      returnFeePolicy: old?.returnFeePolicy ?? merchant.returnFeePolicy,
+      // OD-106: new parcels take the return terms of the merchant pricing version.
+      returnFeeMinor: old?.returnFeeMinor ?? snapshot.returnFeeMinor,
+      returnFeePolicy: old?.returnFeePolicy ?? snapshot.returnFeePolicy,
       responsibleActorId: context.userId,
     };
     const parcel = old

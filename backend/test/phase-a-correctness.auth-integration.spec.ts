@@ -355,10 +355,13 @@ describe('phase A correctness on disposable PostgreSQL', () => {
           finalCustomerAmount: '150.00',
         }),
       ).rejects.toMatchObject({ status: 404 });
-      await prisma.db.orm.public.Merchant.where({ id: merchantId }).update({
-        planId: null,
+      // Phase 4 PR-3: a merchant without accepted pricing terms cannot be priced.
+      const unpriced = await prisma.db.orm.public.Merchant.create({
+        activationStatus: 'ACTIVE', legacyActivation: true, companyId: actor.orgId, name: 'Phase A unpriced merchant',
+        contactName: 'Contact', phone: '+000000000', pickupAddress: 'Pickup', city: 'Phase A city', currency: 'ILS',
+        deliveryFeeMinor: 1500n, returnFeeMinor: 500n, serviceFeeMinor: 0n, feePayer: 'MERCHANT',
       });
-      await expect(quoted()).rejects.toMatchObject({ status: 400 });
+      await expect(ops.quote(actor, { merchantId: unpriced.id, zoneId, finalCustomerAmount: '150.00' })).rejects.toMatchObject({ status: 400 });
       expect(await prisma.Shipment.where({ companyId: actor.orgId }).all()).toEqual([]);
     });
 

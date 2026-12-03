@@ -155,6 +155,9 @@ export class ParcelInputDto {
   secondaryPhone?: string;
   /** City and price come from the zone; staff never type a free delivery fee. */
   @IsUUID() zoneId!: string;
+  /** OD-105: a platform locality id; when given (or a listed locality label), it determines the zone. */
+  @IsOptional() @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  destinationLocalityId?: string;
   @IsString()
   @Matches(/^\d{1,14}(?:\.\d{1,3})?$/)
   finalCustomerAmount!: string;
@@ -217,7 +220,10 @@ export class ParcelEditDto extends ParcelInputDto {
 }
 export class ParcelQuoteDto {
   @IsUUID() merchantId!: string;
-  @IsUUID() zoneId!: string;
+  /** OD-105: either the zone or a destination locality whose zone is derived. */
+  @ValidateIf((o: { localityId?: string }) => !o.localityId) @IsUUID() zoneId?: string;
+  @IsOptional() @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  localityId?: string;
   @IsString()
   @Matches(/^\d{1,14}(?:\.\d{1,3})?$/)
   finalCustomerAmount!: string;

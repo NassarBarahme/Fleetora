@@ -7,20 +7,24 @@ import { ParcelStore } from '../src/modules/parcels/parcel-store.js';
 import type { TokenPayload } from '../src/modules/auth/token/token.payload.js';
 import { MerchantPricingRepository } from '../src/modules/merchant-pricing/merchant-pricing.repository.js';
 import { MerchantPricingService } from '../src/modules/merchant-pricing/merchant-pricing.service.js';
+import { MerchantPricingVersions } from '../src/modules/merchant-pricing/merchant-pricing-versions.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 import { legacyQuote, type ReferenceOutcome } from './legacy-pricing-reference.js';
 
 /**
- * Phase 4 PR-2: every pricing write publishes immutable versions, and quotes priced from
- * versions stay identical to the configuration-table algorithm used before versioning.
+ * Phase 4 PR-2: every pricing write publishes immutable versions. Until a plan is edited,
+ * quotes priced from versions equal the configuration-table algorithm used before
+ * versioning; since PR-3 (OD-108) merchants stay on their accepted plan version.
  */
 describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
   const fixtureCompanies: string[] = [];
   let prisma: PrismaService;
   let pricing: MerchantPricingService;
+  let repository: MerchantPricingRepository;
+  let accept: (who: TokenPayload, merchantId: string, versionId: string) => Promise<void>;
   let actor: TokenPayload;
   let foreign: TokenPayload;
 
@@ -46,7 +50,8 @@ describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
       pickupAddress: 'Pickup', city: 'City', currency: 'ILS', deliveryFeeMinor: 1100n, returnFeeMinor: 500n,
       serviceFeeMinor: 0n, feePayer: 'MERCHANT', activationStatus: 'ACTIVE', legacyActivation: true,
     });
-    await pricing.assignPlan(who, row.id, { planId, revision: row.revision, discountAmount });
+    const assigned = await pricing.assignPlan(who, row.id, { planId, revision: row.revision, discountAmount });
+    await accept(who, row.id, assigned.versionId);
     return row.id;
   }
   const versions = (planId: string) =>
@@ -70,18 +75,43 @@ describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
       return { ok: false, status: error.getStatus(), message: error.message };
     }
   }
+  /** Quote amounts only (the pricingVersion token also binds zone and plan revisions). */
+  async function amounts(who: TokenPayload, merchantIds: string[], zoneIds: string[]) {
+    const result: unknown[] = [];
+    for (const merchantId of merchantIds)
+      for (const zoneId of zoneIds) {
+        const outcome = await versioned(who, merchantId, zoneId, '150.00');
+        result.push(outcome.ok ? { ...outcome, pricingVersion: '' } : outcome);
+      }
+    return result;
+  }
   async function expectSameAsLegacy(who: TokenPayload, merchantIds: string[], zoneIds: string[]) {
     for (const merchantId of merchantIds)
       for (const zoneId of zoneIds)
         for (const finalAmount of ['0', '150.00'])
-          expect(await versioned(who, merchantId, zoneId, finalAmount), `${merchantId} ${zoneId} ${finalAmount}`)
-            .toEqual(await legacyQuote(prisma, who.orgId, merchantId, zoneId, finalAmount));
+          {
+            const after = await versioned(who, merchantId, zoneId, finalAmount);
+            const before = await legacyQuote(prisma, who.orgId, merchantId, zoneId, finalAmount);
+            // PR-3 binds the token to version ids; the amounts are compared exactly.
+            expect(after.ok && before.ok ? { ...after, pricingVersion: '' } : after, `${merchantId} ${zoneId} ${finalAmount}`)
+              .toEqual(after.ok && before.ok ? { ...before, pricingVersion: '' } : before);
+          }
   }
 
   beforeAll(async () => {
     prisma = new PrismaService();
     await guard.verify(() => readAuthPostgresIdentity(prisma));
-    pricing = new MerchantPricingService(new MerchantPricingRepository(new ParcelStore(prisma)));
+    repository = new MerchantPricingRepository(new ParcelStore(prisma));
+    pricing = new MerchantPricingService(repository);
+    const versions = new MerchantPricingVersions(repository);
+    // The merchant owner's acceptance (PR-3, OD-100), applied through the domain lifecycle.
+    accept = (who, merchantId, versionId) =>
+      prisma.db.transaction(async (tx) => {
+        await repository.lockCompany(tx, who.orgId);
+        const proposal = await tx.orm.public.MerchantPricingVersion.where({ companyId: who.orgId, id: versionId }).first();
+        if (!proposal) throw new Error('Expected a pricing proposal');
+        await versions.respond(tx, who.orgId, merchantId, versionId, proposal.revision, 'fixture-merchant-owner', 'ACCEPT');
+      });
   });
   beforeEach(async () => {
     await guard.verify(() => readAuthPostgresIdentity(prisma));
@@ -123,20 +153,21 @@ describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
     // v1 is unchanged.
     expect(await rows(v1.id)).toHaveLength(1);
   });
-  it('publishes tariff and zone-fee changes as new versions, keeps old versions intact and prices exactly as before versioning', async () => {
+  it('publishes tariff and zone-fee changes as new versions, keeps old versions intact and keeps merchants on their accepted version (OD-108)', async () => {
     const center = await zone(actor, 'Center', '15.00');
     const north = await zone(actor, 'North', '25.00');
     const standard = await plan(actor, 'Standard');
     const other = await plan(actor, 'Other');
     const merchants = [await merchant(actor, standard.id, '1.00'), await merchant(actor, other.id)];
     await expectSameAsLegacy(actor, merchants, [center.id, north.id]);
+    const priced = await amounts(actor, merchants, [center.id, north.id]);
     const before = await rows((await versions(standard.id)).at(-1)!.id);
     await pricing.saveTariff(actor, standard.id, center.id, { revision: 1, fee: '20.00', discount: '3.00', promotionDiscount: '2.00', promotionLabel: 'Launch' });
     const afterTariff = await versions(standard.id);
     expect(afterTariff.at(-1)).toMatchObject({ source: 'TARIFF_SAVED', createdById: actor.sub });
     expect(await rows(afterTariff.at(-2)!.id)).toEqual(before);
     expect((await rows(afterTariff.at(-1)!.id)).find((row) => row.zoneId === center.id)).toEqual({ zoneId: center.id, feeSource: 'TARIFF', feeMinor: 2000n, discountMinor: 300n, promotionDiscountMinor: 200n, promotionLabel: 'Launch' });
-    await expectSameAsLegacy(actor, merchants, [center.id, north.id]);
+    expect(await amounts(actor, merchants, [center.id, north.id])).toEqual(priced);
     // A zone fee change follows base-fee rows only; the explicit tariff stays.
     const standardCount = (await versions(standard.id)).length, otherCount = (await versions(other.id)).length;
     await pricing.saveZone(actor, { name: 'Center', city: 'Center city', baseFee: '17.00', currency: 'ILS', revision: 1 }, center.id);
@@ -145,21 +176,24 @@ describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
     expect(otherVersions).toHaveLength(otherCount + 1);
     expect(otherVersions.at(-1)).toMatchObject({ source: 'ZONE_FEE_CHANGED' });
     expect((await rows(otherVersions.at(-1)!.id)).find((row) => row.zoneId === center.id)?.feeMinor).toBe(1700n);
-    await expectSameAsLegacy(actor, merchants, [center.id, north.id]);
+    expect(await amounts(actor, merchants, [center.id, north.id])).toEqual(priced);
     // Renaming a zone or a plan changes no price and publishes nothing.
     await pricing.saveZone(actor, { name: 'Centre', city: 'Center city', baseFee: '17.00', currency: 'ILS', revision: 2 }, center.id);
     await pricing.savePlan(actor, { name: 'Standard renamed', currency: 'ILS', revision: 2 }, standard.id);
     expect(await versions(standard.id)).toHaveLength(standardCount);
     expect(await versions(other.id)).toHaveLength(otherCount + 1);
-    await expectSameAsLegacy(actor, merchants, [center.id, north.id]);
+    expect(await amounts(actor, merchants, [center.id, north.id])).toEqual(priced);
   });
-  it('supersedes the merchant version on each assignment and keeps exactly one ACTIVE', async () => {
+  it('supersedes the merchant version when an assignment proposal is accepted and keeps exactly one ACTIVE', async () => {
     await zone(actor, 'Center', '15.00');
     const standard = await plan(actor, 'Standard');
     const other = await plan(actor, 'Other');
     const merchantId = await merchant(actor, standard.id, '2.00');
     const current = await prisma.db.orm.public.Merchant.where({ id: merchantId }).first();
-    await pricing.assignPlan(actor, merchantId, { planId: other.id, revision: current!.revision, discountAmount: '0.50' });
+    const assigned = await pricing.assignPlan(actor, merchantId, { planId: other.id, revision: current!.revision, discountAmount: '0.50' });
+    // PR-3: an assignment is a proposal until the merchant accepts it.
+    expect(assigned.status).toBe('PENDING_MERCHANT');
+    await accept(actor, merchantId, assigned.versionId);
     const history = await prisma.db.orm.public.MerchantPricingVersion.where({ merchantId }).orderBy((row) => row.sequence.asc()).all();
     expect(history.map(({ sequence, planId, discountMinor, status, legacyBaseline, createdById }) => ({ sequence, planId, discountMinor, status, legacyBaseline, createdById }))).toEqual([
       { sequence: 1, planId: standard.id, discountMinor: 200n, status: 'SUPERSEDED', legacyBaseline: false, createdById: actor.sub },
@@ -167,16 +201,19 @@ describe('Phase 4 PR-2 plan versions on disposable PostgreSQL', () => {
     ]);
     expect(history[0].supersededAt).not.toBeNull();
     // The database itself refuses a second ACTIVE version.
-    await expect(prisma.db.orm.public.MerchantPricingVersion.create({ companyId: actor.orgId, merchantId, sequence: 3, planId: standard.id, discountMinor: 0n, createdById: actor.sub })).rejects.toThrow();
+    const [pinned] = await versions(standard.id);
+    await expect(prisma.db.orm.public.MerchantPricingVersion.create({ companyId: actor.orgId, merchantId, sequence: 3, planId: standard.id, planVersionId: pinned.id, discountMinor: 0n, returnFeeMinor: 0n, returnFeePolicy: 'NONE', failureFeeMinor: 0n, legacyAssignment: true, createdById: actor.sub })).rejects.toThrow();
   });
-  it('refuses to quote when the configured merchant plan has no matching ACTIVE version', async () => {
+  it('refuses to quote a merchant whose only pricing version still awaits its answer', async () => {
     const center = await zone(actor, 'Center', '15.00');
     const standard = await plan(actor, 'Standard');
-    const other = await plan(actor, 'Other');
-    const merchantId = await merchant(actor, standard.id);
-    // An out-of-band plan change without a version is refused instead of silently priced.
-    await prisma.db.orm.public.Merchant.where({ id: merchantId, companyId: actor.orgId }).update({ planId: other.id });
-    expect(await versioned(actor, merchantId, center.id, '150.00')).toMatchObject({ ok: false, status: 409 });
+    const row = await prisma.db.orm.public.Merchant.create({
+      companyId: actor.orgId, name: 'Unanswered merchant', contactName: 'Owner', phone: '+970591234567',
+      pickupAddress: 'Pickup', city: 'City', currency: 'ILS', deliveryFeeMinor: 1100n, returnFeeMinor: 500n,
+      serviceFeeMinor: 0n, feePayer: 'MERCHANT', activationStatus: 'ACTIVE', legacyActivation: true,
+    });
+    await pricing.assignPlan(actor, row.id, { planId: standard.id, revision: row.revision, discountAmount: '0' });
+    expect(await versioned(actor, row.id, center.id, '150.00')).toMatchObject({ ok: false, status: 400 });
   });
   it('keeps versions company-scoped: no foreign plan, zone or merchant can be referenced', async () => {
     const mine = await zone(actor, 'Mine', '15.00');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import contract from './generated/contract.json' with { type: 'json' };
+// Pinned to the contract before Phase 4 PR-3; later migrations are checked by their own specs.
+import contract from '../../migrations/snapshots/c1dc000324311b425442673c59626969bfd80485354ce51d1e7199cec82c76aa/contract.json' with { type: 'json' };
 import previous from '../../migrations/snapshots/8f6e9595828bd644f760e3a4056b6cb5010980d72856cc400fa13b1a40e512d1/contract.json' with { type: 'json' };
 
 type Table = {

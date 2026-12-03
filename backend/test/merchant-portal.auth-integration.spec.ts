@@ -1,3 +1,5 @@
+import { Temporal } from 'temporal-polyfill';
+import { businessDate } from '../src/common/business-time.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   Global,
@@ -315,13 +317,33 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     expect(entity(await get(`/merchant/parcels/${id}`).expect(200), 'parcel').trackingNumber).toBe(legacy);
     expect(data(await get(`/merchant/parcels?search=${legacy}`).expect(200)).items).toEqual(expect.arrayContaining([expect.objectContaining({ id, trackingNumber: legacy })]));
   });
+  /** Company proposes the plan's latest version (OD-108); the owner accepts it over HTTP. */
+  async function acceptLatestPlanVersion() {
+    const versions = data(await api().get(`/merchant-pricing/plans/${planId}/versions`).set('Authorization', `Bearer ${admin}`).expect(200));
+    if (!Array.isArray(versions.items)) throw new Error('Expected plan versions');
+    const latest = number(object(versions.items[0]).version);
+    const proposed = data(
+      await api().post(`/merchant-pricing/plans/${planId}/proposals`).set('Authorization', `Bearer ${admin}`)
+        .send({ version: latest, effectiveOn: businessDate(Temporal.Now.instant()) }).expect(201),
+    );
+    expect(Array.isArray(proposed.proposed) && proposed.proposed.includes(merchantId)).toBe(true);
+    const mine = data(await api().get('/merchant/pricing-versions').set('Authorization', `Bearer ${owner}`).expect(200));
+    const open = object(mine.open);
+    expect(open).toMatchObject({ status: 'PENDING_MERCHANT', planVersion: latest });
+    expect(object(data(
+      await api().post(`/merchant/pricing-versions/${text(open.id)}/respond`).set('Authorization', `Bearer ${owner}`)
+        .send({ revision: open.revision, decision: 'ACCEPT' }).expect(201),
+    ).version)).toMatchObject({ status: 'ACTIVE' });
+  }
   it('quotes the zone fallback fee and validates recipient phones independently from quote readiness', async () => {
-    // Phase 4 PR-2: a zone fee change publishes the plan version that quotes read.
+    // Phase 4: a zone fee change publishes the next plan version; the merchant moves to it
+    // only by accepting the company proposal (OD-100, OD-108).
     await api()
       .patch(`/merchant-pricing/zones/${zoneId}`)
       .set('Authorization', `Bearer ${admin}`)
       .send({ name: 'Fixture neighborhood', city: 'Fixture city', baseFee: '25.00', currency: 'ILS', revision: 1 })
       .expect(200);
+    await acceptLatestPlanVersion();
     expect(
       await prisma.db.orm.public.PlanZoneTariff.where({
         companyId,
@@ -461,6 +483,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
         revision: 1,
       })
       .expect(200);
+    await acceptLatestPlanVersion();
     await post('/merchant/parcels').send(input).expect(409);
     expect(
       entity(

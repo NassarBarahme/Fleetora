@@ -1,0 +1,1852 @@
+[
+  {
+    "id": "dropCheckConstraint.merchant_pricing_versions.merchant_pricing_version_terms_162fb21c",
+    "label": "Drop check constraint \"merchant_pricing_version_terms_162fb21c\" on \"merchant_pricing_versions\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "merchant_pricing_version_terms_162fb21c",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_pricing_version_terms_162fb21c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_terms_162fb21c",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"merchant_pricing_version_terms_162fb21c\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" DROP CONSTRAINT \"merchant_pricing_version_terms_162fb21c\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_pricing_version_terms_162fb21c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_terms_162fb21c",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.merchant_pricing_events",
+    "label": "Create table \"merchant_pricing_events\"",
+    "summary": "Creates table \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"merchant_pricing_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"merchant_pricing_events\"",
+        "sql": "CREATE TABLE \"public\".\"merchant_pricing_events\" (\n  \"action\" text NOT NULL,\n  \"actorId\" text,\n  \"actorKind\" text NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"details\" json NOT NULL,\n  \"id\" text NOT NULL,\n  \"merchantId\" text NOT NULL,\n  \"versionId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"merchant_pricing_event_terms_2683758e\" CHECK (\"action\" IN ('DRAFTED','DRAFT_EDITED','PROPOSED','ACCEPTED','REJECTED','WITHDRAWN','EXPIRED','SCHEDULED','ACTIVATED','SUPERSEDED') AND \"actorKind\" IN ('COMPANY','MERCHANT','SYSTEM') AND ((\"actorKind\" = 'SYSTEM') = (\"actorId\" IS NULL)))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"merchant_pricing_events\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_plans.isDefault",
+    "label": "Add column \"isDefault\" to \"merchant_plans\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "isDefault",
+        "table": "merchant_plans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"isDefault\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_plans",
+          "isDefault"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"isDefault\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_plans\" ADD COLUMN \"isDefault\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"isDefault\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_plans",
+          "isDefault"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.activatedAt",
+    "label": "Add column \"activatedAt\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "activatedAt",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"activatedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "activatedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"activatedAt\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"activatedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"activatedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "activatedAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.batchId",
+    "label": "Add column \"batchId\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "batchId",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"batchId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "batchId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"batchId\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"batchId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"batchId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "batchId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.effectiveOn",
+    "label": "Add column \"effectiveOn\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "effectiveOn",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"effectiveOn\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "effectiveOn"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"effectiveOn\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"effectiveOn\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"effectiveOn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "effectiveOn"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.expiresAt",
+    "label": "Add column \"expiresAt\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "expiresAt",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"expiresAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "expiresAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"expiresAt\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"expiresAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"expiresAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "expiresAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.failureFeeMinor",
+    "label": "Add column \"failureFeeMinor\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "failureFeeMinor",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"failureFeeMinor\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "failureFeeMinor"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"failureFeeMinor\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"failureFeeMinor\" int8"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"failureFeeMinor\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "failureFeeMinor"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.initial",
+    "label": "Add column \"initial\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "initial",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"initial\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "initial"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"initial\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"initial\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"initial\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "initial"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.legacyAssignment",
+    "label": "Add column \"legacyAssignment\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "legacyAssignment",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"legacyAssignment\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "legacyAssignment"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"legacyAssignment\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"legacyAssignment\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"legacyAssignment\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "legacyAssignment"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.note",
+    "label": "Add column \"note\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "note",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"note\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "note"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"note\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"note\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"note\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "note"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.planVersionId",
+    "label": "Add column \"planVersionId\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "planVersionId",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"planVersionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "planVersionId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"planVersionId\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"planVersionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"planVersionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "planVersionId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.proposedAt",
+    "label": "Add column \"proposedAt\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "proposedAt",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"proposedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "proposedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"proposedAt\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"proposedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"proposedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "proposedAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.proposedById",
+    "label": "Add column \"proposedById\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "proposedById",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"proposedById\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "proposedById"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"proposedById\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"proposedById\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"proposedById\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "proposedById"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.rejectionReason",
+    "label": "Add column \"rejectionReason\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rejectionReason",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rejectionReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "rejectionReason"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rejectionReason\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"rejectionReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rejectionReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "rejectionReason"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.respondedAt",
+    "label": "Add column \"respondedAt\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "respondedAt",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"respondedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "respondedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"respondedAt\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"respondedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"respondedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "respondedAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.respondedById",
+    "label": "Add column \"respondedById\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "respondedById",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"respondedById\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "respondedById"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"respondedById\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"respondedById\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"respondedById\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "respondedById"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.returnFeeMinor",
+    "label": "Add column \"returnFeeMinor\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "returnFeeMinor",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"returnFeeMinor\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "returnFeeMinor"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"returnFeeMinor\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"returnFeeMinor\" int8"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"returnFeeMinor\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "returnFeeMinor"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.returnFeePolicy",
+    "label": "Add column \"returnFeePolicy\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "returnFeePolicy",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"returnFeePolicy\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "returnFeePolicy"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"returnFeePolicy\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"returnFeePolicy\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"returnFeePolicy\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "returnFeePolicy"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.revision",
+    "label": "Add column \"revision\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "revision",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"revision\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "revision"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"revision\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"revision\" int4 DEFAULT 1 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"revision\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "revision"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.withdrawnAt",
+    "label": "Add column \"withdrawnAt\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "withdrawnAt",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"withdrawnAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "withdrawnAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"withdrawnAt\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"withdrawnAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"withdrawnAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "withdrawnAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_pricing_versions.withdrawnById",
+    "label": "Add column \"withdrawnById\" to \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "withdrawnById",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"withdrawnById\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "withdrawnById"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"withdrawnById\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD COLUMN \"withdrawnById\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"withdrawnById\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_pricing_versions",
+          "withdrawnById"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipments.merchantPricingVersionId",
+    "label": "Add column \"merchantPricingVersionId\" to \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "merchantPricingVersionId",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"merchantPricingVersionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "merchantPricingVersionId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"merchantPricingVersionId\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\" ADD COLUMN \"merchantPricingVersionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"merchantPricingVersionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "merchantPricingVersionId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipments.pricingPlanVersionId",
+    "label": "Add column \"pricingPlanVersionId\" to \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "pricingPlanVersionId",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"pricingPlanVersionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "pricingPlanVersionId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"pricingPlanVersionId\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\" ADD COLUMN \"pricingPlanVersionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"pricingPlanVersionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipments",
+          "pricingPlanVersionId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.merchant_pricing_versions.pin_and_return_terms",
+    "label": "Pin existing merchant pricing versions and copy their current return terms (Phase 4 PR-3, OD-106, OD-108)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "pin each version to the plan version it is priced with",
+        "sql": "UPDATE \"public\".\"merchant_pricing_versions\" mv\nSET \"planVersionId\" = (\n  SELECT v.\"id\" FROM \"public\".\"pricing_plan_versions\" v\n  WHERE v.\"planId\" = mv.\"planId\" AND v.\"companyId\" = mv.\"companyId\"\n    AND (mv.\"supersededAt\" IS NULL OR v.\"publishedAt\" <= mv.\"supersededAt\")\n  ORDER BY v.\"version\" DESC LIMIT 1)\nWHERE mv.\"planVersionId\" IS NULL",
+        "params": []
+      },
+      {
+        "description": "copy the current flat return terms into each version (failure fee 0)",
+        "sql": "UPDATE \"public\".\"merchant_pricing_versions\" mv\nSET \"returnFeeMinor\" = m.\"returnFeeMinor\", \"returnFeePolicy\" = m.\"returnFeePolicy\", \"failureFeeMinor\" = 0\nFROM \"public\".\"merchants\" m\nWHERE m.\"id\" = mv.\"merchantId\" AND m.\"companyId\" = mv.\"companyId\" AND mv.\"returnFeeMinor\" IS NULL",
+        "params": []
+      },
+      {
+        "description": "mark versions assigned before two-party approval",
+        "sql": "UPDATE \"public\".\"merchant_pricing_versions\"\nSET \"legacyAssignment\" = true\nWHERE NOT \"legacyBaseline\" AND NOT \"legacyAssignment\" AND \"proposedAt\" IS NULL AND NOT \"initial\" AND \"status\" IN ('ACTIVE','SUPERSEDED')",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure every version is pinned and carries return terms",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"merchant_pricing_versions\"\n  WHERE \"planVersionId\" IS NULL OR \"returnFeeMinor\" IS NULL OR \"returnFeePolicy\" IS NULL OR \"failureFeeMinor\" IS NULL) AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.merchant_pricing_versions.merchant_pricing_version_fees_1978d826",
+    "label": "Add check constraint \"merchant_pricing_version_fees_1978d826\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "merchant_pricing_version_fees_1978d826",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_pricing_version_fees_1978d826\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_fees_1978d826",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"merchant_pricing_version_fees_1978d826\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD CONSTRAINT \"merchant_pricing_version_fees_1978d826\" CHECK (\"planVersionId\" IS NOT NULL AND \"returnFeeMinor\" IS NOT NULL AND \"returnFeeMinor\" >= 0 AND \"returnFeePolicy\" IN ('NONE','ON_MERCHANT_HANDOFF') AND \"failureFeeMinor\" IS NOT NULL AND \"failureFeeMinor\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_pricing_version_fees_1978d826\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_fees_1978d826",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.merchant_pricing_versions.merchant_pricing_version_lifecycle_dbd51e47",
+    "label": "Add check constraint \"merchant_pricing_version_lifecycle_dbd51e47\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "merchant_pricing_version_lifecycle_dbd51e47",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_pricing_version_lifecycle_dbd51e47\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_lifecycle_dbd51e47",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"merchant_pricing_version_lifecycle_dbd51e47\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD CONSTRAINT \"merchant_pricing_version_lifecycle_dbd51e47\" CHECK ((\"status\" IN ('DRAFT') OR \"legacyBaseline\" OR \"legacyAssignment\" OR \"initial\" OR (\"proposedAt\" IS NOT NULL AND \"proposedById\" IS NOT NULL AND \"expiresAt\" IS NOT NULL)) AND ((\"respondedAt\" IS NULL) = (\"respondedById\" IS NULL)) AND ((\"withdrawnAt\" IS NULL) = (\"withdrawnById\" IS NULL)) AND ((\"status\" = 'WITHDRAWN') = (\"withdrawnAt\" IS NOT NULL)) AND (\"status\" <> 'REJECTED' OR \"respondedAt\" IS NOT NULL) AND (\"status\" NOT IN ('SCHEDULED','ACTIVE','SUPERSEDED') OR \"legacyBaseline\" OR \"legacyAssignment\" OR \"respondedAt\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_pricing_version_lifecycle_dbd51e47\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_lifecycle_dbd51e47",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.merchant_pricing_versions.merchant_pricing_version_terms_af657c44",
+    "label": "Add check constraint \"merchant_pricing_version_terms_af657c44\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "merchant_pricing_version_terms_af657c44",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_pricing_version_terms_af657c44\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_terms_af657c44",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"merchant_pricing_version_terms_af657c44\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD CONSTRAINT \"merchant_pricing_version_terms_af657c44\" CHECK (\"sequence\" > 0 AND \"revision\" > 0 AND \"discountType\" IN ('FIXED') AND \"discountMinor\" >= 0 AND \"status\" IN ('DRAFT','PENDING_MERCHANT','SCHEDULED','ACTIVE','SUPERSEDED','REJECTED','WITHDRAWN','EXPIRED') AND ((\"status\" = 'SUPERSEDED') = (\"supersededAt\" IS NOT NULL)) AND (NOT \"legacyBaseline\" OR \"createdById\" IS NULL) AND (\"legacyBaseline\" OR \"createdById\" IS NOT NULL) AND (\"effectiveOn\" IS NULL OR \"effectiveOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND (\"note\" IS NULL OR length(\"note\") <= 500) AND (\"rejectionReason\" IS NULL OR length(\"rejectionReason\") <= 500))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_pricing_version_terms_af657c44\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_version_terms_af657c44",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.merchant_pricing_versions.merchant_pricing_versions_id_companyId_key",
+    "label": "Add unique constraint on \"merchant_pricing_versions\" (id, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "merchant_pricing_versions_id_companyId_key",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_pricing_versions_id_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_versions_id_companyId_key",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"merchant_pricing_versions_id_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\" ADD CONSTRAINT \"merchant_pricing_versions_id_companyId_key\" UNIQUE (\"id\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_pricing_versions_id_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_versions_id_companyId_key",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_plans.one_default_merchant_plan_per_company_0c2d34e8",
+    "label": "Create index \"one_default_merchant_plan_per_company_0c2d34e8\" on \"merchant_plans\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "one_default_merchant_plan_per_company_0c2d34e8",
+        "table": "merchant_plans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"one_default_merchant_plan_per_company_0c2d34e8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"one_default_merchant_plan_per_company_0c2d34e8\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"one_default_merchant_plan_per_company_0c2d34e8\"",
+        "sql": "CREATE UNIQUE INDEX \"one_default_merchant_plan_per_company_0c2d34e8\" ON \"public\".\"merchant_plans\" (\"companyId\") WHERE (\"isDefault\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"one_default_merchant_plan_per_company_0c2d34e8\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"one_default_merchant_plan_per_company_0c2d34e8\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_events.merchant_pricing_events_companyId_idx_33acc5ed",
+    "label": "Create index \"merchant_pricing_events_companyId_idx_33acc5ed\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_events_companyId_idx_33acc5ed",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_events_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_events_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"merchant_pricing_events_companyId_idx_33acc5ed\" ON \"public\".\"merchant_pricing_events\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_events_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_events.merchant_pricing_events_merchant_time_9089d594",
+    "label": "Create index \"merchant_pricing_events_merchant_time_9089d594\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_events_merchant_time_9089d594",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_events_merchant_time_9089d594\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_merchant_time_9089d594\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_events_merchant_time_9089d594\"",
+        "sql": "CREATE INDEX \"merchant_pricing_events_merchant_time_9089d594\" ON \"public\".\"merchant_pricing_events\" (\"companyId\", \"merchantId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_events_merchant_time_9089d594\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_merchant_time_9089d594\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_events.merchant_pricing_events_versionId_companyId_idx_0f7cc1bb",
+    "label": "Create index \"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_events_versionId_companyId_idx_0f7cc1bb",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\"",
+        "sql": "CREATE INDEX \"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\" ON \"public\".\"merchant_pricing_events\" (\"versionId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_versionId_companyId_idx_0f7cc1bb\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_events.merchant_pricing_events_versionId_idx_ef8aa804",
+    "label": "Create index \"merchant_pricing_events_versionId_idx_ef8aa804\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_events_versionId_idx_ef8aa804",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_events_versionId_idx_ef8aa804\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_versionId_idx_ef8aa804\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_events_versionId_idx_ef8aa804\"",
+        "sql": "CREATE INDEX \"merchant_pricing_events_versionId_idx_ef8aa804\" ON \"public\".\"merchant_pricing_events\" (\"versionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_events_versionId_idx_ef8aa804\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_events_versionId_idx_ef8aa804\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_versions.merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3",
+    "label": "Create index \"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\"",
+        "sql": "CREATE INDEX \"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\" ON \"public\".\"merchant_pricing_versions\" (\"companyId\", \"batchId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_companyId_batchId_idx_1d9ffbf3\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_versions.merchant_pricing_versions_companyId_status_idx_86f6fb02",
+    "label": "Create index \"merchant_pricing_versions_companyId_status_idx_86f6fb02\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_versions_companyId_status_idx_86f6fb02",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_versions_companyId_status_idx_86f6fb02\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_companyId_status_idx_86f6fb02\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_versions_companyId_status_idx_86f6fb02\"",
+        "sql": "CREATE INDEX \"merchant_pricing_versions_companyId_status_idx_86f6fb02\" ON \"public\".\"merchant_pricing_versions\" (\"companyId\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_versions_companyId_status_idx_86f6fb02\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_companyId_status_idx_86f6fb02\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_versions.merchant_pricing_versions_planVersionId_companyId_idx_877bb24b",
+    "label": "Create index \"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_pricing_versions_planVersionId_companyId_idx_877bb24b",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\"",
+        "sql": "CREATE INDEX \"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\" ON \"public\".\"merchant_pricing_versions\" (\"planVersionId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_pricing_versions_planVersionId_companyId_idx_877bb24b\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_pricing_versions.one_open_pricing_change_per_merchant_c905127f",
+    "label": "Create index \"one_open_pricing_change_per_merchant_c905127f\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "one_open_pricing_change_per_merchant_c905127f",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"one_open_pricing_change_per_merchant_c905127f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"one_open_pricing_change_per_merchant_c905127f\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"one_open_pricing_change_per_merchant_c905127f\"",
+        "sql": "CREATE UNIQUE INDEX \"one_open_pricing_change_per_merchant_c905127f\" ON \"public\".\"merchant_pricing_versions\" (\"merchantId\") WHERE (\"status\" IN ('DRAFT','PENDING_MERCHANT','SCHEDULED'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"one_open_pricing_change_per_merchant_c905127f\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"one_open_pricing_change_per_merchant_c905127f\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.shipments.shipments_merchantPricingVersionId_companyId_idx_1dcaa082",
+    "label": "Create index \"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\" on \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "shipments_merchantPricingVersionId_companyId_idx_1dcaa082",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\"",
+        "sql": "CREATE INDEX \"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\" ON \"public\".\"shipments\" (\"merchantPricingVersionId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipments_merchantPricingVersionId_companyId_idx_1dcaa082\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.shipments.shipments_pricingPlanVersionId_companyId_idx_1c68f7ca",
+    "label": "Create index \"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\" on \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "shipments_pricingPlanVersionId_companyId_idx_1c68f7ca",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\"",
+        "sql": "CREATE INDEX \"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\" ON \"public\".\"shipments\" (\"pricingPlanVersionId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipments_pricingPlanVersionId_companyId_idx_1c68f7ca\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.merchant_pricing_events.merchant_pricing_events_companyId_fkey",
+    "label": "Add foreign key \"merchant_pricing_events_companyId_fkey\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "merchant_pricing_events_companyId_fkey",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"merchant_pricing_events_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_events_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"merchant_pricing_events_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_events\"\nADD CONSTRAINT \"merchant_pricing_events_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"merchant_pricing_events_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_events_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.merchant_pricing_events.merchant_pricing_events_versionId_companyId_fkey",
+    "label": "Add foreign key \"merchant_pricing_events_versionId_companyId_fkey\" on \"merchant_pricing_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "merchant_pricing_events_versionId_companyId_fkey",
+        "table": "merchant_pricing_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"merchant_pricing_events_versionId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_events_versionId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"merchant_pricing_events_versionId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_events\"\nADD CONSTRAINT \"merchant_pricing_events_versionId_companyId_fkey\"\nFOREIGN KEY (\"versionId\", \"companyId\")\nREFERENCES \"public\".\"merchant_pricing_versions\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"merchant_pricing_events_versionId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_events_versionId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.merchant_pricing_versions.merchant_pricing_versions_planVersionId_companyId_fkey",
+    "label": "Add foreign key \"merchant_pricing_versions_planVersionId_companyId_fkey\" on \"merchant_pricing_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "merchant_pricing_versions_planVersionId_companyId_fkey",
+        "table": "merchant_pricing_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"merchant_pricing_versions_planVersionId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_versions_planVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"merchant_pricing_versions_planVersionId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_pricing_versions\"\nADD CONSTRAINT \"merchant_pricing_versions_planVersionId_companyId_fkey\"\nFOREIGN KEY (\"planVersionId\", \"companyId\")\nREFERENCES \"public\".\"pricing_plan_versions\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"merchant_pricing_versions_planVersionId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_pricing_versions_planVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_pricing_versions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.shipments.shipments_merchantPricingVersionId_companyId_fkey",
+    "label": "Add foreign key \"shipments_merchantPricingVersionId_companyId_fkey\" on \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "shipments_merchantPricingVersionId_companyId_fkey",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"shipments_merchantPricingVersionId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipments_merchantPricingVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"shipments\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"shipments_merchantPricingVersionId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\"\nADD CONSTRAINT \"shipments_merchantPricingVersionId_companyId_fkey\"\nFOREIGN KEY (\"merchantPricingVersionId\", \"companyId\")\nREFERENCES \"public\".\"merchant_pricing_versions\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"shipments_merchantPricingVersionId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipments_merchantPricingVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"shipments\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.shipments.shipments_pricingPlanVersionId_companyId_fkey",
+    "label": "Add foreign key \"shipments_pricingPlanVersionId_companyId_fkey\" on \"shipments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "shipments_pricingPlanVersionId_companyId_fkey",
+        "table": "shipments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"shipments_pricingPlanVersionId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipments_pricingPlanVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"shipments\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"shipments_pricingPlanVersionId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"shipments\"\nADD CONSTRAINT \"shipments_pricingPlanVersionId_companyId_fkey\"\nFOREIGN KEY (\"pricingPlanVersionId\", \"companyId\")\nREFERENCES \"public\".\"pricing_plan_versions\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"shipments_pricingPlanVersionId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipments_pricingPlanVersionId_companyId_fkey",
+          "public",
+          "\"public\".\"shipments\""
+        ]
+      }
+    ]
+  }
+]
