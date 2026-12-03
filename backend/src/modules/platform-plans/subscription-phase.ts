@@ -68,3 +68,22 @@ export async function readSubscriptionStatus(
     .first();
   return subscriptionStatusAt(current?.endsOn ?? null, await readGraceDays(orm), at);
 }
+
+/** OD-99: the phase of each listed company (platform list), with one grace read. */
+export async function readSubscriptionStatuses(
+  orm: SubscriptionOrm,
+  companyIds: string[],
+  at: Temporal.Instant = Temporal.Now.instant(),
+): Promise<Map<string, SubscriptionStatus>> {
+  if (!companyIds.length) return new Map();
+  const rows = await orm.CompanyPlanAssignment.where((a) => a.companyId.in(companyIds))
+    .select('companyId', 'sequence', 'endsOn')
+    .all();
+  const current = new Map<string, { sequence: number; endsOn: string | null }>();
+  for (const row of rows) {
+    const known = current.get(row.companyId);
+    if (!known || row.sequence > known.sequence) current.set(row.companyId, row);
+  }
+  const graceDays = await readGraceDays(orm);
+  return new Map(companyIds.map((id) => [id, subscriptionStatusAt(current.get(id)?.endsOn ?? null, graceDays, at)]));
+}

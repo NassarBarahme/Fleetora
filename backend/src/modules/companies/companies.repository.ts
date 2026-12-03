@@ -16,6 +16,7 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { decideCompanyAccess, enforceSubscriptionPhase } from './company-access.gate.js';
+import { readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
 import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
@@ -206,13 +207,19 @@ export class CompaniesRepository {
     const rows = page.length
       ? await this.prisma.Company.where((c) => c.id.in(page)).all()
       : [];
-    const [plans, cities] = await Promise.all([this.linkedPlans(rows), this.cities(page)]);
+    const [plans, cities, phases] = await Promise.all([
+      this.linkedPlans(rows),
+      this.cities(page),
+      readSubscriptionStatuses(this.prisma.db.orm.public, page),
+    ]);
     const byId = new Map(
       rows.map((row) => [
         row.id,
         {
           ...profile(row, plans.get(row.platformPlanVersionId ?? '') ?? null),
           city: cities.get(row.id)?.locality ?? null,
+          // OD-99: subscription phase badge (OD-95).
+          subscriptionPhase: phases.get(row.id)?.phase ?? 'ACTIVE',
         },
       ]),
     );
@@ -260,7 +267,11 @@ export class CompaniesRepository {
       : [];
     const names = new Map(actors.map((u) => [u.id, u.fullName]));
     return {
-      company: await this.view(company),
+      company: {
+        ...(await this.view(company)),
+        // OD-99: subscription phase badge (OD-95).
+        subscriptionPhase: (await readSubscriptionStatus(this.prisma.db.orm.public, id)).phase,
+      },
       primaryAdminId: company.primaryAdminId,
       admins: admins.map((u) => ({
         id: u.id,

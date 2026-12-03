@@ -25,6 +25,7 @@ import {
   type LimitKey,
   type Limits,
 } from './subscription-policy.js';
+import { readGraceDays, subscriptionStatus } from './subscription-phase.js';
 
 type Transaction = Parameters<Parameters<PrismaService['db']['transaction']>[0]>[0];
 type Orm = PrismaService['db']['orm']['public'];
@@ -110,6 +111,8 @@ export class CompanySubscriptionRepository {
     const people = actorIds.length ? await orm.User.where((u) => u.id.in(actorIds)).all() : [];
     const nameOf = (id: string | null) => (id ? (people.find((u) => u.id === id)?.fullName ?? null) : null);
     const latest = assignments[0];
+    // OD-95/OD-99: the phase after the end date, with the platform grace length.
+    const phase = latest ? subscriptionStatus(latest.endsOn, await readGraceDays(orm), today) : null;
     const planLimits = current ? limitsOf(current) : null;
     return {
       companyId,
@@ -127,8 +130,11 @@ export class CompanySubscriptionRepository {
             planStatus: plan.status,
             startsOn: latest.startsOn,
             endsOn: latest.endsOn,
-            // OD-62: the subscription expiry is the assignment end date; behavior after it is out of scope.
+            // OD-62: the subscription expiry is the assignment end date; OD-95: grace and read-only follow it.
             ended: latest.endsOn !== null && latest.endsOn < today,
+            phase: phase?.phase ?? 'ACTIVE',
+            graceEndsOn: phase?.graceEndsOn ?? null,
+            readOnlySince: phase?.readOnlySince ?? null,
           }
         : null,
       limits: planLimits ? { plan: planLimits, effective: effectiveLimits(planLimits, exceptions, today) } : null,
