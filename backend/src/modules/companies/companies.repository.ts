@@ -16,6 +16,7 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { decideCompanyAccess } from './company-access.gate.js';
+import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
 import {
@@ -377,6 +378,14 @@ export class CompaniesRepository {
             .affectedCount()
             .build(),
         );
+      // OD-84: suspension revokes every pending staff, driver and merchant
+      // invitation under this company lock; reactivation restores none.
+      if (input.action === 'suspend')
+        await revokePendingInvitations(tx, {
+          companyId: id,
+          actorId: actor.sub,
+          reason: 'COMPANY_SUSPENDED',
+        });
       const actions = {
         approve: 'COMPANY_APPROVED',
         reject: 'COMPANY_REJECTED',

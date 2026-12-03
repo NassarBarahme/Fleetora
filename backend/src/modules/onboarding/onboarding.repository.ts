@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
+import { enterCompany } from '../companies/company-access.gate.js';
 import { deriveOnboarding, type OnboardingStatus } from './onboarding.js';
 
 /** OD-47: Company Admin only. The access strategy loads `role` from the stored user. */
@@ -68,11 +69,19 @@ export class OnboardingRepository {
 
   /**
    * OD-49: hides the checklist for this user only. The stored role and company are
-   * rechecked under a row lock, and the insert is idempotent.
+   * rechecked under a row lock, and the insert is idempotent. OD-83: the company
+   * state and signed access version are checked first, under a shared company
+   * lock that suspension waits on; a denial keeps this endpoint's 403.
    */
   async dismiss(actor: TokenPayload) {
     const companyId = adminCompany(actor);
     await this.prisma.db.transaction(async (tx) => {
+      const gate = await enterCompany(this.prisma, tx, companyId, 'write.other', {
+        lock: 'share',
+        tokenVersion: actor.companyVersion ?? 0,
+      });
+      if (!gate.decision.allowed)
+        throw new ForbiddenException('Company administrator access required');
       await tx.execute(
         this.prisma.db.raw.sql`SELECT id FROM users WHERE id=${actor.sub} FOR UPDATE`
           .affectedCount()

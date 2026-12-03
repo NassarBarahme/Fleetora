@@ -194,6 +194,11 @@ export class MerchantAccessService {
     return context;
   }
 
+  /** OD-83: the actor's signed company version, checked in the transaction with the path's 403. */
+  private session(actor: MerchantIdentity, staleMessage: string) {
+    return { tokenVersion: actor.companyVersion ?? 0, staleMessage };
+  }
+
   private async admin(
     actor: MerchantIdentity,
     tx?: MerchantTransaction,
@@ -234,6 +239,7 @@ export class MerchantAccessService {
           input,
         );
       },
+      this.session(actor, 'Company is inactive'),
     );
     const activationLink = new URL('/merchant/activate', this.frontendOrigin);
     activationLink.hash = new URLSearchParams({ token: invitation.token }).toString();
@@ -304,6 +310,7 @@ export class MerchantAccessService {
           permissions: permissions(previous.permissions),
         });
       },
+      this.session(actor, 'Company is inactive'),
     );
     const activationLink = new URL('/merchant/activate', this.frontendOrigin);
     activationLink.hash = new URLSearchParams({ token: invitation.token }).toString();
@@ -361,7 +368,7 @@ export class MerchantAccessService {
       );
       // The merchant app hands the code over itself; no email is sent here.
       return { ...invitation, delivery: 'MANUAL' as const };
-    });
+    }, this.session(actor, 'Merchant or company is inactive'));
   }
 
   private async issue(
@@ -503,7 +510,7 @@ export class MerchantAccessService {
         companyId: current.companyId,
         merchantId: scopedMerchantId,
       };
-    });
+    }, this.session(actor, merchantId ? 'Company is inactive' : 'Merchant or company is inactive'));
   }
 
   /**
@@ -834,6 +841,6 @@ export class MerchantAccessService {
         },
       );
       return { id, status, permissions: granted };
-    });
+    }, this.session(actor, 'Merchant or company is inactive'));
   }
 }

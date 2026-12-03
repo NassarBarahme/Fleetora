@@ -30,6 +30,7 @@ import { MerchantPortalStore } from '../merchant-portal/merchant-portal.store.js
 import { StaffRepository } from '../staff/staff.repository.js';
 import { DriverIdentityRepository } from '../drivers/driver-identity.repository.js';
 import { CompaniesRepository } from './companies.repository.js';
+import { OnboardingRepository } from '../onboarding/onboarding.repository.js';
 import type { PlatformRepository } from '../platform/platform.repository.js';
 
 const raw = postgres<Contract>({ contractJson }).raw;
@@ -215,12 +216,12 @@ describe('company access call sites keep their responses (OD-82)', () => {
   });
 
   describe('DriverTelemetryService (driver location writes)', () => {
-    const setup = (state: State, recheckCompany = COMPANY_ID) => {
-      const db = fakeDb({ Company: company(state), Worker: null });
+    const setup = (state: State, recheckCompany = COMPANY_ID, version = 0) => {
+      const db = fakeDb({ Company: company(state, version), Worker: null });
       const verify = vi
         .fn()
-        .mockResolvedValueOnce({ kind: 'driver', workerId: WORKER_ID, companyId: COMPANY_ID })
-        .mockResolvedValue({ kind: 'driver', workerId: WORKER_ID, companyId: recheckCompany });
+        .mockResolvedValueOnce({ kind: 'driver', workerId: WORKER_ID, companyId: COMPANY_ID, companyVersion: 0 })
+        .mockResolvedValue({ kind: 'driver', workerId: WORKER_ID, companyId: recheckCompany, companyVersion: 0 });
       const repository = { prisma: db.prisma, available: <T>(op: () => Promise<T>) => op() } as unknown as FleetRepository;
       return new DriverTelemetryService(repository, {} as FleetEvents, { verify });
     };
@@ -234,6 +235,9 @@ describe('company access call sites keep their responses (OD-82)', () => {
     });
     it('denies a driver whose verified company changed (cross-tenant)', async () => {
       expect(await start(setup('ACTIVE', OTHER_COMPANY))).toEqual({ status: 401, message: 'Unauthorized' });
+    });
+    it('denies a stale company access version inside the write transaction with 401 Unauthorized (OD-83)', async () => {
+      expect(await start(setup('ACTIVE', COMPANY_ID, 1))).toEqual({ status: 401, message: 'Unauthorized' });
     });
   });
 
@@ -297,10 +301,12 @@ describe('company access call sites keep their responses (OD-82)', () => {
       );
       expect(await failure(adminPath.service.invitations({ sub: 'admin', companyVersion: 0 }, 'merchant'))).toEqual({ status: 404, message: 'Merchant not found' });
     });
-    it('denies a stale company access version on resolve and admin; the repository transaction does not check it today (OD-83)', async () => {
+    it('denies a stale company access version on resolve, admin and the repository transaction (OD-83)', async () => {
       const { repository, service } = setup('ACTIVE', 1);
       expect(await failure(service.resolve(merchantActor, 'PARCEL_VIEW'))).toEqual({ status: 403, message: 'Merchant or company is inactive' });
-      await expect(call.merchantTransaction(repository, effect)).resolves.toBe('done');
+      // OD-83: the transaction compares the signed version under the company lock and keeps the caller's 403.
+      expect(await failure(repository.transaction(COMPANY_ID, 'write.other', effect, { tokenVersion: 0, staleMessage: 'Company is inactive' }))).toEqual({ status: 403, message: 'Company is inactive' });
+      await expect(repository.transaction(COMPANY_ID, 'write.other', effect, { tokenVersion: 1, staleMessage: 'Company is inactive' })).resolves.toBe('done');
       const adminPath = setup('ACTIVE', 1, adminUser());
       expect(await failure(adminPath.service.invitations({ sub: 'admin', companyVersion: 0 }, 'merchant'))).toEqual({ status: 403, message: 'Company is inactive' });
     });
@@ -374,6 +380,36 @@ describe('company access call sites keep their responses (OD-82)', () => {
     });
   });
 
+  describe('OnboardingRepository.dismiss (OD-83 D3: company check inside the transaction)', () => {
+    const inserted = (locks: string[]) => locks.some((ast) => ast.includes('onboarding_dismissals'));
+    const setup = (state: State, version = 0) => {
+      const db = fakeDb({ Company: company(state, version), User: adminUser() });
+      return { db, repository: new OnboardingRepository(db.prisma) };
+    };
+    const denied = { status: 403, message: 'Company administrator access required' };
+    it('denies a suspended company with 403 and inserts nothing', async () => {
+      const { db, repository } = setup('SUSPENDED');
+      expect(await failure(repository.dismiss(admin()))).toEqual(denied);
+      expect(inserted(db.locks)).toBe(false);
+    });
+    it('denies a stale company access version with 403 and inserts nothing', async () => {
+      const { db, repository } = setup('ACTIVE', 1);
+      expect(await failure(repository.dismiss(admin()))).toEqual(denied);
+      expect(inserted(db.locks)).toBe(false);
+    });
+    it('denies a cross-company actor with 403 and inserts nothing', async () => {
+      const { db, repository } = setup('ACTIVE');
+      expect(await failure(repository.dismiss(admin(OTHER_COMPANY)))).toEqual(denied);
+      expect(inserted(db.locks)).toBe(false);
+    });
+    it('ACTIVE with the current version locks the company first and inserts the dismissal', async () => {
+      const { db, repository } = setup('ACTIVE');
+      await failure(repository.dismiss(admin()));
+      expect(db.locks[0]).toContain('companies');
+      expect(inserted(db.locks)).toBe(true);
+    });
+  });
+
   describe('AccessTokenStrategy.validate (request identity)', () => {
     const config = { get: (key: string) => (key === 'ACCESS_TOKEN_SECRET' ? 'a'.repeat(64) : key === 'REFRESH_TOKEN_SECRET' ? 'b'.repeat(64) : undefined) } as unknown as ConfigService;
     const setup = (state: State, role = 'COMPANY_ADMIN', version = 0) =>
@@ -424,6 +460,14 @@ describe('company access call sites keep their responses (OD-82)', () => {
     it.each(['PENDING', 'REJECTED', 'ACTIVE'] as const)('%s company users may sign in and refresh', async (state) => {
       await expect(setup(state).isCompanyActiveForUser({ role: 'COMPANY_ADMIN', companyId: COMPANY_ID })).resolves.toBe(true);
       await expect(setup(state).withRefreshTokenLock('admin', async (_user, _save, active) => active)).resolves.toBe(true);
+    });
+    it.each(['PENDING', 'REJECTED', 'SUSPENDED'] as const)('a driver refresh uses driver.session: %s is denied (OD-86)', async (state) => {
+      const repository = new AuthRepository(fakeDb({ Company: company(state), User: { id: 'driver', role: 'DRIVER', companyId: COMPANY_ID } }).prisma);
+      await expect(repository.withRefreshTokenLock('driver', async (_user, _save, active) => active, 'driver.session')).resolves.toBe(false);
+    });
+    it('a driver refresh of an ACTIVE company is allowed (OD-86)', async () => {
+      const repository = new AuthRepository(fakeDb({ Company: company('ACTIVE'), User: { id: 'driver', role: 'DRIVER', companyId: COMPANY_ID } }).prisma);
+      await expect(repository.withRefreshTokenLock('driver', async (_user, _save, active) => active, 'driver.session')).resolves.toBe(true);
     });
     it('SUSPENDED company users may not', async () => {
       await expect(setup('SUSPENDED').isCompanyActiveForUser({ role: 'COMPANY_ADMIN', companyId: COMPANY_ID })).resolves.toBe(false);

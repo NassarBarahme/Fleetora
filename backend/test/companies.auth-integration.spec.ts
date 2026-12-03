@@ -34,6 +34,7 @@ import { ParcelsModule } from '../src/modules/parcels/parcels.module.js';
 import { ParcelStore } from '../src/modules/parcels/parcel-store.js';
 import { MerchantsModule } from '../src/modules/merchants/merchants.module.js';
 import { DriversModule } from '../src/modules/drivers/drivers.module.js';
+import { DriverIdentityRepository } from '../src/modules/drivers/driver-identity.repository.js';
 import { FleetModule } from '../src/modules/fleet/fleet.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
@@ -149,6 +150,13 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       await prisma.db.orm.public.CompanyAccessEvent.where({
         companyId,
       }).deleteAll();
+      // OD-84 fixtures: invitation rows and their access events.
+      await prisma.db.orm.public.StaffAccessEvent.where({ companyId }).deleteAll();
+      await prisma.db.orm.public.StaffInvitation.where({ companyId }).deleteAll();
+      await prisma.db.orm.public.DriverAccessEvent.where({ companyId }).deleteAll();
+      await prisma.db.orm.public.DriverInvitation.where({ companyId }).deleteAll();
+      await prisma.db.orm.public.MerchantAccessEvent.where({ companyId }).deleteAll();
+      await prisma.db.orm.public.MerchantInvitation.where({ companyId }).deleteAll();
       await prisma.db.orm.public.CodCollection.where({ companyId }).deleteAll();
       await prisma.db.orm.public.MerchantSettlement.where({
         companyId,
@@ -598,6 +606,61 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
         'COMPANY_REACTIVATED',
       ]),
     );
+  });
+  it('OD-84 suspension revokes every pending staff, driver and merchant invitation with audit rows; reactivation restores none', async () => {
+    const company = await signup();
+    await transition(company.id, 'approve', 1).expect(201);
+    const merchant = await prisma.db.orm.public.Merchant.create({
+      companyId: company.id,
+      name: 'Invited merchant',
+      contactName: 'Owner',
+      phone: '0591234567',
+      pickupAddress: 'Address',
+      city: 'Nablus',
+      currency: 'ILS',
+      deliveryFeeMinor: 200n,
+      returnFeeMinor: 100n,
+      feePayer: 'MERCHANT',
+      activationStatus: 'PENDING',
+      legacyActivation: false,
+    });
+    const worker = await prisma.Worker.create({
+      companyId: company.id,
+      fullName: 'Invited driver',
+      phone: '+970599111222',
+    });
+    const later = Temporal.Now.instant().add({ hours: 24 });
+    const base = { companyId: company.id, issuedById: company.userId, expiresAt: later };
+    const hash = () => randomUUID().replaceAll('-', '').padEnd(64, '0');
+    const driverHash = hash();
+    const staff = await prisma.db.orm.public.StaffInvitation.create({
+      ...base, email: email(), role: 'OPERATIONS', tokenHash: hash(),
+    });
+    const expired = await prisma.db.orm.public.StaffInvitation.create({
+      ...base, email: email(), role: 'OPERATIONS', tokenHash: hash(),
+      expiresAt: Temporal.Now.instant().subtract({ minutes: 1 }),
+    });
+    const driver = await prisma.db.orm.public.DriverInvitation.create({
+      ...base, workerId: worker.id, phone: '+970599111222', tokenHash: driverHash,
+    });
+    const merchantInvite = await prisma.db.orm.public.MerchantInvitation.create({
+      ...base, merchantId: merchant.id, email: email(), role: 'OWNER', permissions: [], tokenHash: hash(),
+    });
+    await transition(company.id, 'suspend', 2, 'Security').expect(201);
+    await transition(company.id, 'reactivate', 3).expect(201);
+    const orm = prisma.db.orm.public;
+    expect((await orm.StaffInvitation.where({ id: staff.id }).first())?.revokedAt).not.toBeNull();
+    expect((await orm.StaffInvitation.where({ id: expired.id }).first())?.revokedAt).toBeNull();
+    expect((await orm.DriverInvitation.where({ id: driver.id }).first())?.revokedAt).not.toBeNull();
+    expect((await orm.MerchantInvitation.where({ id: merchantInvite.id }).first())?.revokedAt).not.toBeNull();
+    const reasons = (rows: { details: unknown }[]) =>
+      rows.map((row) => (row.details as { reason?: string }).reason);
+    expect(reasons(await orm.StaffAccessEvent.where({ companyId: company.id, action: 'STAFF_INVITATION_REVOKED' }).all())).toEqual(['COMPANY_SUSPENDED']);
+    expect(reasons(await orm.DriverAccessEvent.where({ companyId: company.id, action: 'DRIVER_INVITATION_REVOKED' }).all())).toEqual(['COMPANY_SUSPENDED']);
+    expect(reasons(await orm.MerchantAccessEvent.where({ companyId: company.id, action: 'INVITATION_REVOKED' }).all())).toEqual(['COMPANY_SUSPENDED']);
+    await expect(
+      app.get(DriverIdentityRepository).accept(driverHash, 'hash'),
+    ).resolves.toBe('USED_OR_REVOKED');
   });
   it('rechecks approval and access version inside operational write transactions', async () => {
     const company = await signup();

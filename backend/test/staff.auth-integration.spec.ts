@@ -492,6 +492,42 @@ describe('staff invitations against disposable PostgreSQL', () => {
     ).toHaveLength(1);
   });
 
+  it("OD-85 deactivating an administrator revokes the invitations they issued and audits each; another administrator's stay open", async () => {
+    await seedStaff(secondAdminId, 'COMPANY_ADMIN');
+    const theirs = await issue(
+      'theirs@staff-invite.example.invalid',
+      'ACCOUNTANT',
+      { ...actor, sub: secondAdminId },
+    );
+    const mine = await issue('mine@staff-invite.example.invalid');
+    await service.setActive(actor, secondAdminId, false);
+    const row = (id: string) =>
+      prisma.db.orm.public.StaffInvitation.where({ id }).first();
+    expect((await row(theirs.invitation.id))?.revokedById).toBe(adminId);
+    expect((await row(mine.invitation.id))?.revokedAt).toBeNull();
+    const audit = await prisma.db.orm.public.StaffAccessEvent.where({
+      companyId,
+      action: 'STAFF_INVITATION_REVOKED',
+    }).all();
+    expect(audit.map((e) => [e.subjectId, e.actorId, e.details])).toEqual([
+      [
+        theirs.invitation.id,
+        adminId,
+        {
+          invitationId: theirs.invitation.id,
+          role: 'ACCOUNTANT',
+          reason: 'ISSUER_DEACTIVATED',
+        },
+      ],
+    ]);
+    await expect(accept(theirs.token)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await service.setActive(actor, secondAdminId, true);
+    expect((await row(theirs.invitation.id))?.revokedAt).not.toBeNull();
+    await expect(accept(mine.token)).resolves.toBeDefined();
+  });
+
   it('can deactivate another administrator while one active admin remains', async () => {
     await seedStaff(secondAdminId, 'COMPANY_ADMIN');
     await service.setActive(actor, secondAdminId, false);

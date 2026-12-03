@@ -22,11 +22,17 @@ import {
 import { assertTelemetryOrder, validateTelemetry } from './telemetry-policy.js';
 import { instantToMs } from '../../common/utils/temporal.js';
 
-/** Trusted adapter verifies signed, persisted driver identity; never request bodies. */
+/**
+ * Trusted adapter verifies signed, persisted driver identity; never request bodies.
+ * `companyVersion` is the signed company access version from the token (OD-83).
+ */
 export interface DriverIdentityVerifier {
-  verify(
-    proof: unknown,
-  ): Promise<{ kind: 'driver'; workerId: string; companyId: string }>;
+  verify(proof: unknown): Promise<{
+    kind: 'driver';
+    workerId: string;
+    companyId: string;
+    companyVersion: number;
+  }>;
 }
 export const DRIVER_IDENTITY_VERIFIER = Symbol('DRIVER_IDENTITY_VERIFIER');
 @Injectable()
@@ -66,7 +72,10 @@ export class DriverTelemetryService {
       prisma.db.transaction(async (tx) => {
         // Same company-first order as vehicle assignments/deletion. Worker pinning
         // serializes sessions, samples and future driver reassignment/deletion.
-        const gate = await enterCompany(prisma, tx, actor.companyId, access);
+        // OD-83: the signed company version is compared under the company lock.
+        const gate = await enterCompany(prisma, tx, actor.companyId, access, {
+          tokenVersion: actor.companyVersion,
+        });
         await tx.execute(
           prisma.db.raw
             .sql`SELECT id FROM workers WHERE id=${actor.workerId} AND "companyId"=${actor.companyId} FOR UPDATE`

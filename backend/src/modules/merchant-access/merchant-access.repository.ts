@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   Inject,
   Injectable,
@@ -24,15 +25,31 @@ export class MerchantAccessRepository {
     return this.prisma.db.orm.public;
   }
 
+  /**
+   * Pass `session` for an authenticated actor: its signed company access
+   * version is compared under the company lock (OD-83), and a stale version
+   * keeps the caller's established 403 message. Invitees have no session.
+   */
   async transaction<T>(
     companyId: string,
     access: CompanyOperation,
     operation: (tx: MerchantTransaction) => Promise<T>,
+    session?: { tokenVersion: number; staleMessage: string },
   ): Promise<T> {
     try {
       return await this.prisma.db.transaction(async (tx) => {
-        const gate = await enterCompany(this.prisma, tx, companyId, access);
-        if (!gate.decision.allowed) throw new UnauthorizedException();
+        const gate = await enterCompany(
+          this.prisma,
+          tx,
+          companyId,
+          access,
+          session ? { tokenVersion: session.tokenVersion } : {},
+        );
+        if (!gate.decision.allowed) {
+          if (session && gate.decision.reason === 'STALE_VERSION')
+            throw new ForbiddenException(session.staleMessage);
+          throw new UnauthorizedException();
+        }
         return operation(tx);
       });
     } catch (error: unknown) {

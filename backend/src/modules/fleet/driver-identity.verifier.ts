@@ -58,6 +58,8 @@ export class PersistedDriverIdentityVerifier implements DriverIdentityVerifier {
         kind: 'driver' as const,
         workerId: account.workerId,
         companyId: account.companyId,
+        // The signed version (strategy.validate already matched it once).
+        companyVersion: identity.companyVersion ?? 0,
       };
     } catch {
       throw new UnauthorizedException();
