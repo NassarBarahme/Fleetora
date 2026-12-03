@@ -18,6 +18,8 @@ test.beforeAll(async () => {
         data: { id: "user-1", name: "Rana Saleh", email: "rana@example.invalid", role, orgId: "company-1", company: { id: "company-1", name: "Fixture Logistics", currency: "ILS" } },
       }));
     }
+    if (path === "/companies/me/headquarters")
+      return response.end(JSON.stringify({ success: true, data: { companyId: "company-1", headquarters: null } }));
     response.writeHead(503).end(JSON.stringify({ success: false }));
   });
   await new Promise<void>((resolve, reject) => { backend.once("error", reject); backend.listen(3101, "127.0.0.1", resolve); });
@@ -38,7 +40,9 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.getByRole("heading", { name: translate(locale, "You don't have access to this page"), exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: translate(locale, "Back to Overview"), exact: true })).toHaveAttribute("href", "/app");
       await expect(page.locator("[data-no-access]")).toHaveCount(1);
-      expect(reads.filter(read => read !== "/auth/session")).toEqual([]);
+      // OD-38 permits every company staff role to read the header's HQ city.
+      // The denied page must still make no reads of its protected resource.
+      expect(reads.filter(read => !["/auth/session", "/companies/me/headquarters"].includes(read))).toEqual([]);
     });
   }
 }

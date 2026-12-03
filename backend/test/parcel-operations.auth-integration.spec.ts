@@ -11,6 +11,8 @@ import {
 } from '../src/modules/parcels/parcel-store.js';
 import { MerchantPricingRepository } from '../src/modules/merchant-pricing/merchant-pricing.repository.js';
 import { MerchantPricingService } from '../src/modules/merchant-pricing/merchant-pricing.service.js';
+import { pricedFixture } from './pricing-fixture.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 import { ParcelLedger } from '../src/modules/parcels/parcel-ledger.js';
 import { ParcelOperationsRepository } from '../src/modules/parcels/parcel-operations.repository.js';
 import { ParcelFinanceRepository } from '../src/modules/parcels/parcel-finance.repository.js';
@@ -160,22 +162,10 @@ describe('parcel operations on disposable PostgreSQL', () => {
   }
   /** Zone + plan (15.00) for the merchant and a fresh staff quote for it. */
   async function priced(merchantId: string, amount = '100.00', who = actor) {
-    const orm = prisma.db.orm.public;
-    const zone = await orm.DeliveryZone.create({
-      companyId: who.orgId,
-      name: 'Fixture zone',
-      city: 'Fixture city',
-      baseFeeMinor: 1500n,
-      currency: 'ILS',
-    });
-    const plan = await orm.MerchantPlan.create({
-      companyId: who.orgId,
-      name: 'Fixture plan',
-      currency: 'ILS',
-    });
-    await orm.Merchant.where({ id: merchantId, companyId: who.orgId }).update({
-      planId: plan.id,
-    });
+    const zone = { id: (await pricedFixture(prisma, who, merchantId, {
+      zone: { name: 'Fixture zone', city: 'Fixture city', baseFee: '15.00' },
+      plan: 'Fixture plan',
+    })).zoneId };
     const { quote } = await ops.quote(who, {
       merchantId,
       zoneId: zone.id,
@@ -501,6 +491,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
           await prisma.db.orm.public.PickupRequest.where({ companyId }).deleteAll();
           // OD-50 journey fixtures insert owner invitations.
           await prisma.db.orm.public.MerchantInvitation.where({ companyId }).deleteAll();
+          await deletePricingVersionRows(prisma, companyId);
           await prisma.db.orm.public.Merchant.where({ companyId }).deleteAll();
           await prisma.db.orm.public.PlanZoneTariff.where({
             companyId,

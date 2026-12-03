@@ -11,6 +11,7 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 
 describe('merchant commercial pricing on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
@@ -119,6 +120,7 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
         await guard.verify(() => readAuthPostgresIdentity(prisma));
         for (const companyId of fixtureCompanies) {
           await prisma.Shipment.where({ companyId }).deleteAll();
+          await deletePricingVersionRows(prisma, companyId);
           await prisma.db.orm.public.Merchant.where({ companyId }).deleteAll();
           await prisma.db.orm.public.PlanZoneTariff.where({
             companyId,

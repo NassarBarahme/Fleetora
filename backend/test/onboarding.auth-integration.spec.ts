@@ -10,6 +10,7 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 
 const companyId = '81111111-1111-4111-8111-111111111111';
 const otherCompanyId = '82222222-2222-4222-8222-222222222222';
@@ -39,6 +40,7 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
       await orm.OnboardingDismissal.where({ companyId: id }).deleteAll();
       await prisma.Shipment.where({ companyId: id }).deleteAll();
       await orm.MerchantInvitation.where({ companyId: id }).deleteAll();
+      await deletePricingVersionRows(prisma, id);
       await orm.Merchant.where({ companyId: id }).deleteAll();
       await orm.PlanZoneTariff.where({ companyId: id }).deleteAll();
       await orm.MerchantPlan.where({ companyId: id }).deleteAll();

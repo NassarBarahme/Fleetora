@@ -48,6 +48,10 @@
       "model": "CompanyPlanAssignment",
       "namespace": "public"
     },
+    "delivery_zone_localities": {
+      "model": "DeliveryZoneLocality",
+      "namespace": "public"
+    },
     "delivery_zones": {
       "model": "DeliveryZone",
       "namespace": "public"
@@ -66,6 +70,10 @@
     },
     "driver_tracking_states": {
       "model": "DriverTrackingState",
+      "namespace": "public"
+    },
+    "localities": {
+      "model": "Locality",
       "namespace": "public"
     },
     "location_events": {
@@ -98,6 +106,10 @@
     },
     "merchant_plans": {
       "model": "MerchantPlan",
+      "namespace": "public"
+    },
+    "merchant_pricing_versions": {
+      "model": "MerchantPricingVersion",
       "namespace": "public"
     },
     "merchant_settlement_lines": {
@@ -174,6 +186,14 @@
     },
     "platform_staff": {
       "model": "PlatformStaff",
+      "namespace": "public"
+    },
+    "pricing_plan_version_tariffs": {
+      "model": "PricingPlanVersionTariff",
+      "namespace": "public"
+    },
+    "pricing_plan_versions": {
+      "model": "PricingPlanVersion",
       "namespace": "public"
     },
     "proof_of_delivery": {
@@ -1392,6 +1412,23 @@
                   "namespace": "public"
                 }
               },
+              "currencyPricingPlanVersions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "currency"
+                  ],
+                  "targetFields": [
+                    "companyId",
+                    "currency"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersion",
+                  "namespace": "public"
+                }
+              },
               "currencySettlementPayments": {
                 "cardinality": "1:N",
                 "on": {
@@ -1457,6 +1494,21 @@
                 },
                 "to": {
                   "model": "Shipment",
+                  "namespace": "public"
+                }
+              },
+              "deliveryZoneLocalities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
                   "namespace": "public"
                 }
               },
@@ -1671,6 +1723,21 @@
                   "namespace": "public"
                 }
               },
+              "merchantPricingVersions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantPricingVersion",
+                  "namespace": "public"
+                }
+              },
               "merchantSettlementRequests": {
                 "cardinality": "1:N",
                 "on": {
@@ -1819,6 +1886,36 @@
                 },
                 "to": {
                   "model": "PlatformPlanVersion",
+                  "namespace": "public"
+                }
+              },
+              "pricingPlanVersionTariffs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersionTariff",
+                  "namespace": "public"
+                }
+              },
+              "pricingPlanVersions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersion",
                   "namespace": "public"
                 }
               },
@@ -3075,6 +3172,23 @@
                   "namespace": "public"
                 }
               },
+              "localities": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "zoneId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
+                  "namespace": "public"
+                }
+              },
               "shipments": {
                 "cardinality": "1:N",
                 "on": {
@@ -3106,6 +3220,23 @@
                 },
                 "to": {
                   "model": "PlanZoneTariff",
+                  "namespace": "public"
+                }
+              },
+              "versionTariffs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "zoneId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersionTariff",
                   "namespace": "public"
                 }
               }
@@ -3145,6 +3276,128 @@
               },
               "namespaceId": "public",
               "table": "delivery_zones"
+            }
+          },
+          "DeliveryZoneLocality": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "localityId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "zoneId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "locality": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "localityId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Locality",
+                  "namespace": "public"
+                }
+              },
+              "zone": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZone",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "localityId": {
+                  "column": "localityId"
+                },
+                "zoneId": {
+                  "column": "zoneId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "delivery_zone_localities"
             }
           },
           "DriverAccessEvent": {
@@ -3701,6 +3954,133 @@
               "table": "driver_tracking_states"
             }
           },
+          "Locality": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "governorate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "latitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameAr": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nameEn": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "region": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "zoneLinks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "localityId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZoneLocality",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "active": {
+                  "column": "active"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "governorate": {
+                  "column": "governorate"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
+                "nameAr": {
+                  "column": "nameAr"
+                },
+                "nameEn": {
+                  "column": "nameEn"
+                },
+                "region": {
+                  "column": "region"
+                },
+                "sourceVersion": {
+                  "column": "sourceVersion"
+                }
+              },
+              "namespaceId": "public",
+              "table": "localities"
+            }
+          },
           "LocationEvent": {
             "fields": {
               "id": {
@@ -4192,6 +4572,23 @@
                 },
                 "to": {
                   "model": "MerchantPlan",
+                  "namespace": "public"
+                }
+              },
+              "pricingVersions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "merchantId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantPricingVersion",
                   "namespace": "public"
                 }
               },
@@ -5553,6 +5950,23 @@
                   "namespace": "public"
                 }
               },
+              "merchantVersions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "planId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantPricingVersion",
+                  "namespace": "public"
+                }
+              },
               "merchants": {
                 "cardinality": "1:N",
                 "on": {
@@ -5603,6 +6017,23 @@
                   "model": "PlanZoneTariff",
                   "namespace": "public"
                 }
+              },
+              "versions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "planId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersion",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -5634,6 +6065,200 @@
               },
               "namespaceId": "public",
               "table": "merchant_plans"
+            }
+          },
+          "MerchantPricingVersion": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "effectiveFrom": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "legacyBaseline": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "merchantId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "planId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "supersededAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "merchant": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "merchantId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "Merchant",
+                  "namespace": "public"
+                }
+              },
+              "plan": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "planId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantPlan",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "discountMinor": {
+                  "column": "discountMinor"
+                },
+                "discountType": {
+                  "column": "discountType"
+                },
+                "effectiveFrom": {
+                  "column": "effectiveFrom"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "legacyBaseline": {
+                  "column": "legacyBaseline"
+                },
+                "merchantId": {
+                  "column": "merchantId"
+                },
+                "planId": {
+                  "column": "planId"
+                },
+                "sequence": {
+                  "column": "sequence"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "supersededAt": {
+                  "column": "supersededAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "merchant_pricing_versions"
             }
           },
           "MerchantSettlement": {
@@ -8292,6 +8917,321 @@
               },
               "namespaceId": "public",
               "table": "platform_staff"
+            }
+          },
+          "PricingPlanVersion": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "currency": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "planId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "publishedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "source": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "companyCurrency": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId",
+                    "currency"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "currency"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "plan": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "planId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantPlan",
+                  "namespace": "public"
+                }
+              },
+              "tariffs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "versionId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersionTariff",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "currency": {
+                  "column": "currency"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "planId": {
+                  "column": "planId"
+                },
+                "publishedAt": {
+                  "column": "publishedAt"
+                },
+                "source": {
+                  "column": "source"
+                },
+                "version": {
+                  "column": "version"
+                }
+              },
+              "namespaceId": "public",
+              "table": "pricing_plan_versions"
+            }
+          },
+          "PricingPlanVersionTariff": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "feeMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "feeSource": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "promotionDiscountMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "promotionLabel": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "versionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "zoneId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "version": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "versionId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "PricingPlanVersion",
+                  "namespace": "public"
+                }
+              },
+              "zone": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryZone",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "discountMinor": {
+                  "column": "discountMinor"
+                },
+                "feeMinor": {
+                  "column": "feeMinor"
+                },
+                "feeSource": {
+                  "column": "feeSource"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "promotionDiscountMinor": {
+                  "column": "promotionDiscountMinor"
+                },
+                "promotionLabel": {
+                  "column": "promotionLabel"
+                },
+                "versionId": {
+                  "column": "versionId"
+                },
+                "zoneId": {
+                  "column": "zoneId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "pricing_plan_version_tariffs"
             }
           },
           "ProofOfDelivery": {
@@ -12576,6 +13516,148 @@
                 }
               ]
             },
+            "delivery_zone_localities": {
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "localityId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "zoneId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "zoneId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zones"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "localityId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zone_localities"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "localities"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "delivery_zone_localities_companyId_idx_33acc5ed",
+                  "prefix": "delivery_zone_localities_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "zoneId"
+                  ],
+                  "name": "delivery_zone_localities_companyId_zoneId_idx_40e49cac",
+                  "prefix": "delivery_zone_localities_companyId_zoneId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "localityId"
+                  ],
+                  "name": "delivery_zone_localities_localityId_idx_aadd1fde",
+                  "prefix": "delivery_zone_localities_localityId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "name": "delivery_zone_localities_zoneId_companyId_idx_6b7b0a4d",
+                  "prefix": "delivery_zone_localities_zoneId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "companyId",
+                    "localityId"
+                  ]
+                }
+              ]
+            },
             "delivery_zones": {
               "checks": [
                 {
@@ -13268,6 +14350,83 @@
                   ]
                 }
               ]
+            },
+            "localities": {
+              "checks": [
+                {
+                  "expression": "\"id\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(btrim(\"nameAr\")) BETWEEN 1 AND 120 AND length(btrim(\"nameEn\")) BETWEEN 1 AND 120 AND \"region\" IN ('west-bank','jerusalem','gaza') AND length(btrim(\"governorate\")) BETWEEN 1 AND 60 AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180",
+                  "name": "locality_terms_ccf0c522",
+                  "prefix": "locality_terms"
+                }
+              ],
+              "columns": {
+                "active": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "governorate": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": false
+                },
+                "nameAr": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "nameEn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "region": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "sourceVersion": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "location_events": {
               "columns": {
@@ -14576,6 +15735,219 @@
                 {
                   "columns": [
                     "id",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
+            "merchant_pricing_versions": {
+              "checks": [
+                {
+                  "expression": "\"sequence\" > 0 AND \"discountType\" IN ('FIXED') AND \"discountMinor\" >= 0 AND \"status\" IN ('ACTIVE','SUPERSEDED') AND ((\"status\" = 'ACTIVE') = (\"supersededAt\" IS NULL)) AND (NOT \"legacyBaseline\" OR \"createdById\" IS NULL) AND (\"legacyBaseline\" OR \"createdById\" IS NOT NULL)",
+                  "name": "merchant_pricing_version_terms_162fb21c",
+                  "prefix": "merchant_pricing_version_terms"
+                }
+              ],
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "discountMinor": {
+                  "codecId": "pg/int8@1",
+                  "nativeType": "int8",
+                  "nullable": false
+                },
+                "discountType": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "FIXED"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "effectiveFrom": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "legacyBaseline": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "merchantId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "planId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ACTIVE"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "supersededAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_pricing_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "merchantId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_pricing_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchants"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "planId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_pricing_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_plans"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "merchant_pricing_versions_companyId_idx_33acc5ed",
+                  "prefix": "merchant_pricing_versions_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "planId"
+                  ],
+                  "name": "merchant_pricing_versions_companyId_planId_idx_7d0fb357",
+                  "prefix": "merchant_pricing_versions_companyId_planId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "merchantId",
+                    "companyId"
+                  ],
+                  "name": "merchant_pricing_versions_merchantId_companyId_idx_dee0f13b",
+                  "prefix": "merchant_pricing_versions_merchantId_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "planId",
+                    "companyId"
+                  ],
+                  "name": "merchant_pricing_versions_planId_companyId_idx_dce66228",
+                  "prefix": "merchant_pricing_versions_planId_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "merchantId"
+                  ],
+                  "name": "one_active_pricing_version_per_merchant_a7817eaa",
+                  "prefix": "one_active_pricing_version_per_merchant",
+                  "unique": true,
+                  "where": "\"status\" = 'ACTIVE'"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "merchantId",
+                    "sequence",
                     "companyId"
                   ]
                 }
@@ -17368,6 +18740,347 @@
                 }
               ]
             },
+            "pricing_plan_version_tariffs": {
+              "checks": [
+                {
+                  "expression": "\"feeSource\" IN ('TARIFF','ZONE_BASE') AND \"feeMinor\" >= 0 AND \"discountMinor\" >= 0 AND \"promotionDiscountMinor\" >= 0 AND \"feeMinor\" >= \"discountMinor\"+\"promotionDiscountMinor\" AND (\"promotionDiscountMinor\" = 0 OR (\"promotionLabel\" IS NOT NULL AND length(trim(\"promotionLabel\")) > 0)) AND (\"feeSource\" = 'TARIFF' OR (\"discountMinor\" = 0 AND \"promotionDiscountMinor\" = 0 AND \"promotionLabel\" IS NULL))",
+                  "name": "pricing_plan_version_tariff_amounts_bda0e715",
+                  "prefix": "pricing_plan_version_tariff_amounts"
+                }
+              ],
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "discountMinor": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
+                },
+                "feeMinor": {
+                  "codecId": "pg/int8@1",
+                  "nativeType": "int8",
+                  "nullable": false
+                },
+                "feeSource": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "promotionDiscountMinor": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
+                },
+                "promotionLabel": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "versionId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "zoneId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_version_tariffs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "versionId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_version_tariffs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_versions"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "zoneId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_version_tariffs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_zones"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "pricing_plan_version_tariffs_companyId_idx_33acc5ed",
+                  "prefix": "pricing_plan_version_tariffs_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "zoneId"
+                  ],
+                  "name": "pricing_plan_version_tariffs_companyId_zoneId_idx_40e49cac",
+                  "prefix": "pricing_plan_version_tariffs_companyId_zoneId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "versionId",
+                    "companyId"
+                  ],
+                  "name": "pricing_plan_version_tariffs_versionId_companyId_idx_0f7cc1bb",
+                  "prefix": "pricing_plan_version_tariffs_versionId_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "zoneId",
+                    "companyId"
+                  ],
+                  "name": "pricing_plan_version_tariffs_zoneId_companyId_idx_6b7b0a4d",
+                  "prefix": "pricing_plan_version_tariffs_zoneId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "versionId",
+                    "zoneId",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
+            "pricing_plan_versions": {
+              "checks": [
+                {
+                  "expression": "\"version\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD') AND \"source\" IN ('BASELINE','PLAN_CREATED','ZONE_CREATED','ZONE_FEE_CHANGED','TARIFF_SAVED') AND ((\"source\" = 'BASELINE') = (\"createdById\" IS NULL))",
+                  "name": "pricing_plan_version_terms_b255c242",
+                  "prefix": "pricing_plan_version_terms"
+                }
+              ],
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "currency": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "planId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "publishedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "source": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "planId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_plans"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "companyId",
+                      "currency"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pricing_plan_versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "currency"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId",
+                    "currency"
+                  ],
+                  "name": "pricing_plan_versions_companyId_currency_idx_00c76a95",
+                  "prefix": "pricing_plan_versions_companyId_currency_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "pricing_plan_versions_companyId_idx_33acc5ed",
+                  "prefix": "pricing_plan_versions_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "planId"
+                  ],
+                  "name": "pricing_plan_versions_companyId_planId_idx_7d0fb357",
+                  "prefix": "pricing_plan_versions_companyId_planId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "planId",
+                    "companyId"
+                  ],
+                  "name": "pricing_plan_versions_planId_companyId_idx_dce66228",
+                  "prefix": "pricing_plan_versions_planId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "planId",
+                    "version",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
             "proof_of_delivery": {
               "columns": {
                 "capturedAt": {
@@ -19443,10 +21156,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21"
+    "storageHash": "c1dc000324311b425442673c59626969bfd80485354ce51d1e7199cec82c76aa"
   },
   "execution": {
-    "executionHash": "557cf3e5f8088ea8d5cfb2f4ba26a45147b63f72a718ceb3054a6bfebf38e232",
+    "executionHash": "2bd8bcf69e53a4d7e040527efc63376a14d985b37110f1b2bbdde51ee54f6b9a",
     "mutations": {
       "defaults": [
         {
@@ -19602,6 +21315,17 @@
             "column": "id",
             "namespace": "public",
             "table": "company_plan_assignments"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "delivery_zone_localities"
           }
         },
         {
@@ -19779,6 +21503,17 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "merchant_plans"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "merchant_pricing_versions"
           }
         },
         {
@@ -20052,6 +21787,28 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "platform_staff"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "pricing_plan_version_tariffs"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "pricing_plan_versions"
           }
         },
         {

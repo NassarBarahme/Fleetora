@@ -55,7 +55,16 @@ describe('company pricing orchestration', () => {
     tariff: vi.fn(async () => null),
     assignPlan: vi.fn(),
     saveTariff: vi.fn(),
+    // Phase 4 PR-2: the merchant's ACTIVE version and the plan's published zone row.
+    activeMerchantVersion: vi.fn(async (): Promise<typeof terms | null> => terms),
+    currentPlanVersion: vi.fn(async (): Promise<{ id: string; version: number } | null> => ({ id: 'plan-v1', version: 1 })),
+    versionTariff: vi.fn(async (): Promise<VersionTariff | null> => zoneBase(1500n)),
   };
+  type VersionTariff = Omit<ReturnType<typeof zoneBase>, 'promotionLabel'> & { promotionLabel: string | null };
+  const terms = { id: 'terms', companyId: 'company-a', merchantId: 'merchant', planId: 'plan', status: 'ACTIVE', discountMinor: 0n };
+  function zoneBase(feeMinor: bigint) {
+    return { companyId: 'company-a', versionId: 'plan-v1', zoneId: 'zone', feeSource: 'ZONE_BASE', feeMinor, discountMinor: 0n, promotionDiscountMinor: 0n, promotionLabel: null };
+  }
   let service: MerchantPricingService;
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -63,6 +72,9 @@ describe('company pricing orchestration', () => {
     repository.zone.mockResolvedValue({ ...zone });
     repository.plan.mockResolvedValue({ ...plan });
     repository.tariff.mockResolvedValue(null);
+    repository.activeMerchantVersion.mockResolvedValue({ ...terms });
+    repository.currentPlanVersion.mockResolvedValue({ id: 'plan-v1', version: 1 });
+    repository.versionTariff.mockResolvedValue(zoneBase(1500n));
     const module = await Test.createTestingModule({
       providers: [
         MerchantPricingService,
@@ -100,6 +112,24 @@ describe('company pricing orchestration', () => {
       'company-a',
       'zone',
     );
+  });
+  it('prices from the merchant ACTIVE version and the plan latest published version', async () => {
+    repository.activeMerchantVersion.mockResolvedValue({ ...terms, discountMinor: 200n });
+    repository.versionTariff.mockResolvedValue({ ...zoneBase(2000n), feeSource: 'TARIFF', discountMinor: 300n, promotionDiscountMinor: 100n, promotionLabel: 'Launch' });
+    const { preview, snapshot } = await service.quote(actor.orgId, 'merchant', 'zone', '150');
+    expect(snapshot).toMatchObject({ baseDeliveryFeeMinor: 2000n, discountMinor: 500n, promotionDiscountMinor: 100n, deliveryFeeMinor: 1400n });
+    expect(preview.promotionLabel).toBe('Launch');
+    expect(repository.versionTariff).toHaveBeenCalledWith(expect.anything(), 'company-a', 'plan-v1', 'zone');
+  });
+  it('refuses to price without an ACTIVE merchant version for the plan, a published version or a zone row', async () => {
+    repository.activeMerchantVersion.mockResolvedValueOnce(null);
+    await expect(service.quote(actor.orgId, 'merchant', 'zone', '150')).rejects.toMatchObject({ status: 409 });
+    repository.activeMerchantVersion.mockResolvedValueOnce({ ...terms, planId: 'other-plan' });
+    await expect(service.quote(actor.orgId, 'merchant', 'zone', '150')).rejects.toMatchObject({ status: 409 });
+    repository.currentPlanVersion.mockResolvedValueOnce(null);
+    await expect(service.quote(actor.orgId, 'merchant', 'zone', '150')).rejects.toMatchObject({ status: 409 });
+    repository.versionTariff.mockResolvedValueOnce(null);
+    await expect(service.quote(actor.orgId, 'merchant', 'zone', '150')).rejects.toMatchObject({ status: 404 });
   });
   it('represents a zero collection with a contractual merchant debt', async () => {
     expect(
@@ -162,6 +192,9 @@ describe('company pricing orchestration', () => {
       revision: 2,
       baseFeeMinor: 2000n,
     });
+    // The zone fee change published the plan's next version with the new base fee.
+    repository.currentPlanVersion.mockResolvedValue({ id: 'plan-v2', version: 2 });
+    repository.versionTariff.mockResolvedValue({ ...zoneBase(2000n), versionId: 'plan-v2' });
     const after = await service.quote(actor.orgId, 'merchant', 'zone', '150');
     expect(before.preview.pricingVersion).not.toBe(
       after.preview.pricingVersion,

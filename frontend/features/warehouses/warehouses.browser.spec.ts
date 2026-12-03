@@ -240,6 +240,13 @@ test("fits a small screen without page-wide horizontal scrolling", async ({ page
 });
 
  test("UX-01 list search retains focus and updates without navigation", async ({ page }) => {
+ const headquartersRead = page.waitForResponse(response => {
+   const request = response.request();
+   return request.headers()["next-action"] !== undefined && request.postData()?.includes('"kind":"headquarters"') === true;
+ });
  await page.goto("/app/warehouses");
+ // This mount-time header action can start after networkidle while waiting on
+ // the session lock. Observe its response before measuring typing requests.
+ await headquartersRead;
  await typeWithoutNavigation(page, page.getByRole("searchbox", { name: "Search warehouses", exact: true }));
 });

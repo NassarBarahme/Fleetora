@@ -8,8 +8,9 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
-import { PS_LOCALITIES } from "@/lib/localities/ps-localities.v1";
-import { findLocality, governorateLabel, localityLabel, nearestLocality, searchLocalities } from "@/lib/localities/search";
+import { useProtectedSession } from "@/features/auth/session/session-context";
+import { localityLabel, type Locality } from "@/features/localities/localities-contract";
+import { knownLocality, localityOption as listedOption, searchLocalityOptions, useLocalityMatch, useNearestLocality } from "@/features/localities/localities.client";
 import { HEADQUARTERS_TEXT_LIMITS } from "@/features/fleet/fleet-state";
 import type { FleetResult, Headquarters, HeadquartersInput } from "@/features/fleet/fleet.types";
 import { formatCoordinate, parseCoordinate, roundCoordinate, type CoordinateError } from "./coordinate-input";
@@ -22,17 +23,16 @@ const HeadquartersMap = dynamic(() => import("./hq-map"), { ssr: false });
 type Locale = "ar" | "en";
 const CUSTOM_LOCALITY = "stored";
 
-function localityOption(name: string | null, locale: Locale): ComboboxOption | null {
+function localityOption(name: string | null, match: Locality | null | undefined, locale: Locale): ComboboxOption | null {
   if (!name) return null;
-  const match = findLocality(name);
-  return match ? { value: match.id, label: localityLabel(match, locale), detail: governorateLabel(match, locale) } : { value: CUSTOM_LOCALITY, label: name };
+  return match ? listedOption(match, locale) : { value: CUSTOM_LOCALITY, label: name };
 }
 const sameCoordinate = (a: Coordinate | null, b: Coordinate | null) =>
   a === b || (!!a && !!b && roundCoordinate(a.latitude) === roundCoordinate(b.latitude) && roundCoordinate(a.longitude) === roundCoordinate(b.longitude));
 const trimmed = (value: string) => value.trim() || null;
 
 /**
- * OD-25 headquarters dialog: search a listed town, pan the map under a fixed pin or use
+ * OD-25 headquarters dialog (OD-105 platform localities): search a listed town, pan the map under a fixed pin or use
  * the device location, then describe the entrance Palestinian-style (town, area/street,
  * landmark). The pin's coordinates are the saved location; names are labels only.
  */
@@ -46,6 +46,8 @@ export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onCl
 }) {
   const { locale, t } = useLocale();
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
+  const { user } = useProtectedSession();
+  const scope = useMemo(() => (user.orgId ? { userId: user.id, companyId: user.orgId } : null), [user.id, user.orgId]);
   const ids = { title: useId(), description: useId(), latitude: useId(), longitude: useId(), locality: useId(), street: useId(), landmark: useId(), search: useId(), location: useId(), error: useId() };
   const dialog = useRef<HTMLDialogElement>(null);
   // The record being edited. It changes only when a 409 loads the latest version into view;
@@ -105,15 +107,15 @@ export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onCl
     else onClose();
   }
 
-  const nearest = coordinate ? nearestLocality(coordinate) : null;
-  const localityValue = localityOption(locality, locale);
-  const searchLocality = async (query: string): Promise<ComboboxOption[]> =>
-    searchLocalities(query).map(item => ({ value: item.id, label: localityLabel(item, locale), detail: governorateLabel(item, locale) }));
+  const nearest = useNearestLocality(scope, coordinate);
+  const nearbyTown = coordinate && !locality ? nearest.current : null;
+  const localityValue = localityOption(locality, useLocalityMatch(scope, locality), locale);
+  const searchLocality = async (query: string): Promise<ComboboxOption[]> => (scope ? searchLocalityOptions(scope, query, locale) : []);
   const comboboxMessages = { loading: c("Searching towns…", "جارٍ البحث عن البلدات…"), empty: c("No listed town matches. Move the map under the pin instead.", "لا توجد بلدة مطابقة في القائمة. حرّك الخريطة تحت الدبوس بدلًا من ذلك."), error: c("Town search is unavailable.", "البحث عن البلدات غير متاح.") };
 
   function chooseSearch(option: ComboboxOption | null) {
     setSearch(option);
-    const match = option && PS_LOCALITIES.find(item => item.id === option.value);
+    const match = option && scope ? knownLocality(scope, option.value) : null;
     if (!match) return;
     moveTo({ latitude: match.latitude, longitude: match.longitude }, 14);
     if (!locality) setLocality(localityLabel(match, locale));
@@ -196,7 +198,7 @@ export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onCl
             onCenter={next => { if (!sameCoordinate(next, coordinate)) { setCoordinate(next); setManual({ latitude: formatCoordinate(next.latitude), longitude: formatCoordinate(next.longitude) }); setManualErrors({}); setLocationError(false); } }}
             className="h-64 sm:h-72">
             <p data-testid="hq-nearest" className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground shadow-sm">
-              {!coordinate ? c("Move the map to place the pin", "حرّك الخريطة لوضع الدبوس") : nearest ? c(`Near ${localityLabel(nearest.locality, "en")}`, `بالقرب من ${localityLabel(nearest.locality, "ar")}`) : c("Outside the listed towns", "خارج البلدات المدرجة")}
+              {!coordinate ? c("Move the map to place the pin", "حرّك الخريطة لوضع الدبوس") : nearest.latest === undefined ? c("Finding the nearest town…", "جارٍ تحديد أقرب بلدة…") : nearest.latest ? c(`Near ${localityLabel(nearest.latest, "en")}`, `بالقرب من ${localityLabel(nearest.latest, "ar")}`) : c("Outside the listed towns", "خارج البلدات المدرجة")}
             </p>
           </HeadquartersMap>
           <p className="text-xs leading-5 text-muted-foreground">{c("The pin stays in the middle. Move the map until it sits on your entrance.", "يبقى الدبوس في المنتصف. حرّك الخريطة حتى يقع على مدخلكم.")}</p>
@@ -220,8 +222,8 @@ export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onCl
             <label htmlFor={ids.locality} className="text-sm font-medium">{c("City or town", "المدينة أو البلدة")} <span className="font-normal text-muted-foreground">({t("Optional")})</span></label>
             <Combobox id={ids.locality} label={c("City or town", "المدينة أو البلدة")} placeholder={c("Choose a city or town", "اختر مدينة أو بلدة")} value={localityValue}
               onChange={option => setLocality(!option ? null : option.value === CUSTOM_LOCALITY ? locality : option.label)} search={searchLocality} messages={comboboxMessages} />
-            {coordinate && nearest && !locality && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline" onClick={() => setLocality(localityLabel(nearest.locality, locale))}>
-              <MapPin aria-hidden="true" />{c(`Use ${localityLabel(nearest.locality, "en")}`, `استخدم ${localityLabel(nearest.locality, "ar")}`)}
+            {nearbyTown && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline" onClick={() => setLocality(localityLabel(nearbyTown, locale))}>
+              <MapPin aria-hidden="true" />{c(`Use ${localityLabel(nearbyTown, "en")}`, `استخدم ${localityLabel(nearbyTown, "ar")}`)}
             </Button>}
           </div>
           <div className="space-y-2">

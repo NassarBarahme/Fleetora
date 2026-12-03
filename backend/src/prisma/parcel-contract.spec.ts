@@ -221,6 +221,24 @@ describe('parcel persistence compatibility and invariants', () => {
         }
         continue;
       }
+      // OD-105: the locality list is platform reference data (no tenant, no references);
+      // a company's zone link references its company, its own zone (with companyId) and
+      // one platform locality.
+      if (name === 'localities') {
+        expect(table.columns).not.toHaveProperty('companyId');
+        expect(table.foreignKeys).toEqual([]);
+        continue;
+      }
+      if (name === 'delivery_zone_localities') {
+        for (const foreignKey of table.foreignKeys) {
+          expect(foreignKey).toHaveProperty('onDelete', 'restrict');
+          if (foreignKey.target.tableName === 'localities')
+            expect(foreignKey.source.columns).toEqual(['localityId']);
+          else if (foreignKey.target.tableName !== 'companies')
+            expect(foreignKey.source.columns).toContain('companyId');
+        }
+        continue;
+      }
       if (!Object.hasOwn(table.columns, 'companyId')) {
         expect(['platform_staff', 'platform_invitations', 'platform_access_events']).toContain(name);
         for (const foreignKey of table.foreignKeys) {

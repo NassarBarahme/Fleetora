@@ -64,7 +64,7 @@ async function main() {
   const behavior = specs.filter(spec => !spec.includes('.migration-data.'));
   for (const [name, group] of [['integration-tests-migration-data', migrationData], ['integration-tests', behavior]]) {
     if (!group.length) continue;
-    run(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.config.auth-integration.ts', ...group], name);
+    run(process.execPath, ['test/run-vitest.cjs', 'run', '--config', 'vitest.config.auth-integration.ts', ...group], name);
     console.log(fs.readFileSync(path.join(output, `${name}.log`), 'utf8'));
   }
   fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({ database, role, baseline, migrationAndStrict: 'passed', tests: 'passed', completedAt: new Date().toISOString() }, null, 2));

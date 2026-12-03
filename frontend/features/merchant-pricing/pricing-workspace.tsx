@@ -17,6 +17,7 @@ import {
 import { PricingDialog, PricingField } from "./pricing-dialog";
 import type { Plan, Scope, Tariff, Zone } from "./pricing-contract";
 import { PricingPicker } from "./pricing-picker";
+import { ZoneLocalities, ZoneLocalitySummary } from "./zone-localities";
 import { usePricing } from "./use-pricing";
 
 export function PricingWorkspace() {
@@ -91,7 +92,14 @@ function PricingDirectory({
     null,
   );
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const read = usePricing(scope, { kind, page });
+  const zoneRows = read.result?.status === "ready" && read.result.data.kind === "zones" ? read.result.data.page.items : [];
+  // Keep the open localities panel mounted (and its focus) while the zone list reloads.
+  const freshZone = zoneRows.find((zone) => zone.id === selectedZone) ?? null;
+  const [shownZone, setShownZone] = useState<Zone | null>(null);
+  if (freshZone && freshZone !== shownZone) setShownZone(freshZone);
+  const localityZone = selectedZone && shownZone?.id === selectedZone ? (freshZone ?? shownZone) : null;
   const saved = () => {
     setEditor(null);
     read.retry();
@@ -130,7 +138,7 @@ function PricingDirectory({
                       <tr>
                         {[
                           c.name,
-                          ...(kind === "zones" ? [c.city, c.baseFee] : []),
+                          ...(kind === "zones" ? [c.city, c.localities, c.baseFee] : []),
                           c.currency,
                           c.status,
                           c.edit,
@@ -152,6 +160,9 @@ function PricingDirectory({
                                 {zone.name}
                               </td>
                               <td className="px-4 py-4">{zone.city}</td>
+                              <td className="min-w-48 px-4 py-4">
+                                <ZoneLocalitySummary zone={zone} />
+                              </td>
                               <td className="px-4 py-4">
                                 <bdi dir="ltr">
                                   {displayMoney(
@@ -166,14 +177,24 @@ function PricingDirectory({
                                 {zone.active ? c.active : c.inactive}
                               </td>
                               <td className="px-4 py-3">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  aria-label={`${c.edit}: ${zone.name}`}
-                                  onClick={() => setEditor({ zone })}
-                                >
-                                  {c.edit}
-                                </Button>
+                                <div className="flex flex-wrap gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={`${c.edit}: ${zone.name}`}
+                                    onClick={() => setEditor({ zone })}
+                                  >
+                                    {c.edit}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={`${c.localities}: ${zone.name}`}
+                                    onClick={() => setSelectedZone(zone.id)}
+                                  >
+                                    {c.localities}
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           ))
@@ -217,6 +238,7 @@ function PricingDirectory({
                 onPage={(value) => {
                   setPage(value);
                   setSelectedPlan(null);
+                  setSelectedZone(null);
                 }}
               />
             </>
@@ -230,6 +252,15 @@ function PricingDirectory({
           {...editor}
           onClose={() => setEditor(null)}
           onSaved={saved}
+        />
+      )}
+      {localityZone && (
+        <ZoneLocalities
+          key={localityZone.id}
+          scope={scope}
+          zone={localityZone}
+          onClose={() => setSelectedZone(null)}
+          onChanged={read.retry}
         />
       )}
       {selectedPlan && (

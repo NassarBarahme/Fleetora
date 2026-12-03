@@ -2,6 +2,7 @@ const fs = process.getBuiltinModule("node:fs");
 const path = process.getBuiltinModule("node:path");
 const os = process.getBuiltinModule("node:os");
 const cp = process.getBuiltinModule("node:child_process");
+const { prepareIsolatedStyles } = process.getBuiltinModule('node:module').createRequire(__filename)('./isolated-styles.cjs');
 const source = path.resolve(__dirname, "..");
 const output = fs.mkdtempSync(
   path.join(os.tmpdir(), "fleetora-frontend-build-"),
@@ -27,6 +28,7 @@ fs.symlinkSync(
   path.join(output, "node_modules"),
   process.platform === "win32" ? "junction" : "dir",
 );
+prepareIsolatedStyles(output);
 // The copy and its dependency junction must share a Turbopack filesystem root.
 fs.renameSync(
   path.join(output, "next.config.ts"),

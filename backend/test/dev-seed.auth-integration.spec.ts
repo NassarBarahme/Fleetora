@@ -127,8 +127,24 @@ describe('dev seed on disposable PostgreSQL', () => {
   }, 60_000);
 
   afterAll(async () => {
-    await app?.close();
-    await prisma?.db.close();
+    await guard.teardown(
+      async () => {
+        await guard.verify(() => readAuthPostgresIdentity(prisma));
+        // Account phones are global. Release our demo activation before other
+        // suites reuse their own phone fixtures in this disposable database.
+        if (first)
+          await prisma.db.orm.public.DriverAccount.where({
+            companyId: first.companyId,
+          }).deleteAll();
+      },
+      async () => {
+        try {
+          await app?.close();
+        } finally {
+          await prisma?.db.close();
+        }
+      },
+    );
   });
 
   it('refuses a platform user without active SUPER_ADMIN access', async () => {
@@ -151,6 +167,10 @@ describe('dev seed on disposable PostgreSQL', () => {
         [first.companyId],
       );
     const before = await timeline();
+    // An older/interrupted seed can leave an existing merchant with the wrong
+    // city. Rerunning must repair it without duplicating operational records.
+    const existing = await prisma.db.orm.public.Merchant.where({ companyId: first.companyId }).first();
+    await prisma.db.orm.public.Merchant.where({ companyId: first.companyId, id: existing!.id }).update({ city: 'Wrong demo city' });
     second = await seeder().run({ platformEmail, password });
     expect(second).toEqual(first);
     // A rerun moves nothing: every timestamp stays where the first run put it.
@@ -165,7 +185,7 @@ describe('dev seed on disposable PostgreSQL', () => {
       staff: 3,
       drivers: 4,
       vehicles: 3,
-      merchants: 6,
+      merchants: 7,
       parcels: demoBatches().reduce((n, b) => n + b.parcels.length, 0),
     });
     expect(
@@ -175,7 +195,7 @@ describe('dev seed on disposable PostgreSQL', () => {
 
   it('creates the requested people with the provided password', async () => {
     const users = await prisma.db.orm.public.User.where({ companyId }).all();
-    const staff = users.filter((u) => u.role !== 'MERCHANT');
+    const staff = users.filter((u) => u.role !== 'MERCHANT' && u.role !== 'DRIVER');
     expect(staff.map((u) => u.role).sort()).toEqual(['ACCOUNTANT', 'COMPANY_ADMIN', 'OPERATIONS']);
     for (const user of users) {
       expect(user).toMatchObject({ isActive: true, isEmailVerified: true });
@@ -183,7 +203,7 @@ describe('dev seed on disposable PostgreSQL', () => {
     }
     const merchants = await prisma.db.orm.public.Merchant.where({ companyId }).all();
     expect(merchants.map((m) => m.activationStatus).sort()).toEqual([
-      'ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE', 'PENDING', 'PENDING',
+      'ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE', 'PENDING', 'PENDING',
     ]);
     const invitations = await prisma.db.orm.public.MerchantInvitation.where({ companyId }).all();
     expect(invitations.filter((i) => !i.acceptedAt && !i.revokedAt)).toHaveLength(1);
@@ -191,6 +211,19 @@ describe('dev seed on disposable PostgreSQL', () => {
     expect(hq?.locality).toBe('نابلس');
     const drivers = await prisma.db.orm.public.Worker.where({ companyId }).all();
     expect(drivers.filter((d) => d.vehicleId)).toHaveLength(3);
+  });
+
+  it('persists consistent pickup cities, an activated driver and an active merchant with zero parcels', async () => {
+    const merchants = await prisma.db.orm.public.Merchant.where({ companyId }).all();
+    for (const merchant of merchants)
+      expect(merchant.pickupAddress).toContain(merchant.city);
+    const shipments = await prisma.db.orm.public.Shipment.where({ companyId }).all();
+    expect(merchants.some((merchant) => merchant.activationStatus === 'ACTIVE' && merchant.active && !shipments.some((parcel) => parcel.merchantId === merchant.id))).toBe(true);
+    const accounts = await prisma.db.orm.public.DriverAccount.where({ companyId }).all();
+    expect(accounts).toHaveLength(1);
+    const user = await prisma.db.orm.public.User.where({ companyId, id: accounts[0]!.userId }).first();
+    expect(user).toMatchObject({ role: 'DRIVER', isActive: true });
+    expect(await bcrypt.compare(password, user!.password)).toBe(true);
   });
 
   it('covers every reachable status, failed attempts, returns, pickups and COD', async () => {

@@ -12,6 +12,8 @@ import { localizeRoadmapStyle, settlementMapStyle } from "../roadmap-style";
 import { fleetMapData, validMapCoordinate } from "../fleet-map-data";
 import { FleetIcon } from "./fleet-icons";
 import { headquartersAddressLine } from "@/features/company-hq/hq-address";
+import { useProtectedSession } from "@/features/auth/session/session-context";
+import { useLocalityName } from "@/features/localities/localities.client";
 import styles from "./fleet-map.module.css";
 
 export type FleetMapProps = {
@@ -55,7 +57,11 @@ export default function FleetMap(props: FleetMapProps) {
   const [failure, setFailure] = useState(false);
   const [busy, setBusy] = useState(true);
   const { locale, t } = useLocale();
-  useEffect(() => { latest.current = props; });
+  const { user } = useProtectedSession();
+  // The stored HQ town in the active language once resolved (OD-105); the popup reads it.
+  const town = useLocalityName(user.orgId ? { userId: user.id, companyId: user.orgId } : null, props.headquarters?.locality, locale);
+  const headquartersTown = useRef(town);
+  useEffect(() => { latest.current = props; headquartersTown.current = town; });
 
   useEffect(() => {
     let disposed = false;
@@ -120,7 +126,7 @@ export default function FleetMap(props: FleetMapProps) {
             const element = document.createElement("button"); element.type = "button"; element.className = styles.headquarters; element.innerHTML = building; element.setAttribute("aria-label", t("Headquarters for {company}", { company: current.companyName }));
             const popup = document.createElement("div"); popup.className = styles.popup; popup.dir = locale === "ar" ? "rtl" : "ltr";
             const title = document.createElement("strong"); title.textContent = current.companyName; popup.append(title);
-            const address = document.createElement("p"); address.textContent = headquartersAddressLine(hq, locale) || t("Company headquarters"); popup.append(address);
+            const address = document.createElement("p"); address.textContent = headquartersAddressLine(hq, locale, headquartersTown.current) || t("Company headquarters"); popup.append(address);
             const coordinate = document.createElement("p"); coordinate.dir = "ltr"; coordinate.textContent = `${hq.latitude.toFixed(5)}, ${hq.longitude.toFixed(5)}`; popup.append(coordinate);
             const center = document.createElement("button"); center.type = "button"; center.textContent = t("Focus on headquarters"); center.onclick = () => map.easeTo({ center: [hq.longitude, hq.latitude], zoom: 13, duration: motionDuration(400) }); popup.append(center);
             if (current.onEditHeadquarters) { const edit = document.createElement("button"); edit.type = "button"; edit.textContent = t("Edit headquarters"); edit.style.marginInlineStart = tokens.getPropertyValue("--space-4").trim(); edit.onclick = () => latest.current.onEditHeadquarters?.(); popup.append(edit); }
@@ -174,7 +180,7 @@ export default function FleetMap(props: FleetMapProps) {
     return () => cancelAnimationFrame(frame);
   }, [props.drivers, props.selectedId, props.now, props.freshnessSeconds, props.connected, ready]);
 
-  useEffect(() => { if (ready) { markerUpdater.current?.(); if (!headquartersFramed.current && props.headquarters) { mapRef.current?.jumpTo({ center: [props.headquarters.longitude, props.headquarters.latitude], zoom: props.preview ? 10 : 11 }); headquartersFramed.current = true; } } }, [props.headquarters, props.preview, ready]);
+  useEffect(() => { if (ready) { markerUpdater.current?.(); if (!headquartersFramed.current && props.headquarters) { mapRef.current?.jumpTo({ center: [props.headquarters.longitude, props.headquarters.latitude], zoom: props.preview ? 10 : 11 }); headquartersFramed.current = true; } } }, [props.headquarters, props.preview, ready, town]);
   useEffect(() => {
     const map = mapRef.current;
     const driver = props.drivers.find(item => item.id === props.selectedId);

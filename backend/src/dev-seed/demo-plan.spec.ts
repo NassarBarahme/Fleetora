@@ -22,6 +22,12 @@ const parcels = batches.flatMap((batch) =>
 const finalStatus = (path: readonly string[]) => path.at(-1) ?? 'CREATED';
 
 describe('demo dataset plan', () => {
+  it('keeps merchant pickup cities consistent and includes an active merchant without parcels', () => {
+    for (const merchant of DEMO_MERCHANTS)
+      expect(merchant.pickupAddress.startsWith(`${merchant.city}،`)).toBe(true);
+    const used = new Set(batches.map((batch) => batch.merchant));
+    expect(DEMO_MERCHANTS.some((merchant, index) => merchant.activation === 'ACTIVE' && !used.has(index))).toBe(true);
+  });
   it('describes DEMO-Company in Nablus with the requested people and fleet', () => {
     expect(DEMO_COMPANY.name).toBe('DEMO-Company');
     expect(DEMO_COMPANY.currency).toBe('ILS');
@@ -39,8 +45,9 @@ describe('demo dataset plan', () => {
   });
 
   it('mixes merchant activation states', () => {
-    expect(DEMO_MERCHANTS).toHaveLength(6);
+    expect(DEMO_MERCHANTS).toHaveLength(7);
     expect(DEMO_MERCHANTS.map((m) => m.activation).sort()).toEqual([
+      'ACTIVE',
       'ACTIVE',
       'ACTIVE',
       'ACTIVE',

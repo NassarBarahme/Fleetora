@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -23,8 +24,11 @@ import type {
 } from './merchant-pricing.dto.js';
 import {
   MerchantPricingRepository,
+  type PricingPlan,
   type PricingTariff,
   type PricingZone,
+  type VersionRow,
+  type VersionSource,
 } from './merchant-pricing.repository.js';
 import { calculateFinalInclusive } from './pricing-engine.js';
 
@@ -77,6 +81,17 @@ function zoneWire(row: PricingZone) {
   const { baseFeeMinor, ...rest } = row;
   return { ...rest, baseFee: amount(baseFeeMinor, row.currency) };
 }
+/** A plan version row that charges the zone base fee (no plan discount or promotion). */
+function zoneBaseRow(zone: Pick<PricingZone, 'id' | 'baseFeeMinor'>): VersionRow {
+  return {
+    zoneId: zone.id,
+    feeSource: 'ZONE_BASE',
+    feeMinor: zone.baseFeeMinor,
+    discountMinor: 0n,
+    promotionDiscountMinor: 0n,
+    promotionLabel: null,
+  };
+}
 function tariffWire(row: PricingTariff, currency: string) {
   const { feeMinor, discountMinor, promotionDiscountMinor, ...rest } = row;
   return {
@@ -126,6 +141,40 @@ export class MerchantPricingService {
       throw new NotFoundException('Merchant not found');
     return merchant;
   }
+  /** The fee rows of the plan's latest published version (Phase 4 PR-2). */
+  private async currentRows(
+    tx: ParcelTransaction,
+    companyId: string,
+    planId: string,
+  ): Promise<VersionRow[]> {
+    const version = await this.repository.currentPlanVersion(tx, companyId, planId);
+    if (!version)
+      throw new ConflictException('The pricing plan has no published version');
+    return (await this.repository.versionTariffs(tx, companyId, version.id)).map(
+      ({ zoneId, feeSource, feeMinor, discountMinor, promotionDiscountMinor, promotionLabel }) => ({
+        zoneId,
+        feeSource,
+        feeMinor,
+        discountMinor,
+        promotionDiscountMinor,
+        promotionLabel,
+      }),
+    );
+  }
+  /** Publishes the next version of a plan with one zone row replaced or added. */
+  private async publishWith(
+    tx: ParcelTransaction,
+    companyId: string,
+    plan: Pick<PricingPlan, 'id' | 'currency'>,
+    source: VersionSource,
+    actorId: string,
+    row: VersionRow,
+  ) {
+    const rows = (await this.currentRows(tx, companyId, plan.id)).filter(
+      (current) => current.zoneId !== row.zoneId,
+    );
+    await this.repository.publishPlanVersion(tx, companyId, plan, source, actorId, [...rows, row]);
+  }
 
   /** Internal boundary: companyId and merchantId must come from authorized server context.
    * Pass the parcel transaction to hold the pricing lock through snapshot persistence.
@@ -165,23 +214,21 @@ export class MerchantPricingService {
       throw new BadRequestException(
         'Merchant, plan and delivery zone currencies must match',
       );
-    const tariff = await this.repository.tariff(
-      tx,
-      companyId,
-      plan.id,
-      zone.id,
-    );
-    if (
-      tariff &&
-      (tariff.companyId !== companyId ||
-        tariff.planId !== plan.id ||
-        tariff.zoneId !== zone.id)
-    )
+    // Phase 4 PR-2: the merchant's ACTIVE pricing version and the plan's latest published
+    // version are the priced terms. They mirror the configured plan, zone and merchant
+    // records exactly, so quotes and pricingVersion are unchanged by versioning.
+    const terms = await this.repository.activeMerchantVersion(tx, companyId, merchant.id);
+    if (!terms || terms.planId !== plan.id)
+      throw new ConflictException('The merchant pricing version is not available');
+    const version = await this.repository.currentPlanVersion(tx, companyId, plan.id);
+    if (!version)
+      throw new ConflictException('The pricing plan has no published version');
+    const tariff = await this.repository.versionTariff(tx, companyId, version.id, zone.id);
+    if (!tariff || tariff.companyId !== companyId || tariff.zoneId !== zone.id)
       throw new NotFoundException('Zone tariff not found');
-    const baseFeeMinor = tariff?.feeMinor ?? zone.baseFeeMinor;
-    const discountMinor =
-      (tariff?.discountMinor ?? 0n) + merchant.pricingDiscountMinor;
-    const promotionDiscountMinor = tariff?.promotionDiscountMinor ?? 0n;
+    const baseFeeMinor = tariff.feeMinor;
+    const discountMinor = tariff.discountMinor + terms.discountMinor;
+    const promotionDiscountMinor = tariff.promotionDiscountMinor;
     const priced = configuredPrice({
       finalCustomerAmountMinor: money(finalCustomerAmount, plan.currency),
       baseFeeMinor,
@@ -202,7 +249,7 @@ export class MerchantPricingService {
           baseFee: baseFeeMinor.toString(),
           discount: discountMinor.toString(),
           promotionDiscount: promotionDiscountMinor.toString(),
-          promotionLabel: tariff?.promotionLabel ?? null,
+          promotionLabel: tariff.promotionLabel ?? null,
           finalCustomerAmount: priced.finalCustomerAmountMinor.toString(),
         }),
       )
@@ -238,7 +285,7 @@ export class MerchantPricingService {
         baseDeliveryFee: amount(baseFeeMinor, plan.currency),
         discount: amount(discountMinor, plan.currency),
         promotionDiscount: amount(promotionDiscountMinor, plan.currency),
-        promotionLabel: tariff?.promotionLabel ?? null,
+        promotionLabel: tariff.promotionLabel ?? null,
         deliveryFee: amount(priced.deliveryFeeMinor, plan.currency),
         expectedMerchantProceeds: amount(
           priced.expectedMerchantProceedsMinor,
@@ -263,13 +310,83 @@ export class MerchantPricingService {
   }
   zones(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) =>
-      pricingPage(
+    return this.repository.write(actor, async (tx, companyId) => {
+      const zones = await this.repository.zones(tx, companyId, query);
+      const links = await this.repository.zoneLocalities(
+        tx,
         companyId,
-        (await this.repository.zones(tx, companyId, query)).map(zoneWire),
+        zones.slice(0, query.pageSize).map((zone) => zone.id),
+      );
+      return pricingPage(
+        companyId,
+        zones.map((zone) => ({
+          ...zoneWire(zone),
+          localities: links
+            .filter((link) => link.zoneId === zone.id)
+            .map(({ id, nameAr, nameEn }) => ({ id, nameAr, nameEn })),
+        })),
         query,
-      ),
-    );
+      );
+    });
+  }
+  private async zoneLocalityResult(
+    tx: ParcelTransaction,
+    companyId: string,
+    zoneId: string,
+  ) {
+    const links = await this.repository.zoneLocalities(tx, companyId, [zoneId]);
+    return {
+      companyId,
+      zoneId,
+      localities: links.map(({ id, nameAr, nameEn }) => ({
+        id,
+        nameAr,
+        nameEn,
+      })),
+    };
+  }
+  /** OD-105: a locality belongs to at most one zone per company. */
+  linkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, async (tx, companyId) => {
+      await this.zone(tx, companyId, zoneId);
+      const locality = await this.repository.locality(tx, localityId);
+      if (!locality) throw new NotFoundException('Locality not found');
+      const existing = await this.repository.localityLink(
+        tx,
+        companyId,
+        localityId,
+      );
+      if (existing && existing.zoneId !== zoneId)
+        throw new ConflictException(
+          'This locality already belongs to another delivery zone',
+        );
+      if (!existing)
+        await this.repository.linkLocality(
+          tx,
+          companyId,
+          zoneId,
+          localityId,
+          actor.sub,
+        );
+      return this.zoneLocalityResult(tx, companyId, zoneId);
+    });
+  }
+  unlinkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, async (tx, companyId) => {
+      await this.zone(tx, companyId, zoneId);
+      if (
+        !(await this.repository.unlinkLocality(
+          tx,
+          companyId,
+          zoneId,
+          localityId,
+        ))
+      )
+        throw new NotFoundException('Locality is not linked to this zone');
+      return this.zoneLocalityResult(tx, companyId, zoneId);
+    });
   }
   plans(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);
@@ -313,11 +430,14 @@ export class MerchantPricingService {
         active: input.active ?? true,
         baseFeeMinor: money(input.baseFee, currency),
       };
-      if (!id)
-        return {
-          companyId,
-          zone: zoneWire(await this.repository.createZone(tx, companyId, data)),
-        };
+      if (!id) {
+        const zone = await this.repository.createZone(tx, companyId, data);
+        // Every plan in the zone currency prices the new zone at its base fee.
+        for (const plan of await this.repository.companyPlans(tx, companyId))
+          if (plan.currency === zone.currency)
+            await this.publishWith(tx, companyId, plan, 'ZONE_CREATED', actor.sub, zoneBaseRow(zone));
+        return { companyId, zone: zoneWire(zone) };
+      }
       const old = await this.zone(tx, companyId, id);
       if (!('revision' in input))
         throw new BadRequestException('Revision required');
@@ -334,6 +454,18 @@ export class MerchantPricingService {
         data,
       );
       if (!updated) throw new NotFoundException('Delivery zone not found');
+      if (updated.baseFeeMinor !== old.baseFeeMinor)
+        for (const plan of await this.repository.companyPlans(tx, companyId)) {
+          if (plan.currency !== updated.currency) continue;
+          const row = (await this.currentRows(tx, companyId, plan.id)).find(
+            (current) => current.zoneId === updated.id,
+          );
+          if (!row)
+            throw new ConflictException('The pricing plan version is missing this zone');
+          // Plans with an explicit tariff for the zone keep it; base-fee rows follow the zone.
+          if (row.feeSource === 'ZONE_BASE')
+            await this.publishWith(tx, companyId, plan, 'ZONE_FEE_CHANGED', actor.sub, zoneBaseRow(updated));
+        }
       return { companyId, zone: zoneWire(updated) };
     });
   }
@@ -349,11 +481,13 @@ export class MerchantPricingService {
         currency: await companyCurrency(tx, companyId, input.currency),
         active: input.active ?? true,
       };
-      if (!id)
-        return {
-          companyId,
-          plan: await this.repository.createPlan(tx, companyId, data),
-        };
+      if (!id) {
+        const plan = await this.repository.createPlan(tx, companyId, data);
+        // v1 prices every company zone of the plan currency at its base fee.
+        const zones = await this.repository.companyZones(tx, companyId, plan.currency);
+        await this.repository.publishPlanVersion(tx, companyId, plan, 'PLAN_CREATED', actor.sub, zones.map(zoneBaseRow));
+        return { companyId, plan };
+      }
       const old = await this.plan(tx, companyId, id);
       if (!('revision' in input))
         throw new BadRequestException('Revision required');
@@ -421,6 +555,11 @@ export class MerchantPricingService {
         plan.revision,
       );
       if (!tariff) throw new NotFoundException('Zone tariff not found');
+      await this.publishWith(tx, companyId, plan, 'TARIFF_SAVED', actor.sub, {
+        zoneId,
+        feeSource: 'TARIFF',
+        ...data,
+      });
       return {
         companyId,
         planId,
@@ -455,6 +594,14 @@ export class MerchantPricingService {
         merchant.revision,
       );
       if (!updated) throw new NotFoundException('Merchant not found');
+      await this.repository.replaceMerchantVersion(
+        tx,
+        companyId,
+        merchantId,
+        plan.id,
+        discountMinor,
+        actor.sub,
+      );
       return {
         companyId,
         merchantId,

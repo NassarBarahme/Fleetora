@@ -8,8 +8,8 @@
     "build:isolated": "node tests/build-isolated.cjs",
     "start": "next start",
     "lint": "eslint",
-    "test": "playwright test",
-    "test:actions": "playwright test --config playwright.action.config.ts",
+    "test": "node tests/run-playwright.cjs test",
+    "test:actions": "node tests/run-playwright.cjs test --config playwright.action.config.ts",
     "test:isolated": "node tests/run-isolated.cjs"
   },
   "dependencies": {

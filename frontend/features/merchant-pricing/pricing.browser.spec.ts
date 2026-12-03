@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
+import { fixtureLocality, localityFixture } from "@/tests/fixtures/localities";
 const companyId = "10000000-0000-4000-8000-000000000001";
 const zoneId = "10000000-0000-4000-8000-000000000002";
 const planId = "10000000-0000-4000-8000-000000000003";
@@ -22,7 +23,10 @@ const zone = {
   currency: "ILS",
   active: true,
   revision: 1,
+  localities: [] as { id: string; nameAr: string; nameEn: string }[],
 };
+/** OD-105: localities already linked to another zone of the fixture company. */
+const takenLocalities = new Set(["nablus"]);
 const plan = {
   id: planId,
   companyId,
@@ -48,6 +52,7 @@ const merchant = {
 let server: Server;
 let role: string;
 let sessionCompany: string;
+let accessToken: string;
 let errorStatus: number;
 let zones: (typeof zone)[];
 let plans: (typeof plan)[];
@@ -60,6 +65,9 @@ let requests: {
 }[];
 test.beforeAll(async () => {
   server = createServer(async (req, res) => {
+    // Snapshot identity before awaiting the body. A server-component read can
+    // finish after the originating browser context has already closed.
+    const testRequests = req.headers.authorization === `Bearer ${accessToken}` ? requests : null;
     res.setHeader("Content-Type", "application/json");
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -79,7 +87,10 @@ test.beforeAll(async () => {
     };
     if (url.pathname === "/auth/session")
       return res.end(JSON.stringify({ success: true, data: user }));
-    requests.push({
+    const locality = localityFixture(url);
+    if (locality !== undefined)
+      return res.end(JSON.stringify({ success: true, data: locality }));
+    testRequests?.push({
       path: url.pathname,
       method: req.method ?? "",
       body,
@@ -88,6 +99,8 @@ test.beforeAll(async () => {
           ? req.headers["x-fleetora-company-context"]
           : undefined,
     });
+    if (url.pathname === "/companies/me/headquarters" && req.method === "GET")
+      return res.end(JSON.stringify({ success: true, data: { companyId, headquarters: null } }));
     if (errorStatus)
       return res
         .writeHead(errorStatus)
@@ -124,6 +137,25 @@ test.beforeAll(async () => {
         },
       ];
       data = { zone: zones[0] };
+    } else if (
+      url.pathname === `/merchant-pricing/zones/${zoneId}/localities` &&
+      req.method === "POST"
+    ) {
+      const linked = fixtureLocality(String(body.localityId));
+      if (!linked) return res.writeHead(404).end("{}");
+      if (takenLocalities.has(linked.id)) return res.writeHead(409).end("{}");
+      const current = zones[0]?.localities ?? [];
+      zones = [{ ...(zones[0] ?? zone), localities: [...current.filter((row) => row.id !== linked.id), { id: linked.id, nameAr: linked.nameAr, nameEn: linked.nameEn }] }];
+      data = { zoneId, localities: zones[0].localities };
+    } else if (
+      url.pathname.startsWith(`/merchant-pricing/zones/${zoneId}/localities/`) &&
+      req.method === "DELETE"
+    ) {
+      const removed = url.pathname.split("/").pop();
+      const current = zones[0]?.localities ?? [];
+      if (!current.some((row) => row.id === removed)) return res.writeHead(404).end("{}");
+      zones = [{ ...(zones[0] ?? zone), localities: current.filter((row) => row.id !== removed) }];
+      data = { zoneId, localities: zones[0].localities };
     } else if (
       url.pathname === "/merchant-pricing/plans" &&
       req.method === "POST"
@@ -176,7 +208,8 @@ test.beforeAll(async () => {
     server.listen(3101, "127.0.0.1", resolve);
   });
 });
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context }, testInfo) => {
+  accessToken = `fixture-pricing-${testInfo.testId}-${testInfo.repeatEachIndex}`;
   role = "COMPANY_ADMIN";
   sessionCompany = companyId;
   errorStatus = 0;
@@ -187,7 +220,7 @@ test.beforeEach(async ({ context }) => {
   await context.addCookies([
     {
       name: "fleetora_access",
-      value: "fixture-pricing-access",
+      value: accessToken,
       url: "http://localhost:3100",
       httpOnly: true,
     },
@@ -245,6 +278,40 @@ test("creates and edits a locality with exact fees and keyboard dialog focus", a
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+});
+for (const locale of ["en", "ar"] as const)
+  test(`OD-105 links, refuses a taken town and removes zone localities in ${locale}`, async ({ page, context }) => {
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    const copy = locale === "en"
+      ? { open: `Cities and towns: ${zone.name}`, add: "Add a city or town", none: "No towns linked yet.", ramallah: "Ramallah", nablus: "Nablus", taken: "This city or town already belongs to another zone. Remove it there first.", remove: "Remove Ramallah" }
+      : { open: `المدن والبلدات: ${zone.name}`, add: "إضافة مدينة أو بلدة", none: "لا توجد بلدات مرتبطة بعد.", ramallah: "رام الله", nablus: "نابلس", taken: "هذه المدينة أو البلدة تتبع منطقة أخرى. أزلها من هناك أولًا.", remove: "إزالة رام الله" };
+    await page.goto("/app/pricing");
+    const table = page.getByRole("region", { name: locale === "en" ? "Destination zones" : "مناطق الوجهة" });
+    await expect(table.getByText(copy.none)).toBeVisible();
+    await page.getByRole("button", { name: copy.open, exact: true }).click();
+    const panel = page.getByRole("region", { name: copy.open, exact: true });
+    const picker = panel.getByRole("combobox", { name: copy.add, exact: true });
+    await picker.fill(locale === "en" ? "Ramal" : "رام");
+    await page.getByRole("option", { name: new RegExp(`^${copy.ramallah}`) }).click();
+    await expect(panel.getByRole("list").getByText(copy.ramallah, { exact: true })).toBeVisible();
+    await expect(table.getByText(copy.ramallah, { exact: true })).toBeVisible();
+    expect(requests.filter((request) => request.method === "POST" && request.path.endsWith("/localities")).map((request) => request.body))
+      .toEqual([{ localityId: "ramallah" }]);
+    // A town already in another zone is refused with an explanation; nothing changes.
+    await picker.fill(locale === "en" ? "Nabl" : "ناب");
+    await page.getByRole("option", { name: new RegExp(`^${copy.nablus}`) }).click();
+    await expect(panel.getByRole("alert")).toHaveText(copy.taken);
+    await expect(panel.getByRole("list").getByRole("listitem")).toHaveCount(1);
+    await panel.getByRole("button", { name: copy.remove, exact: true }).click();
+    await expect(panel.getByText(copy.none)).toBeVisible();
+    expect(requests.some((request) => request.method === "DELETE" && request.path === `/merchant-pricing/zones/${zoneId}/localities/ramallah`)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+test("OD-105 zone localities stay admin-only and are not shown to other roles", async ({ page }) => {
+  role = "OPERATIONS";
+  await page.goto("/app/pricing");
+  await expect(page.getByRole("button", { name: /^Cities and towns/ })).toHaveCount(0);
+  expect(requests.some((request) => request.path.includes("/localities") && request.method !== "GET")).toBe(false);
 });
 test("creates a plan and saves an explicit named promotion tariff", async ({
   page,
@@ -422,6 +489,8 @@ for (const denied of ["PLATFORM_ADMIN", "ACCOUNTANT", "MERCHANT"])
         }),
       ).toBeVisible();
     expect(
-      requests.filter((request) => !request.path.startsWith("/platform")),
+      // OD-38 allows the accountant's shared header to read HQ, even here.
+      // No pricing read or write is allowed; merchants cannot read HQ either.
+      requests.filter((request) => !request.path.startsWith("/platform") && !(denied === "ACCOUNTANT" && request.method === "GET" && request.path === "/companies/me/headquarters")),
     ).toHaveLength(0);
   });
