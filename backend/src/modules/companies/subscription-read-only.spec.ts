@@ -1,6 +1,5 @@
 import { Temporal } from 'temporal-polyfill';
 import { describe, expect, it } from 'vitest';
-import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   COMPANY_OPERATIONS,
   MERCHANT_READ_ONLY_MESSAGE,
@@ -178,15 +177,14 @@ function fakeTx(rows: Rows) {
       },
     },
   };
-  return { tx: tx as unknown as Parameters<typeof enforceSubscriptionPhase>[1], reads };
+  return { tx: tx as unknown as Parameters<typeof enforceSubscriptionPhase>[0], reads };
 }
-const prisma = {} as PrismaService;
 const LONG_AGO = '2020-01-01';
 
 describe('OD-98 READ_ONLY refusal', () => {
   it('refuses a denied operation with 409, a stable code and company details', async () => {
     const { tx } = fakeTx({ assignment: { endsOn: LONG_AGO }, settings: { graceDays: 7 } });
-    const error = await enforceSubscriptionPhase(prisma, tx, 'company-a', 'parcel.create', 'company').then(
+    const error = await enforceSubscriptionPhase(tx, 'company-a', 'parcel.create', 'company').then(
       () => null,
       (e: unknown) => e,
     );
@@ -202,7 +200,7 @@ describe('OD-98 READ_ONLY refusal', () => {
 
   it('merchant users get the generic message without plan details (OD-91)', async () => {
     const { tx } = fakeTx({ assignment: { endsOn: LONG_AGO }, settings: { graceDays: 7 } });
-    const error = await enforceSubscriptionPhase(prisma, tx, 'company-a', 'pricing.respond', 'merchant').then(
+    const error = await enforceSubscriptionPhase(tx, 'company-a', 'pricing.respond', 'merchant').then(
       () => null,
       (e: unknown) => e,
     );
@@ -214,7 +212,7 @@ describe('OD-98 READ_ONLY refusal', () => {
 
   it('allows an in-flight operation without reading the subscription', async () => {
     const { tx, reads } = fakeTx({ assignment: { endsOn: LONG_AGO }, settings: { graceDays: 7 } });
-    await expect(enforceSubscriptionPhase(prisma, tx, 'company-a', 'inflight', 'company')).resolves.toBeUndefined();
+    await expect(enforceSubscriptionPhase(tx, 'company-a', 'inflight', 'company')).resolves.toBeUndefined();
     expect(reads).toEqual([]);
   });
 
@@ -227,7 +225,7 @@ describe('OD-98 READ_ONLY refusal', () => {
       { assignment: { endsOn: '2999-01-01' }, settings: { graceDays: 0 } },
     ]) {
       const { tx } = fakeTx(rows);
-      await expect(enforceSubscriptionPhase(prisma, tx, 'company-a', 'parcel.create', 'company')).resolves.toBeUndefined();
+      await expect(enforceSubscriptionPhase(tx, 'company-a', 'parcel.create', 'company')).resolves.toBeUndefined();
     }
   });
 
@@ -235,10 +233,10 @@ describe('OD-98 READ_ONLY refusal', () => {
     const eightDaysAgo = Temporal.Now.plainDateISO('Asia/Hebron').subtract({ days: 8 }).toString();
     const sevenDaysAgo = Temporal.Now.plainDateISO('Asia/Hebron').subtract({ days: 7 }).toString();
     await expect(
-      enforceSubscriptionPhase(prisma, fakeTx({ assignment: { endsOn: sevenDaysAgo } }).tx, 'c', 'driver.create', 'company'),
+      enforceSubscriptionPhase(fakeTx({ assignment: { endsOn: sevenDaysAgo } }).tx, 'c', 'driver.create', 'company'),
     ).resolves.toBeUndefined();
     await expect(
-      enforceSubscriptionPhase(prisma, fakeTx({ assignment: { endsOn: eightDaysAgo } }).tx, 'c', 'driver.create', 'company'),
+      enforceSubscriptionPhase(fakeTx({ assignment: { endsOn: eightDaysAgo } }).tx, 'c', 'driver.create', 'company'),
     ).rejects.toBeInstanceOf(SubscriptionReadOnlyException);
   });
 

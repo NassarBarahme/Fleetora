@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { COMPANY_APPROVALS } from './company-policy.js';
+import { readSubscriptionStatus } from '../platform-plans/subscription-phase.js';
 import type { LimitKey } from '../platform-plans/subscription-policy.js';
 import {
   USAGE_OF_LIMIT,
@@ -69,6 +70,64 @@ export const COMPANY_OPERATIONS = [
   'sign-in',
 ] as const;
 export type CompanyOperation = (typeof COMPANY_OPERATIONS)[number];
+
+/**
+ * OD-17/OD-97: what each operation may do once the subscription is READ_ONLY.
+ * Exhaustive by type: adding an operation without classifying it fails to
+ * compile, and `readOnlyAllows` denies anything not listed here.
+ */
+export const READ_ONLY_POLICY = {
+  // Creations (OD-17: no new parcels, merchants, drivers, staff or invitations).
+  'parcel.create': 'deny',
+  'merchant.create': 'deny',
+  'driver.create': 'deny',
+  'staff.invite': 'deny',
+  'staff.accept': 'deny',
+  'driver.activate': 'deny',
+  // In-flight parcels, COD, custody and settlements (OD-17).
+  inflight: 'allow',
+  'parcel.edit': 'allow',
+  'parcel.cancel': 'allow',
+  'parcel.request': 'allow',
+  pickup: 'allow',
+  'finance.correction': 'allow',
+  'driver.location': 'allow',
+  'driver.suspension': 'allow',
+  'vehicle.assign': 'allow',
+  'pricing.expire': 'allow',
+  // Access reductions and per-user preferences.
+  'access.revoke': 'allow',
+  'company.admin.accept': 'allow',
+  'onboarding.dismiss': 'allow',
+  // Invitations, acceptance, configuration and master data.
+  'driver.invite': 'deny',
+  'merchant.invite': 'deny',
+  'merchant.accept': 'deny',
+  'merchant.employee.edit': 'deny',
+  'parcel.import.preview': 'deny',
+  'pricing.respond': 'deny',
+  'pricing.configure': 'deny',
+  'merchant.edit': 'deny',
+  'driver.edit': 'deny',
+  'staff.role': 'deny',
+  'staff.reactivate': 'deny',
+  'vehicle.edit': 'deny',
+  'warehouse.edit': 'deny',
+  'company.profile': 'deny',
+  'company.headquarters': 'deny',
+  'write.other': 'deny',
+  // Reads and sessions: a READ_ONLY company keeps working and is never signed out.
+  read: 'allow',
+  request: 'allow',
+  session: 'allow',
+  'driver.session': 'allow',
+  'sign-in': 'allow',
+} as const satisfies Record<CompanyOperation, 'allow' | 'deny'>;
+
+/** OD-97: true only for an operation explicitly classified `allow`; unknown operations are denied. */
+export function readOnlyAllows(operation: string): boolean {
+  return Object.entries(READ_ONLY_POLICY).some(([key, rule]) => key === operation && rule === 'allow');
+}
 
 export type CompanyAccessState = {
   suspended: boolean;
@@ -270,4 +329,49 @@ export async function enforceOperationLimit(
 ): Promise<void> {
   const limit = PLAN_LIMIT_OF[operation];
   if (limit) await enforcePlanLimit(prisma, tx, companyId, limit);
+}
+
+export const SUBSCRIPTION_READ_ONLY = 'SUBSCRIPTION_READ_ONLY';
+/** OD-98/OD-91: merchant users never see the company's plan or its dates. */
+export const MERCHANT_READ_ONLY_MESSAGE =
+  'The company cannot accept this change right now — please contact the company';
+export type ReadOnlyAudience = 'company' | 'merchant';
+export type ReadOnlyDetails = { endedOn: string; readOnlySince: string };
+
+/**
+ * OD-17/OD-98: a write refused because the subscription is READ_ONLY. It is a
+ * conflict with the subscription state (409), never an authentication or
+ * permission failure, so it never signs the user out (OD-61).
+ */
+export class SubscriptionReadOnlyException extends ConflictException {
+  constructor(details: ReadOnlyDetails, audience: ReadOnlyAudience) {
+    super(
+      audience === 'merchant'
+        ? { code: SUBSCRIPTION_READ_ONLY, message: MERCHANT_READ_ONLY_MESSAGE }
+        : {
+            code: SUBSCRIPTION_READ_ONLY,
+            message: `Your company's subscription ended on ${details.endedOn} and is read-only since ${details.readOnlySince}. Existing parcels, collections and settlements continue; new records cannot be added. Contact the Fleetora platform team to renew the plan.`,
+            details,
+          },
+    );
+  }
+}
+
+/**
+ * OD-95/OD-97: refuses `operation` when the company's subscription is READ_ONLY
+ * and the operation is not classified `allow`. Allowed operations return
+ * without reading anything. Call it inside the caller's transaction once the
+ * company row is locked (`enterCompany` does), so a concurrent reassignment
+ * is seen consistently.
+ */
+export async function enforceSubscriptionPhase(
+  tx: CompanyTransaction,
+  companyId: string,
+  operation: CompanyOperation,
+  audience: ReadOnlyAudience,
+): Promise<void> {
+  if (readOnlyAllows(operation)) return;
+  const status = await readSubscriptionStatus(tx.orm.public, companyId);
+  if (status.phase === 'READ_ONLY' && status.endsOn && status.readOnlySince)
+    throw new SubscriptionReadOnlyException({ endedOn: status.endsOn, readOnlySince: status.readOnlySince }, audience);
 }
