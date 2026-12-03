@@ -1,0 +1,80 @@
+[
+  {
+    "id": "index.company_access_events.company_access_events_createdAt_idx_9575dbd7",
+    "label": "Create index \"company_access_events_createdAt_idx_9575dbd7\" on \"company_access_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "company_access_events_createdAt_idx_9575dbd7",
+        "table": "company_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"company_access_events_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"company_access_events_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"company_access_events_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"company_access_events_createdAt_idx_9575dbd7\" ON \"public\".\"company_access_events\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"company_access_events_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"company_access_events_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.platform_plan_events.platform_plan_events_createdAt_idx_9575dbd7",
+    "label": "Create index \"platform_plan_events_createdAt_idx_9575dbd7\" on \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "platform_plan_events_createdAt_idx_9575dbd7",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"platform_plan_events_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"platform_plan_events_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"platform_plan_events_createdAt_idx_9575dbd7\" ON \"public\".\"platform_plan_events\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"platform_plan_events_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_plan_events_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  }
+]

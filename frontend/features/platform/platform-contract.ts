@@ -53,7 +53,7 @@ export function isPlatformOverview(value: unknown): value is PlatformOverview {
   );
 }
 export type PlatformOperation =
-  | { action: "me" | "staff" | "audit" }
+  | { action: "me" | "staff" }
   | { action: "invite"; email: string }
   | { action: "update"; id: string; active: boolean }
   | { action: "revoke"; id: string };

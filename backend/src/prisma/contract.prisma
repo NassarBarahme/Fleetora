@@ -57,6 +57,8 @@ model CompanyAccessEvent {
   createdAt DateTime @default(now())
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   @@index([companyId,createdAt])
+  // OD-80: the platform audit log reads all companies newest first.
+  @@index([createdAt])
   @@map("company_access_events")
 }
 
@@ -169,6 +171,8 @@ model PlatformPlanEvent {
   plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
   version PlatformPlanVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
   @@index([planId, createdAt])
+  // OD-80: the platform audit log reads all plans newest first.
+  @@index([createdAt])
   @@map("platform_plan_events")
 }
 

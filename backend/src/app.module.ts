@@ -14,6 +14,7 @@ import { StaffModule } from './modules/staff/staff.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { PlatformPlansModule } from './modules/platform-plans/platform-plans.module.js';
+import { PlatformAuditModule } from './modules/platform-audit/platform-audit.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { LocalitiesModule } from './modules/localities/localities.module.js';
 
@@ -37,6 +38,7 @@ import { LocalitiesModule } from './modules/localities/localities.module.js';
     PlatformModule,
     CompaniesModule,
     PlatformPlansModule,
+    PlatformAuditModule,
     OnboardingModule,
     LocalitiesModule,
   ],

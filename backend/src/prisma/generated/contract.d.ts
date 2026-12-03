@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c1dc000324311b425442673c59626969bfd80485354ce51d1e7199cec82c76aa'>;
+  StorageHashBase<'2917fb95b19789cfbbf63c7caa3b824998156ef8a9a3b6e9a9091be6842fe227'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bd8bcf69e53a4d7e040527efc63376a14d985b37110f1b2bbdde51ee54f6b9a'>;
 export type ProfileHash =
@@ -5270,6 +5270,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'company_access_events_createdAt_idx_9575dbd7';
+                  readonly prefix: 'company_access_events_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'company_access_events_companyId_idx_33acc5ed';
                   readonly prefix: 'company_access_events_companyId_idx';
                   readonly columns: readonly ['companyId'];
@@ -9431,6 +9437,12 @@ type ContractBase = Omit<
                   readonly name: 'platform_plan_events_planId_createdAt_idx_02f351bc';
                   readonly prefix: 'platform_plan_events_planId_createdAt_idx';
                   readonly columns: readonly ['planId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'platform_plan_events_createdAt_idx_9575dbd7';
+                  readonly prefix: 'platform_plan_events_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
                   readonly unique: false;
                 },
                 {
