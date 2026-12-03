@@ -657,7 +657,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
     expect(reasons(await orm.DriverAccessEvent.where({ companyId: company.id, action: 'DRIVER_INVITATION_REVOKED' }).all())).toEqual(['COMPANY_SUSPENDED']);
     expect(reasons(await orm.MerchantAccessEvent.where({ companyId: company.id, action: 'INVITATION_REVOKED' }).all())).toEqual(['COMPANY_SUSPENDED']);
     await expect(
-      app.get(DriverIdentityRepository).accept(driverHash, 'hash'),
+      new DriverIdentityRepository(prisma).accept(driverHash, 'hash'),
     ).resolves.toBe('USED_OR_REVOKED');
   });
   it('rechecks approval and access version inside operational write transactions', async () => {
