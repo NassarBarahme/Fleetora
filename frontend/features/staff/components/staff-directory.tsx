@@ -22,6 +22,8 @@ import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
 import type { PlanLimit } from "@/lib/api/plan-limit";
 import { planLimitMessages } from "@/lib/plan-limit-copy";
+import type { SubscriptionReadOnly } from "@/lib/api/subscription-read-only";
+import { readOnlyRefusal } from "@/lib/subscription-copy";
 import { readStaffAction, writeStaffAction } from "../staff.action";
 import {
   staffRoles,
@@ -230,10 +232,15 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
   const [confirming, setConfirming] = useState<string>();
   const [memberFailure, setMemberFailure] = useState(false);
   // OD-88/OD-92: staff-limit refusals for an invitation or a reactivation.
-  const [inviteLimit, setInviteLimit] = useState<PlanLimit>();
-  const [memberLimit, setMemberLimit] = useState<PlanLimit>();
-  const limitMessage = (limit: PlanLimit) =>
-    t(planLimitMessages[limit.limit], { used: limit.used, max: limit.max });
+  // OD-88/OD-92 staff-limit and OD-98 read-only refusals, as the message to show.
+  const [inviteLimit, setInviteLimit] = useState<string>();
+  const [memberLimit, setMemberLimit] = useState<string>();
+  const refusal = (result: { planLimit?: PlanLimit; readOnly?: SubscriptionReadOnly }) =>
+    result.readOnly
+      ? readOnlyRefusal(result.readOnly, locale, t)
+      : result.planLimit
+        ? t(planLimitMessages[result.planLimit.limit], { used: result.planLimit.used, max: result.planLimit.max })
+        : undefined;
   const [busy, startTransition] = useTransition();
   const [, startReadTransition] = useTransition();
   const result = response?.attempt === attempt ? response.result : undefined;
@@ -276,8 +283,8 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
           });
           setEmail("");
           refresh();
-        } else if (result.status === "conflict" && result.planLimit)
-          setInviteLimit(result.planLimit);
+        } else if (result.status === "conflict" && refusal(result))
+          setInviteLimit(refusal(result));
         else if (result.status !== "revoked" && result.status !== "updated")
           setFailure(result.status);
       } catch (error) {
@@ -329,7 +336,8 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
           setFeedback(active ? "memberReactivated" : "memberDeactivated");
           refresh();
         } else if (result.status === "conflict") {
-          if (result.planLimit) setMemberLimit(result.planLimit);
+          const message = refusal(result);
+          if (message) setMemberLimit(message);
           else setMemberFailure(true);
         }
         else if (result.status !== "issued" && result.status !== "revoked")
@@ -344,13 +352,19 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
   function changeMemberRole(memberId: string, role: StaffRole) {
     if (busy) return;
     setFailure(undefined);
+    setMemberFailure(false);
+    setMemberLimit(undefined);
     startTransition(async () => {
       try {
         const result = await withSessionLock(() =>
           writeStaffAction(scope, { action: "setRole", id: memberId, role }),
         );
         if (result.status === "updated") refresh();
-        else if (result.status === "conflict") setMemberFailure(true);
+        else if (result.status === "conflict") {
+          const message = refusal(result);
+          if (message) setMemberLimit(message);
+          else setMemberFailure(true);
+        }
         else if (result.status !== "issued" && result.status !== "revoked")
           setFailure(result.status);
       } catch (error) {
@@ -488,7 +502,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                 aria-hidden="true"
                 className="mt-0.5 size-4 shrink-0"
               />
-              {limitMessage(inviteLimit)}
+              {inviteLimit}
             </p>
           )}
           {feedback &&
@@ -578,7 +592,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                       aria-hidden="true"
                       className="mt-0.5 size-4 shrink-0"
                     />
-                    {limitMessage(memberLimit)}
+                    {memberLimit}
                   </p>
                 )}
                 {(feedback === "memberDeactivated" ||

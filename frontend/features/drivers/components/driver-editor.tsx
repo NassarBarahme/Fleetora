@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { planLimitMessages } from "@/lib/plan-limit-copy";
+import { readOnlyRefusal } from "@/lib/subscription-copy";
 import { writeDriverAction } from "../drivers.action";
 import { DriverPhoneWarning } from "./driver-phone-warning";
 import {
@@ -43,7 +44,7 @@ export function DriverEditor({
   onClose: () => void;
   onSaved: (driver: Driver) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const active = useRef(true);
@@ -181,7 +182,9 @@ export function DriverEditor({
             role="alert"
             className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {result.planLimit
+            {result.readOnly
+              ? readOnlyRefusal(result.readOnly, locale, t)
+              : result.planLimit
               ? t(planLimitMessages[result.planLimit.limit], { used: result.planLimit.used, max: result.planLimit.max })
               : t(driverWriteMessages[result.status])}
           </p>

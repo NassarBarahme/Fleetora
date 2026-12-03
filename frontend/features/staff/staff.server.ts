@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
 import { planLimitFrom } from "@/lib/api/plan-limit";
+import { subscriptionReadOnlyFrom } from "@/lib/api/subscription-read-only";
 import type {
   StaffInvitation,
   StaffMember,
@@ -252,10 +253,13 @@ export async function writeStaffForSession(
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404) return { status: "not-found" };
     if (response.status === 409) {
-      // OD-88/OD-92: invitations and reactivation can reach the staff limit.
+      // OD-98: any staff write can be refused as read-only; OD-88/OD-92: invitations and reactivation can reach the staff limit.
+      const conflict = await readBackendBody(response);
+      const readOnly = subscriptionReadOnlyFrom(conflict);
+      if (readOnly) return { status: "conflict", readOnly };
       const planLimit =
         operation.action === "issue" || operation.action === "setActive"
-          ? planLimitFrom(await readBackendBody(response))
+          ? planLimitFrom(conflict)
           : null;
       return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
     }

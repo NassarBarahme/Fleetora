@@ -94,6 +94,8 @@ export type DriverWriteResult =
         | "conflict";
       /** OD-90: set on a 409 refused by the company's plan limit. */
       planLimit?: PlanLimit;
+      /** OD-98: set on a 409 refused because the company subscription is read-only. */
+      readOnly?: import("@/lib/api/subscription-read-only").SubscriptionReadOnly;
     };
 // Mirrors the backend DTO so obvious mistakes are caught before submission.
 export const driverPhonePattern = /^\+?[0-9][0-9 ()-]{5,38}[0-9]$/;

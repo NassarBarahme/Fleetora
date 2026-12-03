@@ -1,3 +1,4 @@
+import type { SubscriptionReadOnly } from "@/lib/api/subscription-read-only";
 import type { PlanLimit } from "@/lib/api/plan-limit";
 export type StaffRole =
   "COMPANY_ADMIN" | "ACCOUNTANT" | "OPERATIONS" | "WAREHOUSE";
@@ -54,6 +55,8 @@ export type StaffWriteResult =
       status: StaffWriteFailure;
       /** OD-88/OD-90/OD-92: set on a 409 refused by the company's staff limit. */
       planLimit?: PlanLimit;
+      /** OD-98: set on a 409 refused because the company subscription is read-only. */
+      readOnly?: SubscriptionReadOnly;
     };
 
 export type AcceptInvitationField = "name" | "password" | "confirmPassword";
@@ -64,6 +67,8 @@ export type AcceptInvitationState =
       message?: "invalid" | "conflict" | "limited" | "unavailable";
       fieldErrors?: Partial<Record<AcceptInvitationField, string>>;
       name?: string;
+      /** OD-98: acceptance refused because the company subscription is read-only. */
+      readOnly?: SubscriptionReadOnly;
       /** OD-88/OD-90: acceptance refused because the company's staff limit is reached. */
       planLimit?: PlanLimit;
     }
