@@ -250,7 +250,7 @@ export class MerchantImportsService {
     const id = await this.store.write(
       actor,
       'PARCEL_IMPORT',
-      'write.other',
+      'parcel.import.preview',
       async (tx, current) => {
         const previous = await tx.orm.public.MerchantImport.where({
           companyId: current.companyId,

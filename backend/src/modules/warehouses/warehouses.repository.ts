@@ -74,7 +74,7 @@ export class WarehousesRepository {
   }
 
   async create(actor: TokenPayload, input: WarehouseInputDto): Promise<string> {
-    return lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+    return lockedFleetWrite(this.prisma, actor, 'warehouse.edit', async (tx, companyId) => {
       const created = await tx.orm.public.Warehouse.create({
         companyId,
         name: input.name,
@@ -89,7 +89,7 @@ export class WarehousesRepository {
     id: string,
     input: WarehouseInputDto,
   ): Promise<void> {
-    await lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+    await lockedFleetWrite(this.prisma, actor, 'warehouse.edit', async (tx, companyId) => {
       const warehouse = await this.lockWarehouse(tx, id, companyId);
       if (warehouse.archivedAt)
         throw new ConflictException('Restore the warehouse before editing it');
@@ -105,7 +105,7 @@ export class WarehousesRepository {
     id: string,
     archived: boolean,
   ): Promise<void> {
-    await lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+    await lockedFleetWrite(this.prisma, actor, 'warehouse.edit', async (tx, companyId) => {
       const warehouse = await this.lockWarehouse(tx, id, companyId);
       if (archived === !!warehouse.archivedAt) return;
       if (

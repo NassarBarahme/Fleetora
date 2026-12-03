@@ -310,7 +310,7 @@ export class CompaniesRepository {
       if (
         resubmit
           ? company.approvalStatus !== 'REJECTED'
-          : !decideCompanyAccess(company, 'write.other').allowed
+          : !decideCompanyAccess(company, 'company.profile').allowed
       )
         throw new ConflictException('Company transition is not allowed');
       const updated = await tx.orm.public.Company.where({
@@ -515,7 +515,7 @@ export class CompaniesRepository {
         !row ||
         row.acceptedAt ||
         row.revokedAt ||
-        !decideCompanyAccess(company, 'write.other').allowed
+        !decideCompanyAccess(company, 'company.admin.accept').allowed
       )
         throw new BadRequestException('Invitation invalid, used or revoked');
       if (Temporal.Instant.compare(row.expiresAt, Temporal.Now.instant()) <= 0)

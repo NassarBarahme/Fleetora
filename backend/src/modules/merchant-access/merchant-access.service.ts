@@ -222,12 +222,12 @@ export class MerchantAccessService {
     merchantId: string,
     input: CompanyMerchantInvitationDto,
   ) {
-    const initial = await this.admin(actor, undefined, 'write.other');
+    const initial = await this.admin(actor, undefined, 'merchant.invite');
     const { invitation, merchantName } = await this.repository.transaction(
       initial.companyId,
-      'write.other',
+      'merchant.invite',
       async (tx) => {
-        const admin = await this.admin(actor, tx, 'write.other');
+        const admin = await this.admin(actor, tx, 'merchant.invite');
         if (admin.companyId !== initial.companyId)
           throw new ForbiddenException('Company context changed');
         return this.issue(
@@ -261,12 +261,12 @@ export class MerchantAccessService {
     merchantId: string,
     invitationId: string,
   ) {
-    const initial = await this.admin(actor, undefined, 'write.other');
+    const initial = await this.admin(actor, undefined, 'merchant.invite');
     const { invitation, merchantName } = await this.repository.transaction(
       initial.companyId,
-      'write.other',
+      'merchant.invite',
       async (tx) => {
-        const admin = await this.admin(actor, tx, 'write.other');
+        const admin = await this.admin(actor, tx, 'merchant.invite');
         if (admin.companyId !== initial.companyId)
           throw new ForbiddenException('Company context changed');
         await this.repository.lockMerchant(tx, merchantId, admin.companyId);
@@ -350,9 +350,9 @@ export class MerchantAccessService {
   }
 
   async issueByOwner(actor: MerchantIdentity, input: MerchantInvitationDto) {
-    const initial = await this.owner(actor, undefined, 'write.other');
-    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
-      const owner = await this.owner(actor, tx, 'write.other');
+    const initial = await this.owner(actor, undefined, 'merchant.invite');
+    return this.repository.transaction(initial.companyId, 'merchant.invite', async (tx) => {
+      const owner = await this.owner(actor, tx, 'merchant.invite');
       if (
         owner.companyId !== initial.companyId ||
         owner.merchantId !== initial.merchantId
@@ -470,12 +470,12 @@ export class MerchantAccessService {
 
   async revoke(actor: MerchantIdentity, id: string, merchantId?: string) {
     const initial = merchantId
-      ? await this.admin(actor, undefined, 'write.other')
-      : await this.owner(actor, undefined, 'write.other');
-    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
+      ? await this.admin(actor, undefined, 'access.revoke')
+      : await this.owner(actor, undefined, 'access.revoke');
+    return this.repository.transaction(initial.companyId, 'access.revoke', async (tx) => {
       const current = merchantId
-        ? await this.admin(actor, tx, 'write.other')
-        : await this.owner(actor, tx, 'write.other');
+        ? await this.admin(actor, tx, 'access.revoke')
+        : await this.owner(actor, tx, 'access.revoke');
       const scopedMerchantId =
         merchantId ??
         ('merchantId' in current ? current.merchantId : undefined);
@@ -589,7 +589,7 @@ export class MerchantAccessService {
     const passwordHash = existing
       ? undefined
       : await bcrypt.hash(input.password, this.saltRounds);
-    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
+    return this.repository.transaction(initial.companyId, 'merchant.accept', async (tx) => {
       if (existing) await this.repository.lockUser(tx, existing.id);
       await this.repository.lockMerchant(
         tx,
@@ -795,9 +795,12 @@ export class MerchantAccessService {
     id: string,
     input: UpdateMerchantEmployeeDto,
   ) {
-    const initial = await this.owner(actor, undefined, 'write.other');
-    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
-      const owner = await this.owner(actor, tx, 'write.other');
+    // OD-97: a pure deactivation reduces access; any other change edits the employee.
+    const employeeOperation: CompanyOperation =
+      input.active === false && input.permissions === undefined ? 'access.revoke' : 'merchant.employee.edit';
+    const initial = await this.owner(actor, undefined, employeeOperation);
+    return this.repository.transaction(initial.companyId, employeeOperation, async (tx) => {
+      const owner = await this.owner(actor, tx, employeeOperation);
       if (
         owner.companyId !== initial.companyId ||
         owner.merchantId !== initial.merchantId

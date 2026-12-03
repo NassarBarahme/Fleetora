@@ -195,7 +195,7 @@ export class FleetRepository {
     actor: TokenPayload,
     input: HeadquartersInput,
   ): Promise<{ companyId: string; headquarters: Headquarters }> {
-    return this.admin(actor, 'write.other', async (tx, companyId) => {
+    return this.admin(actor, 'company.headquarters', async (tx, companyId) => {
       const previous = await tx.orm.public.CompanyHeadquarters.where({
         companyId,
       }).first();

@@ -444,7 +444,7 @@ export class MerchantPricingService {
   /** OD-105: a locality belongs to at most one zone per company. */
   linkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       await this.zone(tx, companyId, zoneId);
       const locality = await this.repository.locality(tx, localityId);
       if (!locality) throw new NotFoundException('Locality not found');
@@ -470,7 +470,7 @@ export class MerchantPricingService {
   }
   unlinkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       await this.zone(tx, companyId, zoneId);
       if (
         !(await this.repository.unlinkLocality(
@@ -517,7 +517,7 @@ export class MerchantPricingService {
     id?: string,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const currency = await companyCurrency(tx, companyId, input.currency);
       const data = {
         name: input.name,
@@ -571,7 +571,7 @@ export class MerchantPricingService {
     id?: string,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const data = {
         name: input.name,
         currency: await companyCurrency(tx, companyId, input.currency),
@@ -611,7 +611,7 @@ export class MerchantPricingService {
     input: TariffInputDto,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const plan = await this.plan(tx, companyId, planId);
       const zone = await this.zone(tx, companyId, zoneId);
       assertRevision(plan.revision, input.revision);
@@ -677,7 +677,7 @@ export class MerchantPricingService {
     input: AssignMerchantPlanDto,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const merchant = await this.merchant(tx, companyId, merchantId);
       const plan = await this.plan(tx, companyId, input.planId);
       assertRevision(merchant.revision, input.revision);
@@ -845,12 +845,12 @@ export class MerchantPricingService {
   }
   /** Records due expiries in their own transaction so a refused request cannot undo them. */
   private expire(actor: TokenPayload) {
-    return this.repository.write(actor, 'write.other', (tx, companyId) => this.versions.expireDue(tx, companyId));
+    return this.repository.write(actor, 'pricing.expire', (tx, companyId) => this.versions.expireDue(tx, companyId));
   }
   async createVersion(actor: TokenPayload, merchantId: string, input: MerchantVersionInputDto) {
     this.admin(actor);
     await this.expire(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const merchant = await this.merchant(tx, companyId, merchantId);
       const terms = await this.termsFrom(tx, companyId, merchant.currency, input);
       const version =
@@ -862,7 +862,7 @@ export class MerchantPricingService {
   }
   editVersion(actor: TokenPayload, versionId: string, input: MerchantVersionEditDto) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const version = await this.companyVersion(tx, companyId, versionId);
       const merchant = await this.merchant(tx, companyId, version.merchantId);
       const terms = await this.termsFrom(tx, companyId, merchant.currency, input);
@@ -873,7 +873,7 @@ export class MerchantPricingService {
   async submitVersion(actor: TokenPayload, versionId: string, input: VersionRevisionDto) {
     this.admin(actor);
     await this.expire(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const version = await this.companyVersion(tx, companyId, versionId);
       const merchant = await this.merchant(tx, companyId, version.merchantId);
       const updated = await this.versions.submit(tx, version, input.revision, actor.sub);
@@ -883,7 +883,7 @@ export class MerchantPricingService {
   async withdrawVersion(actor: TokenPayload, versionId: string, input: VersionRevisionDto) {
     this.admin(actor);
     await this.expire(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const version = await this.companyVersion(tx, companyId, versionId);
       const merchant = await this.merchant(tx, companyId, version.merchantId);
       const updated = await this.versions.withdraw(tx, version, input.revision, actor.sub);
@@ -895,7 +895,7 @@ export class MerchantPricingService {
   async proposePlanVersion(actor: TokenPayload, planId: string, input: PlanVersionProposalDto) {
     this.admin(actor);
     await this.expire(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const plan = await this.plan(tx, companyId, planId);
       if (!plan.active) throw new BadRequestException('An active commercial plan is required');
       const planVersion = await this.planVersion(tx, companyId, plan.id, input.version);
@@ -925,7 +925,7 @@ export class MerchantPricingService {
   /** OD-104: at most one default plan per company; it must be active. */
   setDefaultPlan(actor: TokenPayload, planId: string, input: DefaultPlanDto) {
     this.admin(actor);
-    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+    return this.repository.write(actor, 'pricing.configure', async (tx, companyId) => {
       const plan = await this.plan(tx, companyId, planId);
       if (input.isDefault && !plan.active)
         throw new BadRequestException('An active commercial plan is required');

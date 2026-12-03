@@ -76,7 +76,7 @@ export class OnboardingRepository {
   async dismiss(actor: TokenPayload) {
     const companyId = adminCompany(actor);
     await this.prisma.db.transaction(async (tx) => {
-      const gate = await enterCompany(this.prisma, tx, companyId, 'write.other', {
+      const gate = await enterCompany(this.prisma, tx, companyId, 'onboarding.dismiss', {
         lock: 'share',
         tokenVersion: actor.companyVersion ?? 0,
       });

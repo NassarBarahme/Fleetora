@@ -77,7 +77,7 @@ export class MerchantRequestsService {
     const requestId = await this.store.write(
       actor,
       kind === 'AMEND' ? 'PARCEL_EDIT' : 'PARCEL_CANCEL',
-      'write.other',
+      'parcel.request',
       (tx, context) =>
         this.store.idempotent(
           tx,
@@ -310,7 +310,7 @@ export class MerchantRequestsService {
     const companyId = await this.company.write(
       actor,
       'manageParcels',
-      'write.other',
+      'parcel.request',
       async (tx, companyId) => {
         const request = await this.find(tx, companyId, id),
           parcel = await this.operations.find(

@@ -98,7 +98,7 @@ export class StaffRepository {
 
   setRole(actor: TokenPayload, memberId: string, role: StaffRole) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'staff.role', async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "users" WHERE "id"=${memberId} AND "companyId"=${companyId} FOR UPDATE`
@@ -201,7 +201,7 @@ export class StaffRepository {
   // Returns false when the invitation does not exist in the actor's company.
   revoke(actor: TokenPayload, id: string) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'access.revoke', async (tx, companyId) => {
         await this.lockInvitation(tx, id, companyId);
         const invitation = await tx.orm.public.StaffInvitation.where({
           id,
@@ -227,7 +227,7 @@ export class StaffRepository {
   // status change, so the active-administrator count cannot race.
   setActive(actor: TokenPayload, memberId: string, active: boolean) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, active ? 'staff.reactivate' : 'access.revoke', async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "users" WHERE "id"=${memberId} AND "companyId"=${companyId} FOR UPDATE`
