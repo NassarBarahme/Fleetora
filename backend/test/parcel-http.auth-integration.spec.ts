@@ -25,6 +25,8 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { pricedFixture } from './pricing-fixture.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 
 // Make the real strategy/guard available inside the imported feature module.
 class ParcelHttpAuthenticationModule {}
@@ -147,22 +149,10 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
   }
   /** Puts the merchant on a plan (15.00 tariff) and returns a quoted staff body. */
   async function pricedInput(merchantId: string, client: Client = own) {
-    const orm = prisma.db.orm.public;
-    const zone = await orm.DeliveryZone.create({
-      companyId: client.companyId,
-      name: 'Fictional HTTP zone',
-      city: 'Fictional city',
-      baseFeeMinor: 1500n,
-      currency: 'ILS',
-    });
-    const plan = await orm.MerchantPlan.create({
-      companyId: client.companyId,
-      name: 'Fictional HTTP plan',
-      currency: 'ILS',
-    });
-    await orm.Merchant.where({ id: merchantId, companyId: client.companyId }).update({
-      planId: plan.id,
-    });
+    const zone = { id: (await pricedFixture(prisma, { sub: client.userId, orgId: client.companyId, email: '', role: 'COMPANY_ADMIN' }, merchantId, {
+      zone: { name: 'Fictional HTTP zone', city: 'Fictional city', baseFee: '15.00' },
+      plan: 'Fictional HTTP plan',
+    })).zoneId };
     const quote = data(
       await post('/parcels/quote', client)
         .send({ merchantId, zoneId: zone.id, finalCustomerAmount: '100.00' })
@@ -251,6 +241,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
       ).deleteAll();
       await prisma.Shipment.where({ companyId }).deleteAll();
       await orm.MerchantInvitation.where({ companyId }).deleteAll();
+      await deletePricingVersionRows(prisma, companyId);
       await orm.Merchant.where({ companyId }).deleteAll();
       await orm.MonetaryRequest.where({ companyId }).deleteAll();
       await orm.PlanZoneTariff.where({ companyId }).deleteAll();

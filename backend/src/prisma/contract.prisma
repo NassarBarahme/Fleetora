@@ -338,6 +338,9 @@ model Company {
   merchantPlans MerchantPlan[] @relation("MerchantPlanCompany")
   planZoneTariffs PlanZoneTariff[]
   deliveryZoneLocalities DeliveryZoneLocality[]
+  pricingPlanVersions PricingPlanVersion[] @relation("PricingPlanVersionCompany")
+  pricingPlanVersionTariffs PricingPlanVersionTariff[]
+  merchantPricingVersions MerchantPricingVersion[]
   pickupRequests PickupRequest[]
   merchantImports MerchantImport[]
   merchantSettlementRequests MerchantSettlementRequest[] @relation("MerchantSettlementRequestCompany")
@@ -387,6 +390,7 @@ model Company {
   currencyDeliveryZones DeliveryZone[] @relation("DeliveryZoneCompanyCurrency")
   currencyLedgerEntries MerchantLedgerEntry[] @relation("MerchantLedgerEntryCompanyCurrency")
   currencyMerchantPlans MerchantPlan[] @relation("MerchantPlanCompanyCurrency")
+  currencyPricingPlanVersions PricingPlanVersion[] @relation("PricingPlanVersionCompanyCurrency")
   currencySettlementRequests MerchantSettlementRequest[] @relation("MerchantSettlementRequestCompanyCurrency")
   currencySettlements MerchantSettlement[] @relation("MerchantSettlementCompanyCurrency")
   currencyMerchants Merchant[] @relation("MerchantCompanyCurrency")
@@ -918,6 +922,7 @@ model Merchant {
   collections CodCollection[]
   ledgerEntries MerchantLedgerEntry[]
   settlements MerchantSettlement[]
+  pricingVersions MerchantPricingVersion[]
   @@unique([id,companyId])
   @@index([companyId,name], name:"parcel_ops_index_2")
   @@check(expression: "\"deliveryFeeMinor\" >= 0 AND \"returnFeeMinor\" >= 0 AND \"serviceFeeMinor\" >= 0 AND \"revision\" > 0", name:"merchant_terms_amounts")
@@ -1242,6 +1247,7 @@ model DeliveryZone {
   tariffs PlanZoneTariff[]
   shipments Shipment[]
   localities DeliveryZoneLocality[]
+  versionTariffs PricingPlanVersionTariff[]
   @@unique([id,companyId])
   @@index([companyId,city,name])
   @@check(expression: "\"baseFeeMinor\" >= 0 AND \"revision\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD')", name:"delivery_zone_terms")
@@ -1263,6 +1269,8 @@ model MerchantPlan {
   tariffs PlanZoneTariff[]
   merchants Merchant[]
   shipments Shipment[]
+  versions PricingPlanVersion[]
+  merchantVersions MerchantPricingVersion[]
   @@unique([id,companyId])
   @@index([companyId,name])
   @@check(expression: "\"revision\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD')", name:"merchant_plan_terms")
@@ -1319,6 +1327,80 @@ model DeliveryZoneLocality {
   @@unique([companyId,localityId])
   @@index([companyId,zoneId])
   @@map("delivery_zone_localities")
+}
+
+// Phase 4 PR-2 (OD-01, BR-094, FR-ME-03): immutable published versions of a merchant
+// delivery pricing plan. Rows are never updated or deleted; a change publishes the next
+// version. v1 of every existing plan is the migration baseline (current tariffs + zone
+// base fees). Not related to platform subscription plans (OD-17).
+model PricingPlanVersion {
+  id String @id @default(uuid())
+  companyId String
+  planId String
+  version Int
+  currency String
+  source String
+  createdById String?
+  publishedAt DateTime @default(now())
+  company Company @relation("PricingPlanVersionCompany", fields:[companyId],references:[id],onDelete:Restrict)
+  plan MerchantPlan @relation(fields:[planId,companyId],references:[id,companyId],onDelete:Restrict)
+  // OD-02/BR-066: the currency must be the company currency.
+  companyCurrency Company @relation("PricingPlanVersionCompanyCurrency", fields:[companyId,currency], references:[id,currency], onDelete:Restrict)
+  tariffs PricingPlanVersionTariff[]
+  @@unique([id,companyId])
+  @@unique([planId,version,companyId])
+  @@index([companyId,planId])
+  @@check(expression: "\"version\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD') AND \"source\" IN ('BASELINE','PLAN_CREATED','ZONE_CREATED','ZONE_FEE_CHANGED','TARIFF_SAVED') AND ((\"source\" = 'BASELINE') = (\"createdById\" IS NULL))", name:"pricing_plan_version_terms")
+  @@map("pricing_plan_versions")
+}
+
+// One fee row per company zone in a plan version: an explicit tariff (TARIFF) or the zone
+// base fee in force when the version was published (ZONE_BASE, no discounts).
+model PricingPlanVersionTariff {
+  id String @id @default(uuid())
+  companyId String
+  versionId String
+  zoneId String
+  feeSource String
+  feeMinor BigInt
+  discountMinor BigInt @default(0)
+  promotionDiscountMinor BigInt @default(0)
+  promotionLabel String?
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  version PricingPlanVersion @relation(fields:[versionId,companyId],references:[id,companyId],onDelete:Restrict)
+  zone DeliveryZone @relation(fields:[zoneId,companyId],references:[id,companyId],onDelete:Restrict)
+  @@unique([versionId,zoneId,companyId])
+  @@index([companyId,zoneId])
+  @@check(expression: "\"feeSource\" IN ('TARIFF','ZONE_BASE') AND \"feeMinor\" >= 0 AND \"discountMinor\" >= 0 AND \"promotionDiscountMinor\" >= 0 AND \"feeMinor\" >= \"discountMinor\"+\"promotionDiscountMinor\" AND (\"promotionDiscountMinor\" = 0 OR (\"promotionLabel\" IS NOT NULL AND length(trim(\"promotionLabel\")) > 0)) AND (\"feeSource\" = 'TARIFF' OR (\"discountMinor\" = 0 AND \"promotionDiscountMinor\" = 0 AND \"promotionLabel\" IS NULL))", name:"pricing_plan_version_tariff_amounts")
+  @@map("pricing_plan_version_tariffs")
+}
+
+// The merchant's pricing terms over time (plan + merchant discount). Exactly one ACTIVE
+// version per merchant that has a plan. Until PR-3 pins plan versions (OD-108) an ACTIVE
+// version follows its plan's latest published version, as before versioning. Existing
+// merchants receive a legacyBaseline version in the migration.
+model MerchantPricingVersion {
+  id String @id @default(uuid())
+  companyId String
+  merchantId String
+  sequence Int
+  planId String
+  discountType String @default("FIXED")
+  discountMinor BigInt
+  status String @default("ACTIVE")
+  legacyBaseline Boolean @default(false)
+  effectiveFrom DateTime @default(now())
+  createdById String?
+  createdAt DateTime @default(now())
+  supersededAt DateTime?
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  merchant Merchant @relation(fields:[merchantId,companyId],references:[id,companyId],onDelete:Restrict)
+  plan MerchantPlan @relation(fields:[planId,companyId],references:[id,companyId],onDelete:Restrict)
+  @@unique([merchantId,sequence,companyId])
+  @@index([merchantId],unique:true,where:"\"status\" = 'ACTIVE'",name:"one_active_pricing_version_per_merchant")
+  @@index([companyId,planId])
+  @@check(expression: "\"sequence\" > 0 AND \"discountType\" IN ('FIXED') AND \"discountMinor\" >= 0 AND \"status\" IN ('ACTIVE','SUPERSEDED') AND ((\"status\" = 'ACTIVE') = (\"supersededAt\" IS NULL)) AND (NOT \"legacyBaseline\" OR \"createdById\" IS NULL) AND (\"legacyBaseline\" OR \"createdById\" IS NOT NULL)", name:"merchant_pricing_version_terms")
+  @@map("merchant_pricing_versions")
 }
 
 model PickupRequest {

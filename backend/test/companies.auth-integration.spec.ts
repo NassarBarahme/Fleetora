@@ -41,6 +41,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 const mail = {
   sendInvitationEmail: vi.fn(
@@ -153,6 +154,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
         companyId,
       }).deleteAll();
       await prisma.Shipment.where({ companyId }).deleteAll();
+      await deletePricingVersionRows(prisma, companyId);
       await prisma.db.orm.public.Merchant.where({ companyId }).deleteAll();
       await prisma.Worker.where({ companyId }).deleteAll();
       await prisma.User.where({ companyId }).deleteAll();

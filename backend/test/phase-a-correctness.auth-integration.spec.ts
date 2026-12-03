@@ -10,6 +10,8 @@ import { ParcelDashboardRepository } from '../src/modules/parcels/parcel-dashboa
 import { PageDto } from '../src/modules/parcels/parcel.dto.js';
 import { MerchantPricingRepository } from '../src/modules/merchant-pricing/merchant-pricing.repository.js';
 import { MerchantPricingService } from '../src/modules/merchant-pricing/merchant-pricing.service.js';
+import { pricedFixture } from './pricing-fixture.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 import { MerchantPickupsService } from '../src/modules/merchant-portal/merchant-pickups.service.js';
 import { MerchantPortalStore } from '../src/modules/merchant-portal/merchant-portal.store.js';
 import { MerchantAccessService } from '../src/modules/merchant-access/merchant-access.service.js';
@@ -65,27 +67,6 @@ describe('phase A correctness on disposable PostgreSQL', () => {
   }
   /** Merchant on a plan whose tariff for the zone nets 20 - 3 - 2 = 15.00. */
   async function pricedMerchant(who: TokenPayload) {
-    const zone = await prisma.db.orm.public.DeliveryZone.create({
-      companyId: who.orgId,
-      name: 'Phase A zone',
-      city: 'Phase A city',
-      baseFeeMinor: 2500n,
-      currency: 'ILS',
-    });
-    const plan = await prisma.db.orm.public.MerchantPlan.create({
-      companyId: who.orgId,
-      name: 'Phase A plan',
-      currency: 'ILS',
-    });
-    await prisma.db.orm.public.PlanZoneTariff.create({
-      companyId: who.orgId,
-      planId: plan.id,
-      zoneId: zone.id,
-      feeMinor: 2000n,
-      discountMinor: 300n,
-      promotionDiscountMinor: 200n,
-      promotionLabel: 'Phase A promo',
-    });
     const merchant = await prisma.db.orm.public.Merchant.create({
       // OD-13: an operating (pre-existing) merchant.
       activationStatus: 'ACTIVE',
@@ -102,9 +83,13 @@ describe('phase A correctness on disposable PostgreSQL', () => {
       returnFeeMinor: 500n,
       serviceFeeMinor: 200n,
       feePayer: 'CUSTOMER',
-      planId: plan.id,
     });
-    return { zoneId: zone.id, merchantId: merchant.id };
+    const { zoneId } = await pricedFixture(prisma, who, merchant.id, {
+      zone: { name: 'Phase A zone', city: 'Phase A city', baseFee: '25.00' },
+      plan: 'Phase A plan',
+      tariff: { fee: '20.00', discount: '3.00', promotionDiscount: '2.00', promotionLabel: 'Phase A promo' },
+    });
+    return { zoneId, merchantId: merchant.id };
   }
   /** A parcel created before D1, stored with the merchant's legacy terms. */
   async function legacyParcel(feePayer: 'MERCHANT' | 'CUSTOMER') {
@@ -278,6 +263,7 @@ describe('phase A correctness on disposable PostgreSQL', () => {
           ).deleteAll();
           await prisma.Shipment.where({ companyId }).deleteAll();
           await orm.MonetaryRequest.where({ companyId }).deleteAll();
+          await deletePricingVersionRows(prisma, companyId);
           await orm.Merchant.where({ companyId }).deleteAll();
           await orm.PlanZoneTariff.where({ companyId }).deleteAll();
           await orm.MerchantPlan.where({ companyId }).deleteAll();

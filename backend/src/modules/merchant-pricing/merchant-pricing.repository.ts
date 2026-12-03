@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Temporal } from 'temporal-polyfill';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   ParcelStore,
@@ -16,6 +17,29 @@ export type PricingPlan = NonNullable<
 >;
 export type PricingTariff = NonNullable<
   Awaited<ReturnType<ParcelOrm['PlanZoneTariff']['first']>>
+>;
+export type PlanVersion = NonNullable<
+  Awaited<ReturnType<ParcelOrm['PricingPlanVersion']['first']>>
+>;
+export type PlanVersionTariff = NonNullable<
+  Awaited<ReturnType<ParcelOrm['PricingPlanVersionTariff']['first']>>
+>;
+export type MerchantVersion = NonNullable<
+  Awaited<ReturnType<ParcelOrm['MerchantPricingVersion']['first']>>
+>;
+export type VersionSource =
+  | 'PLAN_CREATED'
+  | 'ZONE_CREATED'
+  | 'ZONE_FEE_CHANGED'
+  | 'TARIFF_SAVED';
+export type VersionRow = Pick<
+  PlanVersionTariff,
+  | 'zoneId'
+  | 'feeSource'
+  | 'feeMinor'
+  | 'discountMinor'
+  | 'promotionDiscountMinor'
+  | 'promotionLabel'
 >;
 type ZoneData = Pick<
   PricingZone,
@@ -257,5 +281,110 @@ export class MerchantPricingRepository {
       id: link.id,
     }).delete();
     return true;
+  }
+
+  // Phase 4 PR-2: published plan versions are immutable; there is no update or delete path.
+  currentPlanVersion(tx: ParcelTransaction, companyId: string, planId: string) {
+    return tx.orm.public.PricingPlanVersion.where({ companyId, planId })
+      .orderBy((row) => row.version.desc())
+      .first();
+  }
+  versionTariffs(tx: ParcelTransaction, companyId: string, versionId: string) {
+    return tx.orm.public.PricingPlanVersionTariff.where({ companyId, versionId })
+      .orderBy((row) => row.zoneId.asc())
+      .all();
+  }
+  versionTariff(
+    tx: ParcelTransaction,
+    companyId: string,
+    versionId: string,
+    zoneId: string,
+  ) {
+    return tx.orm.public.PricingPlanVersionTariff.where({
+      companyId,
+      versionId,
+      zoneId,
+    }).first();
+  }
+  companyPlans(tx: ParcelTransaction, companyId: string) {
+    return tx.orm.public.MerchantPlan.where({ companyId })
+      .orderBy((row) => row.id.asc())
+      .all();
+  }
+  companyZones(tx: ParcelTransaction, companyId: string, currency: string) {
+    return tx.orm.public.DeliveryZone.where({ companyId, currency })
+      .orderBy((row) => row.id.asc())
+      .all();
+  }
+  /** Publishes the next immutable version of a plan (callers hold the company lock). */
+  async publishPlanVersion(
+    tx: ParcelTransaction,
+    companyId: string,
+    plan: Pick<PricingPlan, 'id' | 'currency'>,
+    source: VersionSource,
+    createdById: string,
+    rows: readonly VersionRow[],
+  ) {
+    const current = await this.currentPlanVersion(tx, companyId, plan.id);
+    const version = await tx.orm.public.PricingPlanVersion.create({
+      companyId,
+      planId: plan.id,
+      version: (current?.version ?? 0) + 1,
+      currency: plan.currency,
+      source,
+      createdById,
+    });
+    for (const row of rows)
+      await tx.orm.public.PricingPlanVersionTariff.create({
+        companyId,
+        versionId: version.id,
+        ...row,
+      });
+    return version;
+  }
+  activeMerchantVersion(
+    tx: ParcelTransaction,
+    companyId: string,
+    merchantId: string,
+  ) {
+    return tx.orm.public.MerchantPricingVersion.where({
+      companyId,
+      merchantId,
+      status: 'ACTIVE',
+    }).first();
+  }
+  /** Supersedes the merchant's ACTIVE version and activates the next one. */
+  async replaceMerchantVersion(
+    tx: ParcelTransaction,
+    companyId: string,
+    merchantId: string,
+    planId: string,
+    discountMinor: bigint,
+    createdById: string,
+  ) {
+    const latest = await tx.orm.public.MerchantPricingVersion.where({
+      companyId,
+      merchantId,
+    })
+      .orderBy((row) => row.sequence.desc())
+      .first();
+    const now = Temporal.Now.instant();
+    await tx.orm.public.MerchantPricingVersion.where({
+      companyId,
+      merchantId,
+      status: 'ACTIVE',
+    }).update({ status: 'SUPERSEDED', supersededAt: now });
+    return tx.orm.public.MerchantPricingVersion.create({
+      companyId,
+      merchantId,
+      sequence: (latest?.sequence ?? 0) + 1,
+      planId,
+      discountType: 'FIXED',
+      discountMinor,
+      status: 'ACTIVE',
+      legacyBaseline: false,
+      effectiveFrom: now,
+      createdById,
+    });
   }
 }
