@@ -13199,6 +13199,14 @@
                   "name": "company_access_events_companyId_idx_33acc5ed",
                   "prefix": "company_access_events_companyId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "company_access_events_createdAt_idx_9575dbd7",
+                  "prefix": "company_access_events_createdAt_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -19232,6 +19240,14 @@
               "indexes": [
                 {
                   "columns": [
+                    "createdAt"
+                  ],
+                  "name": "platform_plan_events_createdAt_idx_9575dbd7",
+                  "prefix": "platform_plan_events_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "planId",
                     "createdAt"
                   ],
@@ -22056,7 +22072,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "49d726648bc3f0a53363fa7ccd731f4752f0a5af95a68e60b53f38672efd1d85"
+    "storageHash": "652219ee322b481ccc47fbb4a05bf0bd2a418a0f4a6272478fad7ea7f1713352"
   },
   "execution": {
     "executionHash": "82f6da4de420560b9156711c8dbb340e3b7a813bf41c7bd84d7007ce08acf26f",

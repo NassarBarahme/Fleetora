@@ -20,6 +20,7 @@ import {
 } from "./platform-contract";
 import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
 import { parsePlatformAnalytics } from "./platform-analytics-contract";
+import { auditQuery, isAuditActors, isAuditPage } from "@/features/audit/audit-contract";
 import {
   isPlanAction,
   planConflicts,
@@ -65,7 +66,20 @@ export async function handlePlatform(request: NextRequest) {
       if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
       path = "platform/analytics/overview";
       method = "GET";
-    } else if (["me", "staff", "audit"].includes(String(input.action))) {
+    } else if (input.action === "audit") {
+      // BR-053/OD-80: read-only platform audit log; every filter is validated here and again by the API.
+      const query = auditQuery(input);
+      if (!query) return reply("invalid", 400);
+      path = `platform/audit?${query}`;
+      method = "GET";
+    } else if (input.action === "auditActors") {
+      if (Object.keys(input).some((key) => !["action", "userId", "search", "id"].includes(key)) ||
+        (input.search !== undefined && (typeof input.search !== "string" || input.search.length > 100)) ||
+        (input.id !== undefined && (typeof input.id !== "string" || !uuid.test(input.id))))
+        return reply("invalid", 400);
+      path = `platform/audit/actors?${new URLSearchParams({ ...(typeof input.search === "string" && input.search.trim() ? { search: input.search.trim() } : {}), ...(typeof input.id === "string" ? { id: input.id } : {}) })}`;
+      method = "GET";
+    } else if (["me", "staff"].includes(String(input.action))) {
       path = `platform/${input.action}`;
       method = "GET";
     } else if (
@@ -291,7 +305,9 @@ export async function handlePlatform(request: NextRequest) {
       (isSubscriptionAction(input.action) &&
         !validSubscriptionData(input.action, result.data)) ||
       (input.action === "companyUsage" && !isCompanyUsage(result.data)) ||
-      (input.action === "companies" && !isCompanyPage(result.data))
+      (input.action === "companies" && !isCompanyPage(result.data)) ||
+      (input.action === "audit" && !isAuditPage(result.data)) ||
+      (input.action === "auditActors" && !isAuditActors(result.data))
     )
       return reply("unavailable", 503);
     return reply("ready", 200, result.data);

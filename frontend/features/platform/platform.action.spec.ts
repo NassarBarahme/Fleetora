@@ -11,7 +11,8 @@ let server: Server,
   paths: string[],
   bodies: Record<string, unknown>,
   status: number,
-  analytics: unknown;
+  analytics: unknown,
+  audit: unknown;
 test.beforeAll(async () => {
   oldApi = process.env.FLEETORA_API_URL;
   server = createServer(async (req, res) => {
@@ -54,6 +55,10 @@ test.beforeAll(async () => {
           data: { userId, name: "Fixture", email: null },
         }),
       );
+    if (req.url?.startsWith("/platform/audit/actors"))
+      return res.end(JSON.stringify({ success: true, data: { items: [{ id: userId, name: "Fixture" }] } }));
+    if (req.url?.startsWith("/platform/audit"))
+      return res.end(JSON.stringify({ success: true, data: audit }));
     if (req.url === "/platform/analytics/overview")
       return res.end(JSON.stringify({ success: true, data: analytics }));
     return res.end(JSON.stringify({ success: true, data: { accepted: true } }));
@@ -71,6 +76,7 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 test.beforeEach(() => {
+  audit = { items: [{ at: "2026-12-02T08:00:00.000Z", type: "TEAM", action: "PLATFORM_INVITATION_ACCEPTED", actor: { id: userId, name: "Fixture" }, company: null, reason: null, details: { member: { name: "Fixture", email: null } } }], page: 1, pageSize: 25, total: 1, hasNext: false };
   paths = [];
   bodies = {};
   company = false;
@@ -278,4 +284,24 @@ test("OD-15 activation rejects query tokens, cross-origin and weak credentials w
   );
   expect(await response.json()).toEqual({ status: "accepted" });
   expect(paths).toEqual(["/platform/invitations/accept"]);
+});
+
+test("BR-053/OD-80 audit reads forward only validated filters and accept only typed entries", async () => {
+  const companyId = "30000000-0000-4000-8000-000000000001";
+  const ok = await handlePlatform(request({ action: "audit", userId, page: 2, pageSize: 25, actorId: userId, type: "PAYMENTS", companyId, from: "2026-12-01", to: "2026-12-31", search: " قدس " }));
+  expect(ok.status).toBe(200);
+  expect(paths.at(-1)).toBe(`/platform/audit?page=2&pageSize=25&actorId=${userId}&companyId=${companyId}&type=PAYMENTS&from=2026-12-01&to=2026-12-31&search=${encodeURIComponent("قدس").replace(/%20/g, "+")}`);
+  expect((await handlePlatform(request({ action: "audit", userId }))).status).toBe(200);
+  expect(paths.at(-1)).toBe("/platform/audit?page=1&pageSize=25");
+  for (const bad of [{ type: "PROFILE" }, { actorId: "owner" }, { from: "2026-02-30" }, { from: "2026-12-31", to: "2026-12-01" }, { pageSize: 101 }, { search: "x".repeat(101) }, { details: "{}" }]) {
+    const auditReads = () => paths.filter((item) => item.startsWith("/platform/audit")).length;
+    const before = auditReads();
+    expect((await handlePlatform(request({ action: "audit", userId, ...bad }))).status).toBe(400);
+    expect(auditReads()).toBe(before);
+  }
+  audit = { items: [{ id: userId, action: "PLATFORM_INVITATION_ACCEPTED", createdAt: "2026-12-02T08:00:00Z", details: { private: true } }] };
+  expect((await handlePlatform(request({ action: "audit", userId }))).status).toBe(503);
+  expect((await handlePlatform(request({ action: "auditActors", userId, search: "fix" }))).status).toBe(200);
+  expect(paths.at(-1)).toBe("/platform/audit/actors?search=fix");
+  expect((await handlePlatform(request({ action: "auditActors", userId, id: "x" }))).status).toBe(400);
 });

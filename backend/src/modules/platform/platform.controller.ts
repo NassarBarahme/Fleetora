@@ -58,11 +58,6 @@ export class PlatformController {
   ) {
     return this.platform.overview(actor);
   }
-  @Get('audit') @Header('Cache-Control', 'private, no-store') audit(
-    @GetCurrentUser() actor: TokenPayload,
-  ) {
-    return this.platform.audit(actor);
-  }
   @Get('analytics/overview')
   @Header('Cache-Control', 'private, no-store')
   analyticsOverview(@GetCurrentUser() actor: TokenPayload) {

@@ -8,9 +8,9 @@ export const STATUS_EVENT_ACTIONS = [
   'COMPANY_REACTIVATED',
   'COMPANY_RESUBMITTED',
 ] as const;
-type StatusAction = (typeof STATUS_EVENT_ACTIONS)[number];
+export type StatusAction = (typeof STATUS_EVENT_ACTIONS)[number];
 const STATUSES = ['PENDING', 'ACTIVE', 'REJECTED', 'SUSPENDED'] as const;
-type Status = (typeof STATUSES)[number];
+export type Status = (typeof STATUSES)[number];
 
 type Event = { id: string; action: string; createdAt: string; details: unknown; actorId: string | null };
 export type StatusHistoryEntry = {
@@ -36,7 +36,8 @@ function previous(details: unknown): Status | null {
   return isStatus(status) ? status : null;
 }
 
-function transition(action: StatusAction, details: unknown): { from: Status | null; to: Status } {
+/** OD-76: the from → to of one status event; shared with the platform audit log (OD-80). */
+export function statusTransition(action: StatusAction, details: unknown): { from: Status | null; to: Status } {
   switch (action) {
     case 'COMPANY_REGISTRATION_REQUESTED': return { from: null, to: 'PENDING' };
     case 'COMPANY_CREATED': return { from: null, to: 'ACTIVE' };
@@ -63,7 +64,7 @@ export function companyStatusHistory(events: Event[], names: Map<string, string>
       return [{
         id: event.id,
         action,
-        ...transition(action, event.details),
+        ...statusTransition(action, event.details),
         reason: typeof reason === 'string' && reason.trim() ? reason : null,
         actorName: event.actorId ? names.get(event.actorId) ?? null : null,
         at: event.createdAt,

@@ -15,9 +15,10 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { NoAccess } from "@/components/shared/no-access";
-import { isPlatformMe, record, type PlatformMe } from "./platform-contract";
+import { isPlatformMe, type PlatformMe } from "./platform-contract";
 import { PlatformShell } from "./platform-shell";
 import { PlatformAnalyticsCharts } from "./platform-analytics-charts";
+import { isAuditPage } from "@/features/audit/audit-contract";
 import { parsePlatformAnalytics, type PlatformAnalytics } from "./platform-analytics-contract";
 
 type PanelData<T> = T | "error" | null;
@@ -44,10 +45,6 @@ const iconTile = "grid size-8 shrink-0 place-items-center rounded-md";
 const sectionTitle = "text-lg font-semibold leading-7 text-brand-navy rtl:leading-8";
 const companyLink = "inline-flex min-h-10 min-w-0 items-center gap-2 rounded-sm font-semibold text-brand-navy underline-offset-4 hover:underline";
 
-function isAccessEvent(value: unknown): value is AccessEvent {
-  return record(value) && typeof value.id === "string" && typeof value.action === "string" &&
-    typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt));
-}
 
 function PanelMessage({ kind, children }: { kind: "loading" | "error" | "empty"; children: string }) {
   const Icon = kind === "loading" ? LoaderCircle : kind === "error" ? CircleAlert : null;
@@ -160,10 +157,12 @@ function Overview() {
         if (!cancelled) setPending(result.status === "ready" && isCompanyPage(result.data) ? result.data : "error");
       }
       const pendingRead = loadPending();
-      const auditRead = request({ action: "audit" }).then(result => {
+      // OD-80: the latest team access entries from the platform audit log (typed; no raw ids).
+      const auditRead = request({ action: "audit", type: "TEAM", pageSize: 5 }).then(result => {
         if (cancelled) return;
-        const items = record(result.data) ? result.data.items : undefined;
-        setActivity(result.status === "ready" && Array.isArray(items) && items.every(isAccessEvent) ? items.slice(0, 5) : "error");
+        setActivity(result.status === "ready" && isAuditPage(result.data)
+          ? result.data.items.map((entry, index) => ({ id: String(index), action: entry.action, createdAt: entry.at }))
+          : "error");
       });
       const analyticsRead = request({ action: "overviewAnalytics" }).then(result => {
         if (!cancelled) setAnalytics((result.status === "ready" && parsePlatformAnalytics(result.data)) || "error");

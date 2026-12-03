@@ -1,5 +1,4 @@
 "use client";
-import { formatDateTime } from "@/lib/date-time";
 import Link from "next/link";
 import {
   useCallback,
@@ -12,8 +11,6 @@ import { SessionGate } from "@/features/auth/session/session-gate";
 import { useProtectedSession } from "@/features/auth/session/session-context";
 import { PlatformShell } from "./platform-shell";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LoadingState } from "@/components/ui/loading-state";
-import { ErrorState } from "@/components/ui/error-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { notifySessionChange } from "@/features/auth/session/session-events";
 import { withSessionLock } from "@/lib/auth/session-lock";
@@ -60,10 +57,6 @@ function Console() {
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const [identity, setIdentity] = useState<PlatformMe | null>(null);
   const [team, setTeam] = useState<PlatformOverview | null>(null);
-  const [audit, setAudit] = useState<
-    { id: string; action: string; createdAt: string }[]
-  >([]);
-  const [auditRead, setAuditRead] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activationUrl, setActivationUrl] = useState("");
@@ -99,48 +92,18 @@ function Console() {
         if (result.status !== "ready" || !isPlatformMe(result.data)) {
           setIdentity(null);
           setTeam(null);
-          setAudit([]);
           setError(String(result.status));
           return;
         }
         setIdentity(result.data);
         setError("");
-        const [staff, events] = await Promise.all([
-          request({ action: "staff" }),
-          request({ action: "audit" }),
-        ]);
+        const staff = await request({ action: "staff" });
         if (!mounted.current) return;
         if (staff.status === "ready" && isPlatformOverview(staff.data))
           setTeam(staff.data);
         else {
           setTeam(null);
           setError(String(staff.status));
-        }
-        if (
-          events.status === "ready" &&
-          record(events.data) &&
-          Array.isArray(events.data.items)
-        ) {
-          const items = events.data.items.flatMap((item) =>
-            record(item) &&
-            typeof item.id === "string" &&
-            typeof item.action === "string" &&
-            typeof item.createdAt === "string"
-              ? [
-                  {
-                    id: item.id,
-                    action: item.action,
-                    createdAt: item.createdAt,
-                  },
-                ]
-              : [],
-          );
-          const valid = items.length === events.data.items.length;
-          setAudit(valid ? items : []);
-          setAuditRead(valid ? "ready" : "error");
-        } else {
-          setAudit([]);
-          setAuditRead("error");
         }
       }),
     [request],
@@ -389,43 +352,13 @@ function Console() {
                 </ul>
               </section>
             )}
-            <section className="rounded-lg border border-border bg-surface p-5">
-              <h2 className="mb-4 text-lg font-semibold">
-                {c("Recent access changes", "آخر تغييرات الصلاحيات")}
-              </h2>
-              {auditRead === "loading" && <LoadingState>{c("Loading access changes…", "جارٍ تحميل تغييرات الصلاحيات…")}</LoadingState>}
-              {auditRead === "error" && <ErrorState title={c("Access changes could not be loaded", "تعذّر تحميل تغييرات الصلاحيات")} hint={c("Refresh access changes to try again.", "حدّث تغييرات الصلاحيات للمحاولة مجددًا.")} action={<Button onClick={() => void refresh()}>{c("Refresh access changes", "تحديث تغييرات الصلاحيات")}</Button>} />}
-              {auditRead === "ready" && !audit.length && <EmptyState title={c("No access changes yet", "لا توجد تغييرات صلاحيات بعد")} hint={c("Team access changes will appear here.", "ستظهر تغييرات صلاحيات الفريق هنا.")} action={<Button onClick={() => void refresh()}>{c("Refresh access changes", "تحديث تغييرات الصلاحيات")}</Button>} />}
-              <ul className="space-y-2">
-                {audit.map((event) => (
-                  <li
-                    key={event.id}
-                    className="flex flex-wrap justify-between gap-3 text-sm"
-                  >
-                    <span>
-                      {c(
-                        event.action.includes("ACCEPTED")
-                          ? "Account activated"
-                          : event.action.includes("REVOKED")
-                            ? "Invitation revoked"
-                            : event.action.includes("CHANGED")
-                              ? "Staff access changed"
-                              : "Invitation issued",
-                        event.action.includes("ACCEPTED")
-                          ? "تفعيل حساب"
-                          : event.action.includes("REVOKED")
-                            ? "إلغاء دعوة"
-                            : event.action.includes("CHANGED")
-                              ? "تغيير صلاحيات موظف"
-                              : "إصدار دعوة",
-                      )}
-                    </span>
-                    <time dir="ltr" dateTime={event.createdAt}>
-                      {formatDateTime(event.createdAt, locale)}
-                    </time>
-                  </li>
-                ))}
-              </ul>
+            {/* OD-81: access changes live in the platform audit log. */}
+            <section aria-labelledby="team-access-changes" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-5">
+              <div className="min-w-0 space-y-1">
+                <h2 id="team-access-changes" className="text-lg font-semibold">{c("Access changes", "تغييرات الصلاحيات")}</h2>
+                <p className="text-sm text-muted-foreground">{c("Invitations, activations and deactivations are kept in the audit log.", "تُحفظ الدعوات والتفعيل والإيقاف في سجل التدقيق.")}</p>
+              </div>
+              <Button variant="outline" asChild><Link href="/platform/audit?type=TEAM">{c("View in audit log", "عرض في سجل التدقيق")}</Link></Button>
             </section>
           </>
         )}

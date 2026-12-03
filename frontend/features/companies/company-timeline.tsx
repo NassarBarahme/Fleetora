@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useCompanyRequest } from "./company-client";
 import type { StatusHistoryEntry } from "./company-contract";
-import { companyStatuses } from "./company-copy";
+import { planChange, SINCE_REGISTRATION, statusChange, SYSTEM_ACTOR, SYSTEM_PLAN_LINK } from "@/features/audit/audit-copy";
 import { companyTimeline, type TimelineEntry, type TimelineFilter } from "./company-timeline-model";
 
 type Copy = [string, string];
@@ -30,17 +30,11 @@ export function CompanyTimeline({ companyId, statusHistory }: { companyId: strin
     return () => { active = false; };
   }, [request, companyId, reload]);
   const entries = companyTimeline(statusHistory, plans?.value ?? [], filter);
-  const status = (value: string) => c(...(companyStatuses[value] ?? [value, value]));
-  const planName = (label: { nameAr: string; nameEn: string; version: number } | null) =>
-    label ? `${ar ? label.nameAr : label.nameEn} · ${c("Version", "الإصدار")} ${label.version}` : "—";
-  const arrow = ar ? "←" : "→";
+  // OD-80: one shared translator with the platform audit log.
   const change = (entry: TimelineEntry) => entry.kind === "status"
-    ? entry.action === "SINCE_REGISTRATION" ? c("Active since registration", "نشطة منذ التسجيل")
-      : entry.from ? `${status(entry.from)} ${arrow} ${status(entry.to)}` : status(entry.to)
-    : entry.from ? `${ar ? entry.from.nameAr : entry.from.nameEn} ${arrow} ${planName(entry.to)}` : planName(entry.to);
-  const reason = (entry: TimelineEntry) => entry.kind === "plan" && entry.system
-    ? c("Automatically linked to Legacy", "ربط تلقائي بباقة Legacy")
-    : entry.reason;
+    ? entry.action === "SINCE_REGISTRATION" ? pick(SINCE_REGISTRATION) : statusChange(entry.from, entry.to, ar)
+    : planChange(entry.from, entry.to, ar);
+  const reason = (entry: TimelineEntry) => entry.kind === "plan" && entry.system ? pick(SYSTEM_PLAN_LINK) : entry.reason;
   return (
     <Card aria-labelledby="company-history-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -62,7 +56,7 @@ export function CompanyTimeline({ companyId, statusHistory }: { companyId: strin
               <bdi>{formatDate(entry.startsOn, locale)}</bdi> – {entry.endsOn ? <bdi>{formatDate(entry.endsOn, locale)}</bdi> : c("No end date", "بلا تاريخ انتهاء")}
             </Field>}
             {reason(entry) && <Field label={c("Reason", "السبب")}><span className="break-words">{reason(entry)}</span></Field>}
-            <Field label={c("By", "بواسطة")}>{entry.actorName ?? c("System", "النظام")}</Field>
+            <Field label={c("By", "بواسطة")}>{entry.actorName ?? pick(SYSTEM_ACTOR)}</Field>
             <Field label={c("Date", "التاريخ")}><bdi>{formatDateTime(entry.at, locale)}</bdi></Field>
           </dl>
         </li>)}

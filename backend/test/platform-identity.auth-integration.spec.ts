@@ -25,6 +25,7 @@ import { PrismaModule } from '../src/modules/prisma/prisma.module.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { PlatformModule } from '../src/modules/platform/platform.module.js';
+import { PlatformAuditModule } from '../src/modules/platform-audit/platform-audit.module.js';
 import { PlatformService } from '../src/modules/platform/platform.service.js';
 import { CompaniesModule } from '../src/modules/companies/companies.module.js';
 import { FleetModule } from '../src/modules/fleet/fleet.module.js';
@@ -139,6 +140,7 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
         PlatformTestMailModule,
         AuthModule,
         PlatformModule,
+        PlatformAuditModule,
         CompaniesModule,
         FleetModule,
         ParcelsModule,
