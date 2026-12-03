@@ -369,6 +369,9 @@ export class AuthService {
     }
 
     const company = isCompanylessPlatformAdmin ? null : user.company;
+    // OD-98: the company app banner reads the phase; merchant users never see plan dates (OD-91).
+    const status = company ? await this.authRepository.subscriptionStatus(company.id) : null;
+    const subscription = status && (user.role === 'MERCHANT' ? { phase: status.phase } : status);
 
     return {
       id: user.id,
@@ -377,7 +380,7 @@ export class AuthService {
       role: user.role,
       orgId: user.companyId,
       company: company
-        ? { id: company.id, name: company.name, currency: company.currency, approvalStatus: company.approvalStatus }
+        ? { id: company.id, name: company.name, currency: company.currency, approvalStatus: company.approvalStatus, subscription }
         : null,
     };
   }
