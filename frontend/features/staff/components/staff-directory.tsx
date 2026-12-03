@@ -20,6 +20,8 @@ import { useProtectedSession } from "@/features/auth/session/session-context";
 import { DriverAccessDenied } from "@/features/drivers/components/driver-feedback";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
+import type { PlanLimit } from "@/lib/api/plan-limit";
+import { planLimitMessages } from "@/lib/plan-limit-copy";
 import { readStaffAction, writeStaffAction } from "../staff.action";
 import {
   staffRoles,
@@ -202,7 +204,7 @@ export function StaffDirectory() {
 }
 
 function TeamWorkspace({ scope }: { scope: StaffScope }) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const copy = words[locale];
   const id = useId();
   const [attempt, setAttempt] = useState(0);
@@ -227,6 +229,11 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
   >();
   const [confirming, setConfirming] = useState<string>();
   const [memberFailure, setMemberFailure] = useState(false);
+  // OD-88/OD-92: staff-limit refusals for an invitation or a reactivation.
+  const [inviteLimit, setInviteLimit] = useState<PlanLimit>();
+  const [memberLimit, setMemberLimit] = useState<PlanLimit>();
+  const limitMessage = (limit: PlanLimit) =>
+    t(planLimitMessages[limit.limit], { used: limit.used, max: limit.max });
   const [busy, startTransition] = useTransition();
   const [, startReadTransition] = useTransition();
   const result = response?.attempt === attempt ? response.result : undefined;
@@ -254,6 +261,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
     event.preventDefault();
     if (busy || issued) return;
     setFailure(undefined);
+    setInviteLimit(undefined);
     setFeedback(undefined);
     startTransition(async () => {
       try {
@@ -268,7 +276,9 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
           });
           setEmail("");
           refresh();
-        } else if (result.status !== "revoked" && result.status !== "updated")
+        } else if (result.status === "conflict" && result.planLimit)
+          setInviteLimit(result.planLimit);
+        else if (result.status !== "revoked" && result.status !== "updated")
           setFailure(result.status);
       } catch (error) {
         unstable_rethrow(error);
@@ -304,6 +314,7 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
     setFailure(undefined);
     setFeedback(undefined);
     setMemberFailure(false);
+    setMemberLimit(undefined);
     startTransition(async () => {
       try {
         const result = await withSessionLock(() =>
@@ -317,7 +328,10 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
         if (result.status === "updated") {
           setFeedback(active ? "memberReactivated" : "memberDeactivated");
           refresh();
-        } else if (result.status === "conflict") setMemberFailure(true);
+        } else if (result.status === "conflict") {
+          if (result.planLimit) setMemberLimit(result.planLimit);
+          else setMemberFailure(true);
+        }
         else if (result.status !== "issued" && result.status !== "revoked")
           setFailure(result.status);
       } catch (error) {
@@ -465,6 +479,18 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                 : copy[failure]}
             </p>
           )}
+          {inviteLimit && (
+            <p
+              role="alert"
+              className="mt-4 flex items-start gap-2 text-sm text-danger-foreground"
+            >
+              <CircleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              {limitMessage(inviteLimit)}
+            </p>
+          )}
           {feedback &&
             feedback !== "memberDeactivated" &&
             feedback !== "memberReactivated" && (
@@ -541,6 +567,18 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
                       className="mt-0.5 size-4 shrink-0"
                     />
                     {copy.memberConflict}
+                  </p>
+                )}
+                {memberLimit && (
+                  <p
+                    role="alert"
+                    className="mt-3 flex items-start gap-2 text-sm text-danger-foreground"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0"
+                    />
+                    {limitMessage(memberLimit)}
                   </p>
                 )}
                 {(feedback === "memberDeactivated" ||

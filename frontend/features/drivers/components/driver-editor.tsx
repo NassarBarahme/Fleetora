@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
+import { planLimitMessages } from "@/lib/plan-limit-copy";
 import { writeDriverAction } from "../drivers.action";
 import { DriverPhoneWarning } from "./driver-phone-warning";
 import {
@@ -180,7 +181,9 @@ export function DriverEditor({
             role="alert"
             className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {t(driverWriteMessages[result.status])}
+            {result.planLimit
+              ? t(planLimitMessages[result.planLimit.limit], { used: result.planLimit.used, max: result.planLimit.max })
+              : t(driverWriteMessages[result.status])}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">

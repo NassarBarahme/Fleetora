@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   type CompanyOperation,
+  enforceOperationLimit,
   enterCompany,
 } from '../companies/company-access.gate.js';
 import {
@@ -160,6 +161,8 @@ export class ParcelStore {
         if (user.companyId !== companyId || user.role !== actor.role)
           throw new ForbiddenException('Session context changed');
         company({ ...actor, role: user.role }, capability);
+        // OD-87: plan limits for creations, under the company lock, after identity checks.
+        await enforceOperationLimit(this.prisma, tx, companyId, access);
         return operation(tx, companyId);
       }));
     } catch (error: unknown) {

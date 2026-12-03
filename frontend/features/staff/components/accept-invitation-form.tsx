@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useOneTimeTokenFragment } from "@/features/auth/one-time-token-fragment";
 import { PasswordRecoveryShell } from "@/features/auth/password-recovery/password-recovery-shell";
 import { useLocale } from "@/lib/i18n";
+import { planLimitMessages } from "@/lib/plan-limit-copy";
 import { acceptStaffInvitationAction } from "../accept-invitation.action";
 import type { AcceptInvitationState } from "../staff.types";
 
@@ -62,7 +63,7 @@ const words = {
 };
 
 export function AcceptInvitationForm() {
-  const { locale, tMessage } = useLocale();
+  const { locale, t, tMessage } = useLocale();
   const copy = words[locale];
   const snapshot = useOneTimeTokenFragment("staff-invitation", false);
   const [state, action, pending] = useActionState(
@@ -135,7 +136,9 @@ export function AcceptInvitationForm() {
                 <form noValidate action={action} aria-busy={pending} className="space-y-5">
                   {state.status === "error" && state.message && (
                     <p role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm text-foreground`}>
-                      {copy[state.message]}
+                      {state.planLimit
+                        ? t(planLimitMessages[state.planLimit.limit], { used: state.planLimit.used, max: state.planLimit.max })
+                        : copy[state.message]}
                     </p>
                   )}
                   <fieldset disabled={pending} className={`${authStyles["auth-fields"]} space-y-5`}>

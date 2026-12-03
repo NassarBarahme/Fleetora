@@ -1,6 +1,7 @@
 import "server-only";
 import { parcelValidationErrors } from "./parcel-validation";
 import { merchantValidationErrors } from "./merchant-validation";
+import { planLimitFrom } from "@/lib/api/plan-limit";
 import {
   getBackendEndpoint,
   readBackendBody,
@@ -188,7 +189,11 @@ export async function operationsForSession(
     }
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 404) return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) {
+      // OD-90: a plan-limit refusal names the limit; other conflicts keep their meaning.
+      const planLimit = writing ? planLimitFrom(await readBackendBody(response)) : null;
+      return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
+    }
     if (!response.ok) return { status: writing ? "uncertain" : "unavailable" };
     const envelope = await readBackendBody(response);
     if (

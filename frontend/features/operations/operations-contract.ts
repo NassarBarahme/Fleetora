@@ -47,7 +47,14 @@ export type Failure =
   | "unavailable"
   | "uncertain"
   | "unauthenticated";
-export type Result = { status: Failure; fieldErrors?: import("./parcel-validation").ParcelFieldErrors } | { status: "ready"; data: Data };
+export type Result =
+  | {
+      status: Failure;
+      fieldErrors?: import("./parcel-validation").ParcelFieldErrors;
+      /** OD-90: set on a 409 refused by the company's plan limit. */
+      planLimit?: import("@/lib/api/plan-limit").PlanLimit;
+    }
+  | { status: "ready"; data: Data };
 export type Scalar = string | number | boolean | null;
 export type Row = { id: string; [field: string]: Scalar };
 export type Page = {

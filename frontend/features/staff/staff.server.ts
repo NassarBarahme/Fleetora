@@ -11,6 +11,7 @@ import {
   setSessionTokens,
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
+import { planLimitFrom } from "@/lib/api/plan-limit";
 import type {
   StaffInvitation,
   StaffMember,
@@ -250,7 +251,14 @@ export async function writeStaffForSession(
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404) return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) {
+      // OD-88/OD-92: invitations and reactivation can reach the staff limit.
+      const planLimit =
+        operation.action === "issue" || operation.action === "setActive"
+          ? planLimitFrom(await readBackendBody(response))
+          : null;
+      return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
+    }
     if (!response.ok) return { status: "uncertain" };
     const body = await readBackendBody(response);
     if (!object(body) || body.success !== true || !object(body.data))

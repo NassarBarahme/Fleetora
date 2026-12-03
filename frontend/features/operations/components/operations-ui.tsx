@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { withSessionLock } from "@/lib/auth/session-lock";
+import type { PlanLimit } from "@/lib/api/plan-limit";
+import { planLimitMessages } from "@/lib/plan-limit-copy";
 import { operationsAction } from "../operations.action";
 import { EntityCombobox } from "./entity-combobox";
 import { displayCod, displayMoney } from "../money";
@@ -62,13 +64,19 @@ export function ErrorState({
   status,
   retry,
   message,
+  planLimit,
 }: {
   status: Failure;
   retry?: () => void;
   message?: TranslationKey;
+  /** OD-90: a plan-limit refusal replaces the generic conflict message. */
+  planLimit?: PlanLimit;
 }) {
   const { t } = useLocale();
-  return <SharedErrorState title={t(message ?? errors[status])} action={retry && status !== "uncertain" ? <Button variant="outline" onClick={retry}>{t("Retry")}</Button> : undefined} />;
+  const title = planLimit
+    ? t(planLimitMessages[planLimit.limit], { used: planLimit.used, max: planLimit.max })
+    : t(message ?? errors[status]);
+  return <SharedErrorState title={title} action={retry && status !== "uncertain" ? <Button variant="outline" onClick={retry}>{t("Retry")}</Button> : undefined} />;
 }
 export function ReadState({
   result,

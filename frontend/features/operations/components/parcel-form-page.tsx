@@ -238,7 +238,7 @@ function ParcelForm({ scope, mode, row, merchantName, merchantId, onAnother }: {
           {fieldErrors.pricingVersion && <p role="alert" className="mt-3 text-sm text-danger-foreground">{t(parcelFieldErrorMessages.quote)}</p>}
         </StickySummary>
       </div>
-      {failed && <div className="mt-6"><ErrorState status={result.status} message={result.status === "conflict" ? "The price changed. Review the updated quote and save again." : undefined} /></div>}
+      {failed && <div className="mt-6"><ErrorState status={result.status} planLimit={result.planLimit} message={result.status === "conflict" ? "The price changed. Review the updated quote and save again." : undefined} /></div>}
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center justify-end gap-3 border-t bg-surface px-4 py-4 sm:mx-0 sm:rounded-lg sm:border">
         {!quoteReady && <p role="status" className="me-auto text-sm text-muted-foreground">{t("Wait for a current price quote before saving.")}</p>}
         <Button type="button" variant="outline" disabled={pending} onClick={() => (dirty ? setLeaving(back) : router.push(back))}>{t("Cancel")}</Button>

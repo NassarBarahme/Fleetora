@@ -17,6 +17,7 @@ import { MerchantParcelsService } from './merchant-parcels.service.js';
 import { MerchantParcelDto } from './merchant-portal.dto.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { json } from './merchant-json.js';
+import { MERCHANT_PLAN_LIMIT_MESSAGE } from '../companies/company-access.gate.js';
 const columns = [
   'recipientName',
   'recipientPhone',
@@ -331,7 +332,7 @@ export class MerchantImportsService {
             );
           if (!Array.isArray(batch.rows))
             throw new ConflictException('Import data is invalid');
-          const parcels: string[] = [];
+          const inputs: { rowNumber: number | null; input: MerchantParcelDto }[] = [];
           for (const row of batch.rows) {
             if (
               !object(row) ||
@@ -350,10 +351,27 @@ export class MerchantImportsService {
               ).length
             )
               throw new ConflictException('Import data failed revalidation');
-            parcels.push((await this.parcels.createIn(tx, context, input)).id);
+            inputs.push({
+              rowNumber: typeof row.rowNumber === 'number' ? row.rowNumber : null,
+              input,
+            });
           }
-          if (!parcels.length)
+          if (!inputs.length)
             throw new BadRequestException('No valid rows to import');
+          // OD-89: valid rows are created in file order up to the company's free
+          // parcel seats (counted under the company lock); the rest are reported
+          // per row with the generic merchant-facing reason (OD-91).
+          const seats = await this.store.parcelSeats(tx, context);
+          const accepted = seats === null ? inputs : inputs.slice(0, seats);
+          // No free seat at all: refused like a single create, and the preview stays retryable.
+          if (!accepted.length) await this.store.parcelLimit(tx, context, inputs.length);
+          const parcels: string[] = [];
+          for (const { input } of accepted)
+            parcels.push((await this.parcels.createIn(tx, context, input)).id);
+          const notCreated = inputs.slice(accepted.length).map(({ rowNumber }) => ({
+            rowNumber,
+            errors: [MERCHANT_PLAN_LIMIT_MESSAGE],
+          }));
           await tx.orm.public.MerchantImport.where({
             id,
             companyId: context.companyId,
@@ -365,6 +383,8 @@ export class MerchantImportsService {
               rejected: batch.rows.length - parcels.length,
               duplicates: 0,
               parcels,
+              // Present only when the plan limit stopped some valid rows.
+              ...(notCreated.length ? { notCreated } : {}),
             },
           });
           return batch.id;
