@@ -209,7 +209,9 @@ for (const locale of ["en", "ar"] as const)
       await shot(page, `audit-${locale}-${width}`);
       if (width === 1440) {
         await page.getByRole("combobox", { name: ar ? "نوع الإجراء" : "Action type" }).click();
-        await expect(page.getByRole("option")).toHaveCount(8);
+        // OD-96 adds the Settings type (amends OD-80).
+        await expect(page.getByRole("option")).toHaveCount(9);
+        await expect(page.getByRole("option", { name: ar ? "الإعدادات" : "Settings", exact: true })).toBeVisible();
         await page.keyboard.press("Escape");
         await openAudit(page, locale, `?type=SUBSCRIPTION&company=${companyId}&from=2026-12-01&to=2026-12-31`);
         await expect(page.getByRole("combobox", { name: ar ? "الشركة" : "Company" })).toHaveValue("Al-Quds Express");
