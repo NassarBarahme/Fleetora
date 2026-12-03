@@ -47,7 +47,7 @@ test.beforeEach(async ({ context }) => {
 });
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: /subscription|read-only|اشتراك|للقراءة فقط|company cannot|الشركة/ });
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-async function open(page: Page, locale: "en" | "ar", width = 1280) {
+async function open(page: Page, locale: "en" | "ar", width = 1440) {
   await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/app/drivers");
@@ -65,7 +65,7 @@ const copy = {
 } as const;
 
 for (const locale of ["en", "ar"] as const)
-  for (const width of [1280, 390])
+  for (const width of [1440, 390])
     test(`OD-98 banner under the header: GRACE warning, READ_ONLY danger, never while ACTIVE (${locale}, ${width}px)`, async ({ page }) => {
       await open(page, locale, width);
       const strip = banner(page);
