@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { AuthRepository } from './auth.repository.js';
+import { decideCompanyAccess } from '../companies/company-access.gate.js';
 import * as bcrypt from 'bcrypt';
 import { SigninDto } from './dto/signin.dto.js';
 import { TokenPayload, UserRole } from './token/token.payload.js';
@@ -84,7 +85,7 @@ export class AuthService {
     authVersion?: number;
   }) {
     const tenant = user.role === 'PLATFORM_ADMIN' ? null : await this.authRepository.findCompanyAccess(user.companyId ?? '');
-    if (user.role !== 'PLATFORM_ADMIN' && (!tenant || tenant.suspended)) throw new UnauthorizedException('Invalid company context');
+    if (user.role !== 'PLATFORM_ADMIN' && !decideCompanyAccess(tenant, 'sign-in').allowed) throw new UnauthorizedException('Invalid company context');
     const payload: TokenPayload = {
       sub: user.id,
       email: user.email ?? '',
@@ -359,7 +360,7 @@ export class AuthService {
       user.companyId !== null &&
       user.company !== null &&
       user.company.id === user.companyId &&
-      !user.company.suspended;
+      decideCompanyAccess(user.company, 'sign-in').allowed;
 
     if (!isCompanylessPlatformAdmin && !hasActiveTenantContext) {
       throw new UnauthorizedException('Session is no longer valid');

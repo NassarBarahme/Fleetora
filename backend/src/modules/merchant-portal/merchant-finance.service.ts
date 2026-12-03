@@ -22,7 +22,7 @@ export class MerchantFinanceService {
     @Inject(ParcelStore) private readonly company: ParcelStore,
   ) {}
   async companyRequests(actor: TokenPayload, q: MerchantPageDto) {
-    return this.company.write(actor, 'viewFinance', async (tx, companyId) => {
+    return this.company.write(actor, 'viewFinance', 'read', async (tx, companyId) => {
       const rows = await tx.orm.public.MerchantSettlementRequest.where({
         companyId,
         status: 'REQUESTED',
@@ -47,7 +47,7 @@ export class MerchantFinanceService {
     });
   }
   async reviewRequest(actor: TokenPayload, id: string) {
-    return this.company.write(actor, 'viewFinance', async (tx, companyId) => {
+    return this.company.write(actor, 'viewFinance', 'inflight', async (tx, companyId) => {
       const request = await tx.orm.public.MerchantSettlementRequest.where({
         id,
         companyId,
@@ -113,6 +113,7 @@ export class MerchantFinanceService {
     const id = await this.store.write(
       actor,
       'SETTLEMENT_REQUEST',
+      'inflight',
       (tx, context) =>
         this.store.idempotent(
           tx,

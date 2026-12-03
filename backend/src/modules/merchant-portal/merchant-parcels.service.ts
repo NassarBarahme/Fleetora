@@ -78,7 +78,7 @@ export class MerchantParcelsService {
     };
   }
   async create(actor: TokenPayload, input: MerchantParcelDto) {
-    const id = await this.store.write(actor, 'PARCEL_CREATE', (tx, context) =>
+    const id = await this.store.write(actor, 'PARCEL_CREATE', 'parcel.create', (tx, context) =>
       this.store.idempotent(
         tx,
         context,
@@ -146,7 +146,7 @@ export class MerchantParcelsService {
     }
   }
   async edit(actor: TokenPayload, id: string, input: MerchantParcelEditDto) {
-    await this.store.write(actor, 'PARCEL_EDIT', async (tx, context) => {
+    await this.store.write(actor, 'PARCEL_EDIT', 'write.other', async (tx, context) => {
       const old = await this.repository.find(context, id, tx);
       this.unreceived(old);
       assertRevision(old.revision, input.revision);
@@ -203,7 +203,7 @@ export class MerchantParcelsService {
     }
   }
   async cancel(actor: TokenPayload, id: string, input: MerchantCancelDto) {
-    await this.store.write(actor, 'PARCEL_CANCEL', async (tx, context) => {
+    await this.store.write(actor, 'PARCEL_CANCEL', 'write.other', async (tx, context) => {
       const old = await this.repository.find(context, id, tx);
       this.unreceived(old);
       assertRevision(old.revision, input.revision);

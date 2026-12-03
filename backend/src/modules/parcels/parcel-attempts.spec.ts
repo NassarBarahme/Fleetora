@@ -64,6 +64,7 @@ describe('delivery outcome entry points', () => {
             async write(
               _actor: unknown,
               _capability: unknown,
+              _access: unknown,
               operation: (tx: object, companyId: string) => Promise<unknown>,
             ) {
               return operation(tx, actor.orgId);

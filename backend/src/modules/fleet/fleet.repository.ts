@@ -19,6 +19,11 @@ import { FLEET_FRESHNESS_SECONDS } from './telemetry-policy.js';
 import { instantToMs } from '../../common/utils/temporal.js';
 import { Temporal } from 'temporal-polyfill';
 import { isStaffRole } from '../staff/staff.types.js';
+import {
+  type CompanyOperation,
+  decideCompanyAccess,
+  lockCompany,
+} from '../companies/company-access.gate.js';
 
 export type FleetTransaction = Parameters<
   Parameters<PrismaService['db']['transaction']>[0]
@@ -120,7 +125,8 @@ export class FleetRepository {
     tx: FleetTransaction,
     actor: TokenPayload,
     companyId: string,
-    access: FleetAccess = 'admin',
+    access: FleetAccess,
+    operation: CompanyOperation,
   ): Promise<void> {
     const user = await tx.orm.public.User.where({ id: actor.sub })
       .select('id', 'role', 'companyId', 'isActive', 'isEmailVerified')
@@ -131,8 +137,7 @@ export class FleetRepository {
     if (
       !user?.isActive ||
       !user.isEmailVerified ||
-      !company ||
-      company.suspended || company.approvalStatus !== 'ACTIVE' || company.accessVersion !== (actor.companyVersion ?? 0)
+      !decideCompanyAccess(company, operation, actor.companyVersion ?? 0).allowed
     )
       throw new UnauthorizedException();
     if (!ACCESS[access].allows(user.role) || user.companyId !== companyId)
@@ -140,20 +145,16 @@ export class FleetRepository {
   }
   async admin<T>(
     actor: TokenPayload,
-    write: boolean,
+    companyOperation: CompanyOperation,
     operation: (tx: FleetTransaction, companyId: string) => Promise<T>,
     access: FleetAccess = 'admin',
   ): Promise<T> {
     const companyId = ACCESS[access].claims(actor);
+    const write = companyOperation !== 'read';
     return this.available(() =>
       this.prisma.db.transaction(async (tx) => {
+        await lockCompany(this.prisma, tx, companyId, write ? 'update' : 'share');
         if (write) {
-          await tx.execute(
-            this.prisma.db.raw
-              .sql`SELECT id FROM companies WHERE id=${companyId} FOR UPDATE`
-              .affectedCount()
-              .build(),
-          );
           await tx.execute(
             this.prisma.db.raw
               .sql`SELECT id FROM users WHERE id=${actor.sub} FOR UPDATE`
@@ -165,18 +166,12 @@ export class FleetRepository {
           // is read, preventing revocation/company changes between awaited reads.
           await tx.execute(
             this.prisma.db.raw
-              .sql`SELECT id FROM companies WHERE id=${companyId} FOR SHARE`
-              .affectedCount()
-              .build(),
-          );
-          await tx.execute(
-            this.prisma.db.raw
               .sql`SELECT id FROM users WHERE id=${actor.sub} FOR SHARE`
               .affectedCount()
               .build(),
           );
         }
-        await this.validateActor(tx, actor, companyId, access);
+        await this.validateActor(tx, actor, companyId, access, companyOperation);
         return operation(tx, companyId);
       }),
     );
@@ -186,7 +181,7 @@ export class FleetRepository {
   ): Promise<{ companyId: string; headquarters: Headquarters | null }> {
     return this.admin(
       actor,
-      false,
+      'read',
       async (tx, companyId) => ({
         companyId,
         headquarters: publicHeadquarters(
@@ -200,7 +195,7 @@ export class FleetRepository {
     actor: TokenPayload,
     input: HeadquartersInput,
   ): Promise<{ companyId: string; headquarters: Headquarters }> {
-    return this.admin(actor, true, async (tx, companyId) => {
+    return this.admin(actor, 'write.other', async (tx, companyId) => {
       const previous = await tx.orm.public.CompanyHeadquarters.where({
         companyId,
       }).first();
@@ -233,7 +228,7 @@ export class FleetRepository {
     });
   }
   async snapshot(actor: TokenPayload): Promise<FleetSnapshot> {
-    return this.admin(actor, false, async (tx, companyId) => {
+    return this.admin(actor, 'read', async (tx, companyId) => {
       // One bounded snapshot; reject excessive fleets rather than silently hide drivers.
       const rows = await tx.orm.public.Worker.where({ companyId })
         .select('id', 'fullName', 'phone')

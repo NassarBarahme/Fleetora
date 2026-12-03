@@ -22,7 +22,7 @@ export class MerchantPricingResponsesService {
     if (!context.owner) throw new ForbiddenException('Only the merchant owner can review pricing');
   }
   list(actor: TokenPayload) {
-    return this.store.write(actor, undefined, async (tx, context) => {
+    return this.store.write(actor, undefined, 'read', async (tx, context) => {
       this.owner(context);
       const history = await this.pricing.versionHistory(tx, context.companyId, context.merchantId);
       return { merchantId: history.merchantId, currency: history.currency, current: history.current, open: history.open, history: history.history };
@@ -31,10 +31,10 @@ export class MerchantPricingResponsesService {
   async respond(actor: TokenPayload, id: string, input: RespondPricingVersionDto) {
     // Expiry is recorded in its own transaction, so it persists even though answering an
     // expired proposal is then refused (OD-101: EXPIRED status, audited).
-    await this.store.write(actor, undefined, (tx, context) =>
+    await this.store.write(actor, undefined, 'write.other', (tx, context) =>
       this.versions.expireDue(tx, context.companyId, context.merchantId),
     );
-    return this.store.write(actor, undefined, async (tx, context) => {
+    return this.store.write(actor, undefined, 'write.other', async (tx, context) => {
       this.owner(context);
       const version = await this.versions.respond(
         tx,

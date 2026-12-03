@@ -9,6 +9,7 @@ import { Temporal } from 'temporal-polyfill';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
+import { enterCompany } from '../companies/company-access.gate.js';
 import { STAFF_ROLES, isStaffRole, type StaffRole } from './staff.types.js';
 
 type StaffTransaction = Parameters<
@@ -93,7 +94,7 @@ export class StaffRepository {
 
   setRole(actor: TokenPayload, memberId: string, role: StaffRole) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "users" WHERE "id"=${memberId} AND "companyId"=${companyId} FOR UPDATE`
@@ -175,7 +176,7 @@ export class StaffRepository {
     },
   ) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'staff.invite', async (tx, companyId) => {
         // Invitations only create new identities; an address already in use
         // (in any company or role) cannot be pulled into this company.
         if (await this.emailTaken(tx, input.email))
@@ -196,7 +197,7 @@ export class StaffRepository {
   // Returns false when the invitation does not exist in the actor's company.
   revoke(actor: TokenPayload, id: string) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
         await this.lockInvitation(tx, id, companyId);
         const invitation = await tx.orm.public.StaffInvitation.where({
           id,
@@ -222,7 +223,7 @@ export class StaffRepository {
   // status change, so the active-administrator count cannot race.
   setActive(actor: TokenPayload, memberId: string, active: boolean) {
     return guarded(() =>
-      lockedFleetWrite(this.prisma, actor, async (tx, companyId) => {
+      lockedFleetWrite(this.prisma, actor, 'write.other', async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "users" WHERE "id"=${memberId} AND "companyId"=${companyId} FOR UPDATE`
@@ -281,16 +282,8 @@ export class StaffRepository {
   ): Promise<AcceptedInvitation | null> {
     return guarded(() =>
       this.prisma.db.transaction(async (tx) => {
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
-        const company = await tx.orm.public.Company.where({ id: companyId })
-          .select('id', 'suspended', 'approvalStatus')
-          .first();
-        if (!company || company.suspended || company.approvalStatus !== 'ACTIVE') return null;
+        const gate = await enterCompany(this.prisma, tx, companyId, 'staff.accept');
+        if (!gate.decision.allowed) return null;
         await this.lockInvitation(tx, invitationId, companyId);
         const invitation = await tx.orm.public.StaffInvitation.where({
           id: invitationId,

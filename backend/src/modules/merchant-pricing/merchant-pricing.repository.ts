@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
+import type { CompanyOperation } from '../companies/company-access.gate.js';
 import {
   ParcelStore,
   type ParcelOrm,
@@ -57,9 +58,10 @@ export class MerchantPricingRepository {
   /** Pricing mutations and parcel confirmation serialize on the same company lock. */
   write<T>(
     actor: TokenPayload,
+    access: CompanyOperation,
     operation: (tx: ParcelTransaction, companyId: string) => Promise<T>,
   ) {
-    return this.store.write(actor, 'manageMerchants', operation);
+    return this.store.write(actor, 'manageMerchants', access, operation);
   }
   async readQuote<T>(
     operation: (tx: ParcelTransaction) => Promise<T>,

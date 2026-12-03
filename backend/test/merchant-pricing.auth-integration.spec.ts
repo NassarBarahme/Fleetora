@@ -92,7 +92,7 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
     zoneId: string,
     finalAmount = '150',
   ) {
-    return store.write(actor, 'manageParcels', async (tx, companyId) => {
+    return store.write(actor, 'manageParcels', 'parcel.create', async (tx, companyId) => {
       const quoted = await pricing.quote(
         companyId,
         merchantId,
@@ -351,6 +351,7 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
     const confirmation = store.write(
       actor,
       'manageParcels',
+      'parcel.create',
       async (tx, companyId) => {
         const result = await pricing.quote(
           companyId,

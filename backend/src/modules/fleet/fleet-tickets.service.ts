@@ -12,6 +12,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { AuthRepository } from '../auth/auth.repository.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
+import { decideCompanyAccess } from '../companies/company-access.gate.js';
 
 type Ticket = { actor: TokenPayload; expiresAt: number };
 type Rate = { count: number; expiresAt: number };
@@ -98,7 +99,7 @@ export class FleetTicketsService implements OnModuleInit, OnModuleDestroy {
       !user.isEmailVerified ||
       !user.company ||
       user.company.id !== actor.orgId ||
-      user.company.suspended || user.company.approvalStatus !== 'ACTIVE' || user.company.accessVersion !== (actor.companyVersion ?? 0)
+      !decideCompanyAccess(user.company, 'read', actor.companyVersion ?? 0).allowed
     ) {
       throw new ForbiddenException('Fleet tracking access denied');
     }

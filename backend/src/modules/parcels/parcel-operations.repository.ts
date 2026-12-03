@@ -261,6 +261,7 @@ export class ParcelOperationsRepository {
     const result = await this.store.write(
       actor,
       'manageMerchants',
+      id ? 'write.other' : 'merchant.create',
       async (tx, companyId) => {
         const currency = await companyCurrency(tx, companyId, input.currency);
         const data = {
@@ -546,6 +547,7 @@ export class ParcelOperationsRepository {
     const result = await this.store.write(
       actor,
       'manageParcels',
+      id ? 'write.other' : 'parcel.create',
       async (tx, companyId) => {
         const merchant = await tx.orm.public.Merchant.where({
           companyId,
@@ -776,6 +778,7 @@ export class ParcelOperationsRepository {
       RECEIVING_STATUSES.includes(input.status)
         ? 'warehouseOperations'
         : 'manageParcels',
+      'inflight',
       async (tx, companyId) => {
         const parcel = await this.find(tx, id, companyId);
         assertRevision(parcel.revision, input.revision);
@@ -820,7 +823,7 @@ export class ParcelOperationsRepository {
     return warehouse;
   }
   async assignment(actor: TokenPayload, id: string, input: AssignmentDto) {
-    await this.store.write(actor, 'manageParcels', (tx, companyId) =>
+    await this.store.write(actor, 'manageParcels', 'inflight', (tx, companyId) =>
       this.assignIn(tx, actor, companyId, id, input),
     );
     return this.parcelResult(actor, id);
@@ -847,6 +850,7 @@ export class ParcelOperationsRepository {
         const parcel = await this.store.write(
           actor,
           'manageParcels',
+          'inflight',
           async (tx, writeCompanyId) => {
             await this.assignIn(tx, actor, writeCompanyId, item.id, {
               revision: item.revision,
@@ -936,7 +940,7 @@ export class ParcelOperationsRepository {
     }
   }
   async attempt(actor: TokenPayload, id: string, input: AttemptDto) {
-    await this.store.write(actor, 'manageParcels', async (tx, companyId) => {
+    await this.store.write(actor, 'manageParcels', 'inflight', async (tx, companyId) => {
       const parcel = await this.find(tx, id, companyId);
       assertRevision(parcel.revision, input.revision);
       await this.recordAttempt(
@@ -980,6 +984,7 @@ export class ParcelOperationsRepository {
     await this.store.write(
       actor,
       'warehouseOperations',
+      'inflight',
       async (tx, companyId) => {
         const parcel = await this.find(tx, id, companyId);
         if (
@@ -1074,7 +1079,7 @@ export class ParcelOperationsRepository {
     );
   }
   async startReturn(actor: TokenPayload, input: ReturnInputDto) {
-    await this.store.write(actor, 'manageReturns', async (tx, companyId) => {
+    await this.store.write(actor, 'manageReturns', 'inflight', async (tx, companyId) => {
       await this.startReturnIn(tx, actor, companyId, input);
     });
     return this.parcelResult(actor, input.parcelId);
@@ -1115,6 +1120,7 @@ export class ParcelOperationsRepository {
     const parcelId = await this.store.write(
       actor,
       'advanceReturns',
+      'inflight',
       async (tx, companyId) => {
         if (
           !['RETURNED_TO_WAREHOUSE', 'RETURNED_TO_MERCHANT'].includes(

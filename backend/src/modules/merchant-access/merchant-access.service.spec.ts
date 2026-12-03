@@ -106,7 +106,7 @@ describe('merchant invitation and access security', () => {
       ...data,
     }));
     orm.User.create.mockImplementation(async (data) => ({ ...user, ...data }));
-    repository.transaction.mockImplementation(async (_companyId, operation) =>
+    repository.transaction.mockImplementation(async (_companyId, _access, operation) =>
       operation({ orm: { public: orm } }),
     );
     credentials.compare.mockResolvedValue(true);

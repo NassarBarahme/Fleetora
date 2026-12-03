@@ -15,6 +15,10 @@ import {
   type FleetTransaction,
 } from './fleet.repository.js';
 import { FleetEvents } from './fleet-events.js';
+import {
+  type CompanyOperation,
+  enterCompany,
+} from '../companies/company-access.gate.js';
 import { assertTelemetryOrder, validateTelemetry } from './telemetry-policy.js';
 import { instantToMs } from '../../common/utils/temporal.js';
 
@@ -43,6 +47,7 @@ export class DriverTelemetryService {
   ) {}
   private async write<T>(
     proof: unknown,
+    access: CompanyOperation,
     operation: (
       tx: FleetTransaction,
       workerId: string,
@@ -61,30 +66,20 @@ export class DriverTelemetryService {
       prisma.db.transaction(async (tx) => {
         // Same company-first order as vehicle assignments/deletion. Worker pinning
         // serializes sessions, samples and future driver reassignment/deletion.
-        await tx.execute(
-          prisma.db.raw
-            .sql`SELECT id FROM companies WHERE id=${actor.companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
+        const gate = await enterCompany(prisma, tx, actor.companyId, access);
         await tx.execute(
           prisma.db.raw
             .sql`SELECT id FROM workers WHERE id=${actor.workerId} AND "companyId"=${actor.companyId} FOR UPDATE`
             .affectedCount()
             .build(),
         );
-        const company = await tx.orm.public.Company.where({
-          id: actor.companyId,
-        })
-          .select('id', 'suspended', 'approvalStatus')
-          .first();
         const worker = await tx.orm.public.Worker.where({
           id: actor.workerId,
           companyId: actor.companyId,
         })
           .select('id', 'status')
           .first();
-        if (!company || company.suspended || company.approvalStatus !== 'ACTIVE') throw new UnauthorizedException();
+        if (!gate.decision.allowed) throw new UnauthorizedException();
         // Driver access changes also lock this company. Recheck after taking the
         // lock so a verifier result cannot survive concurrent security revocation.
         const current = await this.identity.verify(proof);
@@ -113,7 +108,7 @@ export class DriverTelemetryService {
       throw new BadRequestException(
         'Explicit sharing consent and expected revision required',
       );
-    const result = await this.write(proof, async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
       const old = await tx.orm.public.DriverTrackingState.where({
         workerId,
         companyId,
@@ -158,7 +153,7 @@ export class DriverTelemetryService {
   async stopSharing(proof: unknown, sessionId: string) {
     if (typeof sessionId !== 'string' || !uuid.test(sessionId))
       throw new BadRequestException('Invalid sharing session');
-    const result = await this.write(proof, async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
       const row = await tx.orm.public.DriverTrackingState.where({
         workerId,
         companyId,
@@ -192,7 +187,7 @@ export class DriverTelemetryService {
   async accept(proof: unknown, input: unknown) {
     // Reject identity-bearing fields even if a future adapter accidentally forwards them.
     validateTelemetry(input, Date.now());
-    const result = await this.write(proof, async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
       const now = Date.now();
       const sample = validateTelemetry(input, now);
       const row = await tx.orm.public.DriverTrackingState.where({
