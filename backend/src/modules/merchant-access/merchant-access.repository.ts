@@ -7,6 +7,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  type CompanyOperation,
+  enterCompany,
+} from '../companies/company-access.gate.js';
 
 export type MerchantTransaction = Parameters<
   Parameters<PrismaService['db']['transaction']>[0]
@@ -22,20 +26,13 @@ export class MerchantAccessRepository {
 
   async transaction<T>(
     companyId: string,
+    access: CompanyOperation,
     operation: (tx: MerchantTransaction) => Promise<T>,
   ): Promise<T> {
     try {
       return await this.prisma.db.transaction(async (tx) => {
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
-        const company = await tx.orm.public.Company.where({
-          id: companyId,
-        }).first();
-        if (!company || company.suspended || company.approvalStatus !== 'ACTIVE') throw new UnauthorizedException();
+        const gate = await enterCompany(this.prisma, tx, companyId, access);
+        if (!gate.decision.allowed) throw new UnauthorizedException();
         return operation(tx);
       });
     } catch (error: unknown) {

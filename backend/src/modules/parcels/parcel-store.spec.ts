@@ -99,7 +99,7 @@ describe('parcel transaction authorization and idempotency', () => {
     store = module.get(ParcelStore);
   });
   it('locks company before actor and then performs an authorized effect', async () => {
-    await store.write(actor, 'manageParcels', async () => {
+    await store.write(actor, 'manageParcels', 'inflight', async () => {
       effects++;
     });
     expect(effects).toBe(1);
@@ -114,7 +114,7 @@ describe('parcel transaction authorization and idempotency', () => {
       if (mode === 'suspended' && tenant) tenant.suspended = true;
       if (mode === 'missingCompany') tenant = null;
       await expect(
-        store.write(actor, 'manageParcels', async () => {
+        store.write(actor, 'manageParcels', 'inflight', async () => {
           effects++;
         }),
       ).rejects.toMatchObject({ status: 401 });
@@ -127,7 +127,7 @@ describe('parcel transaction authorization and idempotency', () => {
       if (field === 'role') user.role = 'ACCOUNTANT';
       else user.companyId = 'other-company';
       await expect(
-        store.write(actor, 'manageParcels', async () => {
+        store.write(actor, 'manageParcels', 'inflight', async () => {
           effects++;
         }),
       ).rejects.toMatchObject({ status: 403 });
@@ -139,6 +139,7 @@ describe('parcel transaction authorization and idempotency', () => {
       store.write(
         { ...actor, role: 'ACCOUNTANT' },
         'manageParcels',
+        'inflight',
         async () => {
           effects++;
         },
@@ -148,7 +149,7 @@ describe('parcel transaction authorization and idempotency', () => {
   });
   it('accepts accountant financial work after verifying persisted role', async () => {
     user.role = 'ACCOUNTANT';
-    await store.write({ ...actor, role: 'ACCOUNTANT' }, 'collect', async () => {
+    await store.write({ ...actor, role: 'ACCOUNTANT' }, 'collect', 'inflight', async () => {
       effects++;
     });
     expect(effects).toBe(1);
@@ -161,12 +162,13 @@ describe('parcel transaction authorization and idempotency', () => {
       return 'result-id';
     };
     expect(
-      await store.monetary(actor, 'collect', key, 'COLLECT', input, effect),
+      await store.monetary(actor, 'collect', 'inflight', key, 'COLLECT', input, effect),
     ).toBe('result-id');
     expect(
       await store.monetary(
         actor,
         'collect',
+        'inflight',
         key,
         'COLLECT',
         { method: 'CASH', amount: '10.00' },
@@ -178,6 +180,7 @@ describe('parcel transaction authorization and idempotency', () => {
       store.monetary(
         actor,
         'collect',
+        'inflight',
         key,
         'COLLECT',
         { ...input, amount: '11.00' },
@@ -185,12 +188,12 @@ describe('parcel transaction authorization and idempotency', () => {
       ),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      store.monetary(actor, 'collect', key, 'REMIT', input, effect),
+      store.monetary(actor, 'collect', 'inflight', key, 'REMIT', input, effect),
     ).rejects.toMatchObject({ status: 409 });
     expect(effects).toBe(1);
   });
   it('hides unexpected database diagnostics from public error messages', async () => {
-    const failure = store.write(actor, 'collect', async () => {
+    const failure = store.write(actor, 'collect', 'inflight', async () => {
       throw new Error('secret connection and recipient data');
     });
     await expect(failure).rejects.toMatchObject({

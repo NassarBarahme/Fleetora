@@ -13,6 +13,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { company } from '../parcels/parcel-domain.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
+import {
+  type CompanyOperation,
+  enterCompany,
+} from '../companies/company-access.gate.js';
 import type { FleetTransaction } from '../fleet/fleet.repository.js';
 import { normalizeDriverPhone } from './driver-phone.js';
 
@@ -71,6 +75,7 @@ export class DriverIdentityRepository {
   private write<T>(
     actor: TokenPayload,
     workerId: string,
+    access: CompanyOperation,
     operation: (
       tx: FleetTransaction,
       companyId: string,
@@ -81,6 +86,7 @@ export class DriverIdentityRepository {
       lockedFleetWrite(
         this.prisma,
         actor,
+        access,
         async (tx, companyId) =>
           operation(
             tx,
@@ -211,7 +217,7 @@ export class DriverIdentityRepository {
     tokenHash: string,
     expiresAt: Temporal.Instant,
   ) {
-    return this.write(actor, workerId, async (tx, companyId, worker) => {
+    return this.write(actor, workerId, 'write.other', async (tx, companyId, worker) => {
       const phone = normalizeDriverPhone(worker.phone);
       const existing = await tx.orm.public.DriverAccount.where({ phone })
         .select('workerId', 'companyId')
@@ -247,7 +253,7 @@ export class DriverIdentityRepository {
     });
   }
   revokeInvitation(actor: TokenPayload, workerId: string) {
-    return this.write(actor, workerId, async (tx, companyId) => {
+    return this.write(actor, workerId, 'write.other', async (tx, companyId) => {
       const latest = await tx.orm.public.DriverInvitation.where({
         companyId,
         workerId,
@@ -270,7 +276,7 @@ export class DriverIdentityRepository {
     });
   }
   revokeAccess(actor: TokenPayload, workerId: string) {
-    return this.write(actor, workerId, async (tx, companyId) => {
+    return this.write(actor, workerId, 'write.other', async (tx, companyId) => {
       await this.revokeIdentity(tx, companyId, workerId);
       await this.audit(
         tx,
@@ -283,7 +289,7 @@ export class DriverIdentityRepository {
     });
   }
   offboard(actor: TokenPayload, workerId: string, revokeAccess: boolean) {
-    return this.write(actor, workerId, async (tx, companyId, worker) => {
+    return this.write(actor, workerId, 'write.other', async (tx, companyId, worker) => {
       if (!worker.offboardedAt)
         await tx.orm.public.Worker.where({ id: workerId, companyId }).update({
           offboardedAt: Temporal.Now.instant(),
@@ -311,16 +317,8 @@ export class DriverIdentityRepository {
     try {
       return await this.prisma.db.transaction(async (tx): Promise<DriverActivationOutcome> => {
         const { companyId, workerId } = initial;
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT id FROM companies WHERE id=${companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
-        const tenant = await tx.orm.public.Company.where({
-          id: companyId,
-        }).first();
-        if (!tenant || tenant.suspended || tenant.approvalStatus !== 'ACTIVE') return 'INVALID';
+        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.activate');
+        if (!gate.decision.allowed) return 'INVALID';
         const worker = await this.lockWorker(tx, workerId, companyId);
         await tx.execute(
           this.prisma.db.raw
@@ -457,21 +455,14 @@ export class DriverIdentityRepository {
     return guarded(() =>
       this.prisma.db.transaction(async (tx) => {
         const { companyId } = credential;
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT id FROM companies WHERE id=${companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
+        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.session');
+        const tenant = gate.company;
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT id FROM users WHERE id=${credential.userId} AND "companyId"=${companyId} FOR UPDATE`
             .affectedCount()
             .build(),
         );
-        const tenant = await tx.orm.public.Company.where({
-          id: companyId,
-        }).first();
         const account = await tx.orm.public.DriverAccount.where({
           id: credential.id,
           companyId,
@@ -484,8 +475,7 @@ export class DriverIdentityRepository {
         }).first();
         if (
           !tenant ||
-          tenant.suspended ||
-          tenant.approvalStatus !== 'ACTIVE' ||
+          !gate.decision.allowed ||
           !account ||
           !user?.isActive ||
           !user.isEmailVerified ||

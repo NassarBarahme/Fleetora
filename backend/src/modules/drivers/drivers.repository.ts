@@ -174,6 +174,7 @@ export class DriversRepository {
     return lockedFleetWrite(
       this.prisma,
       actor,
+      'driver.create',
       async (tx, companyId) => {
         const created = await tx.orm.public.Worker.create({
           companyId,
@@ -195,6 +196,7 @@ export class DriversRepository {
     await lockedFleetWrite(
       this.prisma,
       actor,
+      'write.other',
       async (tx, companyId) => {
         const worker = await this.lockDriver(tx, id, companyId);
         const account = await tx.orm.public.DriverAccount.where({ companyId, workerId: id }).include('user', user => user.select('isActive')).first();
@@ -221,6 +223,7 @@ export class DriversRepository {
     await lockedFleetWrite(
       this.prisma,
       actor,
+      'write.other',
       async (tx, companyId) => {
         const driver = await this.lockDriver(tx, id, companyId);
         if ((suspended && !reason?.trim()) || (reason !== undefined && (!reason.trim() || reason.length > 500)))
@@ -238,7 +241,7 @@ export class DriversRepository {
   }
 
   private async lockDriver(
-    tx: Parameters<Parameters<typeof lockedFleetWrite>[2]>[0],
+    tx: Parameters<Parameters<typeof lockedFleetWrite>[3]>[0],
     id: string,
     companyId: string,
   ) {

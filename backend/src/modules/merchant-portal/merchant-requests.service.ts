@@ -76,6 +76,7 @@ export class MerchantRequestsService {
     const requestId = await this.store.write(
       actor,
       kind === 'AMEND' ? 'PARCEL_EDIT' : 'PARCEL_CANCEL',
+      'write.other',
       (tx, context) =>
         this.store.idempotent(
           tx,
@@ -152,7 +153,7 @@ export class MerchantRequestsService {
     };
   }
   async list(actor: TokenPayload, q: MerchantPageDto) {
-    return this.company.write(actor, 'manageParcels', async (tx, companyId) => {
+    return this.company.write(actor, 'manageParcels', 'read', async (tx, companyId) => {
       const rows = await tx.orm.public.MerchantParcelRequest.where({
         companyId,
         status: 'REQUESTED',
@@ -236,7 +237,7 @@ export class MerchantRequestsService {
     return quote;
   }
   async preview(actor: TokenPayload, id: string) {
-    return this.company.write(actor, 'manageParcels', async (tx, companyId) => {
+    return this.company.write(actor, 'manageParcels', 'read', async (tx, companyId) => {
       const request = await this.find(tx, companyId, id),
         parcel = await this.operations.find(tx, request.shipmentId, companyId);
       if (request.status !== 'REQUESTED')
@@ -296,6 +297,7 @@ export class MerchantRequestsService {
     const companyId = await this.company.write(
       actor,
       'manageParcels',
+      'write.other',
       async (tx, companyId) => {
         const request = await this.find(tx, companyId, id),
           parcel = await this.operations.find(

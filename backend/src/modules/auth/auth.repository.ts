@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { decideCompanyAccess } from '../companies/company-access.gate.js';
 import { legacyPlanVersionId, recordPlanLink } from '../platform-plans/legacy-plan.js';
 import { dateToInstant, instantToMs } from '../../common/utils/temporal.js';
 import { matchesOneTimeTokenVerifier } from './token/one-time-token.js';
@@ -77,7 +78,7 @@ export class AuthRepository {
     if (!user.companyId) return false;
 
     const company = await this.prisma.Company.where({ id: user.companyId }).first();
-    return company !== null && !company.suspended;
+    return decideCompanyAccess(company, 'sign-in').allowed;
   }
 
   async withRefreshTokenLock<T>(
@@ -103,7 +104,7 @@ export class AuthRepository {
         ? user.role === 'PLATFORM_ADMIN'
           ? user.companyId === null
           : user.companyId
-            ? tenant?.suspended === false
+            ? decideCompanyAccess(tenant, 'sign-in').allowed
             : false
         : false;
       return operation(user, async (refreshToken) => {

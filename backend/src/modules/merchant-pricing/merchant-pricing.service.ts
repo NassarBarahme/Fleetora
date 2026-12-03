@@ -298,7 +298,7 @@ export class MerchantPricingService {
 
   preview(actor: TokenPayload, input: PricingPreviewDto) {
     this.admin(actor);
-    return this.repository.write(actor, (tx, companyId) =>
+    return this.repository.write(actor, 'read', (tx, companyId) =>
       this.quote(
         companyId,
         input.merchantId,
@@ -310,7 +310,7 @@ export class MerchantPricingService {
   }
   zones(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'read', async (tx, companyId) => {
       const zones = await this.repository.zones(tx, companyId, query);
       const links = await this.repository.zoneLocalities(
         tx,
@@ -348,7 +348,7 @@ export class MerchantPricingService {
   /** OD-105: a locality belongs to at most one zone per company. */
   linkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       await this.zone(tx, companyId, zoneId);
       const locality = await this.repository.locality(tx, localityId);
       if (!locality) throw new NotFoundException('Locality not found');
@@ -374,7 +374,7 @@ export class MerchantPricingService {
   }
   unlinkLocality(actor: TokenPayload, zoneId: string, localityId: string) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       await this.zone(tx, companyId, zoneId);
       if (
         !(await this.repository.unlinkLocality(
@@ -390,7 +390,7 @@ export class MerchantPricingService {
   }
   plans(actor: TokenPayload, query: PricingPageDto) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) =>
+    return this.repository.write(actor, 'read', async (tx, companyId) =>
       pricingPage(
         companyId,
         await this.repository.plans(tx, companyId, query),
@@ -400,7 +400,7 @@ export class MerchantPricingService {
   }
   planDetails(actor: TokenPayload, id: string) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'read', async (tx, companyId) => {
       const plan = await this.plan(tx, companyId, id);
       return {
         companyId,
@@ -421,7 +421,7 @@ export class MerchantPricingService {
     id?: string,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       const currency = await companyCurrency(tx, companyId, input.currency);
       const data = {
         name: input.name,
@@ -475,7 +475,7 @@ export class MerchantPricingService {
     id?: string,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       const data = {
         name: input.name,
         currency: await companyCurrency(tx, companyId, input.currency),
@@ -515,7 +515,7 @@ export class MerchantPricingService {
     input: TariffInputDto,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       const plan = await this.plan(tx, companyId, planId);
       const zone = await this.zone(tx, companyId, zoneId);
       assertRevision(plan.revision, input.revision);
@@ -574,7 +574,7 @@ export class MerchantPricingService {
     input: AssignMerchantPlanDto,
   ) {
     this.admin(actor);
-    return this.repository.write(actor, async (tx, companyId) => {
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
       const merchant = await this.merchant(tx, companyId, merchantId);
       const plan = await this.plan(tx, companyId, input.planId);
       assertRevision(merchant.revision, input.revision);
