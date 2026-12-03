@@ -73,10 +73,10 @@ async function open(page: Page, locale: "en" | "ar") {
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 for (const locale of ["en", "ar"] as const)
-  test(`OD-59 platform navigation is Overview, Companies, Plans, Team with Plans current in ${locale}`, async ({ page }) => {
+  test(`OD-59/OD-79 platform navigation is Overview, Companies, Plans, Team, Audit log with Plans current in ${locale}`, async ({ page }) => {
     await open(page, locale);
     const nav = page.getByRole("navigation", { name: locale === "ar" ? "تنقل المنصة" : "Platform navigation" });
-    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق"] : ["Overview", "Companies", "Plans", "Team"]);
+    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق", "سجل التدقيق"] : ["Overview", "Companies", "Plans", "Team", "Audit log"]);
     await expect(nav.getByRole("link", { name: locale === "ar" ? "الباقات" : "Plans" })).toHaveAttribute("aria-current", "page");
     if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });
