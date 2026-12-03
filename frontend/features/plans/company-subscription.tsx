@@ -29,15 +29,11 @@ import {
   type Limits,
   type Subscription,
 } from "./subscription-contract";
+import { LIMIT_LABELS } from "./limit-copy";
 import { lastPayment, planChip, type PlanChip } from "./subscription-view";
 
 type Copy = [string, string];
-const limitCopy: Record<PlanLimit, Copy> = {
-  maxDrivers: ["Drivers", "السائقون"],
-  maxStaffUsers: ["Staff users", "مستخدمو الفريق"],
-  maxMerchants: ["Merchants", "التجار"],
-  maxParcelsPerMonth: ["Parcels per month", "الطرود شهريًا"],
-};
+const limitCopy: Record<PlanLimit, Copy> = LIMIT_LABELS;
 const errors: Record<string, Copy> = {
   "archived-plan": ["Archived plans cannot be assigned. Choose an active plan.", "لا يمكن تعيين باقة مؤرشفة. اختر باقة نشطة."],
   stale: ["This subscription changed. It has been reloaded; review and try again.", "تغيّر هذا الاشتراك وأُعيد تحميله؛ راجع وحاول مجددًا."],

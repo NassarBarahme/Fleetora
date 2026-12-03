@@ -142,25 +142,6 @@ export class PlatformRepository {
       })),
     };
   }
-  async auditEvents(actor: TokenPayload) {
-    await this.identity(actor);
-    return {
-      items: (
-        await this.prisma.db.orm.public.PlatformAccessEvent.orderBy((e) =>
-          e.createdAt.desc(),
-        )
-          .limit(50)
-          .all()
-      ).map((e) => ({
-        id: e.id,
-        actorId: e.actorId,
-        subjectId: e.subjectId,
-        action: e.action,
-        details: e.details,
-        createdAt: e.createdAt.toString(),
-      })),
-    };
-  }
   private async emailTaken(tx: Transaction, email: string) {
     return tx.orm.public.User.where((u) =>
       u.email.ilike(email.replace(/[\\%_]/g, '\\$&')),

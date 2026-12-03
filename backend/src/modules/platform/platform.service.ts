@@ -42,9 +42,6 @@ export class PlatformService {
   overview(actor: TokenPayload) {
     return this.repository.overview(actor);
   }
-  audit(actor: TokenPayload) {
-    return this.repository.auditEvents(actor);
-  }
   analyticsOverview(actor: TokenPayload) {
     return this.analytics.overview(actor);
   }

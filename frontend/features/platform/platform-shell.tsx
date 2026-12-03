@@ -24,6 +24,8 @@ export function PlatformShell({ identity, children }: { identity: PlatformMe | n
     ["/platform/companies", ar ? "الشركات" : "Companies"],
     ["/platform/plans", ar ? "الباقات" : "Plans"],
     ["/platform/team", ar ? "الفريق" : "Team"],
+    // OD-79: the audit log comes after Team.
+    ["/platform/audit", ar ? "سجل التدقيق" : "Audit log"],
   ].map(([href, label]) => {
     const active = pathname === href || (href !== "/platform" && pathname.startsWith(`${href}/`));
     return (

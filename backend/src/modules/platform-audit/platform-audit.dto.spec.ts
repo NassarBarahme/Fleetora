@@ -1,0 +1,29 @@
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { describe, expect, it } from 'vitest';
+import { AuditActorsDto, AuditPageDto } from './platform-audit.dto.js';
+
+const errors = async <T extends object>(dto: new () => T, input: unknown) =>
+  (await validate(plainToInstance(dto, input), { whitelist: true, forbidNonWhitelisted: true })).map((e) => e.property).sort();
+const id = '20000000-0000-4000-8000-000000000001';
+
+describe('BR-053/OD-80 platform audit query', () => {
+  it('accepts paging, every filter and an Asia/Hebron day range', async () => {
+    expect(await errors(AuditPageDto, { page: '2', pageSize: '25', actorId: id, companyId: id, type: 'PAYMENTS', from: '2026-12-01', to: '2026-12-31', search: 'قدس' })).toEqual([]);
+    expect(await errors(AuditPageDto, { from: '2026-12-01', to: '2026-12-01' })).toEqual([]);
+    expect(await errors(AuditPageDto, {})).toEqual([]);
+  });
+  it('rejects malformed ids, unknown types, impossible or reversed dates, long searches and oversized pages', async () => {
+    expect(await errors(AuditPageDto, { actorId: 'owner', companyId: '1', type: 'PROFILE' })).toEqual(['actorId', 'companyId', 'type']);
+    expect(await errors(AuditPageDto, { from: '2026-02-30', to: '31/12/2026' })).toEqual(['from', 'to']);
+    expect(await errors(AuditPageDto, { from: '2026-12-31', to: '2026-12-01' })).toEqual(['to']);
+    expect(await errors(AuditPageDto, { search: 'x'.repeat(101), pageSize: '101', page: '0' })).toEqual(['page', 'pageSize', 'search']);
+    expect(await errors(AuditPageDto, { details: '{}' })).toEqual(['details']);
+  });
+  it('actor picker accepts a search or one id', async () => {
+    expect(await errors(AuditActorsDto, { search: 'رنا' })).toEqual([]);
+    expect(await errors(AuditActorsDto, { id })).toEqual([]);
+    expect(await errors(AuditActorsDto, { id: 'x', search: 'x'.repeat(101) })).toEqual(['id', 'search']);
+  });
+});

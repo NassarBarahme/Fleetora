@@ -153,8 +153,9 @@ test.beforeAll(async () => {
       if (auditGate) await auditGate;
       if (failAuditReads) return res.writeHead(503).end("{}");
       const actions = ["PLATFORM_STAFF_CHANGED", "PLATFORM_INVITATION_ACCEPTED", "PLATFORM_INVITATION_ISSUED", "PLATFORM_INVITATION_REVOKED"];
-      const items = overviewAccessEvent ? actions.map((action, index) => ({ id: `${id}-${index}`, action, createdAt: `2026-12-02T0${7 - index}:00:00Z`, details: { private: "must not render" } })) : [];
-      return res.end(JSON.stringify({ success: true, data: { items } }));
+      // OD-80: typed audit entries (no raw details or row ids).
+      const items = overviewAccessEvent ? actions.map((action, index) => ({ at: `2026-12-02T0${7 - index}:00:00.000Z`, type: "TEAM", action, actor: { id, name: "Platform fixture" }, company: null, reason: null, details: { member: { name: "Second Super Admin", email: null } } })) : [];
+      return res.end(JSON.stringify({ success: true, data: { items, page: 1, pageSize: 5, total: items.length, hasNext: false } }));
     }
     if (path === "/platform/invitations/accept") {
       writes++;
@@ -392,7 +393,7 @@ for (const locale of ["ar", "en"] as const) for (const width of [1920, 1440, 102
       await expect(menu).toBeFocused();
       await page.keyboard.press("Enter");
     }
-    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق"] : ["Overview", "Companies", "Plans", "Team"]);
+    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق", "سجل التدقيق"] : ["Overview", "Companies", "Plans", "Team", "Audit log"]);
     await expect(nav.getByRole("link", { name: locale === "ar" ? "نظرة عامة" : "Overview", exact: true })).toHaveAttribute("aria-current", "page");
     const teamLink = nav.getByRole("link", { name: locale === "ar" ? "الفريق" : "Team", exact: true });
     await expect(teamLink).toBeVisible();
@@ -599,20 +600,10 @@ test("BR-049 analytics refreshes once and preserves plan data after a partial fa
   } finally { release(); }
 });
 
-test("D2 audit loading and failure never claim an empty access history", async ({ page }) => {
-  let release = () => {};
-  auditGate = new Promise<void>(resolve => { release = resolve; });
-  failAuditReads = true;
-  try {
-    await page.goto("/platform/team");
-    const audit = page.getByRole("heading", { name: "Recent access changes", exact: true }).locator("..");
-    await expect(audit.locator('[aria-busy="true"]')).toHaveCount(1);
-    await expect(audit.getByText("No access changes yet", { exact: true })).toHaveCount(0);
-    release();
-    await expect(audit.getByRole("alert")).toContainText("Access changes could not be loaded");
-    await expect(audit.getByText("No access changes yet", { exact: true })).toHaveCount(0);
-    auditGate = undefined; failAuditReads = false;
-    await audit.getByRole("button", { name: "Refresh access changes", exact: true }).click();
-    await expect(audit.getByText("No access changes yet", { exact: true })).toBeVisible();
-  } finally { release(); }
+test("OD-81 the Team page links to the audit log instead of keeping its own access list", async ({ page }) => {
+  await page.goto("/platform/team");
+  const link = page.getByRole("link", { name: "View in audit log", exact: true });
+  await expect(link).toHaveAttribute("href", "/platform/audit?type=TEAM");
+  await expect(page.getByRole("heading", { name: "Access changes", exact: true })).toBeVisible();
+  await expect(page.getByText("Recent access changes", { exact: true })).toHaveCount(0);
 });
