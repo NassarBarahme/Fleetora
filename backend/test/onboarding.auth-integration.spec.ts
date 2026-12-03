@@ -4,7 +4,7 @@ import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { OnboardingRepository } from '../src/modules/onboarding/onboarding.repository.js';
-import type { TokenPayload } from '../src/modules/auth/token/token.payload.js';
+import type { TokenPayload, UserRole } from '../src/modules/auth/token/token.payload.js';
 import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
@@ -54,7 +54,7 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
       await prisma.Company.where({ id }).delete();
     }
   }
-  async function user(id: string, company: string, role: string, isActive = true) {
+  async function user(id: string, company: string, role: UserRole, isActive = true) {
     await prisma.User.create({
       id,
       companyId: company,

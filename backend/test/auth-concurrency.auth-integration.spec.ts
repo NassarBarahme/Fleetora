@@ -325,7 +325,7 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
   it('rolls back company creation when the user write is rejected by PostgreSQL', async () => {
     const before = await companyCount();
     // PostgreSQL text rejects NUL; inject failure at the user write, after company creation.
-    await expect(repository.createUserWithDefaultCompany('Phase6B Rollback', 'phase6b-rollback@fleetora.test', '\0')).rejects.toBeDefined();
+    await expect(repository.createUserWithDefaultCompany('Phase6B Rollback', 'phase6b-rollback@fleetora.test', '\0', 'ILS')).rejects.toBeDefined();
     expect(await companyCount()).toBe(before);
     expect(await repository.findUserByEmail('phase6b-rollback@fleetora.test')).toBeNull();
   });
@@ -333,8 +333,8 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
   it('creates one company/user for concurrent duplicate signup', async () => {
     const before = await companyCount();
     const results = await Promise.allSettled([
-      repository.createUserWithDefaultCompany('Phase6B Duplicate', 'phase6b-duplicate@fleetora.test', 'fixture-hash'),
-      repository.createUserWithDefaultCompany('Phase6B Duplicate', 'phase6b-duplicate@fleetora.test', 'fixture-hash'),
+      repository.createUserWithDefaultCompany('Phase6B Duplicate', 'phase6b-duplicate@fleetora.test', 'fixture-hash', 'ILS'),
+      repository.createUserWithDefaultCompany('Phase6B Duplicate', 'phase6b-duplicate@fleetora.test', 'fixture-hash', 'ILS'),
     ]);
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
@@ -346,7 +346,7 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
 
   it('does not add a company for an already registered email', async () => {
     const before = await companyCount();
-    await expect(repository.createUserWithDefaultCompany('Phase6B Existing', email, 'fixture-hash')).rejects.toBeDefined();
+    await expect(repository.createUserWithDefaultCompany('Phase6B Existing', email, 'fixture-hash', 'ILS')).rejects.toBeDefined();
     expect(await companyCount()).toBe(before);
   });
 
@@ -425,8 +425,8 @@ describe('authentication PostgreSQL concurrency and tenant boundaries', () => {
     it('admits exactly one of two concurrent case-variant signups', async () => {
       const before = await companyCount();
       const results = await Promise.allSettled([
-        repository.createUserWithDefaultCompany('Phase2 Race', 'phase2-race@fleetora.test', 'fixture-hash'),
-        repository.createUserWithDefaultCompany('Phase2 Race', 'PHASE2-Race@Fleetora.test', 'fixture-hash'),
+        repository.createUserWithDefaultCompany('Phase2 Race', 'phase2-race@fleetora.test', 'fixture-hash', 'ILS'),
+        repository.createUserWithDefaultCompany('Phase2 Race', 'PHASE2-Race@Fleetora.test', 'fixture-hash', 'ILS'),
       ]);
       expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
       const rejected = results.find((result) => result.status === 'rejected');

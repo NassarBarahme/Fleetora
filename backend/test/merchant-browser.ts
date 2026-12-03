@@ -1,7 +1,7 @@
 import {
   chromium,
   expect as browserExpect,
-} from '../../frontend/node_modules/@playwright/test/index.js';
+} from '@playwright/test';
 import { createServer as httpServer, request as httpRequest } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
 import { createServer as reserve } from 'node:net';

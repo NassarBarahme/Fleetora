@@ -44,6 +44,7 @@ import {
 } from './auth-postgres.safety.js';
 import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 const mail = {
   sendInvitationEmail: vi.fn(
     async (_input: { to: string; url: string }) => undefined,
@@ -169,10 +170,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       await deleteCompanySubscriptionRows(prisma, { id: companyId });
       await prisma.Company.where({ id: companyId }).delete();
     }
-    await prisma.db.orm.public.PlatformAccessEvent.deleteAll();
-    await prisma.db.orm.public.PlatformInvitation.deleteAll();
-    await prisma.db.orm.public.PlatformStaff.deleteAll();
-    await prisma.db.orm.public.PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     for (const id of users.splice(0))
       await prisma.User.where({ id }).deleteAll();
   }

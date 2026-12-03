@@ -30,6 +30,7 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { rowId } from './row-field.js';
 
 // Opt-in only: the existing setup rejects remote/shared/non-test databases.
 describe('parcel operations on disposable PostgreSQL', () => {
@@ -199,8 +200,8 @@ describe('parcel operations on disposable PostgreSQL', () => {
     await prisma.Shipment.where({ id: otherId }).update({ trackingNumber: `FL-${'A'.repeat(28)}${suffix}` });
     for (const search of [number, `${number.slice(0,3)} ${number.slice(3,6)} ${number.slice(6)}`, suffix]) {
       const result = await ops.parcels(actor, Object.assign(new PageDto(), { search }));
-      expect(result.items.map(row => row.id)).toContain(id);
-      expect(result.items.map(row => row.id)).not.toContain(otherId);
+      expect(result.items.map(rowId)).toContain(id);
+      expect(result.items.map(rowId)).not.toContain(otherId);
     }
     const lookup = new LookupRepository(prisma);
     expect((await lookup.search(actor, { kind: 'parcels', search: input.recipientPhone })).items.map(row => row.id)).toContain(id);
@@ -212,7 +213,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
     const current = (await ops.details(actor, id)).parcel;
     await ops.saveParcel(actor, { ...input, revision: Number(current.revision) }, id);
     expect((await ops.details(actor, id)).parcel.trackingNumber).toBe(legacy);
-    expect((await ops.parcels(actor, Object.assign(new PageDto(), { search: legacy }))).items.map(row => row.id)).toContain(id);
+    expect((await ops.parcels(actor, Object.assign(new PageDto(), { search: legacy }))).items.map(rowId)).toContain(id);
   });
   it('OD-27 retries a concurrent global collision across companies without duplicate creation events', async () => {
     const ownInput = await priced(await merchant());
@@ -879,7 +880,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
       { status: 404 },
     );
     expect(
-      (await ops.parcels(actor, new PageDto())).items.map((p) => p.id),
+      (await ops.parcels(actor, new PageDto())).items.map(rowId),
     ).toEqual([own]);
     expect((await dashboard.dashboard(actor)).counts.total).toBe(1);
   });
@@ -1479,7 +1480,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
           actor,
           Object.assign(new PageDto(), { pageSize: 100, activationStatus }),
         )
-      ).items.map((row) => row.id);
+      ).items.map(rowId);
     expect(await listed('PENDING')).toContain(merchantId);
     expect(await listed('ACTIVE')).not.toContain(merchantId);
     // Once ACTIVE the same merchant operates normally.
@@ -1678,7 +1679,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
           actor,
           Object.assign(new PageDto(), { search: 'Searchable storefront' }),
         )
-      ).items.map((row) => row.id),
+      ).items.map(rowId),
     ).toEqual([id]);
     expect(
       (await dashboard.dashboard(actor, { search: 'Searchable storefront' }))
@@ -1755,7 +1756,7 @@ describe('parcel operations on disposable PostgreSQL', () => {
 
     const all = await ops.parcels(actor, listQuery());
     expect(all).toMatchObject({ total: 5, hasNext: false });
-    expect(all.items.map((row) => row.id)).not.toContain(foreignParcel);
+    expect(all.items.map(rowId)).not.toContain(foreignParcel);
     const counts = await ops.statusCounts(actor, countsQuery());
     expect(counts.total).toBe(5);
     expect(counts.statuses.map((row) => row.status)).toEqual([...REACHABLE_STATUSES]);
@@ -1767,10 +1768,10 @@ describe('parcel operations on disposable PostgreSQL', () => {
 
     const several = await ops.parcels(actor, listQuery({ statuses: ['AT_WAREHOUSE', 'ASSIGNED'] }));
     expect(several.total).toBe(2);
-    expect(new Set(several.items.map((row) => row.id))).toEqual(new Set([warehouse, assigned]));
+    expect(new Set(several.items.map(rowId))).toEqual(new Set([warehouse, assigned]));
     const unassigned = await ops.parcels(actor, listQuery({ unassigned: true }));
     expect(unassigned.total).toBe(4);
-    expect(unassigned.items.map((row) => row.id)).not.toContain(assigned);
+    expect(unassigned.items.map(rowId)).not.toContain(assigned);
     expect((await ops.statusCounts(actor, countsQuery({ unassigned: true }))).total).toBe(4);
     await expect(ops.parcels(actor, listQuery({ unassigned: true, workerId: driverId }))).rejects.toMatchObject({ status: 400 });
 
@@ -1778,9 +1779,9 @@ describe('parcel operations on disposable PostgreSQL', () => {
     expect(paged).toMatchObject({ total: 5, hasNext: false });
     expect(paged.items).toHaveLength(1);
     const byCod = await ops.parcels(actor, listQuery({ sort: 'codMinor', direction: 'asc' }));
-    expect(byCod.items.map((row) => row.id)).toEqual([received, warehouse, created, assigned, legacy]);
+    expect(byCod.items.map(rowId)).toEqual([received, warehouse, created, assigned, legacy]);
 
-    const row = all.items.find((item) => item.id === assigned)!;
+    const row = all.items.find((item) => rowId(item) === assigned)!;
     expect(row).toMatchObject({ merchantName: 'Fixture business', driverName: 'Fixture driver' });
     expect(row.actions).toMatchObject({ assign: true, startReturn: true, transitions: ['OUT_FOR_DELIVERY', 'AT_WAREHOUSE'] });
     const accountant = await ops.parcels({ ...actor, role: 'ACCOUNTANT' }, listQuery());
@@ -1801,8 +1802,8 @@ describe('parcel operations on disposable PostgreSQL', () => {
     // 23:30 on 28 Nov in Hebron.
     await prisma.Shipment.where({ id: evening }).update({ createdAt: Temporal.Instant.from('2026-11-28T21:30:00Z') });
     const day29 = { from: '2026-11-29', to: '2026-11-29' };
-    expect((await ops.parcels(actor, listQuery(day29))).items.map((row) => row.id)).toEqual([lateNight]);
-    expect((await ops.parcels(actor, listQuery({ from: '2026-11-28', to: '2026-11-28' }))).items.map((row) => row.id)).toEqual([evening]);
+    expect((await ops.parcels(actor, listQuery(day29))).items.map(rowId)).toEqual([lateNight]);
+    expect((await ops.parcels(actor, listQuery({ from: '2026-11-28', to: '2026-11-28' }))).items.map(rowId)).toEqual([evening]);
     expect((await ops.statusCounts(actor, countsQuery(day29))).total).toBe(1);
     expect((await dashboard.dashboard(actor, day29)).counts.total).toBe(1);
   });
@@ -1869,9 +1870,9 @@ describe('parcel operations on disposable PostgreSQL', () => {
     const day29 = { from: '2026-11-29', to: '2026-11-29' };
     const statement = (range: { from: string; to: string }) =>
       finance.statement(actor, merchantId, Object.assign(new PageDto(), range));
-    expect((await statement(day29)).items.map((row) => row.id)).toEqual([lateNight]);
+    expect((await statement(day29)).items.map(rowId)).toEqual([lateNight]);
     expect(
-      (await statement({ from: '2026-11-28', to: '2026-11-28' })).items.map((row) => row.id),
+      (await statement({ from: '2026-11-28', to: '2026-11-28' })).items.map(rowId),
     ).toEqual([evening]);
     const scoped = { merchantId, currency: 'ILS', ...day29 };
     const preview = (await finance.preview(actor, scoped)).preview;

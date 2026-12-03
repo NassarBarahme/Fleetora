@@ -99,7 +99,7 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
     codAmount: '100.00',
     customerNotes: 'Call at the entrance',
   });
-  async function merchant(client: Client = own) {
+  async function merchant(client: Client = own): Promise<Record<string, unknown>> {
     const created = entity(
       await post('/merchants/business', client)
         .send(merchantInput())
@@ -1026,6 +1026,6 @@ describe('parcel HTTP with persisted JWT identity and disposable PostgreSQL', ()
     await post('/parcels/bulk-assignment').send({ ...body, items: [] }).expect(400);
     await prisma.User.where({ id: own.userId }).update({ role: 'ACCOUNTANT' });
     await post('/parcels/bulk-assignment').send(body).expect(403);
-    expect(data(await get('/parcel-operations/dashboard').expect(200)).needsAttention.pendingPickups).toBeNull();
+    expect(record(data(await get('/parcel-operations/dashboard').expect(200)).needsAttention).pendingPickups).toBeNull();
   });
 });
