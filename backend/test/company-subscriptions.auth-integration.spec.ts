@@ -22,6 +22,7 @@ import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
 import { subscriptionToday } from '../src/modules/platform-plans/subscription-policy.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 
 const mail = {
   sendInvitationEmail: vi.fn(async (_input: { to: string; url: string }) => undefined),
@@ -109,10 +110,7 @@ describe('OD-62..OD-68 company plan assignment, exceptions and payments on dispo
       await orm().PlatformPlanVersion.where({ planId }).deleteAll();
       await orm().PlatformPlan.where({ id: planId }).deleteAll();
     }
-    await orm().PlatformAccessEvent.deleteAll();
-    await orm().PlatformInvitation.deleteAll();
-    await orm().PlatformStaff.deleteAll();
-    await orm().PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     for (const id of users.splice(0)) await prisma.User.where({ id }).deleteAll();
   }
   async function superAdmin() {

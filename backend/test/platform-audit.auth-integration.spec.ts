@@ -9,6 +9,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
+import { Temporal } from 'temporal-polyfill';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
@@ -22,6 +23,7 @@ import { PlatformAuditModule } from '../src/modules/platform-audit/platform-audi
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 
 const mail = {
   sendInvitationEmail: vi.fn(async (_input: { to: string; url: string }) => undefined),
@@ -97,10 +99,7 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
       await orm().PlatformPlanVersion.where({ planId }).deleteAll();
       await orm().PlatformPlan.where({ id: planId }).deleteAll();
     }
-    await orm().PlatformAccessEvent.deleteAll();
-    await orm().PlatformInvitation.deleteAll();
-    await orm().PlatformStaff.deleteAll();
-    await orm().PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     for (const id of users.splice(0)) await prisma.User.where({ id }).deleteAll();
   }
 

@@ -22,6 +22,7 @@ import { MerchantPricingResponsesService } from '../src/modules/merchant-portal/
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
 import { deletePricingVersionRows } from './pricing-version-cleanup.js';
+import { rowId } from './row-field.js';
 
 const sentMail = new MailService({ sendMail: async () => ({}) } as unknown as ConstructorParameters<typeof MailService>[0]);
 /** 10:00 Asia/Hebron on a winter day (UTC+2). */
@@ -283,21 +284,22 @@ describe('Phase 4 PR-3 merchant pricing versions', () => {
       recipientName: 'PR-3 recipient', recipientPhone: '+970591234560', destinationLocality: 'Ramallah', destinationArea: 'Al-Masyoun', description: 'Goods', pieces: 1,
     };
     const created = (await operations.saveParcel(admin, input)).parcel;
-    const before = await prisma.Shipment.where({ id: created.id }).first();
+    const createdId = rowId(created);
+    const before = await prisma.Shipment.where({ id: createdId }).first();
     expect(before).toMatchObject({ deliveryFeeMinor: 1400n, returnFeeMinor: 900n, merchantPricingVersionId: original.snapshot.merchantPricingVersionId });
     const v2 = await publishTariff(admin, plan.id, center.id, '40.00');
     const proposal = await propose(admin, merchantId, terms(plan.id, today(), { planVersion: v2.version, returnFee: '11.00' }));
     await respond(owner, proposal.id, proposal.revision);
     expect(await fee(admin, merchantId, center.id)).toBe(4000n);
-    const untouched = await prisma.Shipment.where({ id: created.id }).first();
+    const untouched = await prisma.Shipment.where({ id: createdId }).first();
     expect(untouched).toEqual(before);
     // The edit is priced with the version the parcel was created with, not the new one.
     const requote = await pricing.quote(admin.orgId, merchantId, center.id, '160.00', undefined, {
       original: { merchantPricingVersionId: before!.merchantPricingVersionId, createdAt: before!.createdAt },
     });
     expect(requote.snapshot.deliveryFeeMinor).toBe(1400n);
-    const edited = (await operations.saveParcel(admin, { ...input, finalCustomerAmount: '160.00', pricingVersion: requote.preview.pricingVersion, revision: before!.revision }, created.id)).parcel;
-    const after = await prisma.Shipment.where({ id: edited.id }).first();
+    const edited = (await operations.saveParcel(admin, { ...input, finalCustomerAmount: '160.00', pricingVersion: requote.preview.pricingVersion, revision: before!.revision }, createdId)).parcel;
+    const after = await prisma.Shipment.where({ id: rowId(edited) }).first();
     expect(after).toMatchObject({ deliveryFeeMinor: 1400n, codMinor: 16000n, returnFeeMinor: 900n, merchantPricingVersionId: before!.merchantPricingVersionId });
   });
   it('derives the zone from the destination town and refuses towns outside the delivery area (OD-105)', async () => {

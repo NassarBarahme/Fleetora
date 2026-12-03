@@ -28,6 +28,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run typecheck:test
       - run: npm run lint
       - run: npx vitest run
 

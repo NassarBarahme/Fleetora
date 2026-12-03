@@ -25,6 +25,7 @@ import { TransformInterceptor } from '../src/common/interceptors/transform.inter
 import { Temporal } from 'temporal-polyfill';
 import { hebronMonth } from '../src/modules/platform-plans/usage-policy.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 
 const mail = {
   sendInvitationEmail: vi.fn(async (_input: { to: string; url: string }) => undefined),
@@ -100,10 +101,7 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
       await orm().PlatformPlanVersion.where({ planId }).deleteAll();
       await orm().PlatformPlan.where({ id: planId }).deleteAll();
     }
-    await orm().PlatformAccessEvent.deleteAll();
-    await orm().PlatformInvitation.deleteAll();
-    await orm().PlatformStaff.deleteAll();
-    await orm().PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     for (const id of users.splice(0)) await prisma.User.where({ id }).deleteAll();
   }
 
@@ -154,6 +152,7 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     const now = Temporal.Instant.from('2026-04-01T00:00:00Z');
     const before = await analytics.overview(actor, now);
     if (before.registrations.status !== 'ready' || before.assignedPlans.status !== 'ready') throw new Error('Missing baseline analytics');
+    const baselineMonths = before.registrations.months;
     const plan = await createPlan();
     const catalogue = orm().PlatformPlan;
     const versions = orm().PlatformPlanVersion;
@@ -179,7 +178,7 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     if (result.registrations.status !== 'ready' || result.assignedPlans.status !== 'ready') throw new Error('Missing analytics');
     expect(result.registrations.months).toHaveLength(12);
     expect(result.registrations.months).toContainEqual({ month: '2025-05', count: 0, partial: false });
-    expect(result.registrations.months.map((month, index) => month.count - before.registrations.months[index].count))
+    expect(result.registrations.months.map((month, index) => month.count - baselineMonths[index].count))
       .toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]);
     expect(result.registrations.months.filter(month => month.partial)).toEqual([expect.objectContaining({ month: '2026-04', partial: true })]);
     expect(result.assignedPlans.total - before.assignedPlans.total).toBe(4);
@@ -229,7 +228,7 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     await orm().Worker.create({ companyId, fullName: 'Driver suspended', phone: '0591111112', status: 'OFFLINE' });
     await orm().Worker.create({ companyId, fullName: 'Driver offboarded', phone: '0591111113', status: 'OFFLINE', offboardedAt: Temporal.Now.instant() });
     const month = hebronMonth();
-    const parcel = (createdAt: Temporal.Instant, status = 'CREATED') => prisma.Shipment.create({
+    const parcel = (createdAt: Temporal.Instant, status: 'CREATED' | 'CANCELLED' = 'CREATED') => prisma.Shipment.create({
       companyId, requestedBy, merchantId: active.id, destination: 'Secret customer street', status, custody: 'MERCHANT', codMinor: 7777n, currency: 'JOD', createdAt,
     });
     const from = Temporal.Instant.from(month.from);

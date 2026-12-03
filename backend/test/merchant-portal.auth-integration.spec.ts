@@ -1315,7 +1315,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     const address = app.getHttpServer().address();
     if (!address || typeof address === 'string')
       throw new Error('Disposable backend address unavailable');
-    // Lazy: the browser helper pulls Playwright from frontend/node_modules.
+    // Lazy: the browser helper loads Playwright only when this case runs.
     const { verifyMerchantBrowser } = await import('./merchant-browser.js');
     const output = await verifyMerchantBrowser({
       backendPort: address.port,
