@@ -1438,8 +1438,14 @@ describe('parcel operations on disposable PostgreSQL', () => {
       legacyActivation: false,
     });
     const pending = { status: 409 };
+    // Phase 4: a PENDING merchant has no pricing in force, so no quote exists to submit;
+    // the save is refused for the merchant state before any pricing is attempted.
+    const unpricedZone = (await new MerchantPricingService(new MerchantPricingRepository(store)).saveZone(actor, { name: 'Pending zone', city: 'Pending city', baseFee: '15.00', currency: 'ILS' })).zone;
     await expect(
-      ops.saveParcel(actor, await priced(merchantId)),
+      ops.saveParcel(actor, {
+        merchantId, zoneId: unpricedZone.id, finalCustomerAmount: '100.00', pricingVersion: '0'.repeat(64), collectionMode: 'COD',
+        recipientName: 'Fixture recipient', recipientPhone: '+970591234560', destination: 'Fixture destination', description: 'Fixture goods', pieces: 1,
+      }),
     ).rejects.toMatchObject(pending);
     // A delivered parcel stored before OD-13 still cannot be collected or settled.
     const id = await parcel(merchantId);
@@ -1803,6 +1809,8 @@ describe('parcel operations on disposable PostgreSQL', () => {
   it('OD-36 stores structured destination parts, composes destination and clears parts on edit', async () => {
     const merchantId = await merchant();
     const input = await priced(merchantId);
+    // OD-105: the listed town must belong to the parcel's zone.
+    await new MerchantPricingService(new MerchantPricingRepository(store)).linkLocality(actor, input.zoneId, 'ramallah');
     const created = await ops.saveParcel(actor, {
       ...input,
       destination: 'client text is replaced',

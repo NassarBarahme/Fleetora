@@ -22,7 +22,7 @@ describe('OD-47 onboarding HTTP access with isolated persistence', () => {
   const jwt = new JwtService({ secret: 'isolated-onboarding-test-secret' });
   const base = postgres<Contract>({ contractJson });
   const facts = {
-    headquartersSet: true, activeZonesWithFee: 0, planZoneTariffs: 1, activatedDrivers: 0,
+    headquartersSet: true, activeZonesWithFee: 0, planZoneTariffs: 1, linkedPricedZones: 1, activatedDrivers: 0,
     invitedMerchants: 2, activeMerchants: 1, parcels: 0, dismissed: false,
   };
   const query = vi.fn(async (_plan: Parameters<RuntimeQueryable['execute']>[0]) => [facts]);

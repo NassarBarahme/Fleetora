@@ -298,7 +298,10 @@ export class ParcelOperationsRepository {
           }).update({ ...data, revision: old.revision + 1 });
           return id;
         }
-        return (await tx.orm.public.Merchant.create({ companyId, ...data })).id;
+        const created = await tx.orm.public.Merchant.create({ companyId, ...data });
+        // OD-104: a new merchant starts with the company default plan, approved with its agreement.
+        await this.pricing.initialFromDefault(tx, companyId, created, actor.sub);
+        return created.id;
       },
     );
     const response = await this.merchant(actor, result);
@@ -526,10 +529,10 @@ export class ParcelOperationsRepository {
   /** Staff price preview; same engine and version check as merchant parcels. */
   async quote(actor: TokenPayload, input: ParcelQuoteDto) {
     const companyId = company(actor, 'manageParcels');
-    const result = await this.pricing.quote(
+    const result = await this.pricing.quoteDestination(
       companyId,
       input.merchantId,
-      input.zoneId,
+      { zoneId: input.zoneId, localityId: input.localityId ?? null },
       input.finalCustomerAmount,
     );
     return { companyId, quote: result.preview };
@@ -573,12 +576,22 @@ export class ParcelOperationsRepository {
           throw new ConflictException(
             'Merchant cannot be changed after an operational handoff',
           );
+        // OD-105: a listed destination town determines the zone; outside every zone is refused.
+        const zoneId = await this.pricing.resolveZone(tx, companyId, {
+          zoneId: input.zoneId,
+          localityId: input.destinationLocalityId ?? null,
+          locality: input.destinationLocality ?? null,
+        });
         const quote = await this.pricing.quote(
           companyId,
           merchant.id,
-          input.zoneId,
+          zoneId,
           input.finalCustomerAmount,
           tx,
+          // OD-107: an edit re-prices with the parcel's original pricing version.
+          old && !merchantChanged
+            ? { original: { merchantPricingVersionId: old.merchantPricingVersionId, createdAt: old.createdAt } }
+            : {},
         );
         if (quote.preview.pricingVersion !== input.pricingVersion)
           throw new ConflictException(
@@ -614,10 +627,10 @@ export class ParcelOperationsRepository {
           collectionMode: input.collectionMode,
           returnFeeMinor: keepReturnTerms
             ? old.returnFeeMinor
-            : merchant.returnFeeMinor,
+            : quote.snapshot.returnFeeMinor,
           returnFeePolicy: keepReturnTerms
             ? old.returnFeePolicy
-            : merchant.returnFeePolicy,
+            : quote.snapshot.returnFeePolicy,
           notes: input.notes ?? null,
           scheduledAt: input.scheduledAt ? instant(input.scheduledAt) : null,
           priority: input.priority ?? ('NORMAL' as const),

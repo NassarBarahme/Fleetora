@@ -25,6 +25,8 @@ export const parcelFieldErrorMessages = {
   text2000: "Use no more than 2000 characters.",
   text20: "Use no more than 20 characters.",
   locality: "Choose a city or town from the list.",
+  // OD-105: rendered with a Pricing link for admins by the address fields.
+  outsideDeliveryArea: "parcelPage.outsideZone",
   text200: "Enter text from 1 to 200 characters.",
   max200: "Use no more than 200 characters.",
   max120: "Use no more than 120 characters.",
@@ -40,6 +42,9 @@ const fieldCodes: ParcelFieldErrors = {
   destinationLocality: "max120", destinationArea: "max200", destinationLandmark: "max200",
 };
 export function parcelValidationErrors(body: unknown): ParcelFieldErrors {
+  // OD-105: the backend refuses a listed town outside every company zone with this code.
+  if (typeof body === "object" && body !== null && "message" in body && typeof body.message === "string" && body.message.startsWith("OUTSIDE_DELIVERY_AREA:"))
+    return { destinationLocality: "outsideDeliveryArea" };
   return validationErrors(body, fieldCodes);
 }
 /** Maps recognized 400 field names to static AR/EN guidance; backend text is never shown. */

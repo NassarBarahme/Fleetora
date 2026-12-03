@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Temporal } from 'temporal-polyfill';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   ParcelStore,
@@ -352,39 +351,5 @@ export class MerchantPricingRepository {
       merchantId,
       status: 'ACTIVE',
     }).first();
-  }
-  /** Supersedes the merchant's ACTIVE version and activates the next one. */
-  async replaceMerchantVersion(
-    tx: ParcelTransaction,
-    companyId: string,
-    merchantId: string,
-    planId: string,
-    discountMinor: bigint,
-    createdById: string,
-  ) {
-    const latest = await tx.orm.public.MerchantPricingVersion.where({
-      companyId,
-      merchantId,
-    })
-      .orderBy((row) => row.sequence.desc())
-      .first();
-    const now = Temporal.Now.instant();
-    await tx.orm.public.MerchantPricingVersion.where({
-      companyId,
-      merchantId,
-      status: 'ACTIVE',
-    }).update({ status: 'SUPERSEDED', supersededAt: now });
-    return tx.orm.public.MerchantPricingVersion.create({
-      companyId,
-      merchantId,
-      sequence: (latest?.sequence ?? 0) + 1,
-      planId,
-      discountType: 'FIXED',
-      discountMinor,
-      status: 'ACTIVE',
-      legacyBaseline: false,
-      effectiveFrom: now,
-      createdById,
-    });
   }
 }

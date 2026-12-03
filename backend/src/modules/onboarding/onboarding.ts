@@ -17,6 +17,8 @@ export type OnboardingFacts = {
   /** Active delivery zones whose base fee is above zero. */
   activeZonesWithFee: number;
   planZoneTariffs: number;
+  /** OD-48/OD-105: zones priced as above that also serve at least one linked town. */
+  linkedPricedZones: number;
   /** Drivers with a linked account whose login is active (same rule as OD-44). */
   activatedDrivers: number;
   /** Merchants with an owner invitation, or already ACTIVE. */
@@ -44,8 +46,9 @@ const count = (value: number) => (Number.isInteger(value) && value > 0 ? value :
 export function deriveOnboarding(facts: OnboardingFacts): OnboardingStatus {
   const done: Record<OnboardingStep, boolean> = {
     HEADQUARTERS: facts.headquartersSet,
-    // OD-48: the company can actually price a parcel.
-    PRICED_ZONE: some(facts.activeZonesWithFee) || some(facts.planZoneTariffs),
+    // OD-48: the company can actually price a parcel, to a town it has linked (OD-105).
+    PRICED_ZONE:
+      (some(facts.activeZonesWithFee) || some(facts.planZoneTariffs)) && some(facts.linkedPricedZones),
     DRIVER_APP: some(facts.activatedDrivers),
     MERCHANT: some(facts.invitedMerchants),
     FIRST_PARCEL: some(facts.parcels),

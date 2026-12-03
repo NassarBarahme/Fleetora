@@ -18,3 +18,9 @@ test("parcel validation maps only recognized writable field names without raw di
   expect(parcelValidationErrors({ message: ["finalCustomerAmount must match", "merchantId must be UUID", "latitude must not exceed90", "recipientName must be longer", "weight must not exceed100000"] })).toEqual({ finalCustomerAmount: "amount", merchantId: "selection", latitude: "latitude", recipientName: "text150", weight: "weight" });
   expect(parcelValidationErrors({ message: "private fixture diagnostic" })).toEqual({});
 });
+
+test("OD-105 an outside-delivery-area refusal maps to the town field without backend text", () => {
+  expect(parcelValidationErrors({ message: "OUTSIDE_DELIVERY_AREA: the destination is outside the delivery area" })).toEqual({ destinationLocality: "outsideDeliveryArea" });
+  expect(parcelValidationErrors({ message: "The destination town belongs to another delivery zone" })).toEqual({});
+  expect(parcelValidationErrors({ message: "private OUTSIDE_DELIVERY_AREA diagnostic" })).toEqual({});
+});

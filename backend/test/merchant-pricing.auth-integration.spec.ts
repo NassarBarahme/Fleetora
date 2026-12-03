@@ -11,6 +11,9 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { acceptProposal } from './pricing-fixture.js';
+import { Temporal } from 'temporal-polyfill';
+import { businessDate } from '../src/common/business-time.js';
 import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 
 describe('merchant commercial pricing on disposable PostgreSQL', () => {
@@ -60,6 +63,9 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
     ).plan;
     if (!plan) throw new Error('Expected persisted plan');
     const merchant = await prisma.db.orm.public.Merchant.create({
+      // OD-13: an operating (pre-existing) merchant; Phase 4 proposals go to ACTIVE merchants.
+      activationStatus: 'ACTIVE',
+      legacyActivation: true,
       companyId: who.orgId,
       name: 'Fixture merchant',
       contactName: 'Fixture owner',
@@ -72,11 +78,13 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
       serviceFeeMinor: 0n,
       feePayer: 'MERCHANT',
     });
-    await pricing.assignPlan(who, merchant.id, {
+    const assigned = await pricing.assignPlan(who, merchant.id, {
       planId: plan.id,
       revision: merchant.revision,
       discountAmount: '0',
     });
+    // Phase 4 PR-3 (OD-100): the assignment applies once the merchant accepts it.
+    await acceptProposal(prisma, who.orgId, merchant.id, assigned.versionId);
     return { zone, plan, merchant };
   }
   async function saveSnapshot(
@@ -102,6 +110,15 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
       });
       return { shipment, quoted };
     });
+  }
+  /** Proposes the plan's latest version to its merchants and accepts it for `merchantId`. */
+  async function acceptLatestPlan(merchantId: string) {
+    const active = await prisma.db.orm.public.MerchantPricingVersion.where({ merchantId, status: 'ACTIVE' }).first();
+    if (!active) throw new Error('Expected pricing in force');
+    const latest = await prisma.db.orm.public.PricingPlanVersion.where({ planId: active.planId }).orderBy((row) => row.version.desc()).first();
+    const result = await pricing.proposePlanVersion(actor, active.planId, { version: latest!.version, effectiveOn: businessDate(Temporal.Now.instant()) });
+    const proposal = await prisma.db.orm.public.MerchantPricingVersion.where({ batchId: result.batchId, merchantId }).first();
+    await acceptProposal(prisma, actor.orgId, merchantId, proposal!.id);
   }
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -169,6 +186,9 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
       },
       zone.id,
     );
+    // Phase 4 PR-3 (OD-108): the zone fee change reaches the merchant only through an
+    // accepted proposal of the new plan version.
+    await acceptLatestPlan(merchant.id);
     const next = await pricing.quote(actor.orgId, merchant.id, zone.id, '150');
     expect(next.preview.deliveryFee).toBe('20.00');
     expect(next.preview.pricingVersion).not.toBe(quoted.preview.pricingVersion);
@@ -201,11 +221,13 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
       promotionDiscount: '0.15',
       promotionLabel: 'Fixture approved offer',
     });
-    await pricing.assignPlan(actor, merchant.id, {
+    const current = await prisma.db.orm.public.Merchant.where({ id: merchant.id }).first();
+    const assigned = await pricing.assignPlan(actor, merchant.id, {
       planId: plan.id,
-      revision: merchant.revision + 1,
+      revision: current!.revision,
       discountAmount: '1',
     });
+    await acceptProposal(prisma, actor.orgId, merchant.id, assigned.versionId);
     const result = await pricing.quote(
       actor.orgId,
       merchant.id,
@@ -374,6 +396,12 @@ describe('merchant commercial pricing on disposable PostgreSQL', () => {
     }
     expect((await confirmation).deliveryFeeMinor).toBe(1500n);
     await mutation;
+    // OD-108: the merchant keeps its accepted terms until it accepts the new plan version.
+    expect(
+      (await pricing.quote(actor.orgId, merchant.id, zone.id, '150')).snapshot
+        .deliveryFeeMinor,
+    ).toBe(1500n);
+    await acceptLatestPlan(merchant.id);
     expect(
       (await pricing.quote(actor.orgId, merchant.id, zone.id, '150')).snapshot
         .deliveryFeeMinor,

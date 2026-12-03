@@ -345,6 +345,7 @@ model Company {
   pricingPlanVersions PricingPlanVersion[] @relation("PricingPlanVersionCompany")
   pricingPlanVersionTariffs PricingPlanVersionTariff[]
   merchantPricingVersions MerchantPricingVersion[]
+  merchantPricingEvents MerchantPricingEvent[]
   pickupRequests PickupRequest[]
   merchantImports MerchantImport[]
   merchantSettlementRequests MerchantSettlementRequest[] @relation("MerchantSettlementRequestCompany")
@@ -648,6 +649,12 @@ model Shipment {
   deliveryZone DeliveryZone? @relation(fields:[deliveryZoneId,companyId],references:[id,companyId],onDelete:Restrict)
   pricingPlan MerchantPlan? @relation(fields:[pricingPlanId,companyId],references:[id,companyId],onDelete:Restrict)
   pickupParcels PickupParcel[]
+  // Phase 4: the merchant pricing version and plan version a zone-priced parcel was priced
+  // with; amendments re-price with them (OD-107). Null for parcels priced before Phase 4 PR-3.
+  merchantPricingVersionId String?
+  pricingPlanVersionId String?
+  merchantPricingVersion MerchantPricingVersion? @relation(fields:[merchantPricingVersionId,companyId],references:[id,companyId],onDelete:Restrict)
+  pricingPlanVersionRef PricingPlanVersion? @relation(fields:[pricingPlanVersionId,companyId],references:[id,companyId],onDelete:Restrict)
   @@unique([id,companyId,merchantId])
   @@check(expression:"\"pricingMode\" IN ('LEGACY','FINAL_INCLUSIVE') AND (\"pricingMode\" = 'LEGACY' OR (\"deliveryZoneId\" IS NOT NULL AND \"pricingPlanId\" IS NOT NULL AND \"pricingPlanVersion\" IS NOT NULL AND \"baseDeliveryFeeMinor\" IS NOT NULL AND \"discountMinor\" IS NOT NULL AND \"promotionDiscountMinor\" IS NOT NULL AND \"feePayer\" = 'MERCHANT' AND \"serviceFeeMinor\" = 0 AND \"discountMinor\" >= 0 AND \"promotionDiscountMinor\" >= 0 AND \"baseDeliveryFeeMinor\" >= \"discountMinor\"+\"promotionDiscountMinor\" AND \"deliveryFeeMinor\" = \"baseDeliveryFeeMinor\"-\"discountMinor\"-\"promotionDiscountMinor\"))",name:"shipment_pricing_snapshot")
   @@check(expression:"\"collectionMode\" IN ('COD','PREPAID') AND (\"pricingMode\" = 'LEGACY' OR (\"collectionMode\" = 'PREPAID' AND \"codMinor\" = 0) OR (\"collectionMode\" = 'COD' AND \"codMinor\" > 0))",name:"shipment_collection_mode")
@@ -1264,6 +1271,8 @@ model MerchantPlan {
   name String
   currency String @default("ILS")
   active Boolean @default(true)
+  // OD-104: the company default merchant pricing plan for new merchants (at most one).
+  isDefault Boolean @default(false)
   revision Int @default(1)
   createdAt DateTime @default(now())
   updatedAt temporal.updatedAt()
@@ -1275,6 +1284,8 @@ model MerchantPlan {
   shipments Shipment[]
   versions PricingPlanVersion[]
   merchantVersions MerchantPricingVersion[]
+  @@index([companyId])
+  @@index([companyId],unique:true,where:"\"isDefault\"",name:"one_default_merchant_plan_per_company")
   @@unique([id,companyId])
   @@index([companyId,name])
   @@check(expression: "\"revision\" > 0 AND \"currency\" IN ('ILS','USD','EUR','JOD')", name:"merchant_plan_terms")
@@ -1351,6 +1362,8 @@ model PricingPlanVersion {
   // OD-02/BR-066: the currency must be the company currency.
   companyCurrency Company @relation("PricingPlanVersionCompanyCurrency", fields:[companyId,currency], references:[id,currency], onDelete:Restrict)
   tariffs PricingPlanVersionTariff[]
+  merchantVersions MerchantPricingVersion[]
+  shipments Shipment[]
   @@unique([id,companyId])
   @@unique([planId,version,companyId])
   @@index([companyId,planId])
@@ -1379,32 +1392,85 @@ model PricingPlanVersionTariff {
   @@map("pricing_plan_version_tariffs")
 }
 
-// The merchant's pricing terms over time (plan + merchant discount). Exactly one ACTIVE
-// version per merchant that has a plan. Until PR-3 pins plan versions (OD-108) an ACTIVE
-// version follows its plan's latest published version, as before versioning. Existing
-// merchants receive a legacyBaseline version in the migration.
+// The merchant's pricing terms over time (Phase 4, OD-01/BR-094, OD-100..OD-108). A version
+// pins one published plan version plus the merchant discount and return/failure fees
+// (OD-106). Lifecycle: DRAFT -> PENDING_MERCHANT (company proposal = company approval,
+// expires after 14 days) -> SCHEDULED -> ACTIVE -> SUPERSEDED; or REJECTED / WITHDRAWN /
+// EXPIRED. At most one open change (DRAFT, PENDING_MERCHANT or SCHEDULED) and exactly one
+// ACTIVE version per merchant. `initial` versions are approved by the merchant's invitation
+// and agreement acceptance (OD-104, OD-13). PR-2 legacyBaseline rows are pinned to the plan
+// version they were priced with.
 model MerchantPricingVersion {
   id String @id @default(uuid())
   companyId String
   merchantId String
   sequence Int
   planId String
+  planVersionId String?
   discountType String @default("FIXED")
   discountMinor BigInt
+  returnFeeMinor BigInt?
+  returnFeePolicy String?
+  failureFeeMinor BigInt?
   status String @default("ACTIVE")
   legacyBaseline Boolean @default(false)
+  // Assigned immediately by a company administrator before two-party approval existed (PR-2).
+  legacyAssignment Boolean @default(false)
+  initial Boolean @default(false)
+  revision Int @default(1)
+  effectiveOn String?
   effectiveFrom DateTime @default(now())
+  note String?
+  batchId String?
   createdById String?
   createdAt DateTime @default(now())
+  proposedAt DateTime?
+  proposedById String?
+  expiresAt DateTime?
+  respondedAt DateTime?
+  respondedById String?
+  rejectionReason String?
+  withdrawnAt DateTime?
+  withdrawnById String?
+  activatedAt DateTime?
   supersededAt DateTime?
   company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
   merchant Merchant @relation(fields:[merchantId,companyId],references:[id,companyId],onDelete:Restrict)
   plan MerchantPlan @relation(fields:[planId,companyId],references:[id,companyId],onDelete:Restrict)
+  planVersion PricingPlanVersion? @relation(fields:[planVersionId,companyId],references:[id,companyId],onDelete:Restrict)
+  events MerchantPricingEvent[]
+  shipments Shipment[]
+  @@unique([id,companyId])
   @@unique([merchantId,sequence,companyId])
   @@index([merchantId],unique:true,where:"\"status\" = 'ACTIVE'",name:"one_active_pricing_version_per_merchant")
+  @@index([merchantId],unique:true,where:"\"status\" IN ('DRAFT','PENDING_MERCHANT','SCHEDULED')",name:"one_open_pricing_change_per_merchant")
   @@index([companyId,planId])
-  @@check(expression: "\"sequence\" > 0 AND \"discountType\" IN ('FIXED') AND \"discountMinor\" >= 0 AND \"status\" IN ('ACTIVE','SUPERSEDED') AND ((\"status\" = 'ACTIVE') = (\"supersededAt\" IS NULL)) AND (NOT \"legacyBaseline\" OR \"createdById\" IS NULL) AND (\"legacyBaseline\" OR \"createdById\" IS NOT NULL)", name:"merchant_pricing_version_terms")
+  @@index([companyId,status])
+  @@index([companyId,batchId])
+  @@check(expression: "\"sequence\" > 0 AND \"revision\" > 0 AND \"discountType\" IN ('FIXED') AND \"discountMinor\" >= 0 AND \"status\" IN ('DRAFT','PENDING_MERCHANT','SCHEDULED','ACTIVE','SUPERSEDED','REJECTED','WITHDRAWN','EXPIRED') AND ((\"status\" = 'SUPERSEDED') = (\"supersededAt\" IS NOT NULL)) AND (NOT \"legacyBaseline\" OR \"createdById\" IS NULL) AND (\"legacyBaseline\" OR \"createdById\" IS NOT NULL) AND (\"effectiveOn\" IS NULL OR \"effectiveOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND (\"note\" IS NULL OR length(\"note\") <= 500) AND (\"rejectionReason\" IS NULL OR length(\"rejectionReason\") <= 500)", name:"merchant_pricing_version_terms")
+  @@check(expression: "\"planVersionId\" IS NOT NULL AND \"returnFeeMinor\" IS NOT NULL AND \"returnFeeMinor\" >= 0 AND \"returnFeePolicy\" IN ('NONE','ON_MERCHANT_HANDOFF') AND \"failureFeeMinor\" IS NOT NULL AND \"failureFeeMinor\" >= 0", name:"merchant_pricing_version_fees")
+  @@check(expression: "(\"status\" IN ('DRAFT') OR \"legacyBaseline\" OR \"legacyAssignment\" OR \"initial\" OR (\"proposedAt\" IS NOT NULL AND \"proposedById\" IS NOT NULL AND \"expiresAt\" IS NOT NULL)) AND ((\"respondedAt\" IS NULL) = (\"respondedById\" IS NULL)) AND ((\"withdrawnAt\" IS NULL) = (\"withdrawnById\" IS NULL)) AND ((\"status\" = 'WITHDRAWN') = (\"withdrawnAt\" IS NOT NULL)) AND (\"status\" <> 'REJECTED' OR \"respondedAt\" IS NOT NULL) AND (\"status\" NOT IN ('SCHEDULED','ACTIVE','SUPERSEDED') OR \"legacyBaseline\" OR \"legacyAssignment\" OR \"respondedAt\" IS NOT NULL)", name:"merchant_pricing_version_lifecycle")
   @@map("merchant_pricing_versions")
+}
+
+// Phase 4 audit trail of merchant pricing versions: who proposed, accepted, rejected,
+// withdrew, and when a version expired or took effect. Append-only.
+model MerchantPricingEvent {
+  id String @id @default(uuid())
+  companyId String
+  merchantId String
+  versionId String
+  action String
+  actorKind String
+  actorId String?
+  details Json
+  createdAt DateTime @default(now())
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  version MerchantPricingVersion @relation(fields:[versionId,companyId],references:[id,companyId],onDelete:Restrict)
+  @@index([companyId,merchantId,createdAt],name:"merchant_pricing_events_merchant_time")
+  @@index([versionId])
+  @@check(expression: "\"action\" IN ('DRAFTED','DRAFT_EDITED','PROPOSED','ACCEPTED','REJECTED','WITHDRAWN','EXPIRED','SCHEDULED','ACTIVATED','SUPERSEDED') AND \"actorKind\" IN ('COMPANY','MERCHANT','SYSTEM') AND ((\"actorKind\" = 'SYSTEM') = (\"actorId\" IS NULL))", name:"merchant_pricing_event_terms")
+  @@map("merchant_pricing_events")
 }
 
 model PickupRequest {

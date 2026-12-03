@@ -12,6 +12,7 @@ import {
   ParcelStore,
   now,
   wire,
+  type ParcelRow,
   type ParcelTransaction,
 } from '../parcels/parcel-store.js';
 import { assertRevision, amount } from '../parcels/parcel-domain.js';
@@ -95,6 +96,7 @@ export class MerchantRequestsService {
                 context.companyId,
                 context.merchantId,
                 input,
+                parcel,
               );
             }
             const request = await tx.orm.public.MerchantParcelRequest.create({
@@ -205,19 +207,26 @@ export class MerchantRequestsService {
       throw new ConflictException('Stored amendment is invalid');
     return input;
   }
+  /** OD-107: an amendment re-prices with the parcel's original pricing version. */
   private async quote(
     tx: ParcelTransaction,
     companyId: string,
     merchantId: string,
     input: MerchantAmendmentDto,
+    parcel: Pick<ParcelRow, 'merchantPricingVersionId' | 'createdAt'>,
     expected?: string,
   ) {
+    const zoneId = await this.pricing.resolveZone(tx, companyId, {
+      zoneId: input.zoneId,
+      localityId: input.destinationLocalityId ?? null,
+    });
     const quote = await this.pricing.quote(
       companyId,
       merchantId,
-      input.zoneId,
+      zoneId,
       input.finalCustomerAmount,
       tx,
+      { original: { merchantPricingVersionId: parcel.merchantPricingVersionId, createdAt: parcel.createdAt } },
     );
     if (input.city !== quote.preview.city)
       throw new BadRequestException('Delivery city must match the zone');
@@ -252,9 +261,13 @@ export class MerchantRequestsService {
             await this.pricing.quote(
               companyId,
               request.merchantId,
-              proposal.zoneId,
+              await this.pricing.resolveZone(tx, companyId, {
+                zoneId: proposal.zoneId,
+                localityId: proposal.destinationLocalityId ?? null,
+              }),
               proposal.finalCustomerAmount,
               tx,
+              { original: { merchantPricingVersionId: parcel.merchantPricingVersionId, createdAt: parcel.createdAt } },
             )
           ).preview;
         } catch (error) {
@@ -327,6 +340,7 @@ export class MerchantRequestsService {
                 companyId,
                 request.merchantId,
                 proposal,
+                parcel,
                 input.pricingVersion,
               );
             await this.parcels.save(
