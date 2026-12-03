@@ -16,12 +16,19 @@ import { MerchantPickupsService } from '../src/modules/merchant-portal/merchant-
 import { MerchantPortalStore } from '../src/modules/merchant-portal/merchant-portal.store.js';
 import { MerchantAccessService } from '../src/modules/merchant-access/merchant-access.service.js';
 import { MerchantAccessRepository } from '../src/modules/merchant-access/merchant-access.repository.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import type { TokenPayload } from '../src/modules/auth/token/token.payload.js';
 import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { rowId } from './row-field.js';
+
+// No-SMTP MailService, as in the merchant-access suite: the constructor requires it.
+const sentMail = new MailService({
+  sendMail: async () => ({}),
+} as unknown as ConstructorParameters<typeof MailService>[0]);
 
 describe('phase A correctness on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
@@ -190,6 +197,7 @@ describe('phase A correctness on disposable PostgreSQL', () => {
     const access = new MerchantAccessService(
       new MerchantAccessRepository(prisma),
       new ConfigService({ SALT_ROUNDS: 4 }),
+      sentMail,
     );
     pickups = new MerchantPickupsService(
       new MerchantPortalStore(prisma, access),
@@ -511,7 +519,7 @@ describe('phase A correctness on disposable PostgreSQL', () => {
         idempotencyKey: key(),
       });
       const list = await ops.parcels(actor, page({ collectable: true }));
-      expect(list.items.map((p) => p.id)).toEqual([done]);
+      expect(list.items.map(rowId)).toEqual([done]);
       await expect(
         finance.collect(actor, {
           parcelId: created,

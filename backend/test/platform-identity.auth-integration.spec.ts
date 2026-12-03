@@ -39,6 +39,7 @@ import {
   AuthPostgresTestGuard,
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 
 const mail = {
   sendInvitationEmail: vi.fn(
@@ -119,10 +120,7 @@ describe('OD-15 platform identity on disposable PostgreSQL', () => {
   }
   async function cleanup() {
     guard.assertVerified();
-    await prisma.db.orm.public.PlatformAccessEvent.deleteAll();
-    await prisma.db.orm.public.PlatformInvitation.deleteAll();
-    await prisma.db.orm.public.PlatformStaff.deleteAll();
-    await prisma.db.orm.public.PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     await prisma.User.where({ role: 'PLATFORM_ADMIN' }).deleteAll();
     await prisma.User.where({
       fullName: 'Platform isolation fixture',

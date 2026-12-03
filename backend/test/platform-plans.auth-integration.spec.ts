@@ -33,6 +33,7 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { deleteAllPlatformIdentityRows } from './platform-identity-cleanup.js';
 
 const mail = {
   sendInvitationEmail: vi.fn(
@@ -165,10 +166,7 @@ describe('OD-17/OD-56..OD-60 platform plan catalogue on disposable PostgreSQL', 
       await orm().PlatformPlanVersion.where({ planId }).deleteAll();
       await orm().PlatformPlan.where({ id: planId }).deleteAll();
     }
-    await orm().PlatformAccessEvent.deleteAll();
-    await orm().PlatformInvitation.deleteAll();
-    await orm().PlatformStaff.deleteAll();
-    await orm().PlatformAdminGrant.deleteAll();
+    await deleteAllPlatformIdentityRows(prisma);
     for (const id of users.splice(0))
       await prisma.User.where({ id }).deleteAll();
   }
