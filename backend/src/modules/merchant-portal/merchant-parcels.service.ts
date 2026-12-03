@@ -68,10 +68,10 @@ export class MerchantParcelsService {
     const context = await this.pricingContext(actor);
     return {
       preview: (
-        await this.pricing.quote(
+        await this.pricing.quoteDestination(
           context.companyId,
           context.merchantId,
-          input.zoneId,
+          { zoneId: input.zoneId, localityId: input.localityId ?? null },
           input.finalCustomerAmount,
         )
       ).preview,
@@ -113,10 +113,14 @@ export class MerchantParcelsService {
     context: MerchantContext,
     input: MerchantParcelDto,
   ) {
+    const zoneId = await this.pricing.resolveZone(tx, context.companyId, {
+      zoneId: input.zoneId,
+      localityId: input.destinationLocalityId ?? null,
+    });
     const quote = await this.pricing.quote(
       context.companyId,
       context.merchantId,
-      input.zoneId,
+      zoneId,
       input.finalCustomerAmount,
       tx,
     );
@@ -156,12 +160,18 @@ export class MerchantParcelsService {
         throw new ConflictException(
           'Cancel the pickup request before changing a grouped parcel',
         );
+      const zoneId = await this.pricing.resolveZone(tx, context.companyId, {
+        zoneId: input.zoneId,
+        localityId: input.destinationLocalityId ?? null,
+      });
+      // OD-107: an edit re-prices with the parcel's original pricing version.
       const quote = await this.pricing.quote(
         context.companyId,
         context.merchantId,
-        input.zoneId,
+        zoneId,
         input.finalCustomerAmount,
         tx,
+        { original: { merchantPricingVersionId: old.merchantPricingVersionId, createdAt: old.createdAt } },
       );
       if (quote.preview.pricingVersion !== input.pricingVersion)
         throw new ConflictException(

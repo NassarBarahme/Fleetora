@@ -5,8 +5,13 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Temporal } from 'temporal-polyfill';
+import { MerchantPricingVersions, versionTermsWire, type VersionTerms } from './merchant-pricing-versions.js';
+import type { MerchantVersion } from './merchant-pricing.repository.js';
+import { localityByName } from '../localities/locality-search.js';
 import { createHash } from 'node:crypto';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { amount, assertRevision, money } from '../parcels/parcel-domain.js';
@@ -14,6 +19,11 @@ import { companyCurrency } from '../parcels/company-currency.js';
 import type { ParcelTransaction } from '../parcels/parcel-store.js';
 import type {
   AssignMerchantPlanDto,
+  DefaultPlanDto,
+  MerchantVersionEditDto,
+  MerchantVersionInputDto,
+  PlanVersionProposalDto,
+  VersionRevisionDto,
   PlanEditDto,
   PlanInputDto,
   PricingPageDto,
@@ -32,6 +42,10 @@ import {
 } from './merchant-pricing.repository.js';
 import { calculateFinalInclusive } from './pricing-engine.js';
 
+export type QuoteOptions = {
+  /** OD-107: re-price an existing parcel with the version it was originally priced with. */
+  original?: { merchantPricingVersionId: string | null; createdAt: Temporal.Instant };
+};
 export interface PricingSnapshot {
   pricingMode: 'FINAL_INCLUSIVE';
   deliveryZoneId: string;
@@ -45,6 +59,10 @@ export interface PricingSnapshot {
   currency: string;
   feePayer: 'MERCHANT';
   serviceFeeMinor: bigint;
+  merchantPricingVersionId: string;
+  pricingPlanVersionId: string;
+  returnFeeMinor: bigint;
+  returnFeePolicy: string;
 }
 
 export interface PricingQuote {
@@ -113,10 +131,14 @@ function pricingPage<T>(companyId: string, rows: T[], query: PricingPageDto) {
 
 @Injectable()
 export class MerchantPricingService {
+  private readonly versions: MerchantPricingVersions;
   constructor(
     @Inject(MerchantPricingRepository)
     private readonly repository: MerchantPricingRepository,
-  ) {}
+    @Optional() @Inject(MerchantPricingVersions) versions?: MerchantPricingVersions,
+  ) {
+    this.versions = versions ?? new MerchantPricingVersions(repository);
+  }
 
   private admin(actor: TokenPayload) {
     if (!actor?.sub) throw new UnauthorizedException();
@@ -140,6 +162,25 @@ export class MerchantPricingService {
     if (!merchant || merchant.companyId !== companyId)
       throw new NotFoundException('Merchant not found');
     return merchant;
+  }
+  private async termsFor(
+    tx: ParcelTransaction,
+    companyId: string,
+    merchantId: string,
+    original: QuoteOptions['original'],
+  ) {
+    if (!original) return this.versions.inForce(tx, companyId, merchantId);
+    if (original.merchantPricingVersionId) {
+      const version = await tx.orm.public.MerchantPricingVersion.where({
+        companyId,
+        merchantId,
+        id: original.merchantPricingVersionId,
+      }).first();
+      if (!version) throw new ConflictException('The original parcel pricing is unavailable');
+      return version;
+    }
+    // Parcels priced before Phase 4 PR-3 carry no version id.
+    return this.versions.inForceAt(tx, companyId, merchantId, original.createdAt);
   }
   /** The fee rows of the plan's latest published version (Phase 4 PR-2). */
   private async currentRows(
@@ -178,6 +219,8 @@ export class MerchantPricingService {
 
   /** Internal boundary: companyId and merchantId must come from authorized server context.
    * Pass the parcel transaction to hold the pricing lock through snapshot persistence.
+   * Phase 4 PR-3: prices with the merchant version in force now (a due SCHEDULED version is
+   * activated first, under the company lock), or with a parcel's original version (OD-107).
    */
   async quote(
     companyId: string,
@@ -185,6 +228,7 @@ export class MerchantPricingService {
     zoneId: string,
     finalCustomerAmount: string,
     tx?: ParcelTransaction,
+    options: QuoteOptions = {},
   ): Promise<PricingQuote> {
     if (!companyId?.trim())
       throw new ForbiddenException('Trusted company context required');
@@ -196,16 +240,20 @@ export class MerchantPricingService {
           zoneId,
           finalCustomerAmount,
           transaction,
+          options,
         ),
       );
     await this.repository.lockCompany(tx, companyId);
     const merchant = await this.merchant(tx, companyId, merchantId);
-    if (!merchant.active || !merchant.planId)
+    const terms = merchant.active
+      ? await this.termsFor(tx, companyId, merchant.id, options.original)
+      : null;
+    if (!merchant.active || !terms)
       throw new BadRequestException(
         'An active merchant with a commercial plan is required',
       );
     const zone = await this.zone(tx, companyId, zoneId);
-    const plan = await this.plan(tx, companyId, merchant.planId);
+    const plan = await this.plan(tx, companyId, terms.planId);
     if (!zone.active || !plan.active)
       throw new BadRequestException(
         'An active delivery zone and commercial plan are required',
@@ -214,18 +262,13 @@ export class MerchantPricingService {
       throw new BadRequestException(
         'Merchant, plan and delivery zone currencies must match',
       );
-    // Phase 4 PR-2: the merchant's ACTIVE pricing version and the plan's latest published
-    // version are the priced terms. They mirror the configured plan, zone and merchant
-    // records exactly, so quotes and pricingVersion are unchanged by versioning.
-    const terms = await this.repository.activeMerchantVersion(tx, companyId, merchant.id);
-    if (!terms || terms.planId !== plan.id)
-      throw new ConflictException('The merchant pricing version is not available');
-    const version = await this.repository.currentPlanVersion(tx, companyId, plan.id);
-    if (!version)
-      throw new ConflictException('The pricing plan has no published version');
-    const tariff = await this.repository.versionTariff(tx, companyId, version.id, zone.id);
+    if (!terms.planVersionId || terms.returnFeeMinor === null || terms.returnFeePolicy === null)
+      throw new ConflictException('The merchant pricing version is incomplete');
+    const tariff = await this.repository.versionTariff(tx, companyId, terms.planVersionId, zone.id);
     if (!tariff || tariff.companyId !== companyId || tariff.zoneId !== zone.id)
-      throw new NotFoundException('Zone tariff not found');
+      throw new BadRequestException(
+        "The merchant's approved prices do not cover this delivery zone",
+      );
     const baseFeeMinor = tariff.feeMinor;
     const discountMinor = tariff.discountMinor + terms.discountMinor;
     const promotionDiscountMinor = tariff.promotionDiscountMinor;
@@ -242,6 +285,8 @@ export class MerchantPricingService {
           merchantId,
           zoneId,
           planId: plan.id,
+          merchantPricingVersionId: terms.id,
+          planVersionId: terms.planVersionId,
           merchantRevision: merchant.revision,
           zoneRevision: zone.revision,
           planRevision: plan.revision,
@@ -267,6 +312,11 @@ export class MerchantPricingService {
       currency: plan.currency,
       feePayer: 'MERCHANT',
       serviceFeeMinor: 0n,
+      merchantPricingVersionId: terms.id,
+      pricingPlanVersionId: terms.planVersionId,
+      // OD-106: return terms come from the merchant's pricing version, not flat fees.
+      returnFeeMinor: terms.returnFeeMinor,
+      returnFeePolicy: terms.returnFeePolicy,
     });
     return {
       snapshot,
@@ -296,6 +346,52 @@ export class MerchantPricingService {
     };
   }
 
+  /**
+   * OD-105: the delivery zone of a destination. A listed locality (by id, or a stored label
+   * that names one) determines the zone; a locality outside every company zone is refused,
+   * and a zone that disagrees with the locality is refused. Without a listed locality the
+   * given zone is used (clients that do not send a locality yet).
+   */
+  async resolveZone(
+    tx: ParcelTransaction,
+    companyId: string,
+    destination: { zoneId?: string | null; localityId?: string | null; locality?: string | null },
+  ) {
+    let localityId: string | null = null;
+    if (destination.localityId) {
+      const listed = await tx.orm.public.Locality.where({ id: destination.localityId, active: true }).first();
+      if (!listed) throw new BadRequestException('Unknown destination locality');
+      localityId = listed.id;
+    } else if (destination.locality?.trim()) {
+      const rows = await tx.orm.public.Locality.where({ active: true })
+        .select('id', 'nameAr', 'nameEn', 'governorate', 'region', 'latitude', 'longitude')
+        .all();
+      localityId = localityByName(rows, destination.locality)?.id ?? null;
+    }
+    if (localityId) {
+      const link = await tx.orm.public.DeliveryZoneLocality.where({ companyId, localityId }).first();
+      if (!link) throw new BadRequestException('OUTSIDE_DELIVERY_AREA: the destination is outside the delivery area');
+      if (destination.zoneId && destination.zoneId !== link.zoneId)
+        throw new BadRequestException('The destination town belongs to another delivery zone');
+      return link.zoneId;
+    }
+    if (!destination.zoneId) throw new BadRequestException('A delivery zone or a listed destination town is required');
+    return destination.zoneId;
+  }
+  /** A quote for a destination given by zone or by locality (OD-105). */
+  quoteDestination(
+    companyId: string,
+    merchantId: string,
+    destination: { zoneId?: string | null; localityId?: string | null },
+    finalCustomerAmount: string,
+  ) {
+    if (!companyId?.trim()) throw new ForbiddenException('Trusted company context required');
+    return this.repository.readQuote(async (tx) => {
+      await this.repository.lockCompany(tx, companyId);
+      const zoneId = await this.resolveZone(tx, companyId, destination);
+      return this.quote(companyId, merchantId, zoneId, finalCustomerAmount, tx);
+    });
+  }
   preview(actor: TokenPayload, input: PricingPreviewDto) {
     this.admin(actor);
     return this.repository.write(actor, 'read', (tx, companyId) =>
@@ -568,6 +664,13 @@ export class MerchantPricingService {
       };
     });
   }
+  /**
+   * Plan assignment (kept for existing clients). Phase 4 PR-3: it no longer takes effect
+   * immediately. A PENDING merchant receives the initial version accepted with its agreement
+   * (OD-104); an ACTIVE merchant receives a proposal effective today that it must accept
+   * (OD-100, OD-101). Return and failure fees carry over from the version in force, or the
+   * merchant's current flat return terms when it has none (OD-106).
+   */
   assignPlan(
     actor: TokenPayload,
     merchantId: string,
@@ -585,30 +688,251 @@ export class MerchantPricingService {
           'Merchant and plan currencies must match',
         );
       const discountMinor = money(input.discountAmount, plan.currency);
-      const updated = await this.repository.assignPlan(
-        tx,
-        companyId,
-        merchantId,
-        plan.id,
+      const planVersion = await this.planVersion(tx, companyId, plan.id);
+      const current = await this.versions.inForce(tx, companyId, merchant.id);
+      const terms: VersionTerms = {
+        planId: plan.id,
+        planVersionId: planVersion.id,
         discountMinor,
-        merchant.revision,
-      );
-      if (!updated) throw new NotFoundException('Merchant not found');
-      await this.repository.replaceMerchantVersion(
-        tx,
-        companyId,
-        merchantId,
-        plan.id,
-        discountMinor,
-        actor.sub,
-      );
+        returnFeeMinor: current?.returnFeeMinor ?? merchant.returnFeeMinor,
+        returnFeePolicy: current?.returnFeePolicy ?? merchant.returnFeePolicy,
+        failureFeeMinor: current?.failureFeeMinor ?? 0n,
+        effectiveOn: null,
+        note: null,
+      };
+      const version =
+        merchant.activationStatus === 'PENDING'
+          ? await this.initialFor(tx, merchant, terms, actor.sub)
+          : await this.versions.propose(tx, companyId, merchant.id, { ...terms, effectiveOn: this.versions.today() }, actor.sub, true);
+      const updated = await this.merchant(tx, companyId, merchant.id);
       return {
         companyId,
         merchantId,
         planId: plan.id,
         discountAmount: amount(discountMinor, plan.currency),
         revision: updated.revision,
+        status: version.status,
+        versionId: version.id,
       };
+    });
+  }
+
+  private async planVersion(tx: ParcelTransaction, companyId: string, planId: string, number?: number) {
+    const version = number
+      ? await tx.orm.public.PricingPlanVersion.where({ companyId, planId, version: number }).first()
+      : await this.repository.currentPlanVersion(tx, companyId, planId);
+    if (!version) throw new NotFoundException('Published plan version not found');
+    return version;
+  }
+  /** OD-104: (re)places a PENDING merchant's initial terms; the agreement revision moves on. */
+  private async initialFor(
+    tx: ParcelTransaction,
+    merchant: { id: string; companyId: string; revision: number },
+    terms: VersionTerms,
+    actorId: string,
+  ) {
+    const version = await this.versions.proposeInitial(tx, merchant.companyId, merchant.id, terms, actorId);
+    await this.bumpMerchant(tx, merchant);
+    return version;
+  }
+  private async bumpMerchant(tx: ParcelTransaction, merchant: { id: string; companyId: string; revision: number }) {
+    const bumped = await tx.orm.public.Merchant.where({
+      companyId: merchant.companyId,
+      id: merchant.id,
+      revision: merchant.revision,
+    }).update({ revision: merchant.revision + 1 });
+    if (!bumped) throw new ConflictException('Record changed. Reload before retrying');
+  }
+  /** OD-104: a new merchant starts with the company default plan, accepted with its agreement. */
+  async initialFromDefault(
+    tx: ParcelTransaction,
+    companyId: string,
+    merchant: { id: string; currency: string; returnFeeMinor: bigint; returnFeePolicy: string },
+    actorId: string,
+  ) {
+    const plan = await tx.orm.public.MerchantPlan.where({ companyId, isDefault: true, active: true }).first();
+    if (!plan || plan.currency !== merchant.currency) return null;
+    const planVersion = await this.planVersion(tx, companyId, plan.id);
+    return this.versions.proposeInitial(tx, companyId, merchant.id, {
+      planId: plan.id,
+      planVersionId: planVersion.id,
+      discountMinor: 0n,
+      returnFeeMinor: merchant.returnFeeMinor,
+      returnFeePolicy: merchant.returnFeePolicy,
+      failureFeeMinor: 0n,
+      effectiveOn: null,
+      note: null,
+    }, actorId);
+  }
+
+  private async termsFrom(
+    tx: ParcelTransaction,
+    companyId: string,
+    currency: string,
+    input: MerchantVersionInputDto | MerchantVersionEditDto,
+  ) {
+    const plan = await this.plan(tx, companyId, input.planId);
+    if (!plan.active) throw new BadRequestException('An active commercial plan is required');
+    if (plan.currency !== currency) throw new BadRequestException('Merchant and plan currencies must match');
+    const planVersion = await this.planVersion(tx, companyId, plan.id, input.planVersion);
+    return {
+      planId: plan.id,
+      planVersionId: planVersion.id,
+      discountMinor: money(input.discountAmount, currency),
+      returnFeeMinor: money(input.returnFee, currency),
+      returnFeePolicy: input.returnFeePolicy,
+      failureFeeMinor: money(input.failureFee, currency),
+      effectiveOn: input.effectiveOn,
+      note: input.note ?? null,
+    };
+  }
+  private async companyVersion(tx: ParcelTransaction, companyId: string, id: string) {
+    const version = await tx.orm.public.MerchantPricingVersion.where({ companyId, id }).first();
+    if (!version) throw new NotFoundException('Merchant pricing version not found');
+    return version;
+  }
+  /** Wire form with plan name, plan version number and the pinned fee rows. */
+  async versionView(tx: ParcelTransaction, version: MerchantVersion, currency: string) {
+    const plan = await tx.orm.public.MerchantPlan.where({ companyId: version.companyId, id: version.planId }).select('name').first();
+    const planVersion = version.planVersionId
+      ? await tx.orm.public.PricingPlanVersion.where({ companyId: version.companyId, id: version.planVersionId }).select('version').first()
+      : null;
+    const rows = version.planVersionId ? await this.repository.versionTariffs(tx, version.companyId, version.planVersionId) : [];
+    const zones = rows.length
+      ? await tx.orm.public.DeliveryZone.where({ companyId: version.companyId }).where((zone) => zone.id.in(rows.map((row) => row.zoneId))).select('id', 'name', 'city').all()
+      : [];
+    return {
+      ...versionTermsWire(version, currency),
+      planName: plan?.name ?? null,
+      planVersion: planVersion?.version ?? null,
+      tariffs: rows.map((row) => {
+        const zone = zones.find((item) => item.id === row.zoneId);
+        return {
+          zoneId: row.zoneId,
+          zoneName: zone?.name ?? null,
+          city: zone?.city ?? null,
+          fee: amount(row.feeMinor, currency),
+          discount: amount(row.discountMinor, currency),
+          promotionDiscount: amount(row.promotionDiscountMinor, currency),
+          promotionLabel: row.promotionLabel,
+        };
+      }),
+    };
+  }
+  /** Current, open and past pricing versions of one merchant (company or merchant view). */
+  async versionHistory(tx: ParcelTransaction, companyId: string, merchantId: string) {
+    const merchant = await this.merchant(tx, companyId, merchantId);
+    await this.versions.expireDue(tx, companyId, merchantId);
+    await this.versions.activateDue(tx, companyId, merchantId);
+    const rows = await tx.orm.public.MerchantPricingVersion.where({ companyId, merchantId })
+      .orderBy((row) => row.sequence.desc())
+      .limit(50)
+      .all();
+    const current = rows.find((row) => row.status === 'ACTIVE') ?? null;
+    const open = rows.find((row) => ['DRAFT', 'PENDING_MERCHANT', 'SCHEDULED'].includes(row.status)) ?? null;
+    return {
+      companyId,
+      merchantId,
+      currency: merchant.currency,
+      current: current ? await this.versionView(tx, current, merchant.currency) : null,
+      open: open ? await this.versionView(tx, open, merchant.currency) : null,
+      history: rows.map((row) => versionTermsWire(row, merchant.currency)),
+    };
+  }
+  merchantVersions(actor: TokenPayload, merchantId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, 'read', (tx, companyId) => this.versionHistory(tx, companyId, merchantId));
+  }
+  /** Records due expiries in their own transaction so a refused request cannot undo them. */
+  private expire(actor: TokenPayload) {
+    return this.repository.write(actor, 'write.other', (tx, companyId) => this.versions.expireDue(tx, companyId));
+  }
+  async createVersion(actor: TokenPayload, merchantId: string, input: MerchantVersionInputDto) {
+    this.admin(actor);
+    await this.expire(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const merchant = await this.merchant(tx, companyId, merchantId);
+      const terms = await this.termsFrom(tx, companyId, merchant.currency, input);
+      const version =
+        merchant.activationStatus === 'PENDING'
+          ? await this.initialFor(tx, merchant, { ...terms, effectiveOn: null }, actor.sub)
+          : await this.versions.propose(tx, companyId, merchant.id, terms, actor.sub, input.submit === true);
+      return { companyId, version: await this.versionView(tx, version, merchant.currency) };
+    });
+  }
+  editVersion(actor: TokenPayload, versionId: string, input: MerchantVersionEditDto) {
+    this.admin(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const version = await this.companyVersion(tx, companyId, versionId);
+      const merchant = await this.merchant(tx, companyId, version.merchantId);
+      const terms = await this.termsFrom(tx, companyId, merchant.currency, input);
+      const updated = await this.versions.editDraft(tx, version, input.revision, terms, actor.sub);
+      return { companyId, version: await this.versionView(tx, updated, merchant.currency) };
+    });
+  }
+  async submitVersion(actor: TokenPayload, versionId: string, input: VersionRevisionDto) {
+    this.admin(actor);
+    await this.expire(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const version = await this.companyVersion(tx, companyId, versionId);
+      const merchant = await this.merchant(tx, companyId, version.merchantId);
+      const updated = await this.versions.submit(tx, version, input.revision, actor.sub);
+      return { companyId, version: await this.versionView(tx, updated, merchant.currency) };
+    });
+  }
+  async withdrawVersion(actor: TokenPayload, versionId: string, input: VersionRevisionDto) {
+    this.admin(actor);
+    await this.expire(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const version = await this.companyVersion(tx, companyId, versionId);
+      const merchant = await this.merchant(tx, companyId, version.merchantId);
+      const updated = await this.versions.withdraw(tx, version, input.revision, actor.sub);
+      if (version.initial) await this.bumpMerchant(tx, merchant);
+      return { companyId, version: await this.versionView(tx, updated, merchant.currency) };
+    });
+  }
+  /** OD-108: one proposal per merchant whose terms are on an older version of the plan. */
+  async proposePlanVersion(actor: TokenPayload, planId: string, input: PlanVersionProposalDto) {
+    this.admin(actor);
+    await this.expire(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const plan = await this.plan(tx, companyId, planId);
+      if (!plan.active) throw new BadRequestException('An active commercial plan is required');
+      const planVersion = await this.planVersion(tx, companyId, plan.id, input.version);
+      return {
+        companyId,
+        planId: plan.id,
+        planVersion: planVersion.version,
+        ...(await this.versions.proposeForPlanVersion(tx, companyId, plan.id, planVersion.id, input.effectiveOn, input.note ?? null, actor.sub)),
+      };
+    });
+  }
+  planVersions(actor: TokenPayload, planId: string) {
+    this.admin(actor);
+    return this.repository.write(actor, 'read', async (tx, companyId) => {
+      const plan = await this.plan(tx, companyId, planId);
+      const rows = await tx.orm.public.PricingPlanVersion.where({ companyId, planId: plan.id })
+        .orderBy((row) => row.version.desc())
+        .limit(100)
+        .all();
+      return {
+        companyId,
+        planId: plan.id,
+        items: rows.map((row) => ({ id: row.id, version: row.version, source: row.source, publishedAt: row.publishedAt.toString() })),
+      };
+    });
+  }
+  /** OD-104: at most one default plan per company; it must be active. */
+  setDefaultPlan(actor: TokenPayload, planId: string, input: DefaultPlanDto) {
+    this.admin(actor);
+    return this.repository.write(actor, 'write.other', async (tx, companyId) => {
+      const plan = await this.plan(tx, companyId, planId);
+      if (input.isDefault && !plan.active)
+        throw new BadRequestException('An active commercial plan is required');
+      if (input.isDefault)
+        await tx.orm.public.MerchantPlan.where({ companyId, isDefault: true }).updateAll({ isDefault: false });
+      await tx.orm.public.MerchantPlan.where({ companyId, id: plan.id }).update({ isDefault: input.isDefault });
+      return { companyId, planId: plan.id, isDefault: input.isDefault };
     });
   }
 }

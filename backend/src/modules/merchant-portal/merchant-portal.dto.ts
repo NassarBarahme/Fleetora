@@ -17,6 +17,7 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { ParcelMobilePhone } from '../parcels/parcel-phone.js';
 const trim = ({ value }: { value: unknown }) =>
@@ -39,6 +40,9 @@ export class MerchantParcelDto {
   @MaxLength(500)
   destination!: string;
   @IsUUID() zoneId!: string;
+  /** OD-105: a platform locality id; when given it must belong to the zone. */
+  @IsOptional() @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  destinationLocalityId?: string;
   @IsString() @Matches(/^\d{1,14}(?:\.\d{1,3})?$/) finalCustomerAmount!: string;
   @IsIn(['COD', 'PREPAID']) collectionMode!: 'COD' | 'PREPAID';
   @Transform(trim)
@@ -66,7 +70,10 @@ export class MerchantCancelDto {
   @Transform(trim) @IsString() @MinLength(3) @MaxLength(500) reason!: string;
 }
 export class MerchantPreviewDto {
-  @IsUUID() zoneId!: string;
+  /** OD-105: either the zone or a destination locality whose zone is derived. */
+  @ValidateIf((o: { localityId?: string }) => !o.localityId) @IsUUID() zoneId?: string;
+  @IsOptional() @IsString() @MaxLength(80) @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  localityId?: string;
   @IsString() @Matches(/^\d{1,14}(?:\.\d{1,3})?$/) finalCustomerAmount!: string;
 }
 export class MerchantPageDto {
@@ -158,4 +165,10 @@ export class ReviewMerchantRequestDto {
   @IsOptional() @IsString() @Matches(/^[a-f0-9]{64}$/) pricingVersion?: string;
   @IsInt() @Min(1) parcelRevision!: number;
   @Transform(trim) @IsString() @MinLength(3) @MaxLength(500) reason!: string;
+}
+/** Phase 4 PR-3 (OD-100): the merchant owner's answer to a company pricing proposal. */
+export class RespondPricingVersionDto {
+  @IsInt() @Min(1) revision!: number;
+  @IsIn(['ACCEPT', 'REJECT']) decision!: 'ACCEPT' | 'REJECT';
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason?: string;
 }

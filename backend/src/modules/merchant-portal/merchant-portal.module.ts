@@ -17,7 +17,9 @@ import {
   MerchantParcelRequestsController,
   CompanyParcelRequestsController,
   CompanySettlementRequestsController,
+  MerchantPricingVersionsController,
 } from './merchant-requests.controller.js';
+import { MerchantPricingResponsesService } from './merchant-pricing-versions.service.js';
 @Module({
   imports: [MerchantAccessModule, MerchantPricingModule, ParcelsModule],
   providers: [
@@ -28,6 +30,7 @@ import {
     MerchantImportsService,
     MerchantFinanceService,
     MerchantRequestsService,
+    MerchantPricingResponsesService,
     ParcelStore,
     ParcelLedger,
   ],
@@ -37,6 +40,7 @@ import {
     MerchantParcelRequestsController,
     CompanyParcelRequestsController,
     CompanySettlementRequestsController,
+    MerchantPricingVersionsController,
   ],
   exports: [
     MerchantPortalStore,

@@ -43,6 +43,7 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
       await deletePricingVersionRows(prisma, id);
       await orm.Merchant.where({ companyId: id }).deleteAll();
       await orm.PlanZoneTariff.where({ companyId: id }).deleteAll();
+      await orm.DeliveryZoneLocality.where({ companyId: id }).deleteAll();
       await orm.MerchantPlan.where({ companyId: id }).deleteAll();
       await orm.DeliveryZone.where({ companyId: id }).deleteAll();
       await orm.DriverAccount.where({ companyId: id }).deleteAll();
@@ -143,7 +144,8 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
   it('each step follows real data in this company only; another company never counts', async () => {
     // Everything done in the other company must not leak into this one.
     await prisma.db.orm.public.CompanyHeadquarters.create({ companyId: otherCompanyId, latitude: 31.9, longitude: 35.2 });
-    await prisma.db.orm.public.DeliveryZone.create({ companyId: otherCompanyId, name: 'Z', city: 'Ramallah', baseFeeMinor: 1500n, currency: 'ILS' });
+    const foreignZone = await prisma.db.orm.public.DeliveryZone.create({ companyId: otherCompanyId, name: 'Z', city: 'Ramallah', baseFeeMinor: 1500n, currency: 'ILS' });
+    await prisma.db.orm.public.DeliveryZoneLocality.create({ companyId: otherCompanyId, zoneId: foreignZone.id, localityId: 'ramallah', createdById: otherAdminId });
     await driver(otherCompanyId, '+970599100301');
     const foreignMerchant = await merchant(otherCompanyId);
     await invite(otherCompanyId, foreignMerchant, otherAdminId);
@@ -156,10 +158,20 @@ describe('OD-47/48/49 onboarding checklist against disposable PostgreSQL', () =>
 
     // OD-48: a free zone or an inactive priced zone cannot price a parcel.
     const free = await prisma.db.orm.public.DeliveryZone.create({ companyId, name: 'Free', city: 'Ramallah', baseFeeMinor: 0n, currency: 'ILS' });
-    await prisma.db.orm.public.DeliveryZone.create({ companyId, name: 'Off', city: 'Ramallah', baseFeeMinor: 1500n, currency: 'ILS', active: false });
+    const off = await prisma.db.orm.public.DeliveryZone.create({ companyId, name: 'Off', city: 'Ramallah', baseFeeMinor: 1500n, currency: 'ILS', active: false });
     expect((await steps()).PRICED_ZONE).toBe(false);
+    // OD-48/OD-105: a linked town alone is not a price, and a price needs a linked town.
+    await prisma.db.orm.public.DeliveryZoneLocality.create({ companyId, zoneId: off.id, localityId: 'jenin', createdById: adminId });
+    expect((await steps()).PRICED_ZONE).toBe(false);
+    const priced = await prisma.db.orm.public.DeliveryZone.create({ companyId, name: 'Priced', city: 'Ramallah', baseFeeMinor: 1500n, currency: 'ILS' });
+    expect((await steps()).PRICED_ZONE).toBe(false);
+    await prisma.db.orm.public.DeliveryZoneLocality.create({ companyId, zoneId: priced.id, localityId: 'ramallah', createdById: adminId });
+    expect((await steps()).PRICED_ZONE).toBe(true);
+    await prisma.db.orm.public.DeliveryZoneLocality.where({ companyId, zoneId: priced.id }).deleteAll();
     const plan = await prisma.db.orm.public.MerchantPlan.create({ companyId, name: 'Plan', currency: 'ILS' });
     await prisma.db.orm.public.PlanZoneTariff.create({ companyId, planId: plan.id, zoneId: free.id, feeMinor: 1200n });
+    expect((await steps()).PRICED_ZONE).toBe(false);
+    await prisma.db.orm.public.DeliveryZoneLocality.create({ companyId, zoneId: free.id, localityId: 'nablus', createdById: adminId });
     expect((await steps()).PRICED_ZONE).toBe(true);
 
     // OD-44 rule: only a driver account with an active login counts.

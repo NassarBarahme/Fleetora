@@ -1,4 +1,5 @@
 import {
+  Optional,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -40,6 +41,9 @@ import type {
   UpdateMerchantEmployeeDto,
 } from './merchant-access.dto.js';
 import { merchantAgreementTerms } from './merchant-agreement.js';
+import { MerchantPricingVersions } from '../merchant-pricing/merchant-pricing-versions.js';
+import { MerchantPricingRepository } from '../merchant-pricing/merchant-pricing.repository.js';
+import { ParcelStore } from '../parcels/parcel-store.js';
 
 type InvitationRow = NonNullable<
   Awaited<ReturnType<MerchantOrm['MerchantInvitation']['first']>>
@@ -73,12 +77,17 @@ export class MerchantAccessService {
   private readonly saltRounds: number;
   private readonly frontendOrigin: string;
   private readonly logger = new Logger(MerchantAccessService.name);
+  private readonly pricingVersions: MerchantPricingVersions;
   constructor(
     @Inject(MerchantAccessRepository)
     private readonly repository: MerchantAccessRepository,
     @Inject(ConfigService) config: ConfigService,
     @Inject(MailService) private readonly mail: MailService,
+    @Optional() @Inject(MerchantPricingVersions) versions?: MerchantPricingVersions,
   ) {
+    // OD-104: agreement acceptance also approves the merchant's initial pricing version.
+    this.pricingVersions =
+      versions ?? new MerchantPricingVersions(new MerchantPricingRepository(new ParcelStore(repository.prisma)));
     this.saltRounds = Number(config.get<string | number>('SALT_ROUNDS') ?? 10);
     this.frontendOrigin = trustedActivationOrigin(config);
     if (
@@ -710,6 +719,12 @@ export class MerchantAccessService {
           throw new ConflictException(
             'The merchant agreement changed; review it again before accepting',
           );
+        await this.pricingVersions.acceptInitial(
+          tx,
+          invite.companyId,
+          invite.merchantId,
+          user.id,
+        );
         await this.repository.audit(
           tx,
           invite.companyId,

@@ -20,7 +20,9 @@ import {
   MerchantCancellationRequestDto,
   MerchantPageDto,
   ReviewMerchantRequestDto,
+  RespondPricingVersionDto,
 } from './merchant-portal.dto.js';
+import { MerchantPricingResponsesService } from './merchant-pricing-versions.service.js';
 import { merchantValidation } from './merchant-portal.controller.js';
 import { MerchantFinanceService } from './merchant-finance.service.js';
 @UseGuards(AccessTokenGuard)
@@ -99,5 +101,28 @@ export class CompanySettlementRequestsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.finance.reviewRequest(actor, id);
+  }
+}
+
+/** Phase 4 PR-3: merchant owner review of company pricing proposals (OD-100, OD-101). */
+@UseGuards(AccessTokenGuard)
+@UsePipes(merchantValidation)
+@Controller('merchant/pricing-versions')
+export class MerchantPricingVersionsController {
+  constructor(
+    @Inject(MerchantPricingResponsesService)
+    private readonly responses: MerchantPricingResponsesService,
+  ) {}
+  @Get() @Header('Cache-Control', 'private, no-store') list(
+    @GetCurrentUser() actor: TokenPayload,
+  ) {
+    return this.responses.list(actor);
+  }
+  @Post(':id/respond') respond(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: RespondPricingVersionDto,
+  ) {
+    return this.responses.respond(actor, id, input);
   }
 }

@@ -12,6 +12,7 @@
   "scripts": {
     "platform:bootstrap": "node dist/platform-bootstrap.js",
     "dev:seed": "node dist/dev-seed.js",
+    "data:link-zone-towns": "node dist/zone-town-autolink.js",
     "build": "nest build",
     "build:isolated": "node test/build-isolated.cjs",
     "deploy": "nest deploy",

@@ -49,6 +49,8 @@ const merchant = {
   legacyActivation: true,
   revision: 1,
 };
+const afterApproval = "Changes reach a merchant only after the merchant approves a proposal.";
+const planSaved = "Saved. Merchants keep their current prices until they approve a proposal with these changes.";
 let server: Server;
 let role: string;
 let sessionCompany: string;
@@ -324,7 +326,9 @@ test("creates a plan and saves an explicit named promotion tariff", async ({
   await page.getByRole("button", { name: "Add plan", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add plan", exact: true });
   await dialog.getByLabel("Name", { exact: true }).fill(plan.name);
+  await expect(dialog.getByText(afterApproval, { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: planSaved })).toHaveText(planSaved);
   await page
     .getByRole("button", { name: `Zone tariffs: ${plan.name}`, exact: true })
     .click();
@@ -355,8 +359,11 @@ test("creates a plan and saves an explicit named promotion tariff", async ({
       name: "I confirm these commercial terms for future parcels.",
     })
     .check();
+  await expect(tariffDialog.getByText(afterApproval, { exact: true })).toBeVisible();
   await tariffDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(tariffDialog).not.toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: planSaved })).toHaveText(planSaved);
+  await expect(page.getByText("Pricing changes saved.")).toHaveCount(0);
   await expect(
     page.getByText("Approved fixture offer", { exact: false }),
   ).toBeVisible();
@@ -369,20 +376,21 @@ test("creates a plan and saves an explicit named promotion tariff", async ({
     promotionDiscount: "1.00",
   });
 });
-test("selects a business merchant and assigns a same-currency plan", async ({
+test("selects a business merchant and proposes a same-currency plan, never calling it assigned", async ({
   page,
 }) => {
   await page.goto("/app/pricing");
   await page
-    .getByRole("button", { name: "Merchant plan assignment", exact: true })
+    .getByRole("button", { name: "Merchant plan proposals", exact: true })
     .click();
   await page.getByLabel("Merchant", { exact: true }).click();
   await page.getByRole("option", { name: new RegExp(merchant.name) }).click();
-  await page.getByRole("button", { name: "Assign plan", exact: true }).click();
+  await page.getByRole("button", { name: "Propose plan", exact: true }).click();
   const dialog = page.getByRole("dialog", {
-    name: `Assign plan: ${merchant.name}`,
+    name: `Propose plan: ${merchant.name}`,
     exact: true,
   });
+  await expect(dialog).toContainText("The merchant must approve this proposal before it applies; until then the merchant's current prices stay.");
   await expect(dialog.getByLabel("Commercial plan", { exact: true })).toHaveAttribute("placeholder","Choose plan");
   await dialog
     .getByLabel("Commercial plan", { exact: true })
@@ -396,21 +404,32 @@ test("selects a business merchant and assigns a same-currency plan", async ({
       name: "I confirm these commercial terms for future parcels.",
     })
     .check();
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.getByRole("button", { name: "Send proposal", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(
     requests.find((request) =>
       request.path.includes(`/merchants/${merchantId}/plan`),
     )?.body,
   ).toEqual({ planId, revision: 1, discountAmount: "0.25" });
+  await expect(page.getByRole("status").filter({ hasText: "Proposal sent" })).toHaveText(
+    "Proposal sent to the merchant — waiting for approval.",
+  );
+  await expect(page.locator("main")).not.toContainText(/assigned/i);
+  await page.getByRole("button", { name: "Language", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Switch language to Arabic" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "تم إرسال" })).toHaveText(
+    "تم إرسال العرض إلى التاجر — بانتظار الموافقة.",
+  );
+  await expect(page.getByRole("button", { name: "اقتراح الخطة", exact: true })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("تم تعيين");
 });
 test("UX-01 pricing merchant, plan and zone searches retain Arabic typing focus", async ({ page }) => {
   await page.goto("/app/pricing");
-  await page.getByRole("button", { name: "Merchant plan assignment", exact: true }).click();
+  await page.getByRole("button", { name: "Merchant plan proposals", exact: true }).click();
   const merchantInput = page.getByRole("combobox", { name: "Merchant", exact: true });
   await typeWithoutNavigation(page, merchantInput);
   await page.getByRole("option", { name: new RegExp(merchant.name) }).click();
-  await page.getByRole("button", { name: "Assign plan", exact: true }).click();
+  await page.getByRole("button", { name: "Propose plan", exact: true }).click();
   const planInput = page.getByRole("dialog").getByRole("combobox", { name: "Commercial plan", exact: true });
   await typeWithoutNavigation(page, planInput); await planInput.press("Escape");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();

@@ -31,7 +31,7 @@ export class MerchantPortalStore {
   }
   async write<T>(
     actor: TokenPayload,
-    permission: MerchantPermission,
+    permission: MerchantPermission | undefined,
     access: CompanyOperation,
     operation: (tx: ParcelTransaction, context: MerchantContext) => Promise<T>,
   ) {

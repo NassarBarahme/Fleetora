@@ -20,6 +20,8 @@ import { PricingPicker } from "./pricing-picker";
 import { ZoneLocalities, ZoneLocalitySummary } from "./zone-localities";
 import { usePricing } from "./use-pricing";
 
+type Notice = "saved" | "planSaved" | "proposalSent";
+
 export function PricingWorkspace() {
   const { user } = useProtectedSession();
   if (user.role !== "COMPANY_ADMIN" || !user.company || !user.orgId)
@@ -31,7 +33,8 @@ function PricingContent() {
   const { locale } = useLocale();
   const c = locale === "ar" ? pricingArabic : pricingEnglish;
   const [tab, setTab] = useState<"zones" | "plans" | "assignment">("zones");
-  const [notice, setNotice] = useState(false);
+  // Each save says what actually happened: plan changes and proposals wait for the merchant.
+  const [notice, setNotice] = useState<Notice | null>(null);
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6">
       <header>
@@ -48,7 +51,7 @@ function PricingContent() {
             aria-pressed={tab === item}
             onClick={() => {
               setTab(item);
-              setNotice(false);
+              setNotice(null);
             }}
           >
             {c[item]}
@@ -60,17 +63,17 @@ function PricingContent() {
           role="status"
           className="rounded-lg border border-success-border bg-success-subtle p-4 text-sm"
         >
-          {c.saved}
+          {c[notice]}
         </p>
       )}
       {tab === "assignment" ? (
-        <MerchantAssignment scope={scope} onSaved={() => setNotice(true)} />
+        <MerchantAssignment scope={scope} onSaved={() => setNotice("proposalSent")} />
       ) : (
         <PricingDirectory
           key={tab}
           scope={scope}
           kind={tab}
-          onSaved={() => setNotice(true)}
+          onSaved={setNotice}
         />
       )}
     </div>
@@ -83,7 +86,7 @@ function PricingDirectory({
 }: {
   scope: Scope;
   kind: "zones" | "plans";
-  onSaved: () => void;
+  onSaved: (notice: Notice) => void;
 }) {
   const { locale } = useLocale();
   const c = locale === "ar" ? pricingArabic : pricingEnglish;
@@ -103,7 +106,7 @@ function PricingDirectory({
   const saved = () => {
     setEditor(null);
     read.retry();
-    onSaved();
+    onSaved(kind === "zones" ? "saved" : "planSaved");
   };
   return (
     <section className="space-y-5">
@@ -271,7 +274,7 @@ function PricingDirectory({
           onClose={() => setSelectedPlan(null)}
           onSaved={() => {
             read.retry();
-            onSaved();
+            onSaved("planSaved");
           }}
         />
       )}
@@ -402,6 +405,7 @@ function TariffEditor({
       title={`${c.tariffs}: ${plan.name}`}
       scope={scope}
       confirm
+      note={c.afterApproval}
       onClose={onClose}
       onSaved={onSaved}
       operation={(data) =>

@@ -56,6 +56,8 @@ export function PricingDialog({
   onClose,
   onSaved,
   confirm = false,
+  note,
+  submitLabel,
 }: {
   title: string;
   scope: Scope;
@@ -64,6 +66,9 @@ export function PricingDialog({
   onClose: () => void;
   onSaved: () => void;
   confirm?: boolean;
+  /** Shown beside the "existing parcels keep their price" note (e.g. merchant approval). */
+  note?: string;
+  submitLabel?: string;
 }) {
   const { locale } = useLocale();
   const c = locale === "ar" ? pricingArabic : pricingEnglish;
@@ -140,6 +145,7 @@ export function PricingDialog({
             </label>
           )}
         </fieldset>
+        {note && <p className="text-sm leading-6">{note}</p>}
         <p className="text-xs leading-5 text-muted-foreground">{c.future}</p>
         {result && result.status !== "saved" && result.status !== "ready" && (
           <ErrorState status={result.status} />
@@ -157,7 +163,7 @@ export function PricingDialog({
             type="submit"
             disabled={pending || result?.status === "uncertain"}
           >
-            {pending ? c.saving : c.save}
+            {pending ? c.saving : (submitLabel ?? c.save)}
           </Button>
         </div>
       </form>

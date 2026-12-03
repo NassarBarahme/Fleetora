@@ -234,7 +234,7 @@ function detailActions(status: string, custody: string) {
   if (status === "RETURN_IN_PROGRESS" || status === "RETURNED_TO_WAREHOUSE") return { ...none, advanceReturn: true };
   return none;
 }
-let writeValidationMessages: string[] | null = null;
+let writeValidationMessages: string[] | string | null = null;
 let writes: { path: string; body: Record<string, unknown> }[];
 let headquartersReads: string[] = [];
 test.beforeAll(async () => {
@@ -631,6 +631,45 @@ test("OD-39 a parcel saves with town and landmark but no area or street", async 
   expect(writes[0].body).toMatchObject({ destinationLocality: "Ramallah", destinationArea: null, destinationLandmark: "Next to the camp school" });
   expect(writes[0].body).not.toHaveProperty("destination");
 });
+for (const role of ["COMPANY_ADMIN", "OPERATIONS"] as const) {
+  test(`OD-105 a town outside every delivery zone says how to fix it, with a Pricing link for admins only (${role})`, async ({ page }) => {
+    activeRole = role;
+    writeValidationMessages = "OUTSIDE_DELIVERY_AREA: the destination is outside the delivery area";
+    await page.goto("/app/parcels/new");
+    const form = page.locator("form");
+    await form.getByLabel("Merchants", { exact: true }).click();
+    await page.getByRole("option", { name: /Fictional Parcel Merchant/ }).click();
+    await fillParcel(form, page);
+    await form.getByLabel("Destination zone", { exact: true }).click();
+    await page.getByRole("option", { name: /Fixture zone/ }).click();
+    await form.getByLabel("Final amount to collect", { exact: true }).fill("150.00");
+    await expect(page.getByRole("region", { name: "Price summary" })).toContainText("135.00");
+    await page.getByRole("button", { name: "Create parcel", exact: true }).click();
+    const alert = form.getByRole("alert").filter({ hasText: "This town isn't in any delivery zone" });
+    await expect(alert).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/parcels\/new$/);
+    expect(writes).toHaveLength(1);
+    await expect(alert).not.toContainText("OUTSIDE_DELIVERY_AREA");
+    const link = alert.getByRole("link", { name: "link it in Pricing", exact: true });
+    if (role === "COMPANY_ADMIN") {
+      await expect(alert).toHaveText("This town isn't in any delivery zone — link it in Pricing");
+      await expect(link).toHaveAttribute("href", "/app/pricing");
+    } else {
+      await expect(alert).toHaveText("This town isn't in any delivery zone — ask a company administrator to link it in Pricing.");
+      await expect(link).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Language", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Switch language to Arabic" }).click();
+    const arabic = form.getByRole("alert").filter({ hasText: "هذه البلدة ليست ضمن أي منطقة توصيل" });
+    if (role === "COMPANY_ADMIN") {
+      await expect(arabic).toHaveText("هذه البلدة ليست ضمن أي منطقة توصيل — اربطها من صفحة التسعير");
+      await expect(arabic.getByRole("link", { name: "اربطها من صفحة التسعير", exact: true })).toHaveAttribute("href", "/app/pricing");
+    } else {
+      await expect(arabic).toHaveText("هذه البلدة ليست ضمن أي منطقة توصيل — اطلب من مدير الشركة ربطها من صفحة التسعير.");
+      await expect(arabic.getByRole("link")).toHaveCount(0);
+    }
+  });
+}
 test("OD-38 an Operations user's parcel map reads company HQ to frame it, without placing a pin", async ({ page }) => {
   activeRole = "OPERATIONS";
   await page.goto("/app/parcels/new");

@@ -8,6 +8,7 @@ const none: OnboardingFacts = {
   headquartersSet: false,
   activeZonesWithFee: 0,
   planZoneTariffs: 0,
+  linkedPricedZones: 0,
   activatedDrivers: 0,
   invitedMerchants: 0,
   activeMerchants: 0,
@@ -18,6 +19,7 @@ const all: OnboardingFacts = {
   headquartersSet: true,
   activeZonesWithFee: 1,
   planZoneTariffs: 0,
+  linkedPricedZones: 1,
   activatedDrivers: 2,
   invitedMerchants: 3,
   activeMerchants: 1,
@@ -41,10 +43,14 @@ describe('OD-47 deriveOnboarding', () => {
     expect(done({ invitedMerchants: 1 })).toMatchObject({ MERCHANT: true, FIRST_PARCEL: false });
     expect(done({ parcels: 1 })).toMatchObject({ FIRST_PARCEL: true, HEADQUARTERS: false });
   });
-  it('OD-48: a priced zone is an active zone with a fee above zero or any plan tariff', () => {
-    expect(done({ activeZonesWithFee: 1 }).PRICED_ZONE).toBe(true);
-    expect(done({ planZoneTariffs: 1 }).PRICED_ZONE).toBe(true);
+  it('OD-48: a priced zone is an active zone with a fee above zero or any plan tariff, serving a linked town', () => {
+    expect(done({ activeZonesWithFee: 1, linkedPricedZones: 1 }).PRICED_ZONE).toBe(true);
+    expect(done({ planZoneTariffs: 1, linkedPricedZones: 1 }).PRICED_ZONE).toBe(true);
     expect(done({ activeZonesWithFee: 0, planZoneTariffs: 0 }).PRICED_ZONE).toBe(false);
+  });
+  it('OD-48/OD-105: a priced zone without a linked town does not complete the step', () => {
+    expect(done({ activeZonesWithFee: 2, planZoneTariffs: 3, linkedPricedZones: 0 }).PRICED_ZONE).toBe(false);
+    expect(done({ linkedPricedZones: 1 }).PRICED_ZONE).toBe(false);
   });
   it('the merchant step reports activation progress without needing an activation to be done', () => {
     const merchant = deriveOnboarding({ ...none, invitedMerchants: 3, activeMerchants: 1 }).steps.find(

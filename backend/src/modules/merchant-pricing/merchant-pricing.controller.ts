@@ -31,6 +31,11 @@ import {
   ZoneEditDto,
   ZoneInputDto,
   ZoneLocalityDto,
+  DefaultPlanDto,
+  MerchantVersionEditDto,
+  MerchantVersionInputDto,
+  PlanVersionProposalDto,
+  VersionRevisionDto,
 } from './merchant-pricing.dto.js';
 import { MerchantPricingService } from './merchant-pricing.service.js';
 
@@ -125,6 +130,61 @@ export class MerchantPricingController {
     @Body() input: AssignMerchantPlanDto,
   ) {
     return this.pricing.assignPlan(actor, id, input);
+  }
+  // Phase 4 PR-3: merchant pricing versions (OD-100, OD-101, OD-104, OD-108).
+  @Get('merchants/:id/pricing-versions') @Header('Cache-Control', 'private, no-store') merchantVersions(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.pricing.merchantVersions(actor, id);
+  }
+  @Post('merchants/:id/pricing-versions') createVersion(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: MerchantVersionInputDto,
+  ) {
+    return this.pricing.createVersion(actor, id, input);
+  }
+  @Patch('pricing-versions/:id') editVersion(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: MerchantVersionEditDto,
+  ) {
+    return this.pricing.editVersion(actor, id, input);
+  }
+  @Post('pricing-versions/:id/submit') submitVersion(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: VersionRevisionDto,
+  ) {
+    return this.pricing.submitVersion(actor, id, input);
+  }
+  @Post('pricing-versions/:id/withdraw') withdrawVersion(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: VersionRevisionDto,
+  ) {
+    return this.pricing.withdrawVersion(actor, id, input);
+  }
+  @Get('plans/:id/versions') @Header('Cache-Control', 'private, no-store') planVersions(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.pricing.planVersions(actor, id);
+  }
+  @Post('plans/:id/proposals') proposePlanVersion(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: PlanVersionProposalDto,
+  ) {
+    return this.pricing.proposePlanVersion(actor, id, input);
+  }
+  @Put('plans/:id/default') setDefaultPlan(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: DefaultPlanDto,
+  ) {
+    return this.pricing.setDefaultPlan(actor, id, input);
   }
   @Post('preview') @Header('Cache-Control', 'private, no-store') preview(
     @GetCurrentUser() actor: TokenPayload,

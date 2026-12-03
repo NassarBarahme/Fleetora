@@ -9,6 +9,7 @@ import { createDevSeedContext } from '../src/dev-seed/dev-seed.module.js';
 import { DemoSeeder, type DemoSeedSummary } from '../src/dev-seed/demo-seeder.js';
 import { BACKDATED_TABLES } from '../src/dev-seed/demo-backdate.js';
 import {
+  DEMO_ZONES,
   REACHABLE_STATUSES,
   demoBatches,
 } from '../src/dev-seed/demo-plan.js';
@@ -211,6 +212,19 @@ describe('dev seed on disposable PostgreSQL', () => {
     expect(hq?.locality).toBe('نابلس');
     const drivers = await prisma.db.orm.public.Worker.where({ companyId }).all();
     expect(drivers.filter((d) => d.vehicleId)).toHaveLength(3);
+  });
+
+  it('links every demo zone to its own town, once (OD-105)', async () => {
+    const zones = await prisma.db.orm.public.DeliveryZone.where({ companyId }).all();
+    expect(zones.map((zone) => zone.city).sort()).toEqual(DEMO_ZONES.map((zone) => zone.city).sort());
+    const links = await prisma.db.orm.public.DeliveryZoneLocality.where({ companyId }).all();
+    expect(links).toHaveLength(DEMO_ZONES.length);
+    for (const zone of zones) {
+      const own = links.filter((link) => link.zoneId === zone.id);
+      expect(own).toHaveLength(1);
+      const town = await prisma.db.orm.public.Locality.where({ id: own[0]!.localityId }).first();
+      expect(town?.nameAr).toBe(zone.city);
+    }
   });
 
   it('persists consistent pickup cities, an activated driver and an active merchant with zero parcels', async () => {
