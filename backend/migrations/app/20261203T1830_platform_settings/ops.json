@@ -1,0 +1,41 @@
+[
+  {
+    "id": "table.platform_settings",
+    "label": "Create table \"platform_settings\"",
+    "summary": "Creates table \"platform_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"platform_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_settings\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"platform_settings\"",
+        "sql": "CREATE TABLE \"public\".\"platform_settings\" (\n  \"graceDays\" int4 NOT NULL,\n  \"id\" text NOT NULL,\n  \"revision\" int4 NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"platform_settings_terms_3e53c633\" CHECK (\"id\" = 'PLATFORM' AND \"graceDays\" BETWEEN 0 AND 90 AND \"revision\" > 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"platform_settings\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"platform_settings\""
+        ]
+      }
+    ]
+  }
+]

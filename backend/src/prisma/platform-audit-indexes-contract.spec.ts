@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import contract from './generated/contract.json' with { type: 'json' };
+// Pinned to the contract this migration produced; later migrations are checked by their own specs.
+import contract from '../../migrations/snapshots/652219ee322b481ccc47fbb4a05bf0bd2a418a0f4a6272478fad7ea7f1713352/contract.json' with { type: 'json' };
 // The contract after Phase 4 PR-3, the parent of the platform audit index migration.
 import previous from '../../migrations/snapshots/49d726648bc3f0a53363fa7ccd731f4752f0a5af95a68e60b53f38672efd1d85/contract.json' with { type: 'json' };
 
