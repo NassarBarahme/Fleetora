@@ -303,7 +303,7 @@ describe('Phase 4 PR-3 merchant pricing versions', () => {
   it('derives the zone from the destination town and refuses towns outside the delivery area (OD-105)', async () => {
     const { center, north, plan } = await configure(admin);
     const { merchantId } = await onboarded(admin, plan.id);
-    await store.write(admin, 'manageParcels', async (tx, companyId) => {
+    await store.write(admin, 'manageParcels', 'read', async (tx, companyId) => {
       expect(await pricing.resolveZone(tx, companyId, { localityId: 'ramallah' })).toBe(center.id);
       expect(await pricing.resolveZone(tx, companyId, { zoneId: north.id, locality: 'نابلس' })).toBe(north.id);
       await expect(pricing.resolveZone(tx, companyId, { zoneId: north.id, localityId: 'ramallah' })).rejects.toMatchObject({ status: 400 });

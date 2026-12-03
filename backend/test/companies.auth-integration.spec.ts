@@ -545,7 +545,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
     });
     const write = app
       .get(ParcelStore)
-      .write(actor, 'manageDrivers', async (tx, companyId) => {
+      .write(actor, 'manageDrivers', 'write.other', async (tx, companyId) => {
         entered();
         await barrier;
         return tx.orm.public.Worker.create({
@@ -611,6 +611,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
         .write(
           { ...actor, companyStatus: 'ACTIVE' },
           'manageDrivers',
+          'write.other',
           operation,
         ),
     ).rejects.toThrow();
@@ -619,7 +620,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
     await transition(company.id, 'suspend', 2, 'Security').expect(201);
     await transition(company.id, 'reactivate', 3).expect(201);
     await expect(
-      app.get(ParcelStore).write(actor, 'manageDrivers', operation),
+      app.get(ParcelStore).write(actor, 'manageDrivers', 'write.other', operation),
     ).rejects.toThrow();
     expect(operation).not.toHaveBeenCalled();
   });
