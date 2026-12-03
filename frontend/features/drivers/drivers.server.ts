@@ -11,6 +11,7 @@ import {
   setSessionTokens,
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
+import { planLimitFrom } from "@/lib/api/plan-limit";
 import {
   DRIVER_LIST_GROUPS,
   isDriverListGroup,
@@ -391,7 +392,11 @@ export async function writeDriverForSession(
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404 && operation.kind !== "create")
       return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) {
+      // OD-90: only creation can reach a plan limit; other conflicts keep their meaning.
+      const planLimit = operation.kind === "create" ? planLimitFrom(await readBackendBody(response)) : null;
+      return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
+    }
     if (!response.ok) return { status: "uncertain" };
     const body = await readBackendBody(response);
     if (!object(body) || body.success !== true || !object(body.data))

@@ -18,7 +18,9 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import type { ParcelTransaction } from '../parcels/parcel-store.js';
 import {
   type CompanyOperation,
+  enforcePlanLimit,
   lockCompany,
+  readPlanUsage,
 } from '../companies/company-access.gate.js';
 @Injectable()
 export class MerchantPortalStore {
@@ -69,6 +71,23 @@ export class MerchantPortalStore {
         { cause: error },
       );
     }
+  }
+  /**
+   * OD-87/OD-91: the company's parcels-per-month limit for `quantity` new parcels,
+   * with the merchant-facing message (no plan numbers). Call it inside `write`
+   * (company lock held) and inside the idempotent effect, so a replay of a create
+   * that already succeeded still returns its original result at the limit.
+   */
+  parcelLimit(tx: ParcelTransaction, context: MerchantContext, quantity = 1) {
+    return enforcePlanLimit(this.prisma, tx, context.companyId, 'maxParcelsPerMonth', {
+      quantity,
+      audience: 'merchant',
+    });
+  }
+  /** OD-89: free parcel seats this month, or null when unlimited. Company lock must be held. */
+  async parcelSeats(tx: ParcelTransaction, context: MerchantContext): Promise<number | null> {
+    const usage = await readPlanUsage(this.prisma, tx, context.companyId, 'maxParcelsPerMonth');
+    return usage ? Math.max(0, usage.max - usage.used) : null;
   }
   async idempotent(
     tx: ParcelTransaction,

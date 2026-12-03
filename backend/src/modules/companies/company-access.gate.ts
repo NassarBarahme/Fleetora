@@ -1,5 +1,12 @@
+import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { COMPANY_APPROVALS } from './company-policy.js';
+import type { LimitKey } from '../platform-plans/subscription-policy.js';
+import {
+  USAGE_OF_LIMIT,
+  countUsageOf,
+  readEffectiveLimits,
+} from '../platform-plans/company-usage.counter.js';
 
 /**
  * OD-82: the one place that answers whether a company may perform an operation.
@@ -7,7 +14,8 @@ import { COMPANY_APPROVALS } from './company-policy.js';
  * Every company-scoped write, read wrapper and session check declares the
  * operation it performs. Call sites keep their established denial response
  * (status code and message) by mapping the returned decision themselves; the
- * gate never throws, so no response changes when a check moves here.
+ * access decision never throws, so no response changes when a check moves
+ * here. Plan limits (OD-87) throw their own 409 from `enforcePlanLimit`.
  */
 export const COMPANY_OPERATIONS = [
   // Creations that plan limits (OD-17, BR-050) will count.
@@ -127,10 +135,8 @@ export function readCompanyAccess(tx: CompanyTransaction, companyId: string) {
  * Locks the company, reads its state in the same transaction and decides.
  * The caller maps a denial to its established response.
  *
- * Step 2 (OD-17 plan limits, OD-66 effective limits, OD-69..OD-72 counts)
- * plugs in here: for an allowed creation operation, count usage and compare it
- * with the effective limit while this company row lock is held, so concurrent
- * creations cannot both pass the last free seat.
+ * Plan limits (OD-87) are checked by `enforcePlanLimit` after the caller has
+ * verified its actor, in the same transaction and under this lock.
  */
 export async function enterCompany(
   prisma: PrismaService,
@@ -145,4 +151,95 @@ export async function enterCompany(
     company,
     decision: decideCompanyAccess(company, operation, options.tokenVersion),
   };
+}
+
+/** OD-87: the plan limit each creation operation consumes; other operations consume none. */
+export const PLAN_LIMIT_OF: Partial<Record<CompanyOperation, LimitKey>> = {
+  'parcel.create': 'maxParcelsPerMonth',
+  'merchant.create': 'maxMerchants',
+  'driver.create': 'maxDrivers',
+  // OD-88: invitation gives early feedback against active staff; acceptance enforces.
+  'staff.invite': 'maxStaffUsers',
+  'staff.accept': 'maxStaffUsers',
+};
+
+export const PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
+/** OD-91: merchant users never see the company's plan, limits or usage. */
+export const MERCHANT_PLAN_LIMIT_MESSAGE =
+  'The company cannot accept new parcels right now — please contact the company';
+const LIMIT_LABELS: Record<LimitKey, string> = {
+  maxDrivers: 'drivers',
+  maxStaffUsers: 'staff users',
+  maxMerchants: 'merchants',
+  maxParcelsPerMonth: 'parcels this month',
+};
+
+/**
+ * OD-17/OD-90: creation above the effective limit is refused with 409 and a
+ * stable code. It is a conflict with the plan, never an authentication
+ * failure, so it never signs the user out (OD-61).
+ */
+export class PlanLimitReachedException extends ConflictException {
+  constructor(
+    limit: LimitKey,
+    used: number,
+    max: number,
+    audience: 'company' | 'merchant',
+  ) {
+    super(
+      audience === 'merchant'
+        ? { message: MERCHANT_PLAN_LIMIT_MESSAGE, code: PLAN_LIMIT_REACHED }
+        : {
+            message: `Your company has reached its plan limit for ${LIMIT_LABELS[limit]} (${used} of ${max}). Contact the Fleetora platform team to change the plan.`,
+            code: PLAN_LIMIT_REACHED,
+            details: { limit, used, max },
+          },
+    );
+  }
+}
+
+/**
+ * OD-17/OD-87: refuses a creation of `quantity` records that would take usage
+ * above the effective limit (OD-66), counted with the usage tab's definitions
+ * (OD-69..OD-72). Callers must hold the company row lock (`enterCompany` or
+ * `lockCompany`) in `tx`, so concurrent creations serialize on it. Unlimited
+ * limits (Legacy, OD-17) never count or block; a downgrade below current usage
+ * blocks new records and deletes nothing.
+ */
+export async function enforcePlanLimit(
+  prisma: PrismaService,
+  tx: CompanyTransaction,
+  companyId: string,
+  limit: LimitKey,
+  options: { quantity?: number; audience?: 'company' | 'merchant' } = {},
+): Promise<void> {
+  const usage = await readPlanUsage(prisma, tx, companyId, limit);
+  if (usage && usage.used + (options.quantity ?? 1) > usage.max)
+    throw new PlanLimitReachedException(limit, usage.used, usage.max, options.audience ?? 'company');
+}
+
+/**
+ * OD-87: current usage against an effective limit, or null when the limit is
+ * unlimited (nothing is counted then). Same lock requirement as `enforcePlanLimit`.
+ */
+export async function readPlanUsage(
+  prisma: PrismaService,
+  tx: CompanyTransaction,
+  companyId: string,
+  limit: LimitKey,
+): Promise<{ used: number; max: number } | null> {
+  const max = (await readEffectiveLimits(tx, companyId))[limit];
+  if (max === null) return null;
+  return { used: await countUsageOf(prisma.db, tx, companyId, USAGE_OF_LIMIT[limit]), max };
+}
+
+/** Applies `enforcePlanLimit` for a creation operation; a no-op for every other operation. */
+export async function enforceOperationLimit(
+  prisma: PrismaService,
+  tx: CompanyTransaction,
+  companyId: string,
+  operation: CompanyOperation,
+): Promise<void> {
+  const limit = PLAN_LIMIT_OF[operation];
+  if (limit) await enforcePlanLimit(prisma, tx, companyId, limit);
 }

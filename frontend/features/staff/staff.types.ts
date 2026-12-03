@@ -1,3 +1,4 @@
+import type { PlanLimit } from "@/lib/api/plan-limit";
 export type StaffRole =
   "COMPANY_ADMIN" | "ACCOUNTANT" | "OPERATIONS" | "WAREHOUSE";
 export const staffRoles: readonly StaffRole[] = [
@@ -49,7 +50,11 @@ export type StaffWriteResult =
     }
   | { status: "revoked" }
   | { status: "updated"; member: StaffMember }
-  | { status: StaffWriteFailure };
+  | {
+      status: StaffWriteFailure;
+      /** OD-88/OD-90/OD-92: set on a 409 refused by the company's staff limit. */
+      planLimit?: PlanLimit;
+    };
 
 export type AcceptInvitationField = "name" | "password" | "confirmPassword";
 export type AcceptInvitationState =
@@ -59,5 +64,7 @@ export type AcceptInvitationState =
       message?: "invalid" | "conflict" | "limited" | "unavailable";
       fieldErrors?: Partial<Record<AcceptInvitationField, string>>;
       name?: string;
+      /** OD-88/OD-90: acceptance refused because the company's staff limit is reached. */
+      planLimit?: PlanLimit;
     }
   | { status: "accepted"; email: string };

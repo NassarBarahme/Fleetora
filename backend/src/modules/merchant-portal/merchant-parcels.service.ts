@@ -85,7 +85,10 @@ export class MerchantParcelsService {
         input.idempotencyKey,
         'PARCEL_CREATE',
         input,
-        async () => (await this.createIn(tx, context, input)).id,
+        async () => {
+          await this.store.parcelLimit(tx, context);
+          return (await this.createIn(tx, context, input)).id;
+        },
       ),
     );
     return {

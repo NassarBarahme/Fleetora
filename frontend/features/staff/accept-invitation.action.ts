@@ -6,6 +6,7 @@ import {
   requestBackend,
 } from "@/lib/api/backend.server";
 import { clientSourceFor } from "@/lib/api/client-source.server";
+import { planLimitFrom } from "@/lib/api/plan-limit";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import type {
   AcceptInvitationField,
@@ -48,8 +49,13 @@ export async function acceptStaffInvitationAction(
     });
     if (response.status === 400)
       return { status: "error", message: "invalid", name };
-    if (response.status === 409)
-      return { status: "error", message: "conflict", name };
+    if (response.status === 409) {
+      // OD-88/OD-90: the company's staff limit is reached; other conflicts keep their message.
+      const planLimit = planLimitFrom(await readBackendBody(response));
+      return planLimit
+        ? { status: "error", message: "conflict", name, planLimit }
+        : { status: "error", message: "conflict", name };
+    }
     if (response.status === 429)
       return { status: "error", message: "limited", name };
     if (!response.ok) return { status: "error", message: "unavailable", name };

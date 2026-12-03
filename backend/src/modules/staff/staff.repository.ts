@@ -9,7 +9,10 @@ import { Temporal } from 'temporal-polyfill';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
-import { enterCompany } from '../companies/company-access.gate.js';
+import {
+  enforcePlanLimit,
+  enterCompany,
+} from '../companies/company-access.gate.js';
 import { revokePendingInvitations } from '../companies/invitation-revocation.js';
 import { STAFF_ROLES, isStaffRole, type StaffRole } from './staff.types.js';
 
@@ -259,6 +262,9 @@ export class StaffRepository {
           }
         }
         if (member.isActive !== active) {
+          // OD-92: reactivation takes a staff seat again, so it is checked like a creation.
+          if (active)
+            await enforcePlanLimit(this.prisma, tx, companyId, 'maxStaffUsers');
           await tx.orm.public.User.where({ id: memberId, companyId }).update(
             // Deactivation also revokes the refresh session; reactivation
             // requires a fresh sign-in.
@@ -314,6 +320,8 @@ export class StaffRepository {
         if (!isStaffRole(role)) return null;
         if (await this.emailTaken(tx, invitation.email))
           throw new ConflictException('An account already uses this email');
+        // OD-88: acceptance creates an active staff user, so it enforces the limit.
+        await enforcePlanLimit(this.prisma, tx, companyId, 'maxStaffUsers');
         const user = await tx.orm.public.User.create({
           email: invitation.email,
           fullName: account.fullName,

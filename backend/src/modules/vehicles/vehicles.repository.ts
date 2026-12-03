@@ -14,6 +14,7 @@ import { or, not } from '@prisma/orm-postgres/orm-client';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
   type CompanyOperation,
+  enforceOperationLimit,
   enterCompany,
 } from '../companies/company-access.gate.js';
 import type {
@@ -63,6 +64,8 @@ export async function lockedFleetWrite<T>(
       throw new ForbiddenException('Session context changed');
     if (capability) company({ ...actor, role: user.role }, capability);
     else fleetCompany({ ...actor, role: user.role });
+    // OD-87: plan limits for creations, under the company lock, after identity checks.
+    await enforceOperationLimit(prisma, tx, companyId, access);
     return operation(tx, companyId);
   });
 }

@@ -16,10 +16,12 @@ import { parcelPageArabic, parcelPageEnglish } from "@/features/operations/parce
 import { merchantPageArabic, merchantPageEnglish } from "@/features/operations/merchant-page-copy";
 import { merchantDetailArabic, merchantDetailEnglish } from "@/features/merchants/merchant-detail-copy";
 import { driverPageArabic, driverPageEnglish } from "@/features/drivers/driver-page-copy";
+import { planLimitArabic, planLimitEnglish } from "@/lib/plan-limit-copy";
 
 export type Locale = "en" | "ar";
 
 const english = {
+  ...planLimitEnglish,
   ...parcelPageEnglish,
   ...merchantPageEnglish,
   ...merchantDetailEnglish,
@@ -508,6 +510,7 @@ const english = {
 export type TranslationKey = keyof typeof english;
 
 const arabic: Record<TranslationKey, string> = {
+  ...planLimitArabic,
   ...parcelPageArabic,
   ...merchantPageArabic,
   ...merchantDetailArabic,
