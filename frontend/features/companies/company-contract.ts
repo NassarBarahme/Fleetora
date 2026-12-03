@@ -12,6 +12,9 @@ export type Company = {
   /** OD-56: the linked platform plan version (read-only); null only before a link exists. */
   platformPlan: CompanyPlatformPlan | null;
   revision: number;
+  /** OD-75: headquarters city (OD-25 locality), list items only. */
+  city?: string | null;
+  createdAt?: string;
 };
 export type CompanyPlatformPlan = { nameAr: string; nameEn: string; version: number };
 const isCompanyPlatformPlan = (value: unknown): value is CompanyPlatformPlan =>
@@ -37,7 +40,22 @@ export type CompanyDetails = {
     createdAt: string;
     details?: unknown;
   }[];
+  /** OD-25: city and address only, no coordinates. */
+  headquarters?: { locality: string | null; street: string | null; landmark: string | null } | null;
+  /** OD-76: newest first. */
+  statusHistory?: StatusHistoryEntry[];
 };
+export const COMPANY_STATUSES = ["PENDING", "ACTIVE", "SUSPENDED", "REJECTED"] as const;
+export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
+export type StatusHistoryEntry = {
+  id: string; action: string; from: CompanyStatus | null; to: CompanyStatus; reason: string | null; actorName: string | null; at: string;
+};
+export type CompanyPage = {
+  items: Company[]; page: number; pageSize: number; hasNext: boolean; total: number;
+  counts: Record<"ALL" | CompanyStatus, number>;
+};
+export type UsageItem = { key: "drivers" | "staffUsers" | "merchants" | "parcelsThisMonth"; used: number; limit: number | null; level: "OK" | "NEAR" | "AT_LIMIT" | "UNLIMITED" };
+export type CompanyUsage = { companyId: string; month: { month: string; from: string; to: string }; items: UsageItem[] };
 export function isCompany(value: unknown): value is Company {
   return (
     record(value) &&
@@ -78,6 +96,31 @@ export function isCompanyDetails(value: unknown): value is CompanyDetails {
         typeof e.id === "string" &&
         typeof e.action === "string" &&
         typeof e.createdAt === "string",
-    )
+    ) &&
+    (value.statusHistory === undefined || (Array.isArray(value.statusHistory) && value.statusHistory.every(isHistoryEntry))) &&
+    (value.headquarters === undefined || value.headquarters === null ||
+      (record(value.headquarters) && optionalText(value.headquarters.locality) && optionalText(value.headquarters.street) && optionalText(value.headquarters.landmark)))
   );
+}
+
+const isStatus = (value: unknown): value is CompanyStatus => COMPANY_STATUSES.some((status) => status === value);
+const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0;
+const optionalText = (value: unknown) => value === null || typeof value === "string";
+function isHistoryEntry(value: unknown): value is StatusHistoryEntry {
+  return record(value) && typeof value.id === "string" && typeof value.action === "string" && (value.from === null || isStatus(value.from)) &&
+    isStatus(value.to) && optionalText(value.reason) && optionalText(value.actorName) && typeof value.at === "string";
+}
+/** OD-75: one page plus the server total and status-tab counts. */
+export function isCompanyPage(value: unknown): value is CompanyPage {
+  return record(value) && Array.isArray(value.items) && value.items.every((item) => isCompany(item) && (!record(item) || item.city === undefined || optionalText(item.city))) &&
+    typeof value.page === "number" && typeof value.hasNext === "boolean" && count(value.total) &&
+    record(value.counts) && ["ALL", ...COMPANY_STATUSES].every((key) => record(value.counts) && count(value.counts[key]));
+}
+const USAGE_KEYS = ["drivers", "staffUsers", "merchants", "parcelsThisMonth"];
+const LEVELS = ["OK", "NEAR", "AT_LIMIT", "UNLIMITED"];
+/** OD-69..OD-73 / BR-049: aggregate counts only. */
+export function isCompanyUsage(value: unknown): value is CompanyUsage {
+  return record(value) && typeof value.companyId === "string" && record(value.month) && typeof value.month.month === "string" &&
+    Array.isArray(value.items) && value.items.length === 4 && value.items.every((item) => record(item) && USAGE_KEYS.includes(String(item.key)) &&
+      count(item.used) && (item.limit === null || count(item.limit)) && LEVELS.includes(String(item.level)));
 }

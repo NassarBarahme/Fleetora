@@ -227,6 +227,8 @@ describe('OD-62..OD-68 company plan assignment, exceptions and payments on dispo
       [4, 'Back to Legacy'], [3, 'Renewal on v2'], [2, 'Upgrade to Basic'], [1, 'Initial plan link (OD-57)'],
     ]);
     expect(view.assignments[0]).toMatchObject({ actorName: 'Owner', from: { nameEn: 'Basic', version: 2 }, to: { nameEn: 'Legacy', version: 1 } });
+    // A system entry is derived from the missing actor (the OD-57 baseline), never stored.
+    expect(view.assignments.map((x: { system: boolean }) => x.system)).toEqual([false, false, false, true]);
     const events = await orm().CompanyAccessEvent.where({ companyId: company.id, action: 'PLAN_ASSIGNED' }).all();
     expect(events).toHaveLength(3);
     expect(events.every((event) => event.actorId === ownerId)).toBe(true);

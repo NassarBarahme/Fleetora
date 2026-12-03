@@ -63,6 +63,11 @@ export class PlatformController {
   ) {
     return this.platform.audit(actor);
   }
+  @Get('analytics/overview')
+  @Header('Cache-Control', 'private, no-store')
+  analyticsOverview(@GetCurrentUser() actor: TokenPayload) {
+    return this.platform.analyticsOverview(actor);
+  }
   @Post('invitations') @Header('Cache-Control', 'no-store') invite(
     @GetCurrentUser() actor: TokenPayload,
     @Body() input: PlatformInvitationDto,

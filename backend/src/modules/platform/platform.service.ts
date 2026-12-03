@@ -10,6 +10,7 @@ import { Temporal } from 'temporal-polyfill';
 import { trustedActivationOrigin } from '../../common/utils/frontend-url.js';
 import { canonicalEmail } from '../../common/utils/email.js';
 import { PlatformRepository } from './platform.repository.js';
+import { PlatformAnalyticsRepository } from './platform-analytics.repository.js';
 import { MailService } from '../mail/mail.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { bootstrapEmail } from './platform-policy.js';
@@ -28,6 +29,7 @@ export class PlatformService {
     @Inject(PlatformRepository) private readonly repository: PlatformRepository,
     @Inject(ConfigService) config: ConfigService,
     @Inject(MailService) private readonly mail: MailService,
+    @Inject(PlatformAnalyticsRepository) private readonly analytics: PlatformAnalyticsRepository,
   ) {
     this.origin = trustedActivationOrigin(config);
     this.salt = Number(config.get('SALT_ROUNDS') ?? 10);
@@ -42,6 +44,9 @@ export class PlatformService {
   }
   audit(actor: TokenPayload) {
     return this.repository.auditEvents(actor);
+  }
+  analyticsOverview(actor: TokenPayload) {
+    return this.analytics.overview(actor);
   }
   update(actor: TokenPayload, id: string, input: PlatformMemberDto) {
     return this.repository.update(actor, id, input);

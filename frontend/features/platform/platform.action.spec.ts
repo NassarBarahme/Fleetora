@@ -3,13 +3,15 @@ import { NextRequest } from "next/server";
 import { expect, test } from "@playwright/test";
 import { handlePlatform } from "./platform.route";
 import { POST as activate } from "@/app/api/platform/activate/route";
+import { formatPlanPercentage } from "./platform-analytics-contract";
 const userId = "10000000-0000-4000-8000-000000000001";
 let server: Server,
   oldApi: string | undefined,
   company: boolean,
   paths: string[],
   bodies: Record<string, unknown>,
-  status: number;
+  status: number,
+  analytics: unknown;
 test.beforeAll(async () => {
   oldApi = process.env.FLEETORA_API_URL;
   server = createServer(async (req, res) => {
@@ -52,6 +54,8 @@ test.beforeAll(async () => {
           data: { userId, name: "Fixture", email: null },
         }),
       );
+    if (req.url === "/platform/analytics/overview")
+      return res.end(JSON.stringify({ success: true, data: analytics }));
     return res.end(JSON.stringify({ success: true, data: { accepted: true } }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -71,6 +75,11 @@ test.beforeEach(() => {
   bodies = {};
   company = false;
   status = 200;
+  analytics = {
+    timeZone: "Asia/Hebron", asOf: "2026-12-03T10:00:00Z",
+    registrations: { status: "unavailable" },
+    assignedPlans: { status: "ready", total: 1, groups: [{ planId: null, nameEn: null, nameAr: null, status: null, legacy: false, count: 1 }] },
+  };
 });
 function request(
   input: unknown,
@@ -96,6 +105,45 @@ test("OD-15 platform route reads own identity and uses private responses", async
     status: "ready",
     data: { userId, name: "Fixture", email: null },
   });
+});
+test("BR-049 analytics allows partial results and validates the company total", async () => {
+  const response = await handlePlatform(request({ action: "overviewAnalytics", userId }));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(await response.json()).toEqual({ status: "ready", data: analytics });
+  expect(paths).toEqual(["/auth/session", "/platform/analytics/overview"]);
+  analytics = { ...(analytics as object), assignedPlans: { status: "ready", total: 2, groups: [] } };
+  const malformed = await handlePlatform(request({ action: "overviewAnalytics", userId }));
+  expect(malformed.status).toBe(503);
+  expect(await malformed.json()).toEqual({ status: "unavailable" });
+});
+test("BR-049 analytics rejects company sessions and unsupported inputs", async () => {
+  expect((await handlePlatform(request({ action: "overviewAnalytics", userId, companyId: userId }))).status).toBe(400);
+  company = true;
+  expect((await handlePlatform(request({ action: "overviewAnalytics", userId }))).status).toBe(403);
+  expect(paths).toEqual(["/auth/session"]);
+});
+test("BR-049 analytics preserves valid months when plan groups repeat a stable ID", async () => {
+  analytics = {
+    timeZone: "Asia/Hebron", asOf: "2026-11-30T22:00:00Z",
+    registrations: { status: "ready", months: Array.from({ length: 12 }, (_, index) => ({
+      month: `2026-${String(index + 1).padStart(2, "0")}`, count: 0, partial: index === 11,
+    })) },
+    assignedPlans: { status: "ready", total: 2, groups: Array.from({ length: 2 }, () => ({
+      planId: userId, nameEn: "Basic", nameAr: "Basic", status: "ACTIVE", legacy: false, count: 1,
+    })) },
+  };
+  const response = await handlePlatform(request({ action: "overviewAnalytics", userId }));
+  expect(response.status).toBe(200);
+  const payload = await response.json();
+  expect(payload.data.registrations.months).toHaveLength(12);
+  expect(payload.data.assignedPlans).toEqual({ status: "unavailable" });
+});
+test("BR-049 plan shares retain nonzero and non-unanimous values near display bounds", () => {
+  expect(formatPlanPercentage(1, 3, "en")).toBe("33.3%");
+  expect(formatPlanPercentage(1, 5000, "en")).toBe("<0.1%");
+  expect(formatPlanPercentage(4999, 5000, "en")).toBe(">99.9%");
+  expect(formatPlanPercentage(5, 5, "en")).toBe("100%");
 });
 test("OD-55 forwards invitations and member updates without any role field", async () => {
   const id = "10000000-0000-4000-8000-000000000002";

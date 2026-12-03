@@ -5,10 +5,12 @@ import { PlatformPlansController } from './platform-plans.controller.js';
 import { PlatformPlansRepository } from './platform-plans.repository.js';
 import { CompanySubscriptionController } from './company-subscription.controller.js';
 import { CompanySubscriptionRepository } from './company-subscription.repository.js';
+import { CompanyUsageController } from './company-usage.controller.js';
+import { CompanyUsageRepository } from './company-usage.repository.js';
 
 @Module({
   imports: [AuthModule, PlatformModule],
-  controllers: [PlatformPlansController, CompanySubscriptionController],
-  providers: [PlatformPlansRepository, CompanySubscriptionRepository],
+  controllers: [PlatformPlansController, CompanySubscriptionController, CompanyUsageController],
+  providers: [PlatformPlansRepository, CompanySubscriptionRepository, CompanyUsageRepository],
 })
 export class PlatformPlansModule {}

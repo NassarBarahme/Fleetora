@@ -192,7 +192,9 @@ function PickerShell({ id, required, disabled, className, text, setText, valid, 
     <span id={hintId} className="sr-only">{hint}</span>
     {hidden}
     <Popover.Portal container={portal}>
-      <Popover.Positioner anchor={anchorRef} sideOffset={4} align="start" collisionPadding={8} className="z-[100]">
+      {/* Inside a modal <dialog> (its scroll container) a fixed popup is not clipped and does not scroll the dialog. */}
+      <Popover.Positioner anchor={anchorRef} sideOffset={4} align="start" collisionPadding={8} className="z-[100]"
+        positionMethod={portal instanceof HTMLDialogElement ? "fixed" : "absolute"}>
         <Popover.Popup ref={popupRef} initialFocus={false} finalFocus={inputRef} aria-label={`${popupLabel} ${label}`.trim()}
           className="max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-y-auto rounded-lg border bg-surface p-3 text-foreground shadow-lg outline-none">
           <ContentSlot render={content} close={close} sheet={false} />

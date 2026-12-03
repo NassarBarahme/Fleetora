@@ -20,8 +20,8 @@ const subscription = {
     effective: { maxDrivers: 12, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: null },
   },
   assignments: [
-    { id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 1 }, startsOn: "2026-12-01", endsOn: "2027-11-30", reason: "Upgrade", actorName: "Owner", createdAt: "2026-12-01T08:00:00Z" },
-    { id: "a1", sequence: 1, from: null, to: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, startsOn: "2026-01-16", endsOn: null, reason: "Initial plan link (OD-57)", actorName: null, createdAt: "2026-01-16T08:00:00Z" },
+    { id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 1 }, startsOn: "2026-12-01", endsOn: "2027-11-30", reason: "Upgrade", actorName: "Owner", system: false, createdAt: "2026-12-01T08:00:00Z" },
+    { id: "a1", sequence: 1, from: null, to: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, startsOn: "2026-01-16", endsOn: null, reason: "Initial plan link (OD-57)", actorName: null, system: true, createdAt: "2026-01-16T08:00:00Z" },
   ],
   exceptions: [
     { id: recordId, limitKey: "maxDrivers", value: 12, reason: "Pilot", endsOn: null, state: "ACTIVE", revision: 1, createdByName: "Owner", createdAt: "2026-12-01T08:00:00Z", removedAt: null, removedByName: null },

@@ -22,6 +22,7 @@ import {
   paymentMinor,
   paymentPeriod,
   subscriptionToday,
+  systemAssignment,
 } from './subscription-policy.js';
 
 const plan = { maxDrivers: 5, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 };
@@ -139,5 +140,12 @@ describe('request bodies', () => {
     expect(await errors(RevisionDto, { revision: 1 })).toEqual([]);
     expect(await errors(VoidPaymentDto, { revision: 1, reason: 'Duplicate entry' })).toEqual([]);
     expect((await errors(VoidPaymentDto, { revision: 0, reason: ' ' })).sort()).toEqual(['reason', 'revision']);
+  });
+});
+
+describe('OD-78 follow-up: system assignment entries are derived, never stored', () => {
+  it('an assignment without an actor is a system entry; any actor makes it a person\'s entry', () => {
+    expect(systemAssignment(null)).toBe(true);
+    expect(systemAssignment('10000000-0000-4000-8000-000000000001')).toBe(false);
   });
 });

@@ -93,3 +93,8 @@ export function optionalDate(value: string | null | undefined): string | null {
   if (!date) throw new BadRequestException('Invalid date');
   return date;
 }
+
+/** An assignment recorded without a platform actor (the OD-57 baseline link) is a system entry; derived, never stored. */
+export function systemAssignment(actorId: string | null): boolean {
+  return actorId === null;
+}
