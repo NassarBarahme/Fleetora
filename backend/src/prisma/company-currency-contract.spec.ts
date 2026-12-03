@@ -26,6 +26,8 @@ const MONEY_TABLES = [
   'merchant_settlements',
   'settlement_payments',
   'merchant_settlement_requests',
+  // Phase 4 PR-2: published merchant pricing plan versions.
+  'pricing_plan_versions',
 ];
 
 describe('OD-02/BR-066 company currency contract', () => {

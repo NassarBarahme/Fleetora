@@ -27,6 +27,7 @@ import {
   readAuthPostgresIdentity,
 } from './auth-postgres.safety.js';
 import { deleteCompanySubscriptionRows } from './company-subscription-cleanup.js';
+import { deletePricingVersionRows } from './pricing-version-cleanup.js';
 class IsolatedMerchantConfiguration {}
 Global()(IsolatedMerchantConfiguration);
 const secret = randomBytes(48).toString('hex');
@@ -315,12 +316,12 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
     expect(data(await get(`/merchant/parcels?search=${legacy}`).expect(200)).items).toEqual(expect.arrayContaining([expect.objectContaining({ id, trackingNumber: legacy })]));
   });
   it('quotes the zone fallback fee and validates recipient phones independently from quote readiness', async () => {
-    await prisma.db.orm.public.DeliveryZone.where({
-      id: zoneId,
-      companyId,
-    }).update({
-      baseFeeMinor: 2500n,
-    });
+    // Phase 4 PR-2: a zone fee change publishes the plan version that quotes read.
+    await api()
+      .patch(`/merchant-pricing/zones/${zoneId}`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ name: 'Fixture neighborhood', city: 'Fixture city', baseFee: '25.00', currency: 'ILS', revision: 1 })
+      .expect(200);
     expect(
       await prisma.db.orm.public.PlanZoneTariff.where({
         companyId,
@@ -1557,6 +1558,7 @@ describe('merchant app -> actual Nest HTTP -> PostgreSQL -> company operations',
           await orm.MerchantAccessEvent.where({ companyId: id }).deleteAll();
           await orm.MerchantInvitation.where({ companyId: id }).deleteAll();
           await orm.MerchantMembership.where({ companyId: id }).deleteAll();
+          await deletePricingVersionRows(prisma, id);
           await orm.Merchant.where({ companyId: id }).deleteAll();
           await orm.PlanZoneTariff.where({ companyId: id }).deleteAll();
           await orm.MerchantPlan.where({ companyId: id }).deleteAll();

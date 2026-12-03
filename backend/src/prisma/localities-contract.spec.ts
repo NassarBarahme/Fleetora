@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import contract from './generated/contract.json' with { type: 'json' };
+// The contract this migration produced; later migrations are checked by their own specs.
+import contract from '../../migrations/snapshots/b49126e4fb70d5e21a17c982c275c7625559a99d63317db4d090b5294ecd4407/contract.json' with { type: 'json' };
 import previous from '../../migrations/snapshots/f4ed633b066611eba5b00dfc65971b91405ca7d9a716e02376bd7d1f472ddf21/contract.json' with { type: 'json' };
 
 type Table = {
