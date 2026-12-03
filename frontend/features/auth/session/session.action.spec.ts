@@ -259,3 +259,18 @@ test("OD-02/BR-066: a tenant session carries exactly one supported company curre
   for (const currency of ["GBP", "ils", 1, null])
     expect(isSessionUser({ ...user, company: { ...user.company, currency } })).toBe(false);
 });
+
+test("OD-98: carries the subscription phase and dates and drops anything else in it", async () => {
+  const subscription = { phase: "GRACE", endsOn: "2026-12-01", graceEndsOn: "2026-12-08", readOnlySince: "2026-12-09" };
+  replies = [{ path: "/auth/session", body: { success: true, data: { ...user, company: { ...user.company, subscription: { ...subscription, planId: "fixture-private" } } } } }];
+  const response = await handleSession(request());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ user: { ...user, company: { ...user.company, subscription } } });
+});
+test("OD-98/OD-91: a merchant session carries the phase only; a malformed phase is rejected", () => {
+  const merchant = { ...user, role: "MERCHANT" };
+  expect(isSessionUser({ ...merchant, company: { ...user.company, subscription: { phase: "READ_ONLY" } } })).toBe(true);
+  expect(isSessionUser({ ...user, company: { ...user.company, subscription: { phase: "ENDED" } } })).toBe(false);
+  expect(isSessionUser({ ...user, company: { ...user.company, subscription: { phase: "GRACE", endsOn: "1 Dec" } } })).toBe(false);
+  expect(isSessionUser({ ...user, company: { ...user.company, subscription: null } })).toBe(false);
+});
