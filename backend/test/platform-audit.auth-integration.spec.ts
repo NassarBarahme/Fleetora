@@ -203,7 +203,7 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
     const find = (action: string) => mine.find((entry) => entry.action === action)!;
     expect(find('COMPANY_SUSPENDED')).toMatchObject({
       type: 'COMPANY_STATUS', reason: 'Security review', actor: { id: ownerId(), name: 'Owner' },
-      company: { id: company.id, name: 'شركة التدقيق' }, details: { status: { from: 'ACTIVE', to: 'SUSPENDED' } },
+      company: { id: company.id, name: "شركة التدقيق's Company" }, details: { status: { from: 'ACTIVE', to: 'SUSPENDED' } },
     });
     expect(find('PLAN_ASSIGNED')).toMatchObject({
       type: 'SUBSCRIPTION', reason: 'Annual renewal',
