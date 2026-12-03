@@ -7,10 +7,12 @@ import { CompanySubscriptionController } from './company-subscription.controller
 import { CompanySubscriptionRepository } from './company-subscription.repository.js';
 import { CompanyUsageController } from './company-usage.controller.js';
 import { CompanyUsageRepository } from './company-usage.repository.js';
+import { PlatformSettingsController } from './platform-settings.controller.js';
+import { PlatformSettingsRepository } from './platform-settings.repository.js';
 
 @Module({
   imports: [AuthModule, PlatformModule],
-  controllers: [PlatformPlansController, CompanySubscriptionController, CompanyUsageController],
-  providers: [PlatformPlansRepository, CompanySubscriptionRepository, CompanyUsageRepository],
+  controllers: [PlatformPlansController, CompanySubscriptionController, CompanyUsageController, PlatformSettingsController],
+  providers: [PlatformPlansRepository, CompanySubscriptionRepository, CompanyUsageRepository, PlatformSettingsRepository],
 })
 export class PlatformPlansModule {}
