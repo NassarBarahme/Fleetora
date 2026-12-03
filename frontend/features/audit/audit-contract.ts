@@ -1,13 +1,14 @@
 import { PLAN_LIMITS, type PlanLimit } from "@/features/plans/plan-contract";
 
 /** BR-053 / OD-80: the platform audit log response (GET /platform/audit). Mirrors backend audit-entry.ts. */
-export const AUDIT_TYPES = ["COMPANY_STATUS", "COMPANY_SETUP", "SUBSCRIPTION", "EXCEPTIONS", "PAYMENTS", "PLANS", "TEAM"] as const;
+export const AUDIT_TYPES = ["COMPANY_STATUS", "COMPANY_SETUP", "SUBSCRIPTION", "EXCEPTIONS", "PAYMENTS", "PLANS", "TEAM", "SETTINGS"] as const;
 export type AuditType = (typeof AUDIT_TYPES)[number];
 export const AUDIT_ACTIONS = [
   "COMPANY_APPROVED", "COMPANY_REJECTED", "COMPANY_SUSPENDED", "COMPANY_REACTIVATED", "COMPANY_CREATED", "COMPANY_ADMIN_INVITED",
   "PLAN_ASSIGNED", "LIMIT_EXCEPTION_ADDED", "LIMIT_EXCEPTION_REMOVED", "PAYMENT_RECORDED", "PAYMENT_VOIDED",
   "PLAN_CREATED", "PLAN_VERSIONED", "PLAN_ARCHIVED",
   "PLATFORM_INVITATION_ISSUED", "PLATFORM_INVITATION_ACCEPTED", "PLATFORM_INVITATION_REVOKED", "PLATFORM_STAFF_CHANGED", "PLATFORM_BOOTSTRAP_ISSUED",
+  "GRACE_DAYS_CHANGED",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 const STATUSES = ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"] as const;
@@ -24,6 +25,8 @@ export type AuditDetails = {
   payment?: { amount: string; currency: string; note: string | null };
   member?: { name: string | null; email: string | null };
   active?: boolean;
+  /** OD-96: grace length change in whole days. */
+  graceDays?: { from: number; to: number };
 };
 export type AuditRef = { id: string; name: string | null };
 export type AuditEntry = {
@@ -59,6 +62,7 @@ const DETAIL_CHECKS: Record<keyof AuditDetails, (value: unknown) => boolean> = {
   payment: (value) => record(value) && only(value, ["amount", "currency", "note"]) && text(value.amount) && text(value.currency) && nullable(text)(value.note),
   member: (value) => record(value) && only(value, ["name", "email"]) && nullable(text)(value.name) && nullable(text)(value.email),
   active: (value) => typeof value === "boolean",
+  graceDays: (value) => record(value) && only(value, ["from", "to"]) && Number.isInteger(value.from) && Number.isInteger(value.to),
 };
 function isDetails(value: unknown): value is AuditDetails {
   return record(value) && Object.entries(value).every(([key, item]) => key in DETAIL_CHECKS && DETAIL_CHECKS[key as keyof AuditDetails](item));

@@ -56,3 +56,14 @@ export const isPlanList = (value: unknown): value is { items: PlatformPlan[] } =
   record(value) && Array.isArray(value.items) && value.items.every(isPlatformPlan);
 export const isPlanResult = (value: unknown): value is { plan: PlatformPlan } =>
   record(value) && isPlatformPlan(value.plan);
+
+/** OD-95/OD-96: the platform grace length in whole days (0–90) with its revision (0 = never saved). */
+export const GRACE_DAYS_MAX = 90;
+export type GraceSetting = { graceDays: number; revision: number };
+export const isGraceDays = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= GRACE_DAYS_MAX;
+export function isGraceSetting(value: unknown): value is GraceSetting {
+  return typeof value === "object" && value !== null && !Array.isArray(value) &&
+    "graceDays" in value && isGraceDays(value.graceDays) &&
+    "revision" in value && typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision >= 0;
+}

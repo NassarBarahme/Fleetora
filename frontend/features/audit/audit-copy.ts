@@ -44,6 +44,7 @@ export const AUDIT_TYPE_LABELS: Record<AuditType, Copy> = {
   PAYMENTS: ["Payments", "الدفعات"],
   PLANS: ["Plan catalogue", "كتالوج الباقات"],
   TEAM: ["Team access", "وصول الفريق"],
+  SETTINGS: ["Settings", "الإعدادات"],
 };
 
 /** One clear sentence for an audit row (Arabic uses verbal nouns, so no actor gender is assumed). */
@@ -77,6 +78,10 @@ export function auditSentence(entry: AuditEntry, ar: boolean): string {
     case "PLATFORM_BOOTSTRAP_ISSUED": return email ? c(`Issued the first Super Admin invitation to ${email}`, `إصدار دعوة المشرف العام الأول إلى ${email}`) : c("Issued the first Super Admin invitation", "إصدار دعوة المشرف العام الأول");
     case "PLATFORM_INVITATION_ACCEPTED": return c("Joined the platform team", "الانضمام إلى فريق المنصة");
     case "PLATFORM_INVITATION_REVOKED": return email ? c(`Revoked the invitation for ${email}`, `إلغاء دعوة ${email}`) : c("Revoked a team invitation", "إلغاء دعوة فريق");
+    case "GRACE_DAYS_CHANGED":
+      return d.graceDays
+        ? c(`Changed the grace period from ${d.graceDays.from} to ${d.graceDays.to} days`, `تغيير فترة السماح من ${d.graceDays.from} إلى ${d.graceDays.to} يومًا`)
+        : c("Changed the grace period", "تغيير فترة السماح");
     case "PLATFORM_STAFF_CHANGED":
       if (d.active === true) return name ? c(`Reactivated ${name}`, `إعادة تفعيل ${name}`) : c("Reactivated a team member", "إعادة تفعيل عضو في الفريق");
       if (d.active === false) return name ? c(`Deactivated ${name}`, `إيقاف ${name}`) : c("Deactivated a team member", "إيقاف عضو في الفريق");
