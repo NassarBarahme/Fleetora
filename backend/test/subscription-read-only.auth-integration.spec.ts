@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { Workbook } from 'exceljs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { businessDate } from '../src/common/business-time.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
@@ -79,7 +80,7 @@ describe('OD-17 subscription expiry → grace → read-only, enforced by the gat
   const guard = new AuthPostgresTestGuard();
   const companies: string[] = [], plans: string[] = [];
   let app: INestApplication, prisma: PrismaService, jwt: JwtService;
-  let companyId: string, adminId: string, admin: string, merchantId: string, zoneId: string, owner: string;
+  let companyId: string, admin: string, merchantId: string, zoneId: string, owner: string;
   let planVersionId: string;
   const api = () => request(app.getHttpServer());
   const as = (method: 'get' | 'post' | 'put' | 'patch', path: string, token: string) =>
@@ -158,7 +159,9 @@ describe('OD-17 subscription expiry → grace → read-only, enforced by the gat
     if (audience === 'merchant') {
       expect(body.message).toBe(MERCHANT_READ_ONLY_MESSAGE);
       expect(body).not.toHaveProperty('details');
-      expect(JSON.stringify(body)).not.toMatch(/\d{4}-\d{2}-\d{2}|plan|endedOn|readOnlySince/i);
+      // The filter's own response timestamp is not plan data.
+      const visible = Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'timestamp'));
+      expect(JSON.stringify(visible)).not.toMatch(/\d{4}-\d{2}-\d{2}|plan|endedOn|readOnlySince/i);
     } else {
       expect(body.details).toEqual({ endedOn: shift(-30), readOnlySince: shift(-22) });
       expect(text(body.message)).toContain('read-only');
@@ -189,7 +192,7 @@ describe('OD-17 subscription expiry → grace → read-only, enforced by the gat
   beforeEach(async () => {
     await guard.verify(() => readAuthPostgresIdentity(prisma));
     const own = await company();
-    companyId = own.id; adminId = own.userId; admin = own.token;
+    companyId = own.id; admin = own.token;
     merchantId = text(entity(await as('post', '/merchants/business', admin).send(merchantBody()).expect(201), 'merchant').id);
     zoneId = text(entity(await as('post', '/merchant-pricing/zones', admin)
       .send({ name: 'Fixture neighborhood', city: 'Fixture city', baseFee: '15.00', currency: 'ILS' }).expect(201), 'zone').id);
@@ -275,9 +278,15 @@ describe('OD-17 subscription expiry → grace → read-only, enforced by the gat
 
   it('OD-98/OD-91: merchant users get the generic message for new parcels and imports', async () => {
     const input = await merchantParcel();
+    const template = data(await as('get', '/merchant/imports/template', owner).expect(200));
+    const book = new Workbook();
+    await book.xlsx.load(Uint8Array.from(Buffer.from(text(template.fileBase64), 'base64')).buffer);
+    book.getWorksheet('Parcels')?.addRow(['Fixture recipient', '+970591234561', '', 'Fixture city', 'Fixture delivery address', zoneId, '150.00', 'COD', 'Fixture parcel', 1]);
+    const fileBase64 = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
     await readOnly();
     expectReadOnly(await as('post', '/merchant/parcels', owner).send(input), 'merchant');
-    expectReadOnly(await as('post', '/merchant/imports/preview', owner).send({ fileBase64: Buffer.from('not a workbook').toString('base64') }), 'merchant');
+    expectReadOnly(await as('post', '/merchant/imports/preview', owner).send({ fileBase64 }), 'merchant');
+    expect(await orm().MerchantImport.where({ companyId }).all()).toHaveLength(0);
     await as('get', '/merchant/parcels', owner).expect(200);
   });
 
