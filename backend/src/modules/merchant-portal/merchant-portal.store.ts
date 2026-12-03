@@ -16,6 +16,10 @@ import type {
 } from '../merchant-access/merchant-access.types.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import type { ParcelTransaction } from '../parcels/parcel-store.js';
+import {
+  type CompanyOperation,
+  lockCompany,
+} from '../companies/company-access.gate.js';
 @Injectable()
 export class MerchantPortalStore {
   constructor(
@@ -28,18 +32,16 @@ export class MerchantPortalStore {
   async write<T>(
     actor: TokenPayload,
     permission: MerchantPermission | undefined,
+    access: CompanyOperation,
     operation: (tx: ParcelTransaction, context: MerchantContext) => Promise<T>,
   ) {
-    const initial = await this.access.resolve(actor, permission);
+    const initial = await this.access.resolve(actor, permission, undefined, access);
     try {
       return await withTrackingNumberRetry(() => this.prisma.db.transaction(async (tx) => {
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT id FROM companies WHERE id=${initial.companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
-        const context = await this.access.resolve(actor, permission, tx);
+        // The company lock serializes with lifecycle changes; resolve() applies
+        // the gate decision in its established order and response.
+        await lockCompany(this.prisma, tx, initial.companyId);
+        const context = await this.access.resolve(actor, permission, tx, access);
         if (
           context.companyId !== initial.companyId ||
           context.merchantId !== initial.merchantId

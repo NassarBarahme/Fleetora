@@ -14,6 +14,10 @@ import { Temporal } from 'temporal-polyfill';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import {
+  type CompanyOperation,
+  enterCompany,
+} from '../companies/company-access.gate.js';
+import {
   amount,
   collectionTotal,
   company,
@@ -133,37 +137,25 @@ export class ParcelStore {
   async write<T>(
     actor: TokenPayload,
     capability: Capability,
+    access: CompanyOperation,
     operation: (tx: ParcelTransaction, companyId: string) => Promise<T>,
   ): Promise<T> {
     const companyId = company(actor, capability);
     try {
       return await withTrackingNumberRetry(() => this.prisma.db.transaction(async (tx) => {
-        await tx.execute(
-          this.prisma.db.raw
-            .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
-            .affectedCount()
-            .build(),
-        );
+        const gate = await enterCompany(this.prisma, tx, companyId, access, {
+          tokenVersion: actor.companyVersion ?? 0,
+        });
         await tx.execute(
           this.prisma.db.raw
             .sql`SELECT "id" FROM "users" WHERE "id"=${actor.sub} FOR UPDATE`
             .affectedCount()
             .build(),
         );
-        const [user, tenant] = await Promise.all([
-          tx.orm.public.User.where({ id: actor.sub })
-            .select('id', 'role', 'companyId', 'isActive', 'isEmailVerified')
-            .first(),
-          tx.orm.public.Company.where({ id: companyId })
-            .select('id', 'suspended', 'approvalStatus', 'accessVersion')
-            .first(),
-        ]);
-        if (
-          !user?.isActive ||
-          !user.isEmailVerified ||
-          !tenant ||
-          tenant.suspended || tenant.approvalStatus !== 'ACTIVE' || tenant.accessVersion !== (actor.companyVersion ?? 0)
-        )
+        const user = await tx.orm.public.User.where({ id: actor.sub })
+          .select('id', 'role', 'companyId', 'isActive', 'isEmailVerified')
+          .first();
+        if (!user?.isActive || !user.isEmailVerified || !gate.decision.allowed)
           throw new UnauthorizedException();
         if (user.companyId !== companyId || user.role !== actor.role)
           throw new ForbiddenException('Session context changed');
@@ -197,6 +189,7 @@ export class ParcelStore {
   async monetary(
     actor: TokenPayload,
     capability: Capability,
+    access: CompanyOperation,
     key: string,
     action: string,
     input: object,
@@ -211,7 +204,7 @@ export class ParcelStore {
         }),
       )
       .digest('hex');
-    return this.write(actor, capability, async (tx, companyId) => {
+    return this.write(actor, capability, access, async (tx, companyId) => {
       const previous = await tx.orm.public.MonetaryRequest.where({
         companyId,
         key,

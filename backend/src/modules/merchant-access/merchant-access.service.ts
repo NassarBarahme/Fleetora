@@ -19,6 +19,10 @@ import {
   type MerchantTransaction,
 } from './merchant-access.repository.js';
 import {
+  type CompanyOperation,
+  decideCompanyAccess,
+} from '../companies/company-access.gate.js';
+import {
   MERCHANT_PERMISSIONS,
   permissions,
   requirePermission,
@@ -98,6 +102,7 @@ export class MerchantAccessService {
     actor: MerchantIdentity,
     permission?: MerchantPermission,
     tx?: MerchantTransaction,
+    access: CompanyOperation = 'read',
   ): Promise<MerchantContext> {
     if (tx) {
       await this.repository.lockUser(tx, actor.sub);
@@ -132,8 +137,7 @@ export class MerchantAccessService {
     // OD-13: a merchant operates only once ACTIVE (agreement accepted or legacy).
     if (
       !company ||
-      company.suspended ||
-      company.approvalStatus !== 'ACTIVE' || company.accessVersion !== (actor.companyVersion ?? 0) ||
+      !decideCompanyAccess(company, access, actor.companyVersion ?? 0).allowed ||
       !merchant?.active ||
       merchant.activationStatus !== 'ACTIVE'
     )
@@ -179,14 +183,22 @@ export class MerchantAccessService {
     return { ...context, merchant, company };
   }
 
-  private async owner(actor: MerchantIdentity, tx?: MerchantTransaction) {
-    const context = await this.resolve(actor, undefined, tx);
+  private async owner(
+    actor: MerchantIdentity,
+    tx?: MerchantTransaction,
+    access: CompanyOperation = 'read',
+  ) {
+    const context = await this.resolve(actor, undefined, tx, access);
     if (!context.owner)
       throw new ForbiddenException('Merchant owner access required');
     return context;
   }
 
-  private async admin(actor: MerchantIdentity, tx?: MerchantTransaction) {
+  private async admin(
+    actor: MerchantIdentity,
+    tx?: MerchantTransaction,
+    access: CompanyOperation = 'read',
+  ) {
     if (tx) await this.repository.lockUser(tx, actor.sub);
     const orm = tx?.orm.public ?? this.repository.orm;
     const user = await orm.User.where({ id: actor.sub }).first();
@@ -195,7 +207,7 @@ export class MerchantAccessService {
     if (user.role !== 'COMPANY_ADMIN' || !user.companyId)
       throw new ForbiddenException('Company administrator access required');
     const company = await orm.Company.where({ id: user.companyId }).first();
-    if (!company || company.suspended || company.approvalStatus !== 'ACTIVE' || company.accessVersion !== (actor.companyVersion ?? 0))
+    if (!decideCompanyAccess(company, access, actor.companyVersion ?? 0).allowed)
       throw new ForbiddenException('Company is inactive');
     return { userId: user.id, companyId: user.companyId };
   }
@@ -205,11 +217,12 @@ export class MerchantAccessService {
     merchantId: string,
     input: CompanyMerchantInvitationDto,
   ) {
-    const initial = await this.admin(actor);
+    const initial = await this.admin(actor, undefined, 'write.other');
     const { invitation, merchantName } = await this.repository.transaction(
       initial.companyId,
+      'write.other',
       async (tx) => {
-        const admin = await this.admin(actor, tx);
+        const admin = await this.admin(actor, tx, 'write.other');
         if (admin.companyId !== initial.companyId)
           throw new ForbiddenException('Company context changed');
         return this.issue(
@@ -242,11 +255,12 @@ export class MerchantAccessService {
     merchantId: string,
     invitationId: string,
   ) {
-    const initial = await this.admin(actor);
+    const initial = await this.admin(actor, undefined, 'write.other');
     const { invitation, merchantName } = await this.repository.transaction(
       initial.companyId,
+      'write.other',
       async (tx) => {
-        const admin = await this.admin(actor, tx);
+        const admin = await this.admin(actor, tx, 'write.other');
         if (admin.companyId !== initial.companyId)
           throw new ForbiddenException('Company context changed');
         await this.repository.lockMerchant(tx, merchantId, admin.companyId);
@@ -329,9 +343,9 @@ export class MerchantAccessService {
   }
 
   async issueByOwner(actor: MerchantIdentity, input: MerchantInvitationDto) {
-    const initial = await this.owner(actor);
-    return this.repository.transaction(initial.companyId, async (tx) => {
-      const owner = await this.owner(actor, tx);
+    const initial = await this.owner(actor, undefined, 'write.other');
+    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
+      const owner = await this.owner(actor, tx, 'write.other');
       if (
         owner.companyId !== initial.companyId ||
         owner.merchantId !== initial.merchantId
@@ -449,12 +463,12 @@ export class MerchantAccessService {
 
   async revoke(actor: MerchantIdentity, id: string, merchantId?: string) {
     const initial = merchantId
-      ? await this.admin(actor)
-      : await this.owner(actor);
-    return this.repository.transaction(initial.companyId, async (tx) => {
+      ? await this.admin(actor, undefined, 'write.other')
+      : await this.owner(actor, undefined, 'write.other');
+    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
       const current = merchantId
-        ? await this.admin(actor, tx)
-        : await this.owner(actor, tx);
+        ? await this.admin(actor, tx, 'write.other')
+        : await this.owner(actor, tx, 'write.other');
       const scopedMerchantId =
         merchantId ??
         ('merchantId' in current ? current.merchantId : undefined);
@@ -508,7 +522,7 @@ export class MerchantAccessService {
       Temporal.Instant.compare(invite.expiresAt, Temporal.Now.instant()) <= 0
     )
       throw new BadRequestException('Invalid or expired invitation');
-    return this.repository.transaction(invite.companyId, async (tx) => {
+    return this.repository.transaction(invite.companyId, 'read', async (tx) => {
       const [company, merchant] = await Promise.all([
         tx.orm.public.Company.where({ id: invite.companyId })
           .select('name')
@@ -568,7 +582,7 @@ export class MerchantAccessService {
     const passwordHash = existing
       ? undefined
       : await bcrypt.hash(input.password, this.saltRounds);
-    return this.repository.transaction(initial.companyId, async (tx) => {
+    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
       if (existing) await this.repository.lockUser(tx, existing.id);
       await this.repository.lockMerchant(
         tx,
@@ -774,9 +788,9 @@ export class MerchantAccessService {
     id: string,
     input: UpdateMerchantEmployeeDto,
   ) {
-    const initial = await this.owner(actor);
-    return this.repository.transaction(initial.companyId, async (tx) => {
-      const owner = await this.owner(actor, tx);
+    const initial = await this.owner(actor, undefined, 'write.other');
+    return this.repository.transaction(initial.companyId, 'write.other', async (tx) => {
+      const owner = await this.owner(actor, tx, 'write.other');
       if (
         owner.companyId !== initial.companyId ||
         owner.merchantId !== initial.merchantId

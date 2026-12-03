@@ -107,6 +107,7 @@ export class ParcelFinanceRepository {
     const id = await this.store.monetary(
       actor,
       'collect',
+      'inflight',
       input.idempotencyKey,
       'COLLECT',
       input,
@@ -181,6 +182,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'remit',
+      'inflight',
       input.idempotencyKey,
       `REMIT:${id}`,
       input,
@@ -272,6 +274,7 @@ export class ParcelFinanceRepository {
     const id = await this.store.monetary(
       actor,
       'approveSettlements',
+      'write.other',
       input.idempotencyKey,
       'ADJUSTMENT',
       input,
@@ -301,6 +304,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'approveSettlements',
+      'write.other',
       input.idempotencyKey,
       `REVERSAL:${id}`,
       input,
@@ -440,6 +444,7 @@ export class ParcelFinanceRepository {
     return this.store.write(
       actor,
       'createSettlements',
+      'read',
       async (tx, companyId) => {
         const scoped = await this.inCompanyCurrency(tx, companyId, input);
         const rows = await this.candidates(tx, companyId, scoped);
@@ -540,6 +545,7 @@ export class ParcelFinanceRepository {
     const id = await this.store.monetary(
       actor,
       'createSettlements',
+      'inflight',
       input.idempotencyKey,
       'SETTLEMENT_DRAFT',
       input,
@@ -613,6 +619,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'approveSettlements',
+      'inflight',
       input.idempotencyKey,
       `SETTLEMENT_FINALIZE:${id}`,
       input,
@@ -658,6 +665,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'createSettlements',
+      'inflight',
       input.idempotencyKey,
       `SETTLEMENT_CANCEL:${id}`,
       input,
@@ -697,6 +705,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'paySettlements',
+      'inflight',
       input.idempotencyKey,
       `SETTLEMENT_PAY:${id}`,
       input,

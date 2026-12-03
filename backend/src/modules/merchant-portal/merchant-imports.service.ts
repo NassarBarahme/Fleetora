@@ -249,6 +249,7 @@ export class MerchantImportsService {
     const id = await this.store.write(
       actor,
       'PARCEL_IMPORT',
+      'write.other',
       async (tx, current) => {
         const previous = await tx.orm.public.MerchantImport.where({
           companyId: current.companyId,
@@ -306,7 +307,7 @@ export class MerchantImportsService {
     };
   }
   async confirm(actor: TokenPayload, id: string, idempotencyKey: string) {
-    await this.store.write(actor, 'PARCEL_IMPORT', (tx, context) =>
+    await this.store.write(actor, 'PARCEL_IMPORT', 'parcel.create', (tx, context) =>
       this.store.idempotent(
         tx,
         context,

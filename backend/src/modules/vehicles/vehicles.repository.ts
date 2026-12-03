@@ -12,6 +12,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { company, type Capability } from '../parcels/parcel-domain.js';
 import { or, not } from '@prisma/orm-postgres/orm-client';
 import type { TokenPayload } from '../auth/token/token.payload.js';
+import {
+  type CompanyOperation,
+  enterCompany,
+} from '../companies/company-access.gate.js';
 import type {
   AssignmentDto,
   VehicleInputDto,
@@ -33,6 +37,7 @@ type FleetTransaction = Parameters<
 export async function lockedFleetWrite<T>(
   prisma: PrismaService,
   actor: TokenPayload,
+  access: CompanyOperation,
   operation: (tx: FleetTransaction, companyId: string) => Promise<T>,
   capability?: Capability,
 ): Promise<T> {
@@ -40,12 +45,9 @@ export async function lockedFleetWrite<T>(
     ? company(actor, capability)
     : fleetCompany(actor);
   return prisma.db.transaction(async (tx) => {
-    await tx.execute(
-      prisma.db.raw
-        .sql`SELECT "id" FROM "companies" WHERE "id"=${companyId} FOR UPDATE`
-        .affectedCount()
-        .build(),
-    );
+    const gate = await enterCompany(prisma, tx, companyId, access, {
+      tokenVersion: actor.companyVersion ?? 0,
+    });
     await tx.execute(
       prisma.db.raw
         .sql`SELECT "id" FROM "users" WHERE "id"=${actor.sub} FOR UPDATE`
@@ -55,10 +57,7 @@ export async function lockedFleetWrite<T>(
     const user = await tx.orm.public.User.where({ id: actor.sub })
       .select('id', 'role', 'companyId', 'isActive', 'isEmailVerified')
       .first();
-    const tenant = await tx.orm.public.Company.where({ id: companyId })
-      .select('id', 'suspended', 'approvalStatus', 'accessVersion')
-      .first();
-    if (!user?.isActive || !user.isEmailVerified || !tenant || tenant.suspended || tenant.approvalStatus !== 'ACTIVE' || tenant.accessVersion !== (actor.companyVersion ?? 0))
+    if (!user?.isActive || !user.isEmailVerified || !gate.decision.allowed)
       throw new UnauthorizedException();
     if (user.role !== actor.role || user.companyId !== companyId)
       throw new ForbiddenException('Session context changed');
@@ -105,11 +104,18 @@ export class VehiclesRepository {
   }
   private async write<T>(
     actor: TokenPayload,
+    access: CompanyOperation,
     operation: (tx: FleetTransaction, companyId: string) => Promise<T>,
     capability: Capability = 'manageVehicles',
   ): Promise<T> {
     try {
-      return await lockedFleetWrite(this.prisma, actor, operation, capability);
+      return await lockedFleetWrite(
+        this.prisma,
+        actor,
+        access,
+        operation,
+        capability,
+      );
     } catch (error: unknown) {
       if (
         error &&
@@ -127,7 +133,7 @@ export class VehiclesRepository {
     input: VehicleInputDto,
     id?: string,
   ): Promise<string> {
-    return this.write(actor, async (tx, companyId) => {
+    return this.write(actor, 'write.other', async (tx, companyId) => {
       const existing = id
         ? await tx.orm.public.Vehicle.where({ id, companyId })
             .select('id', 'manufacturer', 'model')
@@ -173,7 +179,7 @@ export class VehiclesRepository {
   }
   async remove(actor: TokenPayload, id: string): Promise<void> {
     try {
-      await this.write(actor, async (tx, companyId) => {
+      await this.write(actor, 'write.other', async (tx, companyId) => {
         // The company lock shared with assign() serializes fleet mutations.
         // Locking the vehicle also prevents new external FK references while
         // its existing company-scoped assignment is cleared and it is deleted.
@@ -215,6 +221,7 @@ export class VehiclesRepository {
   ): Promise<void> {
     return this.write(
       actor,
+      'write.other',
       async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw

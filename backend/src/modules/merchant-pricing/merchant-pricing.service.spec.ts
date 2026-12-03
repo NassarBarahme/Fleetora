@@ -43,6 +43,7 @@ describe('company pricing orchestration', () => {
     write: vi.fn(
       async (
         _actor: unknown,
+        _access: unknown,
         operation: (tx: object, company: string) => unknown,
       ) => operation({}, actor.orgId),
     ),

@@ -105,7 +105,7 @@ export class MerchantPickupsService {
         input.method === 'COMPANY_PICKUP',
       );
     });
-    const id = await this.store.write(actor, 'PICKUP_MANAGE', (tx, context) =>
+    const id = await this.store.write(actor, 'PICKUP_MANAGE', 'write.other', (tx, context) =>
       this.store.idempotent(
         tx,
         context,
@@ -200,7 +200,7 @@ export class MerchantPickupsService {
     id: string,
     input: MerchantPickupActionDto,
   ) {
-    await this.store.write(actor, 'PICKUP_MANAGE', async (tx, context) => {
+    await this.store.write(actor, 'PICKUP_MANAGE', 'write.other', async (tx, context) => {
       const pickup = await tx.orm.public.PickupRequest.where({
         id,
         companyId: context.companyId,
@@ -273,6 +273,7 @@ export class MerchantPickupsService {
     return this.companyStore.write(
       actor,
       'viewPickups',
+      'read',
       async (tx, companyId) => {
         const page = q.search
           ? await this.searchList(companyId, q)
@@ -366,6 +367,7 @@ export class MerchantPickupsService {
     return this.companyStore.write(
       actor,
       'viewPickups',
+      'read',
       async (_tx, companyId) => {
         const raw = this.companyStore.prisma.db.raw;
         const rows = await this.companyStore.prisma.db.runtime().query(
@@ -390,6 +392,7 @@ export class MerchantPickupsService {
     return this.companyStore.write(
       actor,
       'viewPickups',
+      'read',
       async (_tx, companyId) => this.detail({ companyId }, id),
     );
   }
@@ -399,6 +402,7 @@ export class MerchantPickupsService {
     await this.companyStore.write(
       actor,
       'reviewPickups',
+      'write.other',
       async (tx, companyId) => {
         const pickup = await tx.orm.public.PickupRequest.where({
           id,
@@ -477,6 +481,7 @@ export class MerchantPickupsService {
     await this.companyStore.write(
       actor,
       'receivePickups',
+      'write.other',
       async (tx, companyId) => {
         const pickup = await tx.orm.public.PickupRequest.where({
           id,

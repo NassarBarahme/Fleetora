@@ -15,6 +15,7 @@ import {
   companyOperable,
   companyTransition,
 } from './company-policy.js';
+import { decideCompanyAccess } from './company-access.gate.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
 import {
@@ -130,8 +131,7 @@ export class CompaniesRepository {
     if (
       !user?.isActive ||
       !user.isEmailVerified ||
-      company.suspended ||
-      company.accessVersion !== (actor.companyVersion ?? 0)
+      !decideCompanyAccess(company, 'session', actor.companyVersion ?? 0).allowed
     )
       throw new UnauthorizedException();
     if (
@@ -292,7 +292,7 @@ export class CompaniesRepository {
     }).first();
     if (!company) throw new UnauthorizedException();
     await this.owner(actor, company, undefined, activeOnly);
-    if (activeOnly && !companyOperable(company))
+    if (activeOnly && !decideCompanyAccess(company, 'read').allowed)
       throw new ForbiddenException('Company approval required');
     return { company: await this.view(company) };
   }
@@ -309,7 +309,7 @@ export class CompaniesRepository {
       if (
         resubmit
           ? company.approvalStatus !== 'REJECTED'
-          : !companyOperable(company)
+          : !decideCompanyAccess(company, 'write.other').allowed
       )
         throw new ConflictException('Company transition is not allowed');
       const updated = await tx.orm.public.Company.where({
@@ -502,7 +502,12 @@ export class CompaniesRepository {
         id: initial.id,
         tokenHash,
       }).first();
-      if (!row || row.acceptedAt || row.revokedAt || !companyOperable(company))
+      if (
+        !row ||
+        row.acceptedAt ||
+        row.revokedAt ||
+        !decideCompanyAccess(company, 'write.other').allowed
+      )
         throw new BadRequestException('Invitation invalid, used or revoked');
       if (Temporal.Instant.compare(row.expiresAt, Temporal.Now.instant()) <= 0)
         throw new BadRequestException('Invitation expired');

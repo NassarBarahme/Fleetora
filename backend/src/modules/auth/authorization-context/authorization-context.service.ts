@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthorizationContextRepository } from './authorization-context.repository.js';
+import { decideCompanyAccess } from '../../companies/company-access.gate.js';
 import type { AuthorizationState } from './authorization-context.repository.js';
 import type {
   CompanyActor,
@@ -56,7 +57,7 @@ export class AuthorizationContextService {
       membership.companyId !== companyId ||
       !membership.company ||
       membership.company.id !== companyId ||
-      membership.company.suspended
+      !decideCompanyAccess(membership.company, 'sign-in').allowed
     ) {
       throw new ForbiddenException(
         'Company authorization context is unavailable',

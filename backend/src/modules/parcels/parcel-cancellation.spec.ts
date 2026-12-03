@@ -98,6 +98,7 @@ describe('settlement cancellation reservation release', () => {
             async monetary(
               _actor: unknown,
               _capability: unknown,
+              _access: unknown,
               _key: unknown,
               _action: unknown,
               _input: unknown,
