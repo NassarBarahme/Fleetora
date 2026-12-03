@@ -4,7 +4,7 @@ export const pricingEnglish = {
     "Configure destination localities, commercial plans and merchant discounts. Confirmed parcel prices remain unchanged.",
   zones: "Destination zones",
   plans: "Commercial plans",
-  assignment: "Merchant plan assignment",
+  assignment: "Merchant plan proposals",
   newZone: "Add zone",
   newPlan: "Add plan",
   name: "Name",
@@ -44,9 +44,16 @@ export const pricingEnglish = {
   noTariffs: "No special zone tariffs configured.",
   merchant: "Merchant",
   merchantDiscount: "Additional merchant discount",
-  assign: "Assign plan",
+  assign: "Propose plan",
+  sendProposal: "Send proposal",
   assignmentHelp:
     "Choose a merchant and an active plan in the same currency. Any merchant discount is added to the configured plan discount.",
+  proposalHelp:
+    "The merchant must approve this proposal before it applies; until then the merchant's current prices stay.",
+  proposalSent: "Proposal sent to the merchant — waiting for approval.",
+  afterApproval: "Changes reach a merchant only after the merchant approves a proposal.",
+  planSaved:
+    "Saved. Merchants keep their current prices until they approve a proposal with these changes.",
   confirmation: "I confirm these commercial terms for future parcels.",
   future: "Parcels already created keep their current price.",
   selectZone: "Select an active destination zone in the plan currency.",
@@ -76,7 +83,7 @@ export const pricingArabic: typeof pricingEnglish = {
     "إعداد مناطق الوجهة والخطط التجارية وخصومات التجار. تبقى أسعار الطرود المؤكدة كما هي.",
   zones: "مناطق الوجهة",
   plans: "الخطط التجارية",
-  assignment: "تعيين خطة التاجر",
+  assignment: "عروض خطط التجار",
   newZone: "إضافة منطقة",
   newPlan: "إضافة خطة",
   name: "الاسم",
@@ -116,9 +123,16 @@ export const pricingArabic: typeof pricingEnglish = {
   noTariffs: "لم يتم إعداد تعرفة خاصة للمناطق.",
   merchant: "التاجر",
   merchantDiscount: "خصم إضافي للتاجر",
-  assign: "تعيين الخطة",
+  assign: "اقتراح الخطة",
+  sendProposal: "إرسال العرض",
   assignmentHelp:
     "اختر تاجراً وخطة نشطة بنفس العملة. يضاف خصم التاجر إلى خصم الخطة المحدد.",
+  proposalHelp:
+    "يجب أن يوافق التاجر على هذا العرض قبل تطبيقه، وحتى ذلك الحين تبقى أسعاره الحالية.",
+  proposalSent: "تم إرسال العرض إلى التاجر — بانتظار الموافقة.",
+  afterApproval: "لا تصل التعديلات إلى التاجر إلا بعد موافقته على عرض.",
+  planSaved:
+    "تم الحفظ. يبقى التجار على أسعارهم الحالية حتى يوافقوا على عرض يتضمن هذه التعديلات.",
   confirmation: "أؤكد تطبيق هذه الشروط التجارية على الطرود المستقبلية.",
   future: "تبقى الرسوم المحفوظة للطرود الحالية كما هي.",
   selectZone: "اختر منطقة وجهة نشطة بنفس عملة الخطة.",

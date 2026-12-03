@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useId, useMemo, useRef, useState } from "react";
 import { Crosshair, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,15 @@ export function ParcelAddressFields({ initial, errors, variant = "delivery", onC
         required
         messages={{ loading: t("parcelPage.searchingTowns"), empty: t("parcelPage.noTown"), error: t("parcelPage.townError") }} />
       <input type="hidden" name={names.locality} value={locality ?? ""} />
-      {error(names.locality) && <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.locality)])}</p>}
+      {error(names.locality) === "outsideDeliveryArea"
+        ? <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">
+          {t("parcelPage.outsideZone")}{" "}
+          {/* OD-105: only a Company Admin can link towns to zones (Pricing is admin-only). */}
+          {user.role === "COMPANY_ADMIN"
+            ? <Link href="/app/pricing" className="font-medium underline underline-offset-4">{t("parcelPage.linkInPricing")}</Link>
+            : t("parcelPage.askAdminToLink")}
+        </p>
+        : error(names.locality) && <p id={`${ids.locality}-error`} role="alert" className="text-sm text-danger-foreground">{t(parcelFieldErrorMessages[error(names.locality)])}</p>}
       {nearbyTown && <Button type="button" variant="ghost" size="sm" className="h-auto px-0 text-accent-foreground underline-offset-4 hover:bg-transparent hover:underline"
         onClick={() => { setLocality(localityLabel(nearbyTown, locale)); notify(); }}>
         <MapPin aria-hidden="true" />{t("parcelPage.near", { place: localityLabel(nearbyTown, locale) })}

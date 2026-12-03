@@ -368,7 +368,8 @@ export class DemoSeeder {
       ids.set(zone.city, row.id);
       // OD-105: each demo zone serves its listed city, so a parcel's town determines its zone.
       const locality = localityByName(await this.orm.Locality.where({ active: true }).all(), zone.city);
-      if (locality && !(await this.orm.DeliveryZoneLocality.where({ companyId, localityId: locality.id }).first()))
+      if (!locality) throw new Error(`Demo zone town is not listed: ${zone.city}`);
+      if (!(await this.orm.DeliveryZoneLocality.where({ companyId, localityId: locality.id }).first()))
         await pricing.linkLocality(admin, row.id, locality.id);
     }
     if (!(await this.orm.MerchantPlan.where({ companyId, name: DEMO_COMPANY.plan }).first()))

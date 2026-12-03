@@ -610,3 +610,14 @@ Interpretations for owner confirmation: (1) "one pending change" counts DRAFT, P
 
 Verification: backend **1,242 unit** passed; typecheck/lint clean; `prisma migration check` passed; isolated backend build + native import and isolated frontend build passed. Disposable PostgreSQL, all 34 auth-integration files: **424 passed** (**44 migration-data + 380 behaviour**), 1 existing opt-in case skipped. Frontend unchanged.
 
+
+### PR-3 readiness before merge (2026-12-03)
+
+Owner approved interpretations 1–6 as OD-109..OD-114 (OD-112 follow-up: the merchant app and imports must send a locality when the app is updated); 7 and 8 remain as stated.
+
+| Rule | Status | Implementation | Tests |
+| --- | --- | --- | --- |
+| OD-105 zone ↔ town readiness | done | `dev:seed` links every DEMO zone to its listed town and fails if one is missing (`dev-seed/demo-seeder.ts`); one-time idempotent step `npm run data:link-zone-towns` (`src/zone-town-autolink.ts`, `be/merchant-pricing/zone-town-autolink.ts`): per company under the company lock, links an active zone only when its city exactly equals one town name after Arabic normalization and the town is unlinked in that company; inserts `delivery_zone_localities` only (createdById `SYSTEM:zone-town-autolink`), reports unmatched zones (NO_MATCHING_TOWN, AMBIGUOUS_TOWN, TOWN_IN_ANOTHER_ZONE, TOWN_CLAIMED_BY_SEVERAL_ZONES, INACTIVE_ZONE). Not run against any shared database. | `zone-town-autolink.spec.ts` (5); `it/zone-town-autolink…` (exact match, no money change, cross-company, idempotent, duplicate claims, concurrent link); `it/dev-seed…` › "links every demo zone to its own town" |
+| OD-48, OD-47 (priced zone needs a linked town) | done | `be/onboarding/onboarding.ts` `linkedPricedZones` fact; `onboarding.repository.ts` single statement; hint copy `fe/features/dashboard/onboarding-copy.ts` | `onboarding.spec.ts`, `onboarding.http.spec.ts`, `it/onboarding…` (priced without town, town without price, cross-company) |
+| OD-105 parcel form "outside delivery area" | done | `fe/features/operations/parcel-validation.ts` maps `OUTSIDE_DELIVERY_AREA` to the town field; `parcel-address-fields.tsx` shows the message with a Pricing link for Company Admins, an "ask an administrator" text otherwise (AR/EN) | `parcel-validation.action.spec.ts`; `operations.browser.spec.ts` › "OD-105 a town outside every delivery zone…" (admin, operations; EN/AR) |
+| OD-100, OD-104, OD-108 UI honesty | done | `fe/features/merchant-pricing/*`: "Propose plan" / "Send proposal", success "Proposal sent to the merchant — waiting for approval." (AR/EN), never "assigned"; plan and tariff dialogs and their success notice say changes reach merchants only after approval | `pricing.browser.spec.ts` (proposal EN/AR, plan/tariff notices) |
