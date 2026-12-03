@@ -16,6 +16,8 @@ export type Subscription = {
   current: {
     sequence: number; planId: string; versionId: string; nameAr: string; nameEn: string; version: number;
     legacy: boolean; planStatus: "ACTIVE" | "ARCHIVED"; startsOn: string; endsOn: string | null; ended: boolean;
+    /** OD-95/OD-99: the server-computed subscription phase and its dates. */
+    phase: "ACTIVE" | "GRACE" | "READ_ONLY"; graceEndsOn: string | null; readOnlySince: string | null;
   } | null;
   limits: { plan: Limits; effective: Limits } | null;
   assignments: {
@@ -61,7 +63,8 @@ const isLabel = (value: unknown) => value === null || (record(value) && text(val
 function isCurrent(value: unknown) {
   return value === null || (record(value) && positive(value.sequence) && text(value.planId) && text(value.versionId) && text(value.nameAr) &&
     text(value.nameEn) && positive(value.version) && typeof value.legacy === "boolean" && (value.planStatus === "ACTIVE" || value.planStatus === "ARCHIVED") &&
-    date(value.startsOn) && optionalDate(value.endsOn) && typeof value.ended === "boolean");
+    date(value.startsOn) && optionalDate(value.endsOn) && typeof value.ended === "boolean" &&
+    ["ACTIVE", "GRACE", "READ_ONLY"].includes(String(value.phase)) && optionalDate(value.graceEndsOn) && optionalDate(value.readOnlySince));
 }
 export function isException(value: unknown): value is Subscription["exceptions"][number] {
   return record(value) && text(value.id) && isLimitKey(value.limitKey) && isPlanLimit(value.value) && text(value.reason) && optionalDate(value.endsOn) &&

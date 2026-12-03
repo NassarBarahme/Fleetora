@@ -10,6 +10,7 @@ import {
   decideCompanyAccess,
 } from '../companies/company-access.gate.js';
 import { legacyPlanVersionId, recordPlanLink } from '../platform-plans/legacy-plan.js';
+import { readSubscriptionStatus } from '../platform-plans/subscription-phase.js';
 import { dateToInstant, instantToMs } from '../../common/utils/temporal.js';
 import { matchesOneTimeTokenVerifier } from './token/one-time-token.js';
 
@@ -45,6 +46,11 @@ export class AuthRepository {
 
   async findUserById(userId: string) {
     return this.prisma.User.where({ id: userId }).first();
+  }
+
+  /** OD-95/OD-98: the company's subscription phase and dates, computed now. */
+  subscriptionStatus(companyId: string) {
+    return readSubscriptionStatus(this.prisma.db.orm.public, companyId);
   }
 
   findCompanyAccess(companyId: string) {

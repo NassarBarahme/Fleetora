@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SessionGate } from "@/features/auth/session/session-gate";
 import { CompanyDialog } from "@/features/companies/company-dialog";
 import { useCompanyRequest } from "@/features/companies/company-client";
+import { GraceSettingCard } from "./grace-setting-card";
 import { PlatformShell } from "@/features/platform/platform-shell";
 import { isPlatformMe, type PlatformMe } from "@/features/platform/platform-contract";
 import { formatDate } from "@/lib/date-time";
@@ -221,6 +222,8 @@ function Plans() {
         <EmptyState title={c("No plans yet.", "لا توجد باقات بعد.")} hint={c("Create a plan to offer it to companies.", "أنشئ باقة لتقديمها للشركات.")}
           action={<Button onClick={() => openEditor({ mode: "create" })}>{c("Create a plan", "أنشئ باقة")}</Button>} />
       ))}
+      {/* OD-96: platform-wide subscription settings live on the Plans page (no new navigation item). */}
+      {ready && <GraceSettingCard />}
       <CompanyDialog
         title={editor?.mode === "edit" ? c("Edit plan", "تعديل الباقة") : c("Create plan", "إنشاء باقة")}
         description={editor?.mode === "edit"

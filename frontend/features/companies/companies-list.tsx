@@ -22,7 +22,7 @@ import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { cn } from "@/lib/utils";
 import { useCompanyRequest } from "./company-client";
 import { COMPANY_STATUSES, companyPlanName, isCompany, isCompanyPage, type CompanyPage, type CompanyStatus } from "./company-contract";
-import { companyErrors, companyStatuses } from "./company-copy";
+import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
 import { CompanyDialog } from "./company-dialog";
 import { CompanyFields, basicCompanyInput } from "./company-fields";
 import { usePlatformIdentity } from "./company-transitions";
@@ -187,7 +187,8 @@ export function CompaniesList() {
               </td>
               <td className="px-4 py-3">{item.city || "—"}</td>
               <td className="px-4 py-3"><StatusBadge value={item.status}>{statusLabel(item.status)}</StatusBadge></td>
-              <td className="px-4 py-3 whitespace-nowrap">{item.platformPlan ? <>{companyPlanName(item.platformPlan, locale)} · <bdi className="tabular-nums">v{item.platformPlan.version}</bdi></> : "—"}</td>
+              <td className="px-4 py-3 whitespace-nowrap">{item.platformPlan ? <>{companyPlanName(item.platformPlan, locale)} · <bdi className="tabular-nums">v{item.platformPlan.version}</bdi></> : "—"}
+                {item.subscriptionPhase && item.subscriptionPhase !== "ACTIVE" && <StatusBadge value={item.subscriptionPhase} className="ms-2">{c(...subscriptionPhases[item.subscriptionPhase])}</StatusBadge>}</td>
               <td className="px-4 py-3 whitespace-nowrap">{item.createdAt ? <time dateTime={item.createdAt} title={formatDateTime(item.createdAt, locale)}>{formatRelativeAge(item.createdAt, now, locale)}</time> : "—"}</td>
             </tr>)}
           </tbody>

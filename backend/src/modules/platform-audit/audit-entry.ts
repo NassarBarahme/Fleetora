@@ -6,7 +6,7 @@ import { statusTransition, type Status, type StatusAction } from '../companies/c
  * human-readable fields here and never returned raw. Identifiers leave only as link/filter values
  * (actor.id, company.id), never inside `details`.
  */
-export const AUDIT_TYPES = ['COMPANY_STATUS', 'COMPANY_SETUP', 'SUBSCRIPTION', 'EXCEPTIONS', 'PAYMENTS', 'PLANS', 'TEAM'] as const;
+export const AUDIT_TYPES = ['COMPANY_STATUS', 'COMPANY_SETUP', 'SUBSCRIPTION', 'EXCEPTIONS', 'PAYMENTS', 'PLANS', 'TEAM', 'SETTINGS'] as const;
 export type AuditType = (typeof AUDIT_TYPES)[number];
 
 const ACTIONS = {
@@ -17,11 +17,13 @@ const ACTIONS = {
   PAYMENTS: ['PAYMENT_RECORDED', 'PAYMENT_VOIDED'],
   PLANS: ['PLAN_CREATED', 'PLAN_VERSIONED', 'PLAN_ARCHIVED'],
   TEAM: ['PLATFORM_INVITATION_ISSUED', 'PLATFORM_INVITATION_ACCEPTED', 'PLATFORM_INVITATION_REVOKED', 'PLATFORM_STAFF_CHANGED', 'PLATFORM_BOOTSTRAP_ISSUED'],
+  // OD-96: platform-wide settings changes (amends OD-80).
+  SETTINGS: ['GRACE_DAYS_CHANGED'],
 } as const satisfies Record<AuditType, readonly string[]>;
 export type AuditAction = (typeof ACTIONS)[AuditType][number];
 /** Which source table records each type (used to keep the SQL union narrow). */
 export const SOURCE_TYPES = {
-  platform: ['TEAM'],
+  platform: ['TEAM', 'SETTINGS'],
   company: ['COMPANY_STATUS', 'COMPANY_SETUP', 'SUBSCRIPTION', 'EXCEPTIONS', 'PAYMENTS'],
   plan: ['PLANS'],
 } as const satisfies Record<AuditRow['source'], readonly AuditType[]>;
@@ -83,6 +85,8 @@ export type AuditDetails = {
   payment?: { amount: string; currency: string; note: string | null };
   member?: { name: string | null; email: string | null };
   active?: boolean;
+  /** OD-96: grace length change in whole days. */
+  graceDays?: { from: number; to: number };
 };
 export type AuditEntry = {
   at: string;
@@ -165,6 +169,11 @@ function details(row: AuditRow, action: AuditAction, lookups: AuditLookups): { d
       return { details: { member: { name: null, email: lookup(lookups.invitations, row.subjectId) } }, reason: null };
     case 'PLATFORM_INVITATION_ACCEPTED':
       return { details: { member: { name: lookup(lookups.users, row.subjectId), email: null } }, reason: null };
+    case 'GRACE_DAYS_CHANGED': {
+      const from = whole(field(d, 'from'));
+      const to = whole(field(d, 'to'));
+      return { details: from !== null && to !== null ? { graceDays: { from, to } } : {}, reason: null };
+    }
     case 'PLATFORM_STAFF_CHANGED': {
       const active = field(d, 'active');
       return {

@@ -46,3 +46,8 @@ export const companyEvents: Record<string, [string, string]> = {
   ],
   COMPANY_ADMIN_ACTIVATED: ["Primary admin activated", "تفعيل المدير الأساسي"],
 };
+/** OD-99: subscription phase badges; ACTIVE adds no badge next to the company status. */
+export const subscriptionPhases: Record<"GRACE" | "READ_ONLY", [string, string]> = {
+  GRACE: ["Grace period", "فترة سماح"],
+  READ_ONLY: ["Read-only", "للقراءة فقط"],
+};

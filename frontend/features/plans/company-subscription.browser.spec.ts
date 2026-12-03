@@ -25,7 +25,7 @@ const company = {
 function initialSubscription() {
   return {
     companyId, currency: "JOD", today,
-    current: { sequence: 2, planId: basicId, versionId: basic.versionId, nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: today, endsOn: "2027-11-30" as string | null, ended: false },
+    current: { sequence: 2, planId: basicId, versionId: basic.versionId, nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: today, endsOn: "2027-11-30" as string | null, ended: false, phase: "ACTIVE", graceEndsOn: null as string | null, readOnlySince: null as string | null },
     limits: { plan: { maxDrivers: 5, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 }, effective: { maxDrivers: 12, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 } },
     assignments: [
       { id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 1 }, startsOn: today, endsOn: "2027-11-30", reason: "Upgrade after pilot", actorName: "Platform Owner", system: false, createdAt: "2026-12-01T08:00:00Z" },
@@ -157,14 +157,15 @@ for (const locale of ["en", "ar"] as const)
     if (ar) await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });
 
-test("OD-78 chip: Ends in N days at 30 days or fewer, Ended after the end date, Legacy always Active", async ({ page }) => {
+test("OD-78/OD-99 chip: Ends in N days at 30 days or fewer, Grace after the end date, Legacy always Active", async ({ page }) => {
   sub = { ...sub, current: { ...sub.current, endsOn: "2026-12-20" } };
   await open(page);
   await expect(card(page, "Current plan")).toContainText("Ends in 19 days");
-  sub = { ...sub, current: { ...sub.current, endsOn: "2026-11-30", ended: true } };
+  sub = { ...sub, current: { ...sub.current, endsOn: "2026-11-30", ended: true, phase: "GRACE", graceEndsOn: "2026-12-07", readOnlySince: "2026-12-08" } };
   await page.reload();
-  await expect(card(page, "Current plan")).toContainText("Ended");
-  sub = { ...sub, current: { ...sub.current, legacy: true, endsOn: null, ended: false } };
+  await expect(card(page, "Current plan")).toContainText("Grace, 6 days left");
+  await expect(card(page, "Current plan")).not.toContainText("Ended");
+  sub = { ...sub, current: { ...sub.current, legacy: true, endsOn: null, ended: false, phase: "ACTIVE", graceEndsOn: null, readOnlySince: null } };
   await page.reload();
   await expect(card(page, "Current plan")).toContainText("Active");
   await expect(card(page, "Current plan")).toContainText("No end date");

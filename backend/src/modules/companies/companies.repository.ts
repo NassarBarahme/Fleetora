@@ -15,7 +15,8 @@ import {
   companyOperable,
   companyTransition,
 } from './company-policy.js';
-import { decideCompanyAccess } from './company-access.gate.js';
+import { decideCompanyAccess, enforceSubscriptionPhase } from './company-access.gate.js';
+import { readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
 import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
@@ -206,13 +207,19 @@ export class CompaniesRepository {
     const rows = page.length
       ? await this.prisma.Company.where((c) => c.id.in(page)).all()
       : [];
-    const [plans, cities] = await Promise.all([this.linkedPlans(rows), this.cities(page)]);
+    const [plans, cities, phases] = await Promise.all([
+      this.linkedPlans(rows),
+      this.cities(page),
+      readSubscriptionStatuses(this.prisma.db.orm.public, page),
+    ]);
     const byId = new Map(
       rows.map((row) => [
         row.id,
         {
           ...profile(row, plans.get(row.platformPlanVersionId ?? '') ?? null),
           city: cities.get(row.id)?.locality ?? null,
+          // OD-99: subscription phase badge (OD-95).
+          subscriptionPhase: phases.get(row.id)?.phase ?? 'ACTIVE',
         },
       ]),
     );
@@ -260,7 +267,11 @@ export class CompaniesRepository {
       : [];
     const names = new Map(actors.map((u) => [u.id, u.fullName]));
     return {
-      company: await this.view(company),
+      company: {
+        ...(await this.view(company)),
+        // OD-99: subscription phase badge (OD-95).
+        subscriptionPhase: (await readSubscriptionStatus(this.prisma.db.orm.public, id)).phase,
+      },
       primaryAdminId: company.primaryAdminId,
       admins: admins.map((u) => ({
         id: u.id,
@@ -310,9 +321,11 @@ export class CompaniesRepository {
       if (
         resubmit
           ? company.approvalStatus !== 'REJECTED'
-          : !decideCompanyAccess(company, 'write.other').allowed
+          : !decideCompanyAccess(company, 'company.profile').allowed
       )
         throw new ConflictException('Company transition is not allowed');
+      // OD-97: a READ_ONLY company cannot edit its profile; resubmission happens before approval.
+      if (!resubmit) await enforceSubscriptionPhase(tx, company.id, 'company.profile', 'company');
       const updated = await tx.orm.public.Company.where({
         id: company.id,
       }).update({
@@ -515,9 +528,11 @@ export class CompaniesRepository {
         !row ||
         row.acceptedAt ||
         row.revokedAt ||
-        !decideCompanyAccess(company, 'write.other').allowed
+        !decideCompanyAccess(company, 'company.admin.accept').allowed
       )
         throw new BadRequestException('Invitation invalid, used or revoked');
+      // OD-97: allowed in READ_ONLY (platform-issued); kept so the map stays the single authority.
+      await enforceSubscriptionPhase(tx, company.id, 'company.admin.accept', 'company');
       if (Temporal.Instant.compare(row.expiresAt, Temporal.Now.instant()) <= 0)
         throw new BadRequestException('Invitation expired');
       await this.lockUser(tx, row.issuedById);

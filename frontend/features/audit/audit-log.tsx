@@ -255,6 +255,7 @@ function AuditDetailsList({ entry, who }: { entry: AuditEntry; who: string }) {
   if (d.payment?.note) rows.push([c("Note", "ملاحظة"), d.payment.note]);
   if (d.member?.name) rows.push([c("Team member", "عضو الفريق"), d.member.name]);
   if (d.member?.email) rows.push([c("Email", "البريد الإلكتروني"), <bdi key="email" dir="ltr">{d.member.email}</bdi>]);
+  if (d.graceDays) rows.push([c("Grace period", "فترة السماح"), <bdi key="grace" className="tabular-nums">{c(`${d.graceDays.from} → ${d.graceDays.to} days`, `${d.graceDays.from} ← ${d.graceDays.to} يومًا`)}</bdi>]);
   if (d.active !== undefined) rows.push([c("Access", "الوصول"), d.active ? c("Active", "نشط") : c("Inactive", "موقوف")]);
   if (entry.reason) rows.push([c("Reason", "السبب"), entry.reason]);
   rows.push([c("By", "بواسطة"), who], [c("Date", "التاريخ"), <bdi key="at">{formatDateTime(entry.at, locale, BUSINESS_TIME_ZONE)}</bdi>]);

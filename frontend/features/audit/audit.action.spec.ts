@@ -33,6 +33,7 @@ test.describe("OD-80 one shared translator: audit sentences in English and Arabi
     [entry("PLATFORM_INVITATION_REVOKED", { member: { name: null, email: "x@example.invalid" } }), "Revoked the invitation for x@example.invalid", "إلغاء دعوة x@example.invalid"],
     [entry("PLATFORM_STAFF_CHANGED", { member: { name: "Rana", email: null }, active: false }), "Deactivated Rana", "إيقاف Rana"],
     [entry("PLATFORM_STAFF_CHANGED", { member: { name: "Rana", email: null }, active: true }), "Reactivated Rana", "إعادة تفعيل Rana"],
+    [entry("GRACE_DAYS_CHANGED", { graceDays: { from: 7, to: 14 } }, { type: "SETTINGS", company: null }), "Changed the grace period from 7 to 14 days", "تغيير فترة السماح من 7 إلى 14 يومًا"],
   ];
   test("covers every action with a plain sentence and no internal keys", () => {
     expect(new Set(cases.map(([item]) => item.action))).toEqual(new Set(AUDIT_ACTIONS));

@@ -188,6 +188,10 @@
       "model": "PlatformPlan",
       "namespace": "public"
     },
+    "platform_settings": {
+      "model": "PlatformSetting",
+      "namespace": "public"
+    },
     "platform_staff": {
       "model": "PlatformStaff",
       "namespace": "public"
@@ -9240,6 +9244,57 @@
               },
               "namespaceId": "public",
               "table": "platform_plan_versions"
+            }
+          },
+          "PlatformSetting": {
+            "fields": {
+              "graceDays": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "graceDays": {
+                  "column": "graceDays"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "platform_settings"
             }
           },
           "PlatformStaff": {
@@ -19503,6 +19558,49 @@
                 }
               ]
             },
+            "platform_settings": {
+              "checks": [
+                {
+                  "expression": "\"id\" = 'PLATFORM' AND \"graceDays\" BETWEEN 0 AND 90 AND \"revision\" > 0",
+                  "name": "platform_settings_terms_3e53c633",
+                  "prefix": "platform_settings_terms"
+                }
+              ],
+              "columns": {
+                "graceDays": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "platform_staff": {
               "checks": [
                 {
@@ -22072,7 +22170,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "652219ee322b481ccc47fbb4a05bf0bd2a418a0f4a6272478fad7ea7f1713352"
+    "storageHash": "6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1"
   },
   "execution": {
     "executionHash": "82f6da4de420560b9156711c8dbb340e3b7a813bf41c7bd84d7007ce08acf26f",

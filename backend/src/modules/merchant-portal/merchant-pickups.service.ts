@@ -105,7 +105,7 @@ export class MerchantPickupsService {
         input.method === 'COMPANY_PICKUP',
       );
     });
-    const id = await this.store.write(actor, 'PICKUP_MANAGE', 'write.other', (tx, context) =>
+    const id = await this.store.write(actor, 'PICKUP_MANAGE', 'pickup', (tx, context) =>
       this.store.idempotent(
         tx,
         context,
@@ -200,7 +200,7 @@ export class MerchantPickupsService {
     id: string,
     input: MerchantPickupActionDto,
   ) {
-    await this.store.write(actor, 'PICKUP_MANAGE', 'write.other', async (tx, context) => {
+    await this.store.write(actor, 'PICKUP_MANAGE', 'pickup', async (tx, context) => {
       const pickup = await tx.orm.public.PickupRequest.where({
         id,
         companyId: context.companyId,
@@ -402,7 +402,7 @@ export class MerchantPickupsService {
     await this.companyStore.write(
       actor,
       'reviewPickups',
-      'write.other',
+      'pickup',
       async (tx, companyId) => {
         const pickup = await tx.orm.public.PickupRequest.where({
           id,
@@ -481,7 +481,7 @@ export class MerchantPickupsService {
     await this.companyStore.write(
       actor,
       'receivePickups',
-      'write.other',
+      'pickup',
       async (tx, companyId) => {
         const pickup = await tx.orm.public.PickupRequest.where({
           id,

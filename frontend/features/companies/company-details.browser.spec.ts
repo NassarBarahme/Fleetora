@@ -26,6 +26,8 @@ const usage = {
   ],
 };
 let server: Server, company: typeof baseCompany, history: Record<string, unknown>[], writes: { path: string; body: Record<string, unknown> }[], listQueries: URLSearchParams[];
+// OD-95/OD-99: subscription phase per company and the Subscription tab chip state.
+let phases: Record<string, string>, current: { endsOn: string | null; ended: boolean; phase: string; graceEndsOn: string | null; readOnlySince: string | null };
 test.beforeAll(async () => {
   server = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -42,13 +44,14 @@ test.beforeAll(async () => {
       listQueries.push(url.searchParams);
       const all = [{ ...company, city: "Ramallah" }, ...others.map((other) => ({ ...other, city: null }))];
       const status = url.searchParams.get("status");
-      const items = all.filter((item) => (!status || item.status === status) && (!url.searchParams.get("planId") || item.platformPlan.nameEn === "Basic"));
+      const items = all.filter((item) => (!status || item.status === status) && (!url.searchParams.get("planId") || item.platformPlan.nameEn === "Basic"))
+        .map((item) => ({ ...item, subscriptionPhase: phases[item.id] ?? "ACTIVE" }));
       return send({ items, page: 1, pageSize: 25, hasNext: false, total: items.length, counts: { ALL: 3, PENDING: 1, ACTIVE: 1, SUSPENDED: 1, REJECTED: 0 } });
     }
     if (url.pathname === `/platform/companies/${companyId}/usage`) return send(usage);
     if (url.pathname === `/platform/companies/${companyId}/subscription`) return send({
       companyId, currency: "ILS", today: "2026-12-02",
-      current: { sequence: 2, planId, versionId: "v", nameAr: "الأساسية", nameEn: "Basic", version: 2, legacy: false, planStatus: "ACTIVE", startsOn: "2026-12-01", endsOn: "2027-11-30", ended: false },
+      current: { sequence: 2, planId, versionId: "v", nameAr: "الأساسية", nameEn: "Basic", version: 2, legacy: false, planStatus: "ACTIVE", startsOn: "2026-12-01", ...current },
       limits: { plan: { maxDrivers: 10, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 }, effective: { maxDrivers: 12, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 } },
       assignments: [{ id: "a2", sequence: 2, from: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, to: { nameAr: "الأساسية", nameEn: "Basic", version: 2 }, startsOn: "2026-12-01", endsOn: "2027-11-30", reason: "Annual plan", actorName: "Platform Owner", system: false, createdAt: "2026-12-01T08:00:00Z" },
         { id: "a1", sequence: 1, from: null, to: { nameAr: "الباقة القديمة", nameEn: "Legacy", version: 1 }, startsOn: "2026-01-16", endsOn: null, reason: "Initial plan link (OD-57)", actorName: null, system: true, createdAt: "2026-01-16T08:00:00Z" }],
@@ -66,7 +69,7 @@ test.beforeAll(async () => {
     }
     if (url.pathname === `/platform/companies/${companyId}`)
       return send({
-        company, primaryAdminId: "u-admin", admins: [{ id: "u-admin", name: "Samer Haddad", email: "samer@example.invalid", active: true, verified: true }],
+        company: { ...company, subscriptionPhase: phases[companyId] ?? "ACTIVE" }, primaryAdminId: "u-admin", admins: [{ id: "u-admin", name: "Samer Haddad", email: "samer@example.invalid", active: true, verified: true }],
         headquarters: { locality: "Ramallah", street: "Al-Irsal street", landmark: "Near the clock tower" }, statusHistory: history, events: [],
       });
     res.writeHead(404).end("{}");
@@ -76,6 +79,8 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 test.beforeEach(async ({ context }) => {
   company = { ...baseCompany }; writes = []; listQueries = [];
+  phases = {};
+  current = { endsOn: "2027-11-30", ended: false, phase: "ACTIVE", graceEndsOn: null, readOnlySince: null };
   history = [
     { id: "e2", action: "COMPANY_APPROVED", from: "PENDING", to: "ACTIVE", reason: null, actorName: "Platform Owner", at: "2026-01-17T10:00:00Z" },
     { id: "e1", action: "COMPANY_REGISTRATION_REQUESTED", from: null, to: "PENDING", reason: null, actorName: "Samer Haddad", at: "2026-01-16T08:00:00Z" },
@@ -225,3 +230,38 @@ for (const locale of ["en", "ar"] as const)
         await shot(page, `details-${tab}-${locale}-${width}`);
       }
     });
+
+for (const locale of ["en", "ar"] as const)
+  test(`OD-99 list and details show GRACE (warning) and READ_ONLY (danger) subscription badges; ACTIVE adds none (${locale})`, async ({ page, context }) => {
+    const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
+    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+    phases = { [companyId]: "READ_ONLY", [others[0].id]: "GRACE" };
+    await page.goto("/platform/companies");
+    const table = page.getByRole("region", { name: c("Companies", "الشركات") });
+    const readOnly = table.getByRole("row", { name: /Al-Quds Express/ }).getByText(c("Read-only", "للقراءة فقط"), { exact: true });
+    await expect(readOnly).toBeVisible();
+    await expect(readOnly).toHaveClass(/text-danger-foreground/);
+    const grace = table.getByRole("row", { name: /شركة نابلس/ }).getByText(c("Grace period", "فترة سماح"), { exact: true });
+    await expect(grace).toBeVisible();
+    await expect(grace).toHaveClass(/text-warning/);
+    await expect(table.getByRole("row", { name: /Hebron Logistics/ }).getByText(c("Grace period", "فترة سماح"), { exact: true })).toHaveCount(0);
+    await expect(table.getByRole("row", { name: /Hebron Logistics/ }).getByText(c("Read-only", "للقراءة فقط"), { exact: true })).toHaveCount(0);
+    await openDetails(page, locale);
+    await expect(page.getByRole("region", { name: c("Company summary", "ملخص الشركة") }).getByText(c("Read-only", "للقراءة فقط"), { exact: true })).toBeVisible();
+  });
+
+test("OD-99 Subscription tab chip: Grace with days left, Grace ends today, Read-only; never Ended", async ({ page }) => {
+  current = { endsOn: "2026-11-30", ended: true, phase: "GRACE", graceEndsOn: "2026-12-07", readOnlySince: "2026-12-08" };
+  await openDetails(page, "en", "subscription");
+  const card = page.getByRole("region", { name: "Current plan" });
+  await expect(card.getByText("Grace, 5 days left", { exact: true })).toBeVisible();
+  current = { ...current, graceEndsOn: "2026-12-02", readOnlySince: "2026-12-03" };
+  await page.reload();
+  await expect(card.getByText("Grace ends today", { exact: true })).toBeVisible();
+  current = { endsOn: "2026-11-01", ended: true, phase: "READ_ONLY", graceEndsOn: "2026-11-08", readOnlySince: "2026-11-09" };
+  await page.reload();
+  await expect(card.getByText("Read-only", { exact: true })).toBeVisible();
+  await expect(card.getByText("Ended", { exact: true })).toHaveCount(0);
+  await openDetails(page, "ar", "subscription");
+  await expect(page.getByRole("region", { name: "الباقة الحالية" }).getByText("للقراءة فقط", { exact: true })).toBeVisible();
+});

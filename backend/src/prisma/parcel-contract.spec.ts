@@ -239,6 +239,12 @@ describe('parcel persistence compatibility and invariants', () => {
         }
         continue;
       }
+      // OD-96: one platform-wide settings row; it references no company and no record.
+      if (name === 'platform_settings') {
+        expect(table.columns).not.toHaveProperty('companyId');
+        expect(table.foreignKeys).toEqual([]);
+        continue;
+      }
       if (!Object.hasOwn(table.columns, 'companyId')) {
         expect(['platform_staff', 'platform_invitations', 'platform_access_events']).toContain(name);
         for (const foreignKey of table.foreignKeys) {

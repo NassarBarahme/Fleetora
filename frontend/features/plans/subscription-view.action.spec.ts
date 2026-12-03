@@ -4,19 +4,19 @@ import { companyTimeline } from "@/features/companies/company-timeline-model";
 import { isSubscription } from "./subscription-contract";
 
 const today = "2026-12-02";
-const current = (endsOn: string | null, legacy = false) => ({ legacy, endsOn });
+const current = (endsOn: string | null, legacy = false) => ({ legacy, endsOn, phase: "ACTIVE" as const, graceEndsOn: null });
 
 test.describe("OD-78 current plan chip (Asia/Hebron calendar days)", () => {
   test("Active with no end date and always for Legacy", () => {
     expect(planChip(current(null), today)).toEqual({ status: "ACTIVE", daysLeft: null });
     expect(planChip(current("2026-12-05", true), today)).toEqual({ status: "ACTIVE", daysLeft: null });
   });
-  test("Active with days left above 30, Ends in N days at 30 or fewer, Ended after the end date", () => {
+  test("Active with days left above 30, Ends in N days at 30 or fewer, Grace after the end date (OD-99)", () => {
     expect(planChip(current("2027-11-30"), today)).toEqual({ status: "ACTIVE", daysLeft: 363 });
     expect(planChip(current("2027-01-01"), today)).toEqual({ status: "ENDING_SOON", daysLeft: 30 });
     expect(planChip(current("2027-01-02"), today)).toEqual({ status: "ACTIVE", daysLeft: 31 });
     expect(planChip(current(today), today)).toEqual({ status: "ENDING_SOON", daysLeft: 0 });
-    expect(planChip(current("2026-12-01"), today)).toEqual({ status: "ENDED", daysLeft: 0 });
+    expect(planChip({ ...current("2026-12-01"), phase: "GRACE", graceEndsOn: "2026-12-08" }, today)).toEqual({ status: "GRACE", daysLeft: 6 });
   });
   test("counts whole calendar days across a DST change", () => {
     expect(planChip(current("2027-03-28"), "2027-03-25")).toEqual({ status: "ENDING_SOON", daysLeft: 3 });

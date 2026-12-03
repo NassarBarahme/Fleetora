@@ -217,7 +217,7 @@ export class DriverIdentityRepository {
     tokenHash: string,
     expiresAt: Temporal.Instant,
   ) {
-    return this.write(actor, workerId, 'write.other', async (tx, companyId, worker) => {
+    return this.write(actor, workerId, 'driver.invite', async (tx, companyId, worker) => {
       const phone = normalizeDriverPhone(worker.phone);
       const existing = await tx.orm.public.DriverAccount.where({ phone })
         .select('workerId', 'companyId')
@@ -253,7 +253,7 @@ export class DriverIdentityRepository {
     });
   }
   revokeInvitation(actor: TokenPayload, workerId: string) {
-    return this.write(actor, workerId, 'write.other', async (tx, companyId) => {
+    return this.write(actor, workerId, 'access.revoke', async (tx, companyId) => {
       const latest = await tx.orm.public.DriverInvitation.where({
         companyId,
         workerId,
@@ -276,7 +276,7 @@ export class DriverIdentityRepository {
     });
   }
   revokeAccess(actor: TokenPayload, workerId: string) {
-    return this.write(actor, workerId, 'write.other', async (tx, companyId) => {
+    return this.write(actor, workerId, 'access.revoke', async (tx, companyId) => {
       await this.revokeIdentity(tx, companyId, workerId);
       await this.audit(
         tx,
@@ -289,7 +289,7 @@ export class DriverIdentityRepository {
     });
   }
   offboard(actor: TokenPayload, workerId: string, revokeAccess: boolean) {
-    return this.write(actor, workerId, 'write.other', async (tx, companyId, worker) => {
+    return this.write(actor, workerId, 'access.revoke', async (tx, companyId, worker) => {
       if (!worker.offboardedAt)
         await tx.orm.public.Worker.where({ id: workerId, companyId }).update({
           offboardedAt: Temporal.Now.instant(),
@@ -317,7 +317,7 @@ export class DriverIdentityRepository {
     try {
       return await this.prisma.db.transaction(async (tx): Promise<DriverActivationOutcome> => {
         const { companyId, workerId } = initial;
-        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.activate');
+        const gate = await enterCompany(this.prisma, tx, companyId, 'driver.activate', { audience: 'driver' });
         if (!gate.decision.allowed) return 'INVALID';
         const worker = await this.lockWorker(tx, workerId, companyId);
         await tx.execute(

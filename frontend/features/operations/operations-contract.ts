@@ -53,6 +53,8 @@ export type Result =
       fieldErrors?: import("./parcel-validation").ParcelFieldErrors;
       /** OD-90: set on a 409 refused by the company's plan limit. */
       planLimit?: import("@/lib/api/plan-limit").PlanLimit;
+      /** OD-98: set on a 409 refused because the company subscription is read-only. */
+      readOnly?: import("@/lib/api/subscription-read-only").SubscriptionReadOnly;
     }
   | { status: "ready"; data: Data };
 export type Scalar = string | number | boolean | null;

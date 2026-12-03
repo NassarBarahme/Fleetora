@@ -274,7 +274,7 @@ export class ParcelFinanceRepository {
     const id = await this.store.monetary(
       actor,
       'approveSettlements',
-      'write.other',
+      'finance.correction',
       input.idempotencyKey,
       'ADJUSTMENT',
       input,
@@ -304,7 +304,7 @@ export class ParcelFinanceRepository {
     const result = await this.store.monetary(
       actor,
       'approveSettlements',
-      'write.other',
+      'finance.correction',
       input.idempotencyKey,
       `REVERSAL:${id}`,
       input,

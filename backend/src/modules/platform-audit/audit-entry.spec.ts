@@ -106,11 +106,17 @@ describe('BR-053/OD-80 platform audit entries are human-readable and typed', () 
       .toMatchObject({ reason: null, details: { previousPlan: null, plan: null } });
     expect(auditEntry(row('company', 'COMPANY_APPROVED', {}, { companyId: ids.company }), emptyLookups())?.company).toEqual({ id: ids.company, name: null });
   });
+  it('OD-96 maps a grace length change to Settings with from → to and no company', () => {
+    expect(auditEntry(row('platform', 'GRACE_DAYS_CHANGED', { from: 7, to: 14 }), emptyLookups()))
+      .toMatchObject({ type: 'SETTINGS', action: 'GRACE_DAYS_CHANGED', company: null, reason: null, details: { graceDays: { from: 7, to: 14 } } });
+    expect(auditEntry(row('platform', 'GRACE_DAYS_CHANGED', { from: 'x' }), emptyLookups())?.details).toEqual({});
+  });
   it('groups every recorded platform action into exactly one filter type', () => {
     const all = AUDIT_TYPES.flatMap((type) => auditActions(type));
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual([
       'COMPANY_ADMIN_INVITED', 'COMPANY_APPROVED', 'COMPANY_CREATED', 'COMPANY_REACTIVATED', 'COMPANY_REJECTED', 'COMPANY_SUSPENDED',
+      'GRACE_DAYS_CHANGED',
       'LIMIT_EXCEPTION_ADDED', 'LIMIT_EXCEPTION_REMOVED', 'PAYMENT_RECORDED', 'PAYMENT_VOIDED',
       'PLAN_ARCHIVED', 'PLAN_ASSIGNED', 'PLAN_CREATED', 'PLAN_VERSIONED',
       'PLATFORM_BOOTSTRAP_ISSUED', 'PLATFORM_INVITATION_ACCEPTED', 'PLATFORM_INVITATION_ISSUED', 'PLATFORM_INVITATION_REVOKED', 'PLATFORM_STAFF_CHANGED',

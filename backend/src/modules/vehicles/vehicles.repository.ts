@@ -136,7 +136,7 @@ export class VehiclesRepository {
     input: VehicleInputDto,
     id?: string,
   ): Promise<string> {
-    return this.write(actor, 'write.other', async (tx, companyId) => {
+    return this.write(actor, 'vehicle.edit', async (tx, companyId) => {
       const existing = id
         ? await tx.orm.public.Vehicle.where({ id, companyId })
             .select('id', 'manufacturer', 'model')
@@ -182,7 +182,7 @@ export class VehiclesRepository {
   }
   async remove(actor: TokenPayload, id: string): Promise<void> {
     try {
-      await this.write(actor, 'write.other', async (tx, companyId) => {
+      await this.write(actor, 'vehicle.edit', async (tx, companyId) => {
         // The company lock shared with assign() serializes fleet mutations.
         // Locking the vehicle also prevents new external FK references while
         // its existing company-scoped assignment is cleared and it is deleted.
@@ -224,7 +224,7 @@ export class VehiclesRepository {
   ): Promise<void> {
     return this.write(
       actor,
-      'write.other',
+      'vehicle.assign',
       async (tx, companyId) => {
         await tx.execute(
           this.prisma.db.raw

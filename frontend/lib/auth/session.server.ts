@@ -1,7 +1,7 @@
 import "server-only";
 import { getBackendEndpoint, requestBackend, readBackendBody } from "@/lib/api/backend.server";
 import { parseTokenPair, type TokenPair } from "./tokens.server";
-import { isSessionUser, type SessionUser } from "./session.types";
+import { isSessionUser, publicSubscription, type SessionUser } from "./session.types";
 
 type Credentials = { access?: string; refresh?: string };
 type SessionResult =
@@ -23,7 +23,7 @@ async function refreshTokens(refresh: string) {
 }
 
 function publicUser(user: SessionUser): SessionUser {
-  return { id: user.id, name: user.name, email: user.email, role: user.role, orgId: user.orgId, company: user.company ? { id: user.company.id, name: user.company.name, currency: user.company.currency, ...(user.company.approvalStatus ? {approvalStatus:user.company.approvalStatus} : {}) } : null };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, orgId: user.orgId, company: user.company ? { id: user.company.id, name: user.company.name, currency: user.company.currency, ...(user.company.approvalStatus ? {approvalStatus:user.company.approvalStatus} : {}), ...(user.company.subscription ? { subscription: publicSubscription(user.company.subscription) } : {}) } : null };
 }
 
 export async function resolveSession({ access, refresh }: Credentials): Promise<SessionResult> {

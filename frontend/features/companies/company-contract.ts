@@ -1,4 +1,5 @@
 import { record } from "@/features/platform/platform-contract";
+import { SUBSCRIPTION_PHASES, type SubscriptionPhase } from "@/lib/auth/session.types";
 export type Company = {
   id: string;
   name: string;
@@ -12,6 +13,8 @@ export type Company = {
   /** OD-56: the linked platform plan version (read-only); null only before a link exists. */
   platformPlan: CompanyPlatformPlan | null;
   revision: number;
+  /** OD-95/OD-99: the subscription phase (platform list and details). */
+  subscriptionPhase?: SubscriptionPhase;
   /** OD-75: headquarters city (OD-25 locality), list items only. */
   city?: string | null;
   createdAt?: string;
@@ -70,6 +73,7 @@ export function isCompany(value: unknown): value is Company {
       typeof value.rejectionReason === "string") &&
     typeof value.currency === "string" &&
     (value.platformPlan === null || isCompanyPlatformPlan(value.platformPlan)) &&
+    (value.subscriptionPhase === undefined || SUBSCRIPTION_PHASES.some((phase) => phase === value.subscriptionPhase)) &&
     Number.isInteger(value.revision)
   );
 }

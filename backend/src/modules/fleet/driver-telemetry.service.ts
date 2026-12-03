@@ -75,6 +75,7 @@ export class DriverTelemetryService {
         // OD-83: the signed company version is compared under the company lock.
         const gate = await enterCompany(prisma, tx, actor.companyId, access, {
           tokenVersion: actor.companyVersion,
+          audience: 'driver',
         });
         await tx.execute(
           prisma.db.raw
@@ -117,7 +118,7 @@ export class DriverTelemetryService {
       throw new BadRequestException(
         'Explicit sharing consent and expected revision required',
       );
-    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'driver.location', async (tx, workerId, companyId) => {
       const old = await tx.orm.public.DriverTrackingState.where({
         workerId,
         companyId,
@@ -162,7 +163,7 @@ export class DriverTelemetryService {
   async stopSharing(proof: unknown, sessionId: string) {
     if (typeof sessionId !== 'string' || !uuid.test(sessionId))
       throw new BadRequestException('Invalid sharing session');
-    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'driver.location', async (tx, workerId, companyId) => {
       const row = await tx.orm.public.DriverTrackingState.where({
         workerId,
         companyId,
@@ -196,7 +197,7 @@ export class DriverTelemetryService {
   async accept(proof: unknown, input: unknown) {
     // Reject identity-bearing fields even if a future adapter accidentally forwards them.
     validateTelemetry(input, Date.now());
-    const result = await this.write(proof, 'write.other', async (tx, workerId, companyId) => {
+    const result = await this.write(proof, 'driver.location', async (tx, workerId, companyId) => {
       const now = Date.now();
       const sample = validateTelemetry(input, now);
       const row = await tx.orm.public.DriverTrackingState.where({

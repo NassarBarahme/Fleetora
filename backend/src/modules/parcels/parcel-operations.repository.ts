@@ -261,7 +261,7 @@ export class ParcelOperationsRepository {
     const result = await this.store.write(
       actor,
       'manageMerchants',
-      id ? 'write.other' : 'merchant.create',
+      id ? 'merchant.edit' : 'merchant.create',
       async (tx, companyId) => {
         const currency = await companyCurrency(tx, companyId, input.currency);
         const data = {
@@ -547,7 +547,7 @@ export class ParcelOperationsRepository {
     const result = await this.store.write(
       actor,
       'manageParcels',
-      id ? 'write.other' : 'parcel.create',
+      id ? 'parcel.edit' : 'parcel.create',
       async (tx, companyId) => {
         const merchant = await tx.orm.public.Merchant.where({
           companyId,

@@ -12,6 +12,7 @@ import { NoAccess } from "@/components/shared/no-access";
 import { CompanyChip } from "@/features/company-hq/company-chip";
 import { canAccessWorkspaceRoute, matchesWorkspaceRoute, workspaceRoutesFor } from "./workspace-access";
 import styles from "./app-shell.module.css";
+import { SubscriptionBanner } from "./subscription-banner";
 
 type NavigationItem = {
   href: string;
@@ -311,6 +312,7 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
             </div>
           </div>
         </header>
+        <SubscriptionBanner user={user} />
         <main id="main-content" tabIndex={-1} className={`min-w-0 flex-1 outline-none ${mapPage ? "min-h-0 overflow-hidden" : "px-4 py-6 sm:px-6 lg:px-8"}`}>
           {allowed ? children : <div className={mapPage ? "px-4 py-6 sm:px-6 lg:px-8" : undefined}><NoAccess /></div>}
         </main>

@@ -15,6 +15,8 @@ const plan = (overrides: Record<string, unknown>) => ({
 const legacy = plan({ id: legacyId, legacy: true, nameAr: "الباقة القديمة", nameEn: "Legacy", descriptionAr: null, descriptionEn: null, maxDrivers: null, maxStaffUsers: null, maxParcelsPerMonth: null });
 const archived = plan({ id: archivedId, status: "ARCHIVED", revision: 2, nameAr: "باقة قديمة مؤرشفة", nameEn: "Retired", maxDrivers: 1 });
 let server: Server, reads: string[], writes: { path: string; body: unknown }[], conflict: string | null, archivedItems: unknown[];
+// OD-96: the platform grace setting.
+let setting: { graceDays: number; revision: number }, settingConflict: boolean, settingWrites: unknown[];
 test.beforeAll(async () => {
   server = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -26,6 +28,13 @@ test.beforeAll(async () => {
       return res.end(JSON.stringify({ success: true, data: { id, name: "Platform fixture", email: "platform@example.invalid", role: "PLATFORM_ADMIN", orgId: null, company: null } }));
     if (url.pathname === "/platform/me")
       return res.end(JSON.stringify({ success: true, data: { userId: id, name: "Platform fixture", email: "platform@example.invalid" } }));
+    if (url.pathname === "/platform/settings" && req.method === "GET") return res.end(JSON.stringify({ success: true, data: setting }));
+    if (url.pathname === "/platform/settings" && req.method === "PATCH") {
+      settingWrites.push(input);
+      if (settingConflict) return res.writeHead(409).end(JSON.stringify({ message: "Settings changed. Refresh before trying again" }));
+      setting = { graceDays: input.graceDays, revision: setting.revision + 1 };
+      return res.end(JSON.stringify({ success: true, data: setting }));
+    }
     if (url.pathname === "/platform/plans" && req.method === "GET") {
       const status = url.searchParams.get("status") ?? "";
       reads.push(status);
@@ -49,6 +58,7 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 test.beforeEach(async ({ context }) => {
   reads = []; writes = []; conflict = null; archivedItems = [archived];
+  setting = { graceDays: 7, revision: 0 }; settingConflict = false; settingWrites = [];
   await context.addCookies([
     { name: "fleetora_access", value: "fixture-access", url: "http://localhost:3100", httpOnly: true },
     { name: "fleetora_locale", value: "en", url: "http://localhost:3100" },
@@ -63,10 +73,10 @@ async function open(page: Page, locale: "en" | "ar") {
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 for (const locale of ["en", "ar"] as const)
-  test(`OD-59 platform navigation is Overview, Companies, Plans, Team with Plans current in ${locale}`, async ({ page }) => {
+  test(`OD-59/OD-79 platform navigation is Overview, Companies, Plans, Team, Audit log with Plans current in ${locale}`, async ({ page }) => {
     await open(page, locale);
     const nav = page.getByRole("navigation", { name: locale === "ar" ? "تنقل المنصة" : "Platform navigation" });
-    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق"] : ["Overview", "Companies", "Plans", "Team"]);
+    await expect(nav.getByRole("link")).toHaveText(locale === "ar" ? ["نظرة عامة", "الشركات", "الباقات", "الفريق", "سجل التدقيق"] : ["Overview", "Companies", "Plans", "Team", "Audit log"]);
     await expect(nav.getByRole("link", { name: locale === "ar" ? "الباقات" : "Plans" })).toHaveAttribute("aria-current", "page");
     if (locale === "ar") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });
@@ -175,5 +185,34 @@ for (const locale of ["en", "ar"] as const)
     await d2Screenshot(page, `plans-${locale}-390`);
     await page.getByRole("button", { name: locale === "ar" ? "إنشاء باقة" : "Create plan", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+
+for (const locale of ["en", "ar"] as const)
+  test(`OD-96 Subscription settings card saves the grace length with its revision (${locale})`, async ({ page }) => {
+    const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
+    await open(page, locale);
+    const card = page.getByRole("region", { name: c("Subscription settings", "إعدادات الاشتراك") });
+    const field = card.getByLabel(c("Grace period (days)", "فترة السماح (بالأيام)"));
+    await expect(field).toHaveValue("7");
+    await expect(card).toContainText(c(
+      "After a plan's end date, the company keeps working for this many days, then becomes read-only. Whole days from 0 to 90; applies to every company immediately.",
+      "بعد تاريخ انتهاء الباقة تستمر الشركة بالعمل هذا العدد من الأيام ثم تصبح للقراءة فقط. أيام كاملة من 0 إلى 90، وتُطبَّق على جميع الشركات فورًا.",
+    ));
+    const save = card.getByRole("button", { name: c("Save grace period", "حفظ فترة السماح") });
+    await field.fill("91");
+    await save.click();
+    await expect(card.getByRole("alert")).toHaveText(c("Enter whole days from 0 to 90.", "أدخل أيامًا كاملة من 0 إلى 90."));
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(settingWrites).toEqual([]);
+    await field.fill("14");
+    await save.click();
+    await expect(card.getByRole("status")).toHaveText(c("Grace period saved.", "تم حفظ فترة السماح."));
+    expect(settingWrites).toEqual([{ graceDays: 14, revision: 0 }]);
+    await field.fill("3");
+    settingConflict = true;
+    await save.click();
+    await expect(card.getByRole("alert")).toHaveText(c("This setting changed. Refresh and try again.", "تغيّر هذا الإعداد. حدّث وحاول مجددًا."));
+    expect(settingWrites).toEqual([{ graceDays: 14, revision: 0 }, { graceDays: 3, revision: 1 }]);
     expect(await noHorizontalScroll(page)).toBe(true);
   });

@@ -31,10 +31,10 @@ export class MerchantPricingResponsesService {
   async respond(actor: TokenPayload, id: string, input: RespondPricingVersionDto) {
     // Expiry is recorded in its own transaction, so it persists even though answering an
     // expired proposal is then refused (OD-101: EXPIRED status, audited).
-    await this.store.write(actor, undefined, 'write.other', (tx, context) =>
+    await this.store.write(actor, undefined, 'pricing.expire', (tx, context) =>
       this.versions.expireDue(tx, context.companyId, context.merchantId),
     );
-    return this.store.write(actor, undefined, 'write.other', async (tx, context) => {
+    return this.store.write(actor, undefined, 'pricing.respond', async (tx, context) => {
       this.owner(context);
       const version = await this.versions.respond(
         tx,

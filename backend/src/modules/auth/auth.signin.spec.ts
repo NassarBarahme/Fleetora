@@ -30,9 +30,12 @@ describe('AuthService signin', () => {
     isCompanyActiveForUser: vi.fn().mockResolvedValue(true),
     findUserById: vi.fn(),
     findSessionContextById: vi.fn(),
+    subscriptionStatus: vi.fn(),
     withRefreshTokenLock: vi.fn(),
     replacePasswordAndSession: vi.fn().mockResolvedValue(true),
   };
+  // OD-95/OD-98: the phase the session carries for the company app banner.
+  const grace = { phase: 'GRACE' as const, endsOn: '2026-12-01', graceEndsOn: '2026-12-08', readOnlySince: '2026-12-09' };
   const tokens = {
     generateAccessToken: vi.fn().mockResolvedValue('access-token'),
     generateRefreshToken: vi.fn().mockResolvedValue('refresh-token'),
@@ -43,6 +46,7 @@ describe('AuthService signin', () => {
     vi.clearAllMocks();
     repository.findUserByEmail.mockResolvedValue({ ...user });
     repository.isCompanyActiveForUser.mockResolvedValue(true);
+    repository.subscriptionStatus.mockResolvedValue(grace);
     repository.findUserById.mockResolvedValue({ ...user, refreshToken: currentRefreshVerifier });
     repository.findSessionContextById.mockResolvedValue({
       ...user,
@@ -203,7 +207,7 @@ describe('AuthService signin', () => {
       email: user.email,
       role: user.role,
       orgId: user.companyId,
-      company: { id: 'company-1', name: 'Amina Logistics', currency: 'JOD' },
+      company: { id: 'company-1', name: 'Amina Logistics', currency: 'JOD', subscription: grace },
     });
     expect(repository.findSessionContextById).toHaveBeenCalledWith(user.id);
   });
@@ -218,7 +222,8 @@ describe('AuthService signin', () => {
       await expect(service.getSessionUser(user.id)).resolves.toMatchObject({
         role,
         orgId: 'company-1',
-        company: { id: 'company-1', name: 'Amina Logistics' },
+        // OD-91/OD-98: merchant users get the phase only, never the plan dates.
+        company: { id: 'company-1', name: 'Amina Logistics', subscription: role === 'MERCHANT' ? { phase: 'GRACE' } : grace },
       });
     }
   });

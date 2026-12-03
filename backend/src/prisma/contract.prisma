@@ -254,6 +254,17 @@ model PlatformAccessEvent {
   @@map("platform_access_events")
 }
 
+// OD-95/OD-96: platform-wide settings, at most one row (id 'PLATFORM'). No row means the
+// defaults (grace 7 days); SUPER_ADMIN edits create or update it with an optimistic revision.
+model PlatformSetting {
+  id String @id
+  graceDays Int
+  revision Int
+  updatedAt DateTime @default(now())
+  @@check(expression: "\"id\" = 'PLATFORM' AND \"graceDays\" BETWEEN 0 AND 90 AND \"revision\" > 0", name: "platform_settings_terms")
+  @@map("platform_settings")
+}
+
 enum WorkerStatus {
   ACTIVE
   OFFLINE

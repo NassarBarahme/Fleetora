@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/backend.server";
 import { clientSourceFor } from "@/lib/api/client-source.server";
 import { planLimitFrom } from "@/lib/api/plan-limit";
+import { subscriptionReadOnlyFrom } from "@/lib/api/subscription-read-only";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import type {
   AcceptInvitationField,
@@ -50,8 +51,11 @@ export async function acceptStaffInvitationAction(
     if (response.status === 400)
       return { status: "error", message: "invalid", name };
     if (response.status === 409) {
-      // OD-88/OD-90: the company's staff limit is reached; other conflicts keep their message.
-      const planLimit = planLimitFrom(await readBackendBody(response));
+      // OD-98: the company is read-only; OD-88/OD-90: the staff limit is reached; other conflicts keep their message.
+      const conflict = await readBackendBody(response);
+      const readOnly = subscriptionReadOnlyFrom(conflict);
+      if (readOnly) return { status: "error", message: "conflict", name, readOnly };
+      const planLimit = planLimitFrom(conflict);
       return planLimit
         ? { status: "error", message: "conflict", name, planLimit }
         : { status: "error", message: "conflict", name };

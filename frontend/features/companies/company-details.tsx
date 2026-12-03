@@ -23,7 +23,7 @@ import { companyActions, type CompanyAction } from "./company-actions";
 import { useCompanyRequest } from "./company-client";
 import { CompanyTimeline } from "./company-timeline";
 import { companyPlanName, isCompany, isCompanyDetails, isCompanyUsage, type CompanyDetails, type CompanyUsage, type UsageItem } from "./company-contract";
-import { companyErrors, companyStatuses } from "./company-copy";
+import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
 import { TransitionDialog, transitionCopy, usePlatformIdentity, type CompanyTransition } from "./company-transitions";
 
 type Copy = [string, string];
@@ -131,6 +131,8 @@ export function CompanyDetailsPage({ id }: { id: string }) {
             <h1 className="break-words text-2xl font-semibold leading-8 text-brand-navy">{company.name}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <StatusBadge value={company.status}>{statusLabel(company.status)}</StatusBadge>
+              {company.subscriptionPhase && company.subscriptionPhase !== "ACTIVE" &&
+                <StatusBadge value={company.subscriptionPhase}>{c(...subscriptionPhases[company.subscriptionPhase])}</StatusBadge>}
               <span>{plan}</span>
             </p>
           </div>

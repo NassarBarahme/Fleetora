@@ -42,6 +42,7 @@ describe('real JWT authentication HTTP contracts (in-memory persistence)', () =>
       findUserById: async (id: string) => id === user.id ? { ...user } : null, // fresh row, like the database
       findUserByEmail: async (email: string) => email === user.email ? user : null,
       findCompanyAccess: async () => ({approvalStatus:'ACTIVE', suspended:false, accessVersion:0}),
+      subscriptionStatus: async () => ({ phase: 'ACTIVE' as const, endsOn: null, graceEndsOn: null, readOnlySince: null }),
       isCompanyActiveForUser: async () => !companySuspended,
       findSessionContextById: async () => ({ ...user, company: { id: companyId, name: 'Fixture Company', suspended: companySuspended } }),
       updateRefreshToken: async (_id: string, value: string | null) => { await tail; user.refreshToken = value; },

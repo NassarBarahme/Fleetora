@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'652219ee322b481ccc47fbb4a05bf0bd2a418a0f4a6272478fad7ea7f1713352'>;
+  StorageHashBase<'6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1'>;
 export type ExecutionHash =
   ExecutionHashBase<'82f6da4de420560b9156711c8dbb340e3b7a813bf41c7bd84d7007ce08acf26f'>;
 export type ProfileHash =
@@ -833,6 +833,12 @@ export type FieldOutputTypes = {
       readonly maxParcelsPerMonth: CodecTypes['pg/int4@1']['output'] | null;
       readonly createdById: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly PlatformSetting: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly graceDays: CodecTypes['pg/int4@1']['output'];
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1659,6 +1665,12 @@ export type FieldInputTypes = {
       readonly createdById: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly PlatformSetting: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly graceDays: CodecTypes['pg/int4@1']['input'];
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly PlatformStaff: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/text@1']['input'];
@@ -2482,6 +2494,12 @@ export type StorageColumnTypes = {
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly status: 'ACTIVE' | 'ARCHIVED';
       readonly systemKey: CodecTypes['pg/text@1']['output'] | null;
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly platform_settings: {
+      readonly graceDays: CodecTypes['pg/int4@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly platform_staff: {
@@ -3309,6 +3327,12 @@ export type StorageColumnInputTypes = {
       readonly systemKey: CodecTypes['pg/text@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly platform_settings: {
+      readonly graceDays: CodecTypes['pg/int4@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly platform_staff: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -3691,6 +3715,13 @@ export namespace Models {
     action: CodecTypes['pg/text@1']['output'];
     details: CodecTypes['pg/json@1']['output'];
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_PlatformSetting = {
+    id: CodecTypes['pg/text@1']['output'];
+    graceDays: CodecTypes['pg/int4@1']['output'];
+    revision: CodecTypes['pg/int4@1']['output'];
+    updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     readonly [RelationKeys]?: never;
   };
   export type public_Company = {
@@ -4837,6 +4868,7 @@ export declare const models: {
     CompanyLimitException: Models.public_CompanyLimitException;
     CompanyPayment: Models.public_CompanyPayment;
     PlatformAccessEvent: Models.public_PlatformAccessEvent;
+    PlatformSetting: Models.public_PlatformSetting;
     Company: Models.public_Company;
     DriverAccount: Models.public_DriverAccount;
     DriverInvitation: Models.public_DriverInvitation;
@@ -10094,6 +10126,35 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly platform_settings: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly graceDays: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly revision: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly updatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly platform_staff: {
               columns: {
                 readonly id: {
@@ -12045,6 +12106,10 @@ type ContractBase = Omit<
     readonly platform_access_events: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PlatformAccessEvent';
+    };
+    readonly platform_settings: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PlatformSetting';
     };
     readonly companies: { readonly namespace: 'public' & NamespaceId; readonly model: 'Company' };
     readonly driver_accounts: {
@@ -17656,6 +17721,40 @@ type ContractBase = Omit<
                 readonly maxParcelsPerMonth: { readonly column: 'maxParcelsPerMonth' };
                 readonly createdById: { readonly column: 'createdById' };
                 readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly PlatformSetting: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly graceDays: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'platform_settings';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly graceDays: { readonly column: 'graceDays' };
+                readonly revision: { readonly column: 'revision' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };

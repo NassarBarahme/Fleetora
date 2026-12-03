@@ -14,7 +14,7 @@ const subscription = {
   companyId,
   currency: "JOD",
   today: "2026-12-01",
-  current: { sequence: 2, planId, versionId: "20000000-0000-4000-8000-000000000002", nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: "2026-12-01", endsOn: "2027-11-30", ended: false },
+  current: { sequence: 2, planId, versionId: "20000000-0000-4000-8000-000000000002", nameAr: "الأساسية", nameEn: "Basic", version: 1, legacy: false, planStatus: "ACTIVE", startsOn: "2026-12-01", endsOn: "2027-11-30", ended: false, phase: "ACTIVE", graceEndsOn: null, readOnlySince: null },
   limits: {
     plan: { maxDrivers: 5, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: 1000 },
     effective: { maxDrivers: 12, maxStaffUsers: 3, maxMerchants: null, maxParcelsPerMonth: null },

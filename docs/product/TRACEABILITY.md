@@ -698,3 +698,60 @@ Verification: backend unit **1,437/1,437** (106 files), typecheck and lint clean
 Verification: written test-first (plan-limits spec: 9 failed / 1 passed before the change). PostgreSQL integration (owned local cluster, `FLEETORA_PG_BIN`) on every `*.auth-integration.spec.ts`: migration-data **44/44** (9 files), behavior **407 passed, 1 skipped** (29 files; the skip is the Flutter test that needs `FLEETORA_FLUTTER_BIN`). Backend unit **1,441/1,441**, typecheck, `typecheck:test` and lint clean. Frontend action specs **745/745**, typecheck and lint clean. No browser verification (local apps not started).
 
 OD-89 revision (2026-12-03): PostgreSQL `plan-limits` + `merchant-portal` (merchant imports) specs **32 passed, 1 skipped** (Flutter, needs `FLEETORA_FLUTTER_BIN`); plan-limits spec now 13 tests. Backend unit **1,441/1,441**, typecheck, `typecheck:test` and lint clean.
+
+## OD-95..OD-99 - subscription expiry, grace and read-only, plan enforcement step 3 of 3 (2026-12-03)
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-95 / OD-17 / OD-62 / OD-29 / OD-64 | The phase is computed per request from the end date of the company's current (highest-sequence) plan assignment and the platform grace length, in Asia/Hebron days. The end date is the last ACTIVE day; GRACE runs from endsOn+1 to endsOn+graceDays; READ_ONLY starts at endsOn+graceDays+1. No end date (Legacy) is always ACTIVE. No scheduler. | `be/platform-plans/subscription-phase.ts` (`subscriptionStatus`, `readSubscriptionStatus`, `readSubscriptionStatuses`), `be/common/business-time.ts` | `be/companies/subscription-read-only.spec.ts` (boundaries incl. grace 0, Hebron midnight winter/summer, 7-day default); `it/subscription-read-only.auth-integration.spec.ts` › renew/Legacy restores, grace change |
+| OD-96 / OD-55 / OD-80 | Single `platform_settings` row (`id = 'PLATFORM'`, `graceDays` 0–90, `revision`; DB check constraint), default 7 with revision 0 until first saved. `GET`/`PATCH /platform/settings`, SUPER_ADMIN only (`PlatformRepository.identity`), body guard + whitelist, optimistic revision (row lock or insert; 23505 → 409). Each change writes `GRACE_DAYS_CHANGED { from, to }` to `platform_access_events` in the same transaction; the audit log shows it under the new `SETTINGS` type. Plans page "Subscription settings" card. Additive migration `20261203T1830_platform_settings` (one createTable). | `be/prisma/contract.prisma`, `migrations/app/20261203T1830_platform_settings`, `be/platform-plans/platform-settings.{controller,repository,dto}.ts`, `be/platform-audit/audit-entry.ts`; `fe/features/plans/grace-setting-card.tsx`, `plan-operations.ts`, `plan-contract.ts`, `fe/features/audit/*` | `it/subscription-settings.auth-integration.spec.ts` › default/save/stale revision, validation, 401/403/forged role, audit under Settings; `be/prisma/platform-settings-contract.spec.ts`; `audit-entry.spec.ts`; `fe/features/plans/subscription-phase.action.spec.ts`; `fe/features/audit/audit.action.spec.ts`; `fe/features/plans/platform-plans.browser.spec.ts` › Subscription settings card |
+| OD-97 / OD-82 / BR-047 | `READ_ONLY_POLICY` is an exhaustive `satisfies Record<CompanyOperation, 'allow' \| 'deny'>` map; `readOnlyAllows` allows only an explicit `allow`, so an unknown operation is denied. `enterCompany` applies it after an allowed access decision; the paths that bypass `enterCompany` call `enforceSubscriptionPhase` directly (`MerchantPortalStore.write`, `FleetRepository.admin`, `CompaniesRepository.save`/`accept`). Allowed operations never read the subscription. Ambiguous `write.other` call sites were split into named operations (table below); `write.other` is kept and denied. | `be/companies/company-access.gate.ts`, call sites below | `subscription-read-only.spec.ts` (map equals the table, unknown ops denied, allowed ops never read); `it/subscription-read-only` › every entry point × every operation in READ_ONLY and in ACTIVE/GRACE/Legacy, HTTP denials, in-flight allowed, cross-tenant |
+| OD-98 / OD-61 / OD-90 / OD-91 | Refusal: `SubscriptionReadOnlyException` 409 `SUBSCRIPTION_READ_ONLY`; company audience gets an AR/EN-mapped message with `details { endedOn, readOnlySince }`; merchant and driver audiences get the generic "The company cannot accept this change right now — please contact the company" without details. Never 401, never signs out. `GET /auth/session` carries `company.subscription` (`{ phase, endsOn, graceEndsOn, readOnlySince }`; MERCHANT role: `{ phase }` only), and the session route passes only those fields. SubscriptionBanner under the company app header: GRACE warning, READ_ONLY danger; merchant users see only the READ_ONLY banner, with no plan details (nothing changes for them in GRACE). Parcel, merchant, driver and staff forms and invitation acceptance show the refusal copy. Flutter apps out of scope (backend responses only). | `be/companies/company-access.gate.ts`, `be/auth/auth.service.ts`, `auth.repository.ts`, `be/merchant-access/*`, `be/merchant-portal/merchant-portal.store.ts`; `fe/lib/api/subscription-read-only.ts`, `fe/lib/subscription-copy.ts`, `fe/components/layout/subscription-banner.tsx`, `fe/lib/auth/session.*`, operations/drivers/staff server + components | `it/subscription-settings` › session phase (company, merchant phase only, READ_ONLY still 200); `it/subscription-read-only` › company details vs merchant generic; `auth.signin.spec.ts`; `fe/features/plan-limits/subscription-read-only.{action,browser}.spec.ts`; `fe/features/auth/session/session.action.spec.ts` |
+| OD-99 / OD-78 | Platform list items and company details carry `subscriptionPhase`; a StatusBadge shows GRACE (warning) or READ_ONLY (danger) next to the plan or status; ACTIVE adds no badge. The Subscription tab view adds `phase`, `graceEndsOn`, `readOnlySince`; the chip shows "Grace, N days left" / "Grace ends today" or "Read-only" instead of "Ended" ("Ends in N days" unchanged). | `be/companies/companies.repository.ts`, `be/platform-plans/company-subscription.repository.ts`; `fe/features/companies/*`, `fe/features/plans/subscription-view.ts`, `company-subscription.tsx`, `fe/components/ui/status-map.ts` | `it/subscription-settings` › list/details/tab phase, grace change applies at once; `fe/features/plans/subscription-{phase,view}.action.spec.ts`; `fe/features/companies/company-details.browser.spec.ts`; `fe/features/plans/company-subscription.browser.spec.ts` |
+
+### OD-97 READ_ONLY map (source: `READ_ONLY_POLICY` in `be/companies/company-access.gate.ts`)
+
+| Operation | READ_ONLY | Call sites |
+| --- | --- | --- |
+| `parcel.create` | deny | `be/parcels/parcel-operations.repository.ts`, `be/merchant-portal/merchant-parcels.service.ts`, `merchant-imports.service.ts` (confirm) |
+| `merchant.create` | deny | `be/parcels/parcel-operations.repository.ts` |
+| `driver.create` | deny | `be/drivers/drivers.repository.ts` |
+| `staff.invite` | deny | `be/staff/staff.repository.ts` |
+| `staff.accept` | deny | `be/staff/staff.repository.ts` |
+| `driver.activate` | deny | `be/drivers/driver-identity.repository.ts` (driver audience) |
+| `inflight` | allow | `be/parcels/parcel-operations.repository.ts` (status, assignment, custody, returns), `be/parcels/parcel-finance.repository.ts` (COD, settlements), `be/merchant-portal/merchant-finance.service.ts` |
+| `parcel.edit` | allow | `be/parcels/parcel-operations.repository.ts` (edit), `be/merchant-portal/merchant-parcels.service.ts` (edit) |
+| `parcel.cancel` | allow | `be/merchant-portal/merchant-parcels.service.ts` |
+| `parcel.request` | allow | `be/merchant-portal/merchant-requests.service.ts` (create, review) |
+| `pickup` | allow | `be/merchant-portal/merchant-pickups.service.ts` (create, merchant action, review, receive) |
+| `finance.correction` | allow | `be/parcels/parcel-finance.repository.ts` (adjustment, reversal) |
+| `driver.location` | allow | `be/fleet/driver-telemetry.service.ts` (driver audience) |
+| `driver.suspension` | allow | `be/drivers/drivers.repository.ts` (`setSuspended`) |
+| `vehicle.assign` | allow | `be/vehicles/vehicles.repository.ts` (assign) |
+| `pricing.expire` | allow | `be/merchant-pricing/merchant-pricing.service.ts` (expire), `be/merchant-portal/merchant-pricing-versions.service.ts` (expire step) |
+| `access.revoke` | allow | `be/drivers/driver-identity.repository.ts` (revoke invitation/access, offboard), `be/merchant-access/merchant-access.service.ts` (revoke; employee deactivation), `be/staff/staff.repository.ts` (revoke; deactivate) |
+| `company.admin.accept` | allow | `be/companies/companies.repository.ts` (platform-issued company admin acceptance) |
+| `onboarding.dismiss` | allow | `be/onboarding/onboarding.repository.ts` |
+| `driver.invite` | deny | `be/drivers/driver-identity.repository.ts` (issue) |
+| `merchant.invite` | deny | `be/merchant-access/merchant-access.service.ts` (issue/resend by admin, issue by owner) |
+| `merchant.accept` | deny | `be/merchant-access/merchant-access.service.ts` (merchant audience) |
+| `merchant.employee.edit` | deny | `be/merchant-access/merchant-access.service.ts` (`updateEmployee` other than deactivation) |
+| `parcel.import.preview` | deny | `be/merchant-portal/merchant-imports.service.ts` (preview) |
+| `pricing.respond` | deny | `be/merchant-portal/merchant-pricing-versions.service.ts` (answer) |
+| `pricing.configure` | deny | `be/merchant-pricing/merchant-pricing.service.ts` (zones, plans, versions) |
+| `merchant.edit` | deny | `be/parcels/parcel-operations.repository.ts` (`saveMerchant` edit) |
+| `driver.edit` | deny | `be/drivers/drivers.repository.ts` (update) |
+| `staff.role` | deny | `be/staff/staff.repository.ts` (`setRole`) |
+| `staff.reactivate` | deny | `be/staff/staff.repository.ts` (`setActive(true)`) |
+| `vehicle.edit` | deny | `be/vehicles/vehicles.repository.ts` (save, remove) |
+| `warehouse.edit` | deny | `be/warehouses/warehouses.repository.ts` |
+| `company.profile` | deny | `be/companies/companies.repository.ts` (`save`; a pending/rejected resubmission is not gated) |
+| `company.headquarters` | deny | `be/fleet/fleet.repository.ts` (`saveHeadquarters`) |
+| `write.other` | deny | none (kept so an unnamed write is denied) |
+| `read` | allow | reads across companies, fleet, merchant-access, merchant-portal, merchant-pricing, parcel-finance |
+| `request` | allow | `be/auth/guards/access-token.guard.ts` |
+| `session` | allow | `be/auth/auth.controller.ts`, `be/auth/strategies/access-token.strategy.ts`, `be/companies/companies.repository.ts` |
+| `driver.session` | allow | `be/auth/auth.service.ts`, `be/auth/strategies/access-token.strategy.ts`, `be/drivers/driver-identity.repository.ts` |
+| `sign-in` | allow | `be/auth/auth.repository.ts`, `be/auth/auth.service.ts`, `be/auth/authorization-context/authorization-context.service.ts` |
+
+Verification: written test-first (backend: settings/session/phase spec 7 failed before the change; frontend: action specs failed on missing modules). PostgreSQL integration (owned local cluster, `FLEETORA_PG_BIN`) on every `*.auth-integration.spec.ts`: migration-data **44/44** (9 files), behavior **427 passed, 1 skipped** (31 files; the skip is the Flutter test that needs `FLEETORA_FLUTTER_BIN`); includes `subscription-read-only` (10) and `subscription-settings` (7). Backend unit **1,668/1,668**, typecheck, `typecheck:test` and lint clean. Frontend action specs **762/762**, typecheck and lint clean. Browser specs (banner, refusal copy, settings card, phase badges, chip) are written but were not run: a local `next dev` was already running in `frontend/`, and the Playwright web server cannot start a second one.
