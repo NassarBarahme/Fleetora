@@ -337,6 +337,8 @@ export class AuthService {
           },
         };
       },
+      // OD-86: drivers operate only for approved companies.
+      driverSession ? 'driver.session' : 'sign-in',
     );
   }
 

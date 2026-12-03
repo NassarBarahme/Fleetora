@@ -5,7 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { decideCompanyAccess } from '../companies/company-access.gate.js';
+import {
+  type CompanyOperation,
+  decideCompanyAccess,
+} from '../companies/company-access.gate.js';
 import { legacyPlanVersionId, recordPlanLink } from '../platform-plans/legacy-plan.js';
 import { dateToInstant, instantToMs } from '../../common/utils/temporal.js';
 import { matchesOneTimeTokenVerifier } from './token/one-time-token.js';
@@ -89,6 +92,9 @@ export class AuthRepository {
       companyIsActive: boolean,
       companyVersion: number,
     ) => Promise<T>,
+    // OD-86: a driver refresh is decided as driver.session; other sessions as sign-in.
+    // The company row is read, not locked: suspension locks company then users.
+    companyOperation: CompanyOperation = 'sign-in',
   ): Promise<T> {
     return this.prisma.db.transaction(async (tx) => {
       // A no-op update takes a PostgreSQL row lock until the transaction ends.
@@ -104,7 +110,7 @@ export class AuthRepository {
         ? user.role === 'PLATFORM_ADMIN'
           ? user.companyId === null
           : user.companyId
-            ? decideCompanyAccess(tenant, 'sign-in').allowed
+            ? decideCompanyAccess(tenant, companyOperation).allowed
             : false
         : false;
       return operation(user, async (refreshToken) => {

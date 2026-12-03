@@ -34,7 +34,7 @@ const proof = Symbol('fixture authenticated driver');
 const verifier: DriverIdentityVerifier = {
   async verify(value) {
     if (value !== proof) throw new Error('Unauthorized driver proof');
-    return { kind: 'driver', workerId: driverId, companyId };
+    return { kind: 'driver', workerId: driverId, companyId, companyVersion: 0 };
   },
 };
 describe('fleet tracking on owned disposable PostgreSQL', () => {
@@ -264,7 +264,7 @@ describe('fleet tracking on owned disposable PostgreSQL', () => {
     ).rejects.toMatchObject({ status: 400 });
     const spoof = new DriverTelemetryService(repository, events, {
       async verify() {
-        return { kind: 'driver', workerId: foreignDriverId, companyId };
+        return { kind: 'driver', workerId: foreignDriverId, companyId, companyVersion: 0 };
       },
     });
     await expect(

@@ -456,6 +456,8 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
       kind: 'driver',
       workerId,
       companyId: actor.orgId,
+      // OD-83: the signed company access version, compared in the telemetry write.
+      companyVersion: 0,
     });
     await expect(
       verifier.verify({ kind: 'driver', workerId, companyId: actor.orgId }),

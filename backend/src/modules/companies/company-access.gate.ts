@@ -67,8 +67,8 @@ export function companyApprovalAllows(
 
 /**
  * Decides from persisted company state. Pass `tokenVersion` (the signed
- * company access version) where the call site verifies it; omit it where it
- * does not today (see OD-83).
+ * company access version) for every authenticated session (OD-83); omit it
+ * only where no session exists yet: sign-in and invitation acceptance.
  *
  * Step 3 (OD-17 expiry, grace and read-only) extends this decision: the
  * subscription phase joins the state, and after grace only `inflight`, `read`

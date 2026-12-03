@@ -158,6 +158,12 @@ describe('AuthService signin', () => {
     expect(tokens.generateAccessToken).toHaveBeenCalledTimes(1);
   });
 
+  it('checks a driver refresh with the driver.session operation and other refreshes with sign-in (OD-86)', async () => {
+    await service.refreshTokens(user.id, 'refresh-token').catch(() => undefined);
+    await service.refreshTokens(user.id, 'refresh-token', true).catch(() => undefined);
+    expect(repository.withRefreshTokenLock.mock.calls.map((args) => args[2])).toEqual(['sign-in', 'driver.session']);
+  });
+
   it('does not rotate tokens for suspended companies', async () => {
     repository.withRefreshTokenLock.mockImplementationOnce(async (_id, operation) =>
       operation({ ...user, refreshToken: 'hashed-refresh-token' }, vi.fn(), false),

@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
 import { enterCompany } from '../companies/company-access.gate.js';
+import { revokePendingInvitations } from '../companies/invitation-revocation.js';
 import { STAFF_ROLES, isStaffRole, type StaffRole } from './staff.types.js';
 
 type StaffTransaction = Parameters<
@@ -267,6 +268,15 @@ export class StaffRepository {
           );
           await tx.orm.public.StaffAccessEvent.create({ companyId, actorId: actor.sub, subjectId: memberId,
             action: active ? 'STAFF_REACTIVATED' : 'STAFF_DEACTIVATED', details: { previousActive: member.isActive, active } });
+          // OD-85: a deactivated administrator's pending invitations are revoked
+          // in the same transaction; other administrators can resend them.
+          if (!active && member.role === 'COMPANY_ADMIN')
+            await revokePendingInvitations(tx, {
+              companyId,
+              actorId: actor.sub,
+              reason: 'ISSUER_DEACTIVATED',
+              issuedById: memberId,
+            });
         }
         return { ...member, isActive: active };
       }),
