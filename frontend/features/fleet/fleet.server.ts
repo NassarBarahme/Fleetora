@@ -1,5 +1,6 @@
 import "server-only";
 import { getBackendEndpoint, readBackendBody, requestBackend } from "@/lib/api/backend.server";
+import { companyConflict } from "@/lib/api/company-refusal.server";
 import { accessCookie, refreshCookie, clearSessionCookies, setSessionTokens } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
 import { parseHeadquarters, parseSnapshot, record, validHeadquartersInput } from "./fleet-state";
@@ -80,7 +81,7 @@ export async function trackingForSession(jar: Jar, expected: FleetScope, operati
     }
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 400) return { status: "invalid" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) return companyConflict(response);
     if (!response.ok) return { status: writing ? "uncertain" : "unavailable" };
     const envelope = await readBackendBody(response);
     if (!record(envelope) || envelope.success !== true || !record(envelope.data)) return { status: writing ? "uncertain" : "unavailable" };

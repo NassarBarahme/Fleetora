@@ -493,7 +493,7 @@ function PickupDialog({
             feedback.status !== "detail" &&
             feedback.status !== "ready" &&
             feedback.status !== "counts" && (
-              <ErrorState status={feedback.status} />
+              <ErrorState status={feedback.status} refusal={feedback.refusal} />
             )}
           {!["RECEIVED", "CANCELLED"].includes(result.pickup.status) &&
             (!warehouseOnly || result.pickup.status === "CONFIRMED") && (

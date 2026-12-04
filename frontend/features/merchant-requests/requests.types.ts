@@ -40,7 +40,7 @@ export type RequestOperation =
     }
   | { kind: "settlements"; action: "review"; id: string };
 export type RequestResult =
-  | { status: CompanyFailure }
+  | { status: CompanyFailure; refusal?: import("@/lib/api/company-refusal").CompanyRefusal }
   | { status: "ready"; items: RequestRow[]; hasNext: boolean; total: number }
   | { status: "preview"; preview: Preview }
   | { status: "saved" };

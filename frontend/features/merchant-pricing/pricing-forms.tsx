@@ -47,6 +47,7 @@ export function PricingRead({
     return (
       <ErrorState
         status={result.status === "saved" ? "unavailable" : result.status}
+        refusal={result.status === "saved" ? undefined : result.refusal}
         retry={retry}
       />
     );

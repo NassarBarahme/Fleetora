@@ -8,6 +8,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { useProtectedSession } from "@/features/auth/session/session-context";
 import { localityLabel, type Locality } from "@/features/localities/localities-contract";
 import { knownLocality, localityOption as listedOption, searchLocalityOptions, useLocalityMatch, useNearestLocality } from "@/features/localities/localities.client";
@@ -161,6 +162,8 @@ export function HeadquartersDialog({ headquarters: opened, onSave, onSaved, onCl
     });
     if (result.status === "headquarters" && result.data.headquarters) { setBusy(false); onSaved(result.data.headquarters); return; }
     if (result.status === "conflict") {
+      // OD-90/OD-98: a company-wide refusal is explained as-is; the record cannot change it.
+      if (result.refusal) { setBusy(false); setSaveError(refusalMessage(result.refusal, locale, t)); return; }
       // Saving stays blocked (busy) until the latest record is on screen. Only then is its
       // revision adopted; if it can't be read, the stale revision stays and a retry is refused.
       const latest = await loadLatest();

@@ -68,7 +68,7 @@ export type Failure =
   | "unavailable"
   | "uncertain";
 export type PickupResult =
-  | { status: Failure }
+  | { status: Failure; refusal?: import("@/lib/api/company-refusal").CompanyRefusal }
   | { status: "ready"; items: PickupRow[]; hasNext: boolean }
   | { status: "counts"; total: number; counts: Record<PickupStatus, number> }
   | { status: "detail"; pickup: Pickup };
