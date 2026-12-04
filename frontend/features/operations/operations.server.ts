@@ -1,8 +1,7 @@
 import "server-only";
 import { parcelValidationErrors } from "./parcel-validation";
 import { merchantValidationErrors } from "./merchant-validation";
-import { planLimitFrom } from "@/lib/api/plan-limit";
-import { subscriptionReadOnlyFrom } from "@/lib/api/subscription-read-only";
+import { companyConflict } from "@/lib/api/company-refusal.server";
 import {
   getBackendEndpoint,
   readBackendBody,
@@ -191,12 +190,8 @@ export async function operationsForSession(
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 404) return { status: "not-found" };
     if (response.status === 409) {
-      // OD-98: a read-only refusal and OD-90: a plan-limit refusal; other conflicts keep their meaning.
-      const conflict = writing ? await readBackendBody(response) : null;
-      const readOnly = subscriptionReadOnlyFrom(conflict);
-      if (readOnly) return { status: "conflict", readOnly };
-      const planLimit = planLimitFrom(conflict);
-      return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
+      // OD-90/OD-98: one shared refusal first; other conflicts keep their meaning.
+      return companyConflict(response);
     }
     if (!response.ok) return { status: writing ? "uncertain" : "unavailable" };
     const envelope = await readBackendBody(response);

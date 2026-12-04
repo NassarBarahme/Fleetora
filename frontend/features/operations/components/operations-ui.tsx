@@ -18,10 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { withSessionLock } from "@/lib/auth/session-lock";
-import type { PlanLimit } from "@/lib/api/plan-limit";
-import { planLimitMessages } from "@/lib/plan-limit-copy";
-import type { SubscriptionReadOnly } from "@/lib/api/subscription-read-only";
-import { readOnlyRefusal } from "@/lib/subscription-copy";
+import type { CompanyRefusal } from "@/lib/api/company-refusal";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { operationsAction } from "../operations.action";
 import { EntityCombobox } from "./entity-combobox";
 import { displayCod, displayMoney } from "../money";
@@ -66,22 +64,17 @@ export function ErrorState({
   status,
   retry,
   message,
-  planLimit,
-  readOnly,
+  refusal,
 }: {
   status: Failure;
   retry?: () => void;
   message?: TranslationKey;
-  /** OD-90: a plan-limit refusal replaces the generic conflict message. */
-  planLimit?: PlanLimit;
-  /** OD-98: a read-only refusal replaces the generic conflict message. */
-  readOnly?: SubscriptionReadOnly;
+  /** OD-90/OD-98: a company-wide refusal replaces every feature-specific conflict message. */
+  refusal?: CompanyRefusal;
 }) {
   const { t, locale } = useLocale();
-  const title = readOnly
-    ? readOnlyRefusal(readOnly, locale, t)
-    : planLimit
-    ? t(planLimitMessages[planLimit.limit], { used: planLimit.used, max: planLimit.max })
+  const title = refusal
+    ? refusalMessage(refusal, locale, t)
     : t(message ?? errors[status]);
   return <SharedErrorState title={title} action={retry && status !== "uncertain" ? <Button variant="outline" onClick={retry}>{t("Retry")}</Button> : undefined} />;
 }
@@ -604,6 +597,7 @@ export function OperationDialog({
                 <ErrorState
                   status={result.status}
                   message={messages?.[result.status]}
+                  refusal={result.refusal}
                 />
               </div>
             )}
