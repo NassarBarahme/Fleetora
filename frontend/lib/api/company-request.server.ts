@@ -4,6 +4,8 @@ import {
   readBackendBody,
   requestBackend,
 } from "./backend.server";
+import { companyConflict } from "./company-refusal.server";
+import type { CompanyRefusal } from "./company-refusal";
 import {
   accessCookie,
   refreshCookie,
@@ -40,7 +42,8 @@ export async function companyRequest(
     operations?: boolean;
   },
 ): Promise<
-  { status: "data"; data: Record<string, unknown> } | { status: CompanyFailure }
+  | { status: "data"; data: Record<string, unknown> }
+  | { status: CompanyFailure; refusal?: CompanyRefusal }
 > {
   const access = jar.get(accessCookie)?.value;
   const session = await resolveSession({
@@ -85,7 +88,7 @@ export async function companyRequest(
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 404) return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) return companyConflict(response);
     if (!response.ok)
       return {
         status: request.method === "POST" ? "uncertain" : "unavailable",
