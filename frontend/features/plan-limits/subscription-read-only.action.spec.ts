@@ -94,10 +94,10 @@ test("OD-97/OD-98: parcel and merchant writes (create and edit) carry the read-o
     recipientName: "Fixture recipient", recipientPhone: "+000000000", destination: "Fixture destination", description: "Fixture goods", pieces: 1,
   };
   expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: parcel }))
-    .toEqual({ status: "conflict", readOnly });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly } });
   conflict = merchantBody;
   expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: parcel }))
-    .toEqual({ status: "conflict", readOnly: { endedOn: null, readOnlySince: null } });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly: { endedOn: null, readOnlySince: null } } });
   conflict = { success: false, data: null, message: "Record changed or conflicts with an existing operation" };
   expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: parcel })).toEqual({ status: "conflict" });
 });
@@ -105,15 +105,15 @@ test("OD-97/OD-98: parcel and merchant writes (create and edit) carry the read-o
 test("OD-98: a driver create carries the refusal and keeps the session (409, not a sign-out)", async () => {
   conflict = companyBody;
   expect(await writeDriverForSession(jar, scope, { kind: "create", input: { name: "Amina Driver", phone: "+970599000001" } }))
-    .toEqual({ status: "conflict", readOnly });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly } });
 });
 
 test("OD-97/OD-98: staff invitation, role change and reactivation carry the refusal", async () => {
   conflict = companyBody;
   expect(await writeStaffForSession(jar, scope, { action: "issue", email: "accountant@example.com", role: "ACCOUNTANT" }))
-    .toEqual({ status: "conflict", readOnly });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly } });
   expect(await writeStaffForSession(jar, scope, { action: "setRole", id: memberId, role: "OPERATIONS" }))
-    .toEqual({ status: "conflict", readOnly });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly } });
   expect(await writeStaffForSession(jar, scope, { action: "setActive", id: memberId, active: true }))
-    .toEqual({ status: "conflict", readOnly });
+    .toEqual({ status: "conflict", refusal: { code: "SUBSCRIPTION_READ_ONLY", readOnly } });
 });

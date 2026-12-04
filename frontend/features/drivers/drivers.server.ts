@@ -11,8 +11,7 @@ import {
   setSessionTokens,
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
-import { planLimitFrom } from "@/lib/api/plan-limit";
-import { subscriptionReadOnlyFrom } from "@/lib/api/subscription-read-only";
+import { companyConflict } from "@/lib/api/company-refusal.server";
 import {
   DRIVER_LIST_GROUPS,
   isDriverListGroup,
@@ -394,12 +393,8 @@ export async function writeDriverForSession(
     if (response.status === 404 && operation.kind !== "create")
       return { status: "not-found" };
     if (response.status === 409) {
-      // OD-98: any write can be refused as read-only; OD-90: only creation can reach a plan limit.
-      const conflict = await readBackendBody(response);
-      const readOnly = subscriptionReadOnlyFrom(conflict);
-      if (readOnly) return { status: "conflict", readOnly };
-      const planLimit = operation.kind === "create" ? planLimitFrom(conflict) : null;
-      return planLimit ? { status: "conflict", planLimit } : { status: "conflict" };
+      // OD-90/OD-98: one shared refusal first; other conflicts keep their meaning.
+      return companyConflict(response);
     }
     if (!response.ok) return { status: "uncertain" };
     const body = await readBackendBody(response);

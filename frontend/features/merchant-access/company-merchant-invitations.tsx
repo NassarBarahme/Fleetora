@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
+import type { CompanyRefusal } from "@/lib/api/company-refusal";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { merchantInvitationsAction } from "./merchant-invitations.action";
 import type {
@@ -157,6 +159,7 @@ export function useMerchantInvitations({
   const [response, setResponse] = useState<{ key: string; result: InvitationResult }>();
   const [issued, setIssued] = useState<IssuedInvitation>();
   const [failure, setFailure] = useState<InvitationFailure>();
+  const [refusal, setRefusal] = useState<CompanyRefusal>();
   const [feedback, setFeedback] = useState<Feedback>();
   const [busy, startTransition] = useTransition();
   const [, startReadTransition] = useTransition();
@@ -185,6 +188,7 @@ export function useMerchantInvitations({
     (operation: Exclude<InvitationOperation, { action: "list" }>) => {
       if (busy) return;
       setFailure(undefined);
+      setRefusal(undefined);
       setFeedback(undefined);
       startTransition(async () => {
         try {
@@ -197,6 +201,7 @@ export function useMerchantInvitations({
             setFeedback("revokedSuccess");
           } else if (result.status !== "ready") {
             setFailure(result.status);
+            setRefusal(result.refusal);
             return;
           }
           setAttempt((value) => value + 1);
@@ -213,6 +218,7 @@ export function useMerchantInvitations({
     result,
     issued,
     failure,
+    refusal,
     feedback,
     busy,
     issue: (email: string) => write({ action: "issue", email }),
@@ -253,11 +259,11 @@ export function MerchantAccessPanel({
   phone: string;
   focusForm: boolean;
 }) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const copy = words[locale];
   const id = useId();
   const [email, setEmail] = useState("");
-  const { result, issued, failure, feedback, busy } = invitations;
+  const { result, issued, failure, refusal, feedback, busy } = invitations;
   const items = result?.status === "ready" ? result.items : [];
   const open = items.find((item) => item.role === "OWNER" && item.state === "PENDING");
   const previous = items.filter((item) => item !== open);
@@ -286,7 +292,7 @@ export function MerchantAccessPanel({
       </div>
       {failure && (
         <p role="alert" className="text-sm text-destructive">
-          {failureText(copy, failure)}
+          {refusal ? refusalMessage(refusal, locale, t) : failureText(copy, failure)}
         </p>
       )}
       {feedback && (

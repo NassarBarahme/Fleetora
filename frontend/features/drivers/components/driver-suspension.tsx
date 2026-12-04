@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { writeDriverAction } from "../drivers.action";
 import type { Driver, DriverScope, DriverWriteResult } from "../drivers.types";
 import { driverWriteMessages } from "./driver-editor";
@@ -21,7 +22,7 @@ export function DriverSuspension({
   onPending: (value: boolean) => void;
   onSaved: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const suspended = driver.accountState === "SUSPENDED";
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
@@ -163,7 +164,9 @@ export function DriverSuspension({
           role="alert"
           className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
         >
-          {t(driverWriteMessages[result.status])}
+          {result.refusal
+            ? refusalMessage(result.refusal, locale, t)
+            : t(driverWriteMessages[result.status])}
         </p>
       )}
     </section>

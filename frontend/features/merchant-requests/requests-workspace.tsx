@@ -191,7 +191,7 @@ function RequestQueue({
         </p>
       )}
       {feedback && feedback.status !== "saved" && feedback.status !== "ready" && feedback.status !== "preview" && (
-        <ErrorState status={feedback.status} />
+        <ErrorState status={feedback.status} refusal={feedback.refusal} />
       )}
       {!result && <LoadingState>{c("Loading requests…", "تحميل الطلبات…")}</LoadingState>}
       {result && result.status !== "ready" && result.status !== "preview" && result.status !== "saved" && (
@@ -418,7 +418,7 @@ function ReviewDialog({
             feedback.status !== "saved" &&
             feedback.status !== "ready" &&
             feedback.status !== "preview" && (
-              <ErrorState status={feedback.status} />
+              <ErrorState status={feedback.status} refusal={feedback.refusal} />
             )}
           {!result.preview.canApprove && (
             <p role="status" className="mt-4 text-sm">

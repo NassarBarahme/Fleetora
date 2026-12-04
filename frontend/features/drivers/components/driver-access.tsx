@@ -10,6 +10,7 @@ import { withSessionLock } from "@/lib/auth/session-lock";
 import { driverAccessAction } from "../driver-access.action";
 import { readClient } from "@/lib/api/read.client";
 import { driverAccessErrorText } from "../driver-access.errors";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import type { DriverScope } from "../drivers.types";
 import type {
   DriverAccessOperation,
@@ -27,7 +28,7 @@ export function DriverAccessControls({
   onPending(value: boolean): void;
   onUpdated(): void;
 }) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const c = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const [state, setState] = useState<DriverAccessResult | null>(null);
   const [issued, setIssued] = useState<Extract<
@@ -79,7 +80,13 @@ export function DriverAccessControls({
       } else {
         setIssued(null);
         setUncertain(result.status === "uncertain");
-        setFeedback(driverAccessErrorText(result, locale));
+        // OD-90/OD-98: a company-wide refusal replaces the feature's own conflict text.
+        const refusal = result.status === "ready" ? null : result.refusal;
+        setFeedback(
+          refusal
+            ? refusalMessage(refusal, locale, t)
+            : driverAccessErrorText(result, locale),
+        );
       }
     } catch (error) {
       unstable_rethrow(error);

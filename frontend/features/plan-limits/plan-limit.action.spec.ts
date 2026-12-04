@@ -86,7 +86,7 @@ test("parcel and merchant creates carry the plan limit; other conflicts stay gen
     recipientName: "Fixture recipient", recipientPhone: "+000000000", destination: "Fixture destination", description: "Fixture goods", pieces: 1,
   };
   expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: parcel }))
-    .toEqual({ status: "conflict", planLimit: { limit: "maxParcelsPerMonth", used: 10, max: 10 } });
+    .toEqual({ status: "conflict", refusal: { code: "PLAN_LIMIT_REACHED", limit: { limit: "maxParcelsPerMonth", used: 10, max: 10 } } });
   conflict = { success: false, data: null, message: "Record changed or conflicts with an existing operation" };
   expect(await operationsForSession(jar, scope, { resource: "parcels", action: "create", input: parcel })).toEqual({ status: "conflict" });
 });
@@ -94,15 +94,18 @@ test("parcel and merchant creates carry the plan limit; other conflicts stay gen
 test("driver create carries the plan limit; the session is kept (409, not a sign-out)", async () => {
   conflict = limitBody("maxDrivers", 2, 2);
   expect(await writeDriverForSession(jar, scope, { kind: "create", input: { name: "Amina Driver", phone: "+970599000001" } }))
-    .toEqual({ status: "conflict", planLimit: { limit: "maxDrivers", used: 2, max: 2 } });
+    .toEqual({ status: "conflict", refusal: { code: "PLAN_LIMIT_REACHED", limit: { limit: "maxDrivers", used: 2, max: 2 } } });
 });
 
 test("staff invitation and reactivation carry the staff limit", async () => {
   conflict = limitBody("maxStaffUsers", 3, 3);
   expect(await writeStaffForSession(jar, scope, { action: "issue", email: "accountant@example.com", role: "ACCOUNTANT" }))
-    .toEqual({ status: "conflict", planLimit: { limit: "maxStaffUsers", used: 3, max: 3 } });
+    .toEqual({ status: "conflict", refusal: { code: "PLAN_LIMIT_REACHED", limit: { limit: "maxStaffUsers", used: 3, max: 3 } } });
   expect(await writeStaffForSession(jar, scope, { action: "setActive", id: memberId, active: true }))
-    .toEqual({ status: "conflict", planLimit: { limit: "maxStaffUsers", used: 3, max: 3 } });
-  // A role change cannot reach a limit, so its conflict keeps the existing meaning.
+    .toEqual({ status: "conflict", refusal: { code: "PLAN_LIMIT_REACHED", limit: { limit: "maxStaffUsers", used: 3, max: 3 } } });
+  // The shared layer carries the refusal for every write; a plain conflict still stays bare.
+  expect(await writeStaffForSession(jar, scope, { action: "setRole", id: memberId, role: "OPERATIONS" }))
+    .toEqual({ status: "conflict", refusal: { code: "PLAN_LIMIT_REACHED", limit: { limit: "maxStaffUsers", used: 3, max: 3 } } });
+  conflict = { success: false, data: null, message: "Record changed or conflicts with an existing operation" };
   expect(await writeStaffForSession(jar, scope, { action: "setRole", id: memberId, role: "OPERATIONS" })).toEqual({ status: "conflict" });
 });

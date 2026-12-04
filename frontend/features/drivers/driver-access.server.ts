@@ -9,6 +9,7 @@ import {
   setSessionTokens,
 } from "@/lib/auth/cookies.server";
 import { object } from "@/features/operations/operations-contract";
+import { companyRefusalFrom } from "@/lib/api/company-refusal";
 import { authorizeDriverSession } from "./drivers.server";
 import { driverAccessReason } from "./driver-access.errors";
 import { isActivationProtocolAllowed } from "@/lib/auth/activation-url.server";
@@ -80,7 +81,10 @@ export async function driverAccessForSession(
       return { status: "unauthenticated" };
     }
     if (!response.ok) {
-      const reason = driverAccessReason(await readBackendBody(response));
+      const body = await readBackendBody(response);
+      // OD-90/OD-98: the shared refusal is read first; the feature's own conflict reason follows.
+      const refusal = response.status === 409 ? companyRefusalFrom(body) : null;
+      const reason = driverAccessReason(body);
       const status =
         response.status === 403
           ? "forbidden"
@@ -93,7 +97,11 @@ export async function driverAccessForSession(
                 : writing
                   ? "uncertain"
                   : "unavailable";
-      return { status, ...(reason ? { reason } : {}) };
+      return {
+        status,
+        ...(reason ? { reason } : {}),
+        ...(refusal ? { refusal } : {}),
+      };
     }
     const body = await readBackendBody(response);
     if (!object(body) || body.success !== true || !object(body.data))

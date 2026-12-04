@@ -85,7 +85,11 @@ export type PricingData =
   | { kind: "plan"; plan: Plan; tariffs: Tariff[] }
   | { kind: "quote"; quote: Quote };
 export type PricingResult =
-  | { status: Failure }
+  | {
+      status: Failure;
+      /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
+      refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
+    }
   | { status: "saved" }
   | { status: "ready"; data: PricingData };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

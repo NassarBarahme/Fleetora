@@ -5,6 +5,7 @@ import { Archive, ArchiveRestore, MapPin, Pencil, Warehouse as WarehouseIcon } f
 import { Button } from "@/components/ui/button";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { writeWarehouseAction } from "../warehouses.action";
 import type {
   Warehouse,
@@ -24,7 +25,7 @@ export function WarehouseCard({
   onEdit: () => void;
   onChanged: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WarehouseWriteResult | null>(null);
@@ -142,7 +143,9 @@ export function WarehouseCard({
             role="alert"
             className="mx-3 mb-3 rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {t(warehouseWriteMessage(result.status, "archive"))}
+            {result.refusal
+              ? refusalMessage(result.refusal, locale, t)
+              : t(warehouseWriteMessage(result.status, "archive"))}
           </p>
         )}
         <div className="flex flex-wrap gap-2 border-t border-border px-3 py-2">

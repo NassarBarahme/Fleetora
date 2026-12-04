@@ -13,15 +13,16 @@ import {
   requestBackend,
   readBackendBody,
 } from "@/lib/api/backend.server";
+import { companyRefusalFrom, type CompanyRefusal } from "@/lib/api/company-refusal";
 import { record } from "@/features/platform/platform-contract";
 import { isCompany } from "./company-contract";
 export async function handleCompany(request: NextRequest) {
   const envelope = new NextResponse(null, {
       headers: { "Cache-Control": "private, no-store" },
     }),
-    reply = (status: string, code: number, data?: unknown) =>
+    reply = (status: string, code: number, data?: unknown, refusal?: CompanyRefusal) =>
       NextResponse.json(
-        { status, ...(data === undefined ? {} : { data }) },
+        { status, ...(data === undefined ? {} : { data }), ...(refusal ? { refusal } : {}) },
         { status: code, headers: envelope.headers },
       );
   if (!hasSameOrigin(request)) return reply("forbidden", 403);
@@ -112,17 +113,19 @@ export async function handleCompany(request: NextRequest) {
       clearSessionCookies(jar);
       return reply("unauthenticated", 401);
     }
-    if (!response.ok)
+    if (!response.ok) {
+      // OD-90/OD-98: the shared refusal is read before the feature's own 409 mapping.
+      const refusal = response.status === 409 ? companyRefusalFrom(body) : null;
+      if (response.status === 409) return reply("conflict", 409, undefined, refusal ?? undefined);
       return reply(
         response.status === 403
           ? "forbidden"
-          : response.status === 409
-            ? "conflict"
-            : response.status === 400
-              ? "invalid"
-              : "unavailable",
-        [400, 403, 409].includes(response.status) ? response.status : 503,
+          : response.status === 400
+            ? "invalid"
+            : "unavailable",
+        [400, 403].includes(response.status) ? response.status : 503,
       );
+    }
     return record(body) &&
       body.success === true &&
       record(body.data) &&

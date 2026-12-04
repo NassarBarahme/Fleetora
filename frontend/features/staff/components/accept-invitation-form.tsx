@@ -9,8 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useOneTimeTokenFragment } from "@/features/auth/one-time-token-fragment";
 import { PasswordRecoveryShell } from "@/features/auth/password-recovery/password-recovery-shell";
 import { useLocale } from "@/lib/i18n";
-import { planLimitMessages } from "@/lib/plan-limit-copy";
-import { readOnlyRefusal } from "@/lib/subscription-copy";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { acceptStaffInvitationAction } from "../accept-invitation.action";
 import type { AcceptInvitationState } from "../staff.types";
 
@@ -137,10 +136,8 @@ export function AcceptInvitationForm() {
                 <form noValidate action={action} aria-busy={pending} className="space-y-5">
                   {state.status === "error" && state.message && (
                     <p role="alert" className={`${authStyles["auth-feedback"]} rounded-md border border-danger-border bg-danger-background p-3 text-sm text-foreground`}>
-                      {state.readOnly
-                        ? readOnlyRefusal(state.readOnly, locale, t)
-                        : state.planLimit
-                        ? t(planLimitMessages[state.planLimit.limit], { used: state.planLimit.used, max: state.planLimit.max })
+                      {state.refusal
+                        ? refusalMessage(state.refusal, locale, t)
                         : copy[state.message]}
                     </p>
                   )}

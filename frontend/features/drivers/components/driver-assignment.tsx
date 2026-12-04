@@ -13,6 +13,7 @@ import {
 } from "@/features/vehicles/vehicles.types";
 import type { Driver, DriverScope } from "../drivers.types";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 export function DriverAssignment({
   driver,
   scope,
@@ -24,7 +25,7 @@ export function DriverAssignment({
   onSaved: () => void;
   onPending: (value: boolean) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [choosing, setChoosing] = useState(false);
   const [choice, setChoice] = useState<Pick<Vehicle, "id" | "plateNumber"> | null | undefined>(undefined);
   const [result, setResult] = useState<FleetResult | null>(null);
@@ -166,7 +167,7 @@ export function DriverAssignment({
           role="alert"
           className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm"
         >
-          <p>{t(fleetMessages[result.status])}</p>
+          <p>{result.refusal ? refusalMessage(result.refusal, locale, t) : t(fleetMessages[result.status])}</p>
           {result.status === "conflict" && (
             <Button
               className="mt-3"

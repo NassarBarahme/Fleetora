@@ -6,8 +6,7 @@ import {
   requestBackend,
 } from "@/lib/api/backend.server";
 import { clientSourceFor } from "@/lib/api/client-source.server";
-import { planLimitFrom } from "@/lib/api/plan-limit";
-import { subscriptionReadOnlyFrom } from "@/lib/api/subscription-read-only";
+import { companyRefusalFrom } from "@/lib/api/company-refusal";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import type {
   AcceptInvitationField,
@@ -51,14 +50,9 @@ export async function acceptStaffInvitationAction(
     if (response.status === 400)
       return { status: "error", message: "invalid", name };
     if (response.status === 409) {
-      // OD-98: the company is read-only; OD-88/OD-90: the staff limit is reached; other conflicts keep their message.
-      const conflict = await readBackendBody(response);
-      const readOnly = subscriptionReadOnlyFrom(conflict);
-      if (readOnly) return { status: "error", message: "conflict", name, readOnly };
-      const planLimit = planLimitFrom(conflict);
-      return planLimit
-        ? { status: "error", message: "conflict", name, planLimit }
-        : { status: "error", message: "conflict", name };
+      // OD-90/OD-98: one shared refusal first; other conflicts keep their message.
+      const refusal = companyRefusalFrom(await readBackendBody(response));
+      return { status: "error", message: "conflict", name, ...(refusal ? { refusal } : {}) };
     }
     if (response.status === 429)
       return { status: "error", message: "limited", name };

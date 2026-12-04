@@ -148,7 +148,7 @@ export function PricingDialog({
         {note && <p className="text-sm leading-6">{note}</p>}
         <p className="text-xs leading-5 text-muted-foreground">{c.future}</p>
         {result && result.status !== "saved" && result.status !== "ready" && (
-          <ErrorState status={result.status} />
+          <ErrorState status={result.status} refusal={result.refusal} />
         )}
         <div className="flex flex-wrap justify-end gap-3">
           <Button

@@ -20,10 +20,8 @@ import { useProtectedSession } from "@/features/auth/session/session-context";
 import { DriverAccessDenied } from "@/features/drivers/components/driver-feedback";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
-import type { PlanLimit } from "@/lib/api/plan-limit";
-import { planLimitMessages } from "@/lib/plan-limit-copy";
-import type { SubscriptionReadOnly } from "@/lib/api/subscription-read-only";
-import { readOnlyRefusal } from "@/lib/subscription-copy";
+import type { CompanyRefusal } from "@/lib/api/company-refusal";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { readStaffAction, writeStaffAction } from "../staff.action";
 import {
   staffRoles,
@@ -235,12 +233,8 @@ function TeamWorkspace({ scope }: { scope: StaffScope }) {
   // OD-88/OD-92 staff-limit and OD-98 read-only refusals, as the message to show.
   const [inviteLimit, setInviteLimit] = useState<string>();
   const [memberLimit, setMemberLimit] = useState<string>();
-  const refusal = (result: { planLimit?: PlanLimit; readOnly?: SubscriptionReadOnly }) =>
-    result.readOnly
-      ? readOnlyRefusal(result.readOnly, locale, t)
-      : result.planLimit
-        ? t(planLimitMessages[result.planLimit.limit], { used: result.planLimit.used, max: result.planLimit.max })
-        : undefined;
+  const refusal = (result: { refusal?: CompanyRefusal }) =>
+    result.refusal ? refusalMessage(result.refusal, locale, t) : undefined;
   const [busy, startTransition] = useTransition();
   const [, startReadTransition] = useTransition();
   const result = response?.attempt === attempt ? response.result : undefined;

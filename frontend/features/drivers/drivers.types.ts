@@ -1,4 +1,3 @@
-import type { PlanLimit } from "@/lib/api/plan-limit";
 export const driverStatusLabels = {
   ACTIVE: "Active",
   OFFLINE: "Offline",
@@ -92,10 +91,8 @@ export type DriverWriteResult =
         | "unavailable"
         | "uncertain"
         | "conflict";
-      /** OD-90: set on a 409 refused by the company's plan limit. */
-      planLimit?: PlanLimit;
-      /** OD-98: set on a 409 refused because the company subscription is read-only. */
-      readOnly?: import("@/lib/api/subscription-read-only").SubscriptionReadOnly;
+      /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
+      refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
     };
 // Mirrors the backend DTO so obvious mistakes are caught before submission.
 export const driverPhonePattern = /^\+?[0-9][0-9 ()-]{5,38}[0-9]$/;

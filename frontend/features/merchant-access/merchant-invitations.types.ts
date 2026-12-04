@@ -33,4 +33,8 @@ export type InvitationResult =
       emailed: boolean;
     }
   | { status: "revoked" }
-  | { status: InvitationFailure };
+  | {
+      status: InvitationFailure;
+      /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
+      refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
+    };

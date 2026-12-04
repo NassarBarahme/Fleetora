@@ -8,6 +8,8 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { NoAccess } from "@/components/shared/no-access";
 import { record } from "@/features/platform/platform-contract";
+import { companyRefusalOf, type CompanyRefusal } from "@/lib/api/company-refusal";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { companyPlanName, isCompany, type Company } from "./company-contract";
 import { useCompanyRequest } from "./company-client";
 import { basicCompanyInput, CompanyFields } from "./company-fields";
@@ -28,11 +30,12 @@ export function CompanyProfile({
 }
 function Profile({ statusOnly }: { statusOnly: boolean }) {
   const { user } = useProtectedSession(),
-    { locale } = useLocale(),
+    { locale, t } = useLocale(),
     c = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const request = useCompanyRequest(),
     [company, setCompany] = useState<Company | null>(null),
     [error, setError] = useState(""),
+    [refusal, setRefusal] = useState<CompanyRefusal | null>(null),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false),
     [refresh, setRefresh] = useState(0);
@@ -47,9 +50,11 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
       ) {
         setCompany(result.data.company);
         setError("");
+        setRefusal(null);
       } else {
         setCompany(null);
         setError(String(result.status));
+        setRefusal(companyRefusalOf(result));
       }
     });
     return () => {
@@ -62,6 +67,7 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
     setBusy(true);
     setSaved(false);
     setError("");
+    setRefusal(null);
     const result = await request({
       action: statusOnly ? "resubmit" : "save",
       ...basicCompanyInput(event.currentTarget),
@@ -75,7 +81,10 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
     ) {
       setCompany(result.data.company);
       setSaved(true);
-    } else setError(String(result.status));
+    } else {
+      setError(String(result.status));
+      setRefusal(companyRefusalOf(result));
+    }
   }
   if (!statusOnly && user.role !== "COMPANY_ADMIN") return <NoAccess />;
   const title = statusOnly
@@ -88,7 +97,9 @@ function Profile({ statusOnly }: { statusOnly: boolean }) {
       <h1 className="text-2xl font-semibold">{title}</h1>
       {error && (
         <p role="alert">
-          {c(...(companyErrors[error] ?? companyErrors.unavailable))}
+          {refusal
+            ? refusalMessage(refusal, locale, t)
+            : c(...(companyErrors[error] ?? companyErrors.unavailable))}
         </p>
       )}
       {!company && !error && (

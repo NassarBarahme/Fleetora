@@ -82,5 +82,9 @@ export type FleetResult =
   | { status: "snapshot"; data: FleetSnapshot }
   | { status: "headquarters"; data: { companyId: string; headquarters: Headquarters | null } }
   | { status: "ticket"; data: { companyId: string; ticket: string; expiresAt: string; endpoint: string } }
-  | { status: FleetFailure };
+  | {
+      status: FleetFailure;
+      /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
+      refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
+    };
 export type FleetConnection = "connecting" | "connected" | "reconnecting" | "disconnected";

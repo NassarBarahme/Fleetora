@@ -5,6 +5,7 @@ import {
   readBackendBody,
   requestBackend,
 } from "@/lib/api/backend.server";
+import { companyConflict } from "@/lib/api/company-refusal.server";
 import {
   accessCookie,
   clearSessionCookies,
@@ -172,7 +173,7 @@ export async function merchantInvitationsForSession(
     if (response.status === 403) return { status: "forbidden" };
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404) return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) return companyConflict(response);
     if (!response.ok) return { status: writing ? "uncertain" : "unavailable" };
     const envelope = await readBackendBody(response);
     if (

@@ -9,6 +9,7 @@ import { ErrorState } from "@/features/operations/components/operations-ui";
 import { searchLocalityOptions } from "@/features/localities/localities.client";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
+import type { CompanyRefusal } from "@/lib/api/company-refusal";
 import type { Failure } from "@/features/operations/operations-contract";
 import { pricingArabic, pricingEnglish } from "./pricing-copy";
 import { pricingAction } from "./pricing.action";
@@ -36,6 +37,7 @@ export function ZoneLocalities({ scope, zone, onClose, onChanged }: { scope: Sco
   const id = useId();
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [refusal, setRefusal] = useState<CompanyRefusal | null>(null);
   const [search, setSearch] = useState<ComboboxOption | null>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -45,11 +47,13 @@ export function ZoneLocalities({ scope, zone, onClose, onChanged }: { scope: Sco
     if (pending) return;
     setPending(localityId);
     setFailure(null);
+    setRefusal(null);
     try {
       const result = await withSessionLock(() => pricingAction(scope, { kind, id: zone.id, localityId }));
       if (!mounted.current) return;
       if (result.status === "saved") { setSearch(null); onChanged(); }
-      else setFailure(result.status === "ready" ? "uncertain" : result.status);
+      else if (result.status === "ready") setFailure("uncertain");
+      else { setFailure(result.status); setRefusal(result.refusal ?? null); }
     } catch (error) {
       unstable_rethrow(error);
       if (mounted.current) setFailure("uncertain");
@@ -71,9 +75,9 @@ export function ZoneLocalities({ scope, zone, onClose, onChanged }: { scope: Sco
         onChange={option => { setSearch(option); if (option) void change("link-locality", option.value); }}
         messages={{ loading: c.searchingLocalities, empty: c.noLocalityMatch, error: c.localitySearchError }} />
     </div>
-    {failure && (failure === "conflict"
+    {failure && (failure === "conflict" && !refusal
       ? <p role="alert" className="rounded-md border border-danger-border bg-danger-background p-3 text-sm text-danger-foreground">{c.localityTaken}</p>
-      : <ErrorState status={failure} />)}
+      : <ErrorState status={failure} refusal={refusal ?? undefined} />)}
     {!towns.length
       ? <p className="text-sm text-muted-foreground">{c.noLocalities}</p>
       : <ul aria-label={c.localities} className="divide-y divide-border rounded-lg border">
