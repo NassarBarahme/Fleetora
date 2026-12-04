@@ -33,6 +33,7 @@ import { VehicleEditor } from "./vehicle-editor";
 import { VehicleDeleteDialog } from "./vehicle-delete-dialog";
 import { notifyVehicleChange } from "../vehicle-events";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 export function VehiclesDirectory({ query }: { query: DriverQuery }) {
   const { user } = useProtectedSession();
   const scope = useMemo(
@@ -191,7 +192,9 @@ function VehicleCatalog({
             <CircleAlert aria-hidden="true" className="mt-1 size-4 shrink-0 text-danger-foreground" />
             {result.status === "saved" || result.status === "list"
               ? t("Refresh to view vehicles.")
-              : t(fleetMessages[result.status])}
+              : result.refusal
+                ? refusalMessage(result.refusal, locale, t)
+                : t(fleetMessages[result.status])}
           </p>
           {result.status === "unavailable" || result.status === "invalid" ? (
             <Button className="mt-4" variant="outline" onClick={retry}>

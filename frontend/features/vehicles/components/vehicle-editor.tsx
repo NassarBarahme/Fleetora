@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { vehicleTypeTranslationKey } from "@/components/vehicles/vehicle-brands";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { fleetAction } from "../vehicles.action";
 import {
   fleetMessages,
@@ -32,7 +33,7 @@ export function VehicleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [manufacturer, setManufacturer] = useState(vehicle?.manufacturer ?? "");
   const [model, setModel] = useState(vehicle?.model ?? "");
   const [customBrand, setCustomBrand] = useState(false);
@@ -270,7 +271,9 @@ export function VehicleEditor({
             role="alert"
             className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {t(fleetMessages[result.status])}
+            {result.refusal
+              ? refusalMessage(result.refusal, locale, t)
+              : t(fleetMessages[result.status])}
           </p>
         )}
         <div className="flex justify-end gap-3 border-t border-border pt-4">

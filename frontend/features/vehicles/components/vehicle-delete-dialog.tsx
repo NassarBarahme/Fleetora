@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { fleetAction } from "../vehicles.action";
 import type { FleetResult, FleetScope, Vehicle } from "../vehicles.types";
 import styles from "./vehicle-editor.module.css";
@@ -35,7 +36,7 @@ export function VehicleDeleteDialog({
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef(true);
   const busy = useRef(false);
@@ -124,7 +125,9 @@ export function VehicleDeleteDialog({
           role="alert"
           className="mt-4 rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm leading-6"
         >
-          {t(messages[result.status])}
+          {result.refusal
+            ? refusalMessage(result.refusal, locale, t)
+            : t(messages[result.status])}
         </p>
       )}
       <div className="mt-6 flex flex-wrap gap-3">

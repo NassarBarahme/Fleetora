@@ -49,6 +49,8 @@ export type FleetResult =
         | "not-found"
         | "conflict"
         | "uncertain";
+      /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
+      refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
     };
 export type FleetScope = DriverScope;
 export const fleetMessages = {

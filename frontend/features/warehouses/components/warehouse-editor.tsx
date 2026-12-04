@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
+import { refusalMessage } from "@/lib/company-refusal-copy";
 import { writeWarehouseAction } from "../warehouses.action";
 import {
   isValidWarehouseInput,
@@ -49,7 +50,7 @@ export function WarehouseEditor({
   onClose: () => void;
   onSaved: (warehouse: Warehouse) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const active = useRef(true);
@@ -190,7 +191,9 @@ export function WarehouseEditor({
             role="alert"
             className="rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {t(warehouseWriteMessage(result.status, "save"))}
+            {result.refusal
+              ? refusalMessage(result.refusal, locale, t)
+              : t(warehouseWriteMessage(result.status, "save"))}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">

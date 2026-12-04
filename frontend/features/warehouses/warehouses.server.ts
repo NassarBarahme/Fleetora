@@ -4,6 +4,7 @@ import {
   readBackendBody,
   requestBackend,
 } from "@/lib/api/backend.server";
+import { companyConflict } from "@/lib/api/company-refusal.server";
 import {
   accessCookie,
   refreshCookie,
@@ -237,7 +238,7 @@ export async function writeWarehouseForSession(
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404 && operation.kind !== "create")
       return { status: "not-found" };
-    if (response.status === 409) return { status: "conflict" };
+    if (response.status === 409) return companyConflict(response);
     if (!response.ok) return { status: "uncertain" };
     const body = await readBackendBody(response);
     if (!object(body) || body.success !== true || !object(body.data))
