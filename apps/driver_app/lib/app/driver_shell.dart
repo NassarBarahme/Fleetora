@@ -28,7 +28,7 @@ class DriverShell extends ConsumerWidget {
                 child: NoticeBox(
                   message: context.tr('suspendedBanner'),
                   tone: StatusTone.warning,
-                  icon: Icons.pause_circle_outline,
+                  icon: Icons.pause_circle_outlined,
                 ),
               ),
             ),
@@ -44,12 +44,10 @@ class DriverShell extends ConsumerWidget {
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.local_shipping_outlined),
-            selectedIcon: const Icon(Icons.local_shipping),
             label: context.tr('nav_tasks'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
+            icon: const Icon(Icons.person_outlined),
             label: context.tr('nav_profile'),
           ),
         ],

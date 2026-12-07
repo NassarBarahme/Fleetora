@@ -12,7 +12,7 @@ This folder holds the approved product baseline for Fleetora and the reconciliat
 | [MASTER_PROJECT.md](MASTER_PROJECT.md) | Master project document: strategy, roles, conceptual architecture, approved amendments AM-01–AM-04. |
 | [ARCHITECTURE_BLUEPRINT.md](ARCHITECTURE_BLUEPRINT.md) | Proposed architecture/database blueprint. A proposal, not a decision. |
 | [RECONCILIATION.md](RECONCILIATION.md) | Phase 0 audit: what the repository implements against this baseline, and the open owner decisions. |
-| [DECISIONS.md](DECISIONS.md) | Owner decisions OD-01..OD-13 that resolve the reconciliation conflicts. |
+| [DECISIONS.md](DECISIONS.md) | Owner decisions OD-01..OD-131 that resolve the reconciliation conflicts. |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Ordered implementation phases. |
 | [TRACEABILITY.md](TRACEABILITY.md) | Rule / FR → status, code path, test. |
 

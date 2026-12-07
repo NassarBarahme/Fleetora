@@ -13,14 +13,14 @@
   },
   "retry": {
     "en": "Try again",
-    "ar": "حاول مرة ثانية"
+    "ar": "إعادة المحاولة"
   },
   "language": {
     "en": "العربية",
     "ar": "English"
   },
   "signOut": {
-    "en": "Sign out",
+    "en": "Log out",
     "ar": "تسجيل الخروج"
   },
   "nav_tasks": {
@@ -60,8 +60,8 @@
     "ar": "رقم الهاتف أو كلمة المرور غير صحيحة."
   },
   "error_invalidPhone": {
-    "en": "Enter a valid mobile number, for example 059 123 4567.",
-    "ar": "أدخل رقم جوال صحيحًا، مثل 059 123 4567."
+    "en": "Enter a valid phone number, for example 059 123 4567.",
+    "ar": "أدخل رقم هاتف صحيحًا، مثل 059 123 4567."
   },
   "error_rateLimited": {
     "en": "Too many attempts. Try again in SECONDS seconds.",
@@ -126,5 +126,9 @@
   "error_sessionChanged": {
     "en": "Your session changed. Try again.",
     "ar": "تغيّرت الجلسة. حاول مرة ثانية."
+  },
+  "refresh": {
+    "en": "Refresh",
+    "ar": "تحديث"
   }
 }

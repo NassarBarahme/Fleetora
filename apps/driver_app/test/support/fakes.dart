@@ -161,6 +161,7 @@ Future<ProviderContainer> pumpApp(
   TokenStore store, {
   Locale locale = const Locale('en'),
   TasksSource tasksSource = TasksSource.api,
+  bool settle = true,
 }) async {
   final container = testContainer(backend, store, tasksSource: tasksSource);
   container.read(localeProvider.notifier).set(locale);
@@ -170,6 +171,6 @@ Future<ProviderContainer> pumpApp(
       child: const FleetoraDriverApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
   return container;
 }

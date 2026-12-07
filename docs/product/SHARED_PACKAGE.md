@@ -1,6 +1,6 @@
 # Fleetora shared Dart package — `packages/fleetora_core`
 
-- **Status:** created 2026-12-07 as PR-0 of the driver work (OD-122). It starts as a **copy**. Nothing has been moved out of `apps/merchant_app`, and no app consumes the package yet.
+- **Status:** created 2026-12-07 as PR-0 of the driver work (OD-122). It started as a **copy**. Nothing has been moved out of `apps/merchant_app`. The driver app consumes the package (§7); the merchant app does not yet. Version 0.3.0 adds the mobile design layer (OD-125..OD-131, [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md)).
 - **Audience:** the Flutter app owners (merchant app, driver app) and anyone changing shared client behavior.
 - **Package changelog:** [packages/fleetora_core/CHANGELOG.md](../../packages/fleetora_core/CHANGELOG.md).
 
@@ -36,12 +36,15 @@ The backend remains authoritative for business rules, permissions and company ow
 | `businessTimeZone`, `formatDate`, `formatTime`, `formatDateTime`, `formatIsoDateTime`, `formatIsoDate`, `formatClock` | `lib/src/formatting/date_time.dart` | Always Asia/Hebron from the bundled tz database (`timezone` package): dd/MM/yyyy with Latin digits, 12-hour AM/PM or ص/م. Calendar-only dates never shift. | Both app owners | `frontend/lib/date-time.ts`; OD-21, OD-29, OD-124 | copy |
 | `trackingNumberText` | `lib/src/formatting/tracking_number.dart` | 3–3–4 tracking-number display | Both app owners | Merchant `value_format.dart`; OD-27 | copy |
 | `StatusTone`, `statusTones`, `statusTone`, `ShipmentStatus`, `ShipmentPriority` | `lib/src/status/status.dart` | Status and priority values with presentation tones; unknown values are neutral | Both app owners | `frontend/components/ui/status-map.ts` (tone source of truth); DRIVER_API_V1 §7; DESIGN_SYSTEM.md status table | copy |
-| `FleetoraColors`, `ToneColors`, `FleetoraTheme` | `lib/src/theme/` | OD-22 navy/amber tokens, tone colors and Material theme | Both app owners | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) token table; OD-22 | copy |
+| `FleetoraColors`, `ToneColors`, `FleetoraTheme` | `lib/src/theme/` | OD-22 navy/amber tokens, tone colors and Material theme; `FleetoraTheme.light(languageCode:)` applies the mobile rules (card radius 10, 48dp targets, 2px focus ring, button variants) | Both app owners | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) token table; OD-22; OD-127 | copy |
+| `FleetoraTypography`, `FleetoraMotion`, bundled fonts | `lib/src/theme/fleetora_typography.dart`, `assets/fonts/` | Inter and Noto Sans Arabic (OFL, licenses and SHA-256 in `assets/fonts/`), the 12–24 type scale, Arabic line heights; 180ms motion, none under reduced motion | Both app owners | OD-126, OD-130; [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md) §2–3 | new |
+| `contrastRatio` | `lib/src/theme/contrast.dart` | WCAG contrast of two colors; the token pairs are checked in tests | Both app owners | DESIGN_SYSTEM.md, Accessibility | new |
+| `FleetoraButton`, `StatusBadge`, `LoadingState`, `EmptyState`, `ErrorState`, `StateAction`, `showConfirmDialog`, `showToast`, `ConnectionBanner` | `lib/src/widgets/` | Mobile versions of the web Button, StatusBadge and state components; all copy is injected | Both app owners | OD-127..OD-129; [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md) §4–6 | new |
 | `GeoPin` | `lib/src/location/geo_pin.dart` | Validated coordinates | Both app owners | `apps/merchant_app/lib/core/location/geo_pin.dart` | copy |
 | `PinField`, `PinPickerLabels`, `pickLocation` | `lib/src/location/pin_picker.dart` | Map pin picker with explicit confirmation. Labels and the map style URL are injected. | Both app owners | `apps/merchant_app/lib/core/location/pin_picker.dart`; OD-23 for map framing | copy |
 | l10n generator | `tool/generate-localizations.cjs` | Builds an app's `lib/l10n/app_{en,ar}.arb` from its `l10n/translations.json` and `lib/features/**/translations.json`. The copy stays in the app. | Both app owners | `apps/merchant_app/tool/generate-localizations.cjs` | copy |
 
-"copy" means the package holds a copy and the source app still uses its own version. "adopted" means the source app imports the package and has deleted its own copy.
+"copy" means the package holds a copy and the source app still uses its own version. "adopted" means the source app imports the package and has deleted its own copy. "new" means the item was written in the package and no app holds a copy.
 
 ### Differences from the merchant copies
 
@@ -78,7 +81,7 @@ final client = ApiClient(
 );
 ```
 
-The app declares the `NotoSansArabic` font asset that `FleetoraTheme.light()` names. Localized copy is generated per app with `node packages/fleetora_core/tool/generate-localizations.cjs --app apps/<app>`, followed by `flutter gen-l10n` in the app.
+The package bundles the Inter and Noto Sans Arabic fonts that `FleetoraTheme.light(languageCode:)` selects (OD-126); apps declare no fonts. Localized copy is generated per app with `node packages/fleetora_core/tool/generate-localizations.cjs --app apps/<app>`, followed by `flutter gen-l10n` in the app.
 
 **To add an item:**
 

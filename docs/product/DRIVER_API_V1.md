@@ -1,7 +1,7 @@
 # Fleetora Driver API v1 — contract
 
 - **Status:** owner-approved 2026-12-07 (OD-115..OD-122). Audience: the Flutter driver app team.
-- **Availability:** sections marked **Available (PR-1)** are implemented on `feature/driver-api-auth`. Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
+- **Availability:** sections marked **Available (PR-1)** are implemented and merged to `main` (PR #75, `feature/driver-api-auth`). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
 - **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection, custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
 

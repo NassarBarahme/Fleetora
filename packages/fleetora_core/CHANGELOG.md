@@ -2,6 +2,17 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.3.0 — 2026-12-07
+
+Mobile design layer (OD-125..OD-131, [DESIGN_SYSTEM_MOBILE.md](../../docs/product/DESIGN_SYSTEM_MOBILE.md)).
+
+- **Breaking:** `FleetoraTheme.light({String fontFamily})` is now `FleetoraTheme.light({String languageCode = 'en'})`. The package bundles Inter and Noto Sans Arabic (static TTFs, weights 400/500/600/700, SIL OFL 1.1 with license files and SHA-256 in `assets/fonts/`). Arabic uses Noto Sans Arabic with Inter as fallback; other languages use Inter with Noto Sans Arabic as fallback (OD-126).
+- **Breaking (visual):** the text theme uses only 12/14/16/18/20/24 with weights 400–700. Latin line height is 1.4; Arabic is 1.5 for headings and labels and 1.75 for paragraphs. Letter spacing is 0. Card radius is 10 (was 12). Every themed button and icon button has a 48dp minimum and a 2px #3273B5 focus border. `ElevatedButton` is the flat default secondary (#F5F7FA, no border), `OutlinedButton` the outline and `TextButton` the ghost variant. The navigation indicator is amber with a navy icon (OD-127).
+- Added `FleetoraTypography`, `FleetoraMotion` (180ms, zero under reduced motion), `contrastRatio`, `FleetoraButton` (primary, secondary, outline, ghost, danger; pending state), `StatusBadge` (text plus dot, OD-128), `LoadingState`, `EmptyState`, `ErrorState`, `StateAction`, `showConfirmDialog`, `showToast` and `ConnectionBanner` (OD-129). All copy is injected by the app.
+- Migration note:
+  - driver app: updated in the same PR. Pass `languageCode: locale.languageCode`, and remove the app's own `NotoSansArabic` font declaration and asset.
+  - merchant app: not a consumer yet. On adoption, do the same, and replace `exactMoney` and `financialDate` as listed in SHARED_PACKAGE.md §6.
+
 ## 0.2.0 — 2026-12-07
 
 - **Breaking:** `exactMoney(amount, currency, locale)` is replaced by `formatMoney(amount, currency)` (OD-123). ILS shows "25 ₪" / "12.50 ₪"; other currencies show the ISO code ("5.250 JOD"); Latin digits in every locale; whole amounts drop the zero fraction. Unknown currencies and more decimals than the currency precision throw `FormatException`.

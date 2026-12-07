@@ -10,7 +10,7 @@ class NoticeBox extends StatelessWidget {
     super.key,
     required this.message,
     this.tone = StatusTone.info,
-    this.icon = Icons.info_outline,
+    this.icon = Icons.info_outlined,
   });
   final String message;
   final StatusTone tone;
@@ -44,7 +44,8 @@ class NoticeBox extends StatelessWidget {
   }
 }
 
-/// Error state with a retry action. Unknown errors show the generic server copy.
+/// Failed read: the core [ErrorState] with mapped copy and a safe retry.
+/// Unknown errors show the generic server copy; raw messages never show.
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.error, required this.onRetry});
   final Object error;
@@ -56,22 +57,12 @@ class ErrorView extends StatelessWidget {
         ? error as ApiFailure
         : const ApiFailure(FailureKind.server);
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            NoticeBox(
-              message: failureMessage(failure, context.tr),
-              tone: StatusTone.danger,
-              icon: Icons.error_outline,
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: Text(context.tr('retry')),
-            ),
-          ],
+      child: ErrorState(
+        message: failureMessage(failure, context.tr),
+        action: StateAction(
+          label: context.tr('retry'),
+          icon: Icons.refresh_outlined,
+          onPressed: onRetry,
         ),
       ),
     );
@@ -117,7 +108,7 @@ class LanguageButton extends StatelessWidget {
   Widget build(BuildContext context) => TextButton.icon(
     onPressed: onPressed,
     style: TextButton.styleFrom(foregroundColor: color),
-    icon: const Icon(Icons.translate),
+    icon: const Icon(Icons.translate_outlined),
     label: Text(context.tr('language')),
   );
 }

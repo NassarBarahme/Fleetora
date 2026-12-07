@@ -1,5 +1,6 @@
 # Fleetora design law — UI-00
 
+Mobile (Flutter) apps also follow [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md), which adds mobile-only patterns and takes every value from this file (OD-125).
 Binding for all web UI. Owner approved Phase D1, 2026-11-28 (OD-22); date/time rules are OD-21. This file is the sole design authority. Archived design references are historical. Product rules, permissions, tenant ownership, transitions and persistence remain backend concerns. D1 changes shared foundations and their consumers; individual workflow redesigns belong to D2+.
 
 ## Brand allocation (OD-22)

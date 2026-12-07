@@ -185,24 +185,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             secondsLeft: _locked ? _secondsLeft : null,
                           ),
                           tone: StatusTone.danger,
-                          icon: Icons.error_outline,
+                          icon: Icons.error_outlined,
                         ),
                       ],
                       const SizedBox(height: 24),
-                      FilledButton(
+                      // The screen's single amber primary action.
+                      FleetoraButton(
                         key: const Key('login.submit'),
-                        onPressed: _submitting || _locked ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: _submitting
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(context.tr('login_submit')),
+                        variant: FleetoraButtonVariant.primary,
+                        label: context.tr('login_submit'),
+                        pending: _submitting,
+                        expand: true,
+                        onPressed: _locked ? null : _submit,
                       ),
                       const SizedBox(height: 8),
                       TextButton(

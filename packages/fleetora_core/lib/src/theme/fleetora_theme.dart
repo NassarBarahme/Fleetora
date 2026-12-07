@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/fleetora_button.dart';
 import 'fleetora_colors.dart';
+import 'fleetora_typography.dart';
 
-/// OD-22 Material theme. The app must declare the [fontFamily] font asset.
+/// OD-22 Material theme with the mobile rules of DESIGN_SYSTEM_MOBILE.md
+/// (OD-126 typography, OD-127 geometry and focus).
+///
+/// [languageCode] selects the primary font: Noto Sans Arabic for `ar`, Inter
+/// otherwise; the other family is the fallback. Both are bundled here.
 abstract final class FleetoraTheme {
-  static ThemeData light({String fontFamily = 'NotoSansArabic'}) {
+  static ThemeData light({String languageCode = 'en'}) {
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: FleetoraColors.amber,
@@ -23,33 +29,42 @@ abstract final class FleetoraTheme {
       secondaryContainer: FleetoraColors.primarySoft,
       onSecondaryContainer: FleetoraColors.navy,
     );
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
-    );
+    final text = FleetoraTypography.textTheme(arabic: languageCode == 'ar');
+    const focusRing = FleetoraButton.focusRing;
+    WidgetStateProperty<BorderSide?> focusSide([BorderSide? rest]) =>
+        WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused) ? focusRing : rest,
+        );
     return ThemeData(
       useMaterial3: true,
-      fontFamily: fontFamily,
       colorScheme: scheme,
+      textTheme: text,
+      primaryTextTheme: text,
       scaffoldBackgroundColor: FleetoraColors.background,
       focusColor: FleetoraColors.focusRing.withValues(alpha: 0.24),
-      appBarTheme: const AppBarTheme(
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      appBarTheme: AppBarTheme(
         backgroundColor: FleetoraColors.navy,
         foregroundColor: FleetoraColors.surface,
         centerTitle: false,
+        titleTextStyle: text.titleLarge?.copyWith(
+          color: FleetoraColors.surface,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: FleetoraColors.navy,
-        indicatorColor: FleetoraColors.navyHover,
+        // The active navigation indicator is one of amber's two uses; the icon
+        // on it is navy (text on amber is always navy).
+        indicatorColor: FleetoraColors.amber,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? FleetoraColors.amber
+                ? FleetoraColors.navy
                 : FleetoraColors.navyMuted,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontFamily: fontFamily,
+          (states) => text.labelMedium?.copyWith(
             color: states.contains(WidgetState.selected)
                 ? FleetoraColors.surface
                 : FleetoraColors.navyMuted,
@@ -69,10 +84,7 @@ abstract final class FleetoraTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(
-            color: FleetoraColors.focusRing,
-            width: 2,
-          ),
+          borderSide: focusRing,
         ),
       ),
       cardTheme: CardThemeData(
@@ -80,40 +92,35 @@ abstract final class FleetoraTheme {
         color: FleetoraColors.surface,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           side: const BorderSide(color: FleetoraColors.border),
         ),
       ),
+      // Material button types map to the web hierarchy: FilledButton is the
+      // single amber primary, ElevatedButton the default secondary,
+      // OutlinedButton the outline and TextButton the ghost variant.
       filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-          shape: WidgetStatePropertyAll(shape),
-          foregroundColor: const WidgetStatePropertyAll(FleetoraColors.navy),
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.disabled)) {
-              return FleetoraColors.border;
-            }
-            if (states.contains(WidgetState.pressed) ||
-                states.contains(WidgetState.hovered)) {
-              return FleetoraColors.amberPressed;
-            }
-            return FleetoraColors.amber;
-          }),
-        ),
+        style: FleetoraButton.styleFor(FleetoraButtonVariant.primary),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: FleetoraButton.styleFor(FleetoraButtonVariant.secondary),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          foregroundColor: FleetoraColors.navy,
-          side: const BorderSide(color: FleetoraColors.mutedForeground),
-          shape: shape,
-        ),
+        style: FleetoraButton.styleFor(FleetoraButtonVariant.outline),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          foregroundColor: FleetoraColors.navyHover,
+        style: FleetoraButton.styleFor(FleetoraButtonVariant.ghost),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          side: focusSide(),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: FleetoraColors.surface,
+        barrierColor: FleetoraColors.overlay,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
