@@ -1,3 +1,4 @@
+import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,9 +33,9 @@ class ActivationInfoPage extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
-            OutlinedButton(
+            FleetoraButton(
+              label: context.tr('activation_back'),
               onPressed: () => context.go('/login'),
-              child: Text(context.tr('activation_back')),
             ),
           ],
         ),

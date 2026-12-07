@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:fleetora_driver/app/app.dart';
+import 'package:fleetora_driver/app/localization/locale_state.dart';
 import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,7 +19,15 @@ ResponseBody emptyTasks() =>
     ok({'items': <Object?>[], 'total': 0, 'page': 1, 'pageSize': 25});
 
 bool submitEnabled(WidgetTester tester) =>
-    tester.widget<FilledButton>(submitButton).onPressed != null;
+    tester
+        .widget<FilledButton>(
+          find.descendant(
+            of: submitButton,
+            matching: find.byType(FilledButton),
+          ),
+        )
+        .onPressed !=
+    null;
 
 Future<void> fillAndSubmit(
   WidgetTester tester, {
@@ -46,12 +57,12 @@ void main() {
       await pumpApp(tester, backend, MemoryTokens());
       await tester.tap(submitButton);
       await tester.pump();
-      expect(find.text('Enter your mobile number.'), findsOneWidget);
+      expect(find.text('Enter your phone number.'), findsOneWidget);
       expect(find.text('Enter your password.'), findsOneWidget);
       await fillAndSubmit(tester, phone: '12345');
       await tester.pump();
       expect(
-        find.text('Enter a valid mobile number, for example 059 123 4567.'),
+        find.text('Enter a valid phone number, for example 059 123 4567.'),
         findsOneWidget,
       );
       expect(backend.calls, isEmpty);
@@ -257,7 +268,7 @@ void main() {
       await pumpApp(tester, backend, store);
       await tester.tap(find.text('Profile').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sign out'));
+      await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(backend.calls.last.path, '/driver/auth/logout');
       expect(backend.calls.last.bearer, 'refresh-1');
@@ -285,7 +296,7 @@ void main() {
       expect(find.text('Your account is no longer active'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(backend.paths, isNot(contains('GET /driver/tasks')));
-      await tester.tap(find.text('Sign out'));
+      await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(find.text('Driver sign in'), findsOneWidget);
     });
@@ -321,6 +332,121 @@ void main() {
     });
   });
 
+  group('loading and fonts', () {
+    testWidgets('restoring the session announces loading politely', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final pending = Completer<ResponseBody>();
+      backend.on('GET /driver/auth/me', (_) => pending.future);
+      final container = testContainer(
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      addTearDown(container.dispose);
+      container.read(localeProvider.notifier).set(const Locale('en'));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const FleetoraDriverApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.byType(LoadingState)),
+        isSemantics(label: 'Loading…', isLiveRegion: true),
+      );
+      pending.complete(ok(me()));
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+
+    testWidgets('loading tasks shows the Loading state, never Empty', (
+      tester,
+    ) async {
+      final pending = Completer<ResponseBody>();
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('GET /driver/tasks', (_) => pending.future);
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+        settle: false,
+      );
+      // The spinner never settles: pump frames until the tasks route is up.
+      final tasksLoading = find.text('Loading your tasks…');
+      for (var i = 0; i < 20 && tasksLoading.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        find.widgetWithText(LoadingState, 'Loading your tasks…'),
+        findsOneWidget,
+      );
+      expect(find.byType(EmptyState), findsNothing);
+      pending.complete(emptyTasks());
+      await tester.pumpAndSettle();
+      expect(find.byType(EmptyState), findsOneWidget);
+    });
+
+    testWidgets('a failed fetch is an Error state, never Empty', (
+      tester,
+    ) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('GET /driver/tasks', (_) => refuse(404));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    for (final (code, family) in [
+      ('en', 'packages/fleetora_core/Inter'),
+      ('ar', 'packages/fleetora_core/NotoSansArabic'),
+    ]) {
+      testWidgets('$code uses the bundled $family', (tester) async {
+        await pumpApp(tester, backend, MemoryTokens(), locale: Locale(code));
+        final theme = Theme.of(
+          tester.element(find.byKey(const Key('login.phone'))),
+        );
+        expect(theme.textTheme.bodyMedium?.fontFamily, family);
+      });
+    }
+  });
+
+  testWidgets('task cards lay out in Arabic at 200% text without overflow', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    backend.on('GET /driver/auth/me', (_) => ok(me()));
+    await pumpApp(
+      tester,
+      backend,
+      MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      locale: const Locale('ar'),
+      tasksSource: TasksSource.mock,
+    );
+    expect(find.text('مسند إلى سائق'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('تعذر التسليم'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   group('shell', () {
     testWidgets('mock tasks render money, dates and phones via the core '
         'formatters, marked as sample data', (tester) async {
@@ -333,6 +459,23 @@ void main() {
       );
       expect(backend.paths, isNot(contains('GET /driver/tasks')));
       expect(find.text('Sample data — not real tasks.'), findsOneWidget);
+      // OD-128: StatusBadge with the web glossary labels (OD-125).
+      for (final (status, label) in [
+        ('ASSIGNED', 'Assigned to driver'),
+        ('OUT_FOR_DELIVERY', 'Out for delivery'),
+        ('FAILED_DELIVERY', 'Delivery failed'),
+        ('URGENT', 'Urgent'),
+        ('HIGH', 'High'),
+      ]) {
+        final badge = tester.widget<StatusBadge>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(StatusBadge),
+          ),
+        );
+        expect(badge.status, status);
+      }
+      expect(find.text('COD: '), findsNWidgets(2));
       expect(find.text('12.50 ₪'), findsOneWidget);
       expect(find.text('5.250 JOD'), findsOneWidget);
       expect(find.text('Scheduled: 07/12/2026, 12:00 PM'), findsOneWidget);
@@ -368,7 +511,7 @@ void main() {
       final phone = tester.widget<Text>(find.text('059 910 0202'));
       expect(phone.textDirection, TextDirection.ltr);
       expect(
-        Directionality.of(tester.element(find.text('رقم الجوال'))),
+        Directionality.of(tester.element(find.text('رقم الهاتف'))),
         TextDirection.rtl,
       );
       expect(tester.takeException(), isNull);

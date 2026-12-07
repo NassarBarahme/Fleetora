@@ -51,8 +51,8 @@ class TasksPage extends ConsumerWidget {
         actions: [
           IconButton(
             key: const Key('tasks.reload'),
-            tooltip: context.tr('retry'),
-            icon: const Icon(Icons.refresh),
+            tooltip: context.tr('refresh'),
+            icon: const Icon(Icons.refresh_outlined),
             onPressed: () => ref.invalidate(assignedTasksProvider),
           ),
         ],
@@ -69,8 +69,10 @@ class TasksPage extends ConsumerWidget {
             ),
           Expanded(
             child: switch (tasks) {
+              // The header keeps the page's single Refresh, so Empty has no
+              // action of its own.
               AsyncData(:final value) when value.items.isEmpty => Center(
-                child: Text(context.tr('tasks_empty')),
+                child: EmptyState(title: context.tr('tasks_empty')),
               ),
               AsyncData(:final value) => RefreshIndicator(
                 onRefresh: () => ref.refresh(assignedTasksProvider.future),
@@ -86,7 +88,9 @@ class TasksPage extends ConsumerWidget {
                 error: error,
                 onRetry: () => ref.invalidate(assignedTasksProvider),
               ),
-              _ => const Center(child: CircularProgressIndicator()),
+              _ => Center(
+                child: LoadingState(label: context.tr('tasks_loading')),
+              ),
             },
           ),
         ],
@@ -113,28 +117,34 @@ class TaskCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            if (tracking == null)
+              const Text('—')
+            else
+              Semantics(
+                label:
+                    '${context.tr('tasks_tracking')} '
+                    '${trackingNumberText(tracking)}',
+                excludeSemantics: true,
+                child: Text(
+                  trackingNumberText(tracking),
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: tracking == null
-                      ? const Text('—')
-                      : Text(
-                          trackingNumberText(tracking),
-                          textDirection: TextDirection.ltr,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                ),
-                if (task.priority != 'NORMAL') ...[
-                  _Chip(
-                    label: context.tr('priority_${task.priority}'),
-                    tone: statusTone(task.priority),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                _Chip(
+                StatusBadge(
+                  status: task.status,
                   label: context.tr('status_${task.status}'),
-                  tone: statusTone(task.status),
                 ),
+                if (task.priority != 'NORMAL')
+                  StatusBadge(
+                    status: task.priority,
+                    label: context.tr('priority_${task.priority}'),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -148,9 +158,9 @@ class TaskCard extends StatelessWidget {
             if (task.hasAmountToCollect || task.scheduledAt != null)
               const SizedBox(height: 8),
             if (task.hasAmountToCollect)
-              Row(
+              Wrap(
                 children: [
-                  Text('${context.tr('tasks_toCollect')}: ', style: muted),
+                  Text('${context.tr('tasks_cod')}: ', style: muted),
                   MoneyText(task.amountToCollect, task.currency),
                 ],
               ),
@@ -162,29 +172,6 @@ class TaskCard extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.tone});
-  final String label;
-  final StatusTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FleetoraColors.toneColors(tone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.background,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: colors.foreground, fontSize: 12),
       ),
     );
   }

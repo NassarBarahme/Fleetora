@@ -102,12 +102,7 @@ class _SessionPage extends ConsumerWidget {
                 error: session.error!,
                 onRetry: () => ref.invalidate(sessionProvider),
               )
-            : Center(
-                child: Semantics(
-                  label: context.tr('loading'),
-                  child: const CircularProgressIndicator(),
-                ),
-              ),
+            : Center(child: LoadingState(label: context.tr('loading'))),
       ),
     );
   }
@@ -125,7 +120,11 @@ class _OffboardedPage extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.block, size: 48, color: FleetoraColors.danger),
+              const Icon(
+                Icons.block_outlined,
+                size: 48,
+                color: FleetoraColors.danger,
+              ),
               const SizedBox(height: 16),
               Text(
                 context.tr('offboardedTitle'),
@@ -135,10 +134,10 @@ class _OffboardedPage extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(context.tr('offboardedBody'), textAlign: TextAlign.center),
               const SizedBox(height: 24),
-              OutlinedButton.icon(
+              FleetoraButton(
+                label: context.tr('signOut'),
+                icon: Icons.logout_outlined,
                 onPressed: ref.read(sessionProvider.notifier).logout,
-                icon: const Icon(Icons.logout),
-                label: Text(context.tr('signOut')),
               ),
             ],
           ),
@@ -183,7 +182,7 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   @override
   Widget build(BuildContext context) {
     final locale = ref.watch(localeProvider);
-    final theme = FleetoraTheme.light();
+    final theme = FleetoraTheme.light(languageCode: locale.languageCode);
     if (ref.watch(appConfigProvider) == null ||
         ref.watch(tasksSourceProvider) == null) {
       return MaterialApp(

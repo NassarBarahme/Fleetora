@@ -803,3 +803,33 @@ First consumer of `packages/fleetora_core` (OD-122). Builds only what Driver API
 | Transport | `API_BASE_URL` dart-define, HTTPS only in release; cleartext only in the Android debug manifest | `driver_session.dart` (`appConfigProvider`), `drv/android/app/src/{main,debug}/AndroidManifest.xml` | `AppConfig` tests in `pkg/test/config/` |
 
 Verification: tests written first (red before implementation). `flutter test` passed **54/54**, `flutter analyze` reported no issues (Flutter 3.47.7 / Dart 3.13.5). CI job `flutter-core` extended with the driver app (lockfile, l10n freshness, analyze, test). Fake HTTP backend only: no live backend, device or iOS validation.
+
+## OD-125..OD-131 - Mobile design addendum (2026-12-07)
+
+Mobile patterns: [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md). Values stay single-sourced in DESIGN_SYSTEM.md (web rules unchanged; one pointer line added). `pkg/` = `packages/fleetora_core/` (0.3.0), `drv/` = `apps/driver_app/`. `apps/merchant_app` untouched.
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-125 | Addendum citing DESIGN_SYSTEM.md for values; apps use `FleetoraColors` only; web glossary words in driver copy ("رقم الهاتف", "إعادة المحاولة", "تعذر التسليم", "مسند إلى سائق", "تسجيل الخروج" / "Log out") | `docs/product/DESIGN_SYSTEM_MOBILE.md`, `drv/l10n/translations.json`, `drv/lib/features/**/translations.json` | `drv/test/design_rules_test.dart` (AR/EN parity with the generated ARB, used keys exist, glossary, no color literals) |
+| OD-126 | Inter + Noto Sans Arabic bundled (OFL licenses, SHA-256 in `pkg/assets/fonts/SOURCES.txt`); per-language primary font with the other as fallback; 12–24 scale, weights 400–700, Latin 1.4, Arabic paragraphs 1.75; the app bundles no fonts | `pkg/lib/src/theme/fleetora_typography.dart`, `fleetora_theme.dart`, `pkg/pubspec.yaml` | `pkg/test/theme/theme_test.dart` › "OD-126 typography" group; `app_flow_test.dart` › "en/ar uses the bundled …" |
+| OD-127 | Card radius 10; 48dp targets; secondary = flat #F5F7FA; amber only for the primary action and nav indicator (navy on amber); 2px #3273B5 focus border on every button variant and input | `fleetora_theme.dart`, `pkg/lib/src/widgets/fleetora_button.dart`; driver screens use `FleetoraButton` | `theme_test.dart` › "OD-127" group, `pkg/test/widgets/fleetora_button_test.dart`, `pkg/test/theme/contrast_test.dart` (every text/tone/focus pair from the tokens) |
+| OD-128 | `StatusBadge`: text plus dot, weight 500, tone from `statusTone` (status-map.ts), unknown neutral; replaces the driver chip | `pkg/lib/src/widgets/status_badge.dart`, `drv/lib/features/tasks/tasks_page.dart` | `pkg/test/widgets/status_badge_test.dart`, `app_flow_test.dart` › "mock tasks render …" |
+| OD-129 | Loading (live region, static under reduced motion), Empty (one action max), Error (mapped copy, optional safe retry), ConfirmDialog (cancel first and focused, pending lock, no self-retry), Toast (failures persist), ConnectionBanner (offline/syncing). The driver app uses Loading/Empty/Error | `pkg/lib/src/widgets/*.dart`, `drv/lib/app/app.dart`, `drv/lib/core/widgets/feedback.dart`, `tasks_page.dart` | `pkg/test/widgets/{state_views,confirm_dialog,toast,connection_banner}_test.dart`; `app_flow_test.dart` › "loading and fonts" group |
+| OD-130 | Material outlined icons only; 180ms motion, zero under reduced motion; light theme only (dark mode out of scope); bottom navigation Tasks + Profile | `fleetora_typography.dart` (`FleetoraMotion`), `drv/lib/app/driver_shell.dart` | `design_rules_test.dart` › "OD-130", `theme_test.dart` › "motion …" |
+| OD-131 | Driver action labels and the one-primary table in the addendum §8.2 (documentation; actions ship with Driver API PR-3). The COD primary for OUT_FOR_DELIVERY is open | `DESIGN_SYSTEM_MOBILE.md` §8.2, §11 | — (no action screens yet) |
+
+Every new component is tested in LTR, RTL and at 200% text; the driver task list is also tested in Arabic at 200%. Verification: tests written first (red before implementation). `pkg` `flutter test` **130/130** (56 before), `drv` **67/67** (54 before), `flutter analyze` clean in both (Flutter 3.47.7 / Dart 3.13.5). No backend change, no migration. Device rendering of the bundled fonts is not verified.
+
+## OD-132..OD-135 - Driver action states, list paging and mobile exceptions (2026-12-07)
+
+Same branch as OD-125..OD-131. The driver app has no task-action screens yet (Driver API PR-2/PR-3), so only the reusable pieces are built. `pkg/` = `packages/fleetora_core/` (0.4.0).
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-132 | `ActionSpec.disabledReason`: the primary keeps its place and amber variant but is disabled; the one-line reason sits under it and is the button's announced hint; the secondary stays enabled. The AR/EN reason text ships with the PR-3 screens | `pkg/lib/src/widgets/action_bar.dart`; DESIGN_SYSTEM_MOBILE.md §8.2 | `pkg/test/widgets/action_bar_test.dart` › "OD-132" group (EN and AR text × LTR, RTL, 200% text; semantics hint) |
+| OD-133 | `ActionSpec.confirmation` opens `showConfirmDialog`, which runs the action (pending lock, cancel first); a disabled action never opens it; actions without confirmation show progress and lock both buttons | `action_bar.dart`, `confirm_dialog.dart`; DESIGN_SYSTEM_MOBILE.md §8.2 | `action_bar_test.dart` › "OD-133" group and "… blocks both buttons …" |
+| OD-134 | Infinite scroll, page size 25, footer loader, footer retry row that keeps loaded items: documented for the PR-2 list (the current Tasks tab reads one page) | DESIGN_SYSTEM_MOBILE.md §8.1 | — (not built yet) |
+| OD-135 | Accepted exceptions recorded: card inset 16, flat `ElevatedButton` secondary, sign-out on the offboarded screen (OD-24 exception) | DESIGN_SYSTEM_MOBILE.md §3, §4, §7; existing code | existing `theme_test.dart`, `app_flow_test.dart` › "offboarded …" |
+| OD-130 | Pin picker marker is `Icons.location_on_outlined`; the package uses outlined icons only | `pkg/lib/src/location/pin_picker.dart` | `pkg/test/theme/icon_set_test.dart` |
+
+Verification: tests written first (red before implementation). `pkg` `flutter test` **146/146** (130 before), `apps/driver_app` **67/67**, `flutter analyze` clean in both. No emulator, device or backend run (manual steps: [DRIVER_APP_TEST_PLAN.md](DRIVER_APP_TEST_PLAN.md)).

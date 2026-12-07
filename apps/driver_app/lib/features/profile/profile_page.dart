@@ -1,3 +1,4 @@
+import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,10 +51,10 @@ class ProfilePage extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: OutlinedButton.icon(
+            child: FleetoraButton(
+              label: context.tr('signOut'),
+              icon: Icons.logout_outlined,
               onPressed: ref.read(sessionProvider.notifier).logout,
-              icon: const Icon(Icons.logout),
-              label: Text(context.tr('signOut')),
             ),
           ),
         ],

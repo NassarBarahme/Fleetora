@@ -57,6 +57,7 @@
 - **Goal:** driver app for tasks, custody box, pickup receipt, delivery with POD and COD, limited offline.
 - **Rule IDs:** FR-DR-01, FR-DR-05, FR-DR-06, FR-OP-08, FR-OP-09, FR-GP-01.
 - **Reuses:** `apps/merchant_app` networking/auth/localization patterns, `ProofOfDelivery`, telemetry pipeline.
+- **Note (2026-12-07):** for Driver API v1 and its driver app, OD-115 overrides the dependency below (v1 ships before Phase 5) and OD-117 overrides the COD scope (no COD in v1; delivery only when nothing is collected). The phase itself is unchanged.
 - **Depends on:** Phases 2 and 5.
 - **Exit criteria:** driver flows run against the real backend contract; offline queue replays idempotently; app tests and real-device or browser verification pass.
 
