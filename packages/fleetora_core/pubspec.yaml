@@ -1,7 +1,7 @@
 name: fleetora_core
 description: Shared Fleetora client infrastructure for the Flutter apps (HTTP, session, formatting, theme, status tones).
 publish_to: none
-version: 0.1.0
+version: 0.2.0
 environment:
   sdk: '>=3.13.0 <4.0.0'
   flutter: '>=3.47.0'
@@ -12,8 +12,8 @@ dependencies:
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
   maplibre: ^0.3.6
-  intl: ^0.20.3
   crypto: ^3.0.7
+  timezone: ^0.11.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

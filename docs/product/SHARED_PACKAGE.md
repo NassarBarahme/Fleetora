@@ -31,9 +31,9 @@ The backend remains authoritative for business rules, permissions and company ow
 | `SessionControllerBase<T>` | `lib/src/authentication/session_controller.dart` | Riverpod session lifecycle: restore, sign in, identity reload after refresh, logout, end of session. The app supplies its client and identity call. | Both app owners | `SessionController` in `apps/merchant_app/lib/core/authentication/session.dart`; OD-61 | copy |
 | `ApiFailure`, `FailureKind` | `lib/src/errors/api_failure.dart` | Safe failure type with optional machine `code` and `retryAfterSeconds`. Server messages are never kept. | Both app owners | `apps/merchant_app/lib/core/errors/api_failure.dart`; OD-90 envelope | copy |
 | `AppConfig` | `lib/src/config/app_config.dart` | `API_BASE_URL` / `MAP_STYLE_URL` dart-defines; HTTPS-only in release | Both app owners | `apps/merchant_app/lib/core/config/app_config.dart` | copy |
-| `exactMoney` | `lib/src/formatting/money.dart` | Renders the server's decimal string without floating point or arithmetic | Both app owners | `apps/merchant_app/lib/core/formatting/value_format.dart` | copy |
+| `formatMoney`, `currencyPrecision` | `lib/src/formatting/money.dart` | "25 ₪" / "12.50 ₪" for ILS, "5.250 JOD" for other currencies. Formats the server's decimal string only: no floating point, no arithmetic. Render LTR. | Both app owners | OD-123; merchant `exactMoney` in `value_format.dart` (superseded) | copy |
 | `normalizeMobilePhone`, `formatPhoneDisplay` | `lib/src/formatting/phone.dart` | OD-28 input normalization; OD-40 national grouped display (render LTR) | Both app owners | Merchant `mobile_phone.dart`; `frontend/lib/phone.ts`; OD-28, OD-40 | copy |
-| `formatDate`, `formatTime`, `formatDateTime`, `formatIsoDateTime`, `formatClock` | `lib/src/formatting/date_time.dart` | dd/MM/yyyy with Latin digits; 12-hour AM/PM or ص/م | Both app owners | `frontend/lib/date-time.ts`; OD-21 | copy |
+| `businessTimeZone`, `formatDate`, `formatTime`, `formatDateTime`, `formatIsoDateTime`, `formatIsoDate`, `formatClock` | `lib/src/formatting/date_time.dart` | Always Asia/Hebron from the bundled tz database (`timezone` package): dd/MM/yyyy with Latin digits, 12-hour AM/PM or ص/م. Calendar-only dates never shift. | Both app owners | `frontend/lib/date-time.ts`; OD-21, OD-29, OD-124 | copy |
 | `trackingNumberText` | `lib/src/formatting/tracking_number.dart` | 3–3–4 tracking-number display | Both app owners | Merchant `value_format.dart`; OD-27 | copy |
 | `StatusTone`, `statusTones`, `statusTone`, `ShipmentStatus`, `ShipmentPriority` | `lib/src/status/status.dart` | Status and priority values with presentation tones; unknown values are neutral | Both app owners | `frontend/components/ui/status-map.ts` (tone source of truth); DRIVER_API_V1 §7; DESIGN_SYSTEM.md status table | copy |
 | `FleetoraColors`, `ToneColors`, `FleetoraTheme` | `lib/src/theme/` | OD-22 navy/amber tokens, tone colors and Material theme | Both app owners | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) token table; OD-22 | copy |
@@ -49,6 +49,7 @@ These changes generalize the merchant code. They do not change merchant behavior
 
 - `ApiClient` takes `AuthPaths`. `signIn` accepts a credentials map (email or phone), returns the response `data` and leaves trimming to the app. Logout sends the token named by `logoutCredential` and always clears locally. A 403 from the refresh call ends the session (DRIVER_API_V1 §2, token mismatch). A 429 maps to `FailureKind.rateLimited`. `onExpired` became `onSessionEnded(SessionEndReason)`, which is called after storage is cleared.
 - `SessionControllerBase` only ends a session on 401 by default (OD-61). The merchant controller also signs out on a 403 from `/merchant/me`. If the merchant app needs that when it adopts the package, it overrides `endsSession`. A restore whose refresh returns 401 lands signed out instead of in an error state.
+- Money and dates follow the owner decisions in §6 (OD-123, OD-124), not the merchant copies.
 - The l10n generator takes `--app <dir>`, holds no copy of its own, and rejects duplicate keys, invalid keys and missing locales.
 
 ## 3. Consuming the package and adding an item
@@ -107,19 +108,27 @@ The app declares the `NotoSansArabic` font asset that `FleetoraTheme.light()` na
 | Token lifetimes | Driver: access 10 minutes, refresh 7 days. Refresh rotates both, and the new pair is always stored. | DRIVER_API_V1 §1 |
 | Pagination | `page`, `pageSize` query; `{ items, total, page, pageSize }`. Parsed by each app's models. | DRIVER_API_V1 §1 |
 | Revision / idempotency | Writes send the record's `revision`; 409 `REVISION_CONFLICT` means reload. The client never replays a POST. Driver v1 has no idempotency keys; merchant writes that send `idempotencyKey` keep doing so in the app. | DRIVER_API_V1 §1 |
-| Money | Decimal strings plus a `currency` field (`ILS`/`USD`/`EUR` 2 decimals, `JOD` 3). Never parsed to floating point. | DRIVER_API_V1 §1, §7 |
-| Dates | ISO-8601 UTC on the wire | DRIVER_API_V1 §1; OD-21 |
+| Money | Decimal strings plus a `currency` field (`ILS`/`USD`/`EUR` 2 decimals, `JOD` 3). Never parsed to floating point. More decimals than the precision, or another currency, is rejected. | DRIVER_API_V1 §1, §7; OD-123 |
+| Dates | ISO-8601 instants with `Z` or an offset; `yyyy-MM-dd` for calendar-only dates | DRIVER_API_V1 §1; OD-21, OD-124 |
 
-## 6. Known divergences to resolve later
+## 6. Decided, and divergences to resolve later
 
-| Divergence | Resolution |
+### Decided (owner, 2026-12-07)
+
+| Topic | Decision | Package |
+| --- | --- | --- |
+| Money display (OD-123) | ILS: amount then "₪" ("25 ₪", "12.50 ₪"). Other currencies: amount then ISO code ("5.250 JOD"). Latin digits in every locale; whole amounts have no zero fraction, otherwise the fraction is shown to the currency precision. Server decimal strings only, no client-side money math. | `formatMoney` |
+| Dates and times (OD-124) | Always Asia/Hebron from a bundled tz database, never the phone time zone; dd/MM/yyyy Latin digits; 12-hour AM/PM or ص/م (OD-21). | `formatDate`, `formatTime`, `formatDateTime`, `formatIsoDateTime`, `formatIsoDate` |
+
+### Divergences in `apps/merchant_app` to remove on adoption
+
+| Merchant app today | Resolution on adoption |
 | --- | --- |
-| The merchant app still uses the teal theme (`apps/merchant_app/lib/app/theme/app_theme.dart`), which OD-22 superseded. | When the merchant app adopts `FleetoraTheme`, coordinated with the merchant app owner. |
-| The merchant app keeps its own copies of every item in §2. | Delete each copy once the merchant app imports the package. Then mark the row "adopted". |
-| Merchant `financialDate` uses `yMMMd` + `jm`, not OD-21. | Replaced by `formatDateTime` on adoption. |
-| Dates are shown in the device time zone. The web shows Asia/Hebron (OD-29). | Needs a time-zone source (a package or server-provided offsets). Raise it as a decision before changing. |
-| `exactMoney` shows the currency code after the amount and uses Arabic-Indic digits in Arabic. DESIGN_SYSTEM §list pattern describes "20 ₪" (number then symbol). | Owner decision needed on the mobile money display. Unchanged from the merchant app until then. |
-| The merchant session signs out on a 403 from `/merchant/me`. The package default (OD-61) does not. | Merchant owner decides on adoption: keep (override `endsSession`) or align with OD-61. |
+| Teal theme (`lib/app/theme/app_theme.dart`), superseded by OD-22 | Use `FleetoraTheme`. |
+| Its own copy of every item in §2 | Delete each copy once the app imports the package, then mark the row "adopted". |
+| `exactMoney`: currency code after the amount for every currency (including "ILS"), Arabic-Indic digits in Arabic, zero fractions kept as sent ("25.00 ILS") | Use `formatMoney` (OD-123). |
+| `financialDate`: `yMMMd` + `jm` in the phone's time zone | Use `formatDateTime` (Asia/Hebron, OD-21, OD-124). |
+| The session signs out on a 403 from `/merchant/me`; the package default (OD-61) does not | Merchant owner decides: keep it (override `endsSession`) or align with OD-61. |
 
 ## 7. Consumers
 
