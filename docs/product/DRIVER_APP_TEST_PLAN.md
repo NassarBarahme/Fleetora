@@ -94,7 +94,7 @@ Backend only: `GET /driver/tasks` and `GET /driver/parcels/:id` (DRIVER_API_V1 Â
    $tasks.data.items | Select-Object parcelId, status, priority, amountToCollect, currency, trackingNumber
    ```
 
-   Expected: `page` 1, `pageSize` 25, `total` equal to the number of his ASSIGNED / OUT_FOR_DELIVERY / FAILED_DELIVERY parcels (no DELIVERED or other drivers' parcels). Each item has exactly: `parcelId, kind ("DELIVERY"), trackingNumber, status, priority, recipientName, recipientPhone, secondaryPhone, destination, destinationLocality, destinationArea, destinationLandmark, latitude, longitude, amountToCollect, currency, attemptCount, scheduledAt, revision`. `amountToCollect` is a decimal string such as `"85.00"` (`"0.00"` for prepaid). No `deliveryFee`, `serviceFee`, `merchantId` or `companyId`.
+   Expected: `page` 1, `pageSize` 25, `total` equal to the number of his ASSIGNED / OUT_FOR_DELIVERY / FAILED_DELIVERY parcels (no DELIVERED or other drivers' parcels). Each item has exactly: `parcelId, kind ("DELIVERY"), trackingNumber, status, priority, recipientName, recipientPhone, secondaryPhone, destination, destinationLocality, destinationArea, destinationLandmark, latitude, longitude, amountToCollect, currency, attemptCount, scheduledAt, revision`. `amountToCollect` is a decimal string such as `"85.00"` (`"0.00"` for prepaid). No `deliveryFee`, `serviceFee`, `merchantId` or `companyId`. **Order (OD-136):** all `URGENT` items first, then `HIGH`, then `NORMAL`; inside one priority the oldest parcel first. Seeded parcels are all `NORMAL`, so they come oldest first; give a parcel a higher priority in the web admin to see it move to the top.
 4. **Filter and page:**
 
    ```powershell
@@ -102,9 +102,12 @@ Backend only: `GET /driver/tasks` and `GET /driver/parcels/:id` (DRIVER_API_V1 Â
    (Invoke-RestMethod -Uri "$api/driver/tasks?page=1&pageSize=1" -Headers $headers).data | Select-Object total, page, pageSize
    try { Invoke-RestMethod -Uri "$api/driver/tasks?pageSize=101" -Headers $headers } catch { $_.Exception.Response.StatusCode.value__ }
    try { Invoke-RestMethod -Uri "$api/driver/tasks?status=DELIVERED" -Headers $headers } catch { $_.Exception.Response.StatusCode.value__ }
+   # Stable pages (OD-136): page by page with pageSize 1 must equal the full list, in order.
+   $paged = 1..$tasks.data.total | ForEach-Object { (Invoke-RestMethod -Uri "$api/driver/tasks?page=$_&pageSize=1" -Headers $headers).data.items[0].parcelId }
+   Compare-Object $paged $tasks.data.items.parcelId -SyncWindow 0
    ```
 
-   Expected: only `OUT_FOR_DELIVERY`; one item with the full `total`; `400` and `400`.
+   Expected: only `OUT_FOR_DELIVERY`; one item with the full `total`; `400` and `400`; `Compare-Object` prints nothing (same tasks, same order).
 5. **Parcel detail:**
 
    ```powershell

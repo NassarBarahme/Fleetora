@@ -58,6 +58,8 @@ Logout ends the access token immediately as well as the refresh token.
 | GET | `/driver/tasks` | `status?` = `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `FAILED_DELIVERY`; `page`, `pageSize` | `{ items: Task[], total, page, pageSize }` | 401; 403 `DRIVER_OFFBOARDED` |
 | GET | `/driver/parcels/:id` | — | `ParcelDetail` | 401; 403 `DRIVER_OFFBOARDED`; 404 `PARCEL_NOT_FOUND` (also when the parcel is not assigned to this driver) |
 
+**Order of `/driver/tasks` (OD-136):** server-side and deterministic. Priority first (`URGENT`, then `HIGH`, then `NORMAL`), then `createdAt` oldest first, then `id`. The `status` filter keeps the same order. Pages of an unchanged list are exact: no task repeats or is skipped. If tasks are assigned, changed or closed between two page requests, later pages may repeat or skip a task; reload from page 1 after a change. Clients must not re-sort.
+
 `Task`:
 
 | Field | Type | Notes |

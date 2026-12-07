@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaModule } from '../src/modules/prisma/prisma.module.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
@@ -44,6 +45,9 @@ type Status =
   | 'OUT_FOR_DELIVERY'
   | 'FAILED_DELIVERY'
   | 'DELIVERED';
+
+/** Queries one GET /driver/tasks page costs (PR-2 baseline, measured before OD-136). */
+const QUERIES_PER_PAGE = 7;
 
 /** DRIVER_API_V1 §3.2 Task keys, exactly. */
 const TASK_KEYS = [
@@ -399,8 +403,67 @@ describe('Driver API v1 PR-2 reads (OD-115..OD-118) on disposable PostgreSQL', (
       const many = await count();
       expect(one).toBeGreaterThan(0);
       expect(many).toBe(one);
+      // Pinned to the PR-2 count (auth + account + page queries): OD-136 adds none.
+      expect(many).toBe(QUERIES_PER_PAGE);
     } finally {
       spy.mockRestore();
     }
+  });
+
+  describe('OD-136 ordering: priority rank, then createdAt, then id', () => {
+    const at = (minutes: number) => Temporal.Instant.from('2026-12-01T08:00:00Z').add({ minutes });
+    /** Six open tasks covering every rank, createdAt ties and id tie-breaks. */
+    async function fixture() {
+      const make = (priority: 'NORMAL' | 'HIGH' | 'URGENT', minutes: number, status: 'ASSIGNED' | 'OUT_FOR_DELIVERY' | 'FAILED_DELIVERY' = 'ASSIGNED') =>
+        shipment(admin, me.workerId, status, { priority, createdAt: at(minutes) });
+      const rows = [
+        await make('NORMAL', 0),
+        await make('URGENT', 30, 'OUT_FOR_DELIVERY'),
+        await make('HIGH', 20),
+        await make('URGENT', 10),
+        await make('NORMAL', 0, 'OUT_FOR_DELIVERY'),
+        await make('HIGH', -5, 'FAILED_DELIVERY'),
+      ];
+      const rank = { URGENT: 0, HIGH: 1, NORMAL: 2 } as const;
+      // Expected order computed independently of the server: rank, createdAt, id.
+      const expected = [...rows].sort((a, b) =>
+        rank[a.priority] - rank[b.priority] ||
+        Temporal.Instant.compare(a.createdAt, b.createdAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+      return { rows, expected };
+    }
+    const ids = (body: { items: { parcelId: string }[] }) => body.items.map((t) => t.parcelId);
+
+    it('orders URGENT, HIGH, NORMAL, then oldest first, then by id on exact ties', async () => {
+      const { expected } = await fixture();
+      const body = (await tasks(me.token).expect(200)).body.data;
+      expect(ids(body)).toEqual(expected.map((row) => row.id));
+      expect(body.items.map((t: { priority: string }) => t.priority)).toEqual([
+        'URGENT', 'URGENT', 'HIGH', 'HIGH', 'NORMAL', 'NORMAL',
+      ]);
+    });
+
+    it('pages exactly with pageSize 2: no duplicates, no gaps, same order', async () => {
+      const { expected } = await fixture();
+      const pages = [];
+      for (const page of [1, 2, 3]) {
+        const body = (await tasks(me.token, { page, pageSize: 2 }).expect(200)).body.data;
+        expect(body).toMatchObject({ total: 6, page, pageSize: 2 });
+        expect(body.items).toHaveLength(2);
+        pages.push(...ids(body));
+      }
+      expect(pages).toEqual(expected.map((row) => row.id));
+      expect(new Set(pages).size).toBe(6);
+      expect((await tasks(me.token, { page: 4, pageSize: 2 }).expect(200)).body.data).toMatchObject({ items: [], total: 6 });
+    });
+
+    it('keeps the order inside a status filter', async () => {
+      const { expected } = await fixture();
+      const out = expected.filter((row) => row.status === 'OUT_FOR_DELIVERY');
+      const body = (await tasks(me.token, { status: 'OUT_FOR_DELIVERY' }).expect(200)).body.data;
+      expect(body.total).toBe(2);
+      expect(ids(body)).toEqual(out.map((row) => row.id));
+    });
   });
 });

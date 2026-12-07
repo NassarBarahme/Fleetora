@@ -28,7 +28,13 @@ export class DriverTasksRepository {
       .first();
   }
 
-  /** One page of the driver's tasks plus the total: two queries, whatever the page size. */
+  /**
+   * One page of the driver's tasks plus the total, in two queries whatever the
+   * page size. OD-136 order: priority rank (URGENT 0, HIGH 1, NORMAL 2, by an
+   * explicit CASE, not the column's text or enum order), then createdAt, then
+   * id, so pages of a static list never repeat or skip a task. The first query
+   * pages ids and counts in SQL; the second loads those rows through the ORM.
+   */
   async tasks(
     companyId: string,
     workerId: string,
@@ -36,23 +42,36 @@ export class DriverTasksRepository {
     page: number,
     pageSize: number,
   ) {
-    const scope = () =>
-      this.orm.Shipment.where({ companyId, workerId }).where((shipment) =>
-        shipment.status.in([...statuses]),
-      );
-    const [rows, counted] = await Promise.all([
-      scope()
-        .select(...DRIVER_TASK_FIELDS)
-        .orderBy([
-          (shipment) => shipment.createdAt.asc(),
-          (shipment) => shipment.id.asc(),
-        ])
-        .offset((page - 1) * pageSize)
-        .limit(pageSize)
-        .all(),
-      scope().aggregate((aggregate) => ({ total: aggregate.count() })),
-    ]);
-    return { rows, total: Number(counted.total) };
+    // Three bind slots; a single-status filter repeats its value.
+    const [first, second = first, third = first] = statuses;
+    const [ordered] = await this.prisma.db.runtime().query(
+      this.prisma.db.raw.sql`WITH open AS (
+          SELECT id, "createdAt",
+            CASE priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END AS rank
+          FROM shipments
+          WHERE "companyId"=${companyId} AND "workerId"=${workerId}
+            AND status IN (${first}, ${second}, ${third})
+        ), page AS (
+          SELECT id, rank, "createdAt" FROM open
+          ORDER BY rank, "createdAt", id
+          LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+        )
+        SELECT (SELECT count(*)::int FROM open) AS total,
+          COALESCE((SELECT json_agg(id ORDER BY rank, "createdAt", id) FROM page), '[]'::json) AS ids`
+        .returnsRow({ total: 'pg/int4@1', ids: 'pg/json@1' })
+        .build(),
+    );
+    const ids = pagedIds(ordered?.ids);
+    if (!ids.length) return { rows: [], total: ordered?.total ?? 0 };
+    const rows = await this.orm.Shipment.where({ companyId, workerId })
+      .where((shipment) => shipment.id.in(ids))
+      .select(...DRIVER_TASK_FIELDS)
+      .all();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return {
+      rows: ids.flatMap((id) => byId.get(id) ?? []),
+      total: ordered?.total ?? 0,
+    };
   }
 
   /** A parcel assigned to this driver in this company, or null. */
@@ -79,4 +98,11 @@ export class DriverTasksRepository {
       .first();
     return merchant?.name ?? null;
   }
+}
+
+/** The ordered id list of one page, as returned by json_agg. */
+function pagedIds(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === 'string'))
+    throw new Error('Unexpected driver task page shape');
+  return value;
 }
