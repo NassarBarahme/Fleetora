@@ -1,0 +1,159 @@
+# Fleetora Driver API v1 — contract
+
+- **Status:** owner-approved 2026-12-07 (OD-115..OD-122). Audience: the Flutter driver app team.
+- **Availability:** sections marked **Available (PR-1)** are implemented on `feature/driver-api-auth`. Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
+- **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection, custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
+- **v1 is not for production use with COD parcels (OD-117).**
+
+## 1. Conventions
+
+| Item | Rule |
+| --- | --- |
+| Base URL | No prefix and no version segment, e.g. `https://api.example/driver/auth/signin`. Local: `http://10.0.2.2:3001` (Android emulator), `http://127.0.0.1:3001` (iOS simulator). Release builds require HTTPS. |
+| Auth header | `Authorization: Bearer <token>`. Access token for normal calls; refresh token only for `/driver/auth/refresh` and `/driver/auth/logout`. |
+| Tokens | JWT. Access token 10 minutes, refresh token 7 days. Refresh rotates both tokens; always store the new pair. |
+| Session | One active session per driver (OD-119). A sign-in on another device replaces this device's session. |
+| Success envelope | `{ "success": true, "data": <payload>, "timestamp": "<ISO-8601>" }` |
+| Error envelope | `{ "success": false, "data": null, "message": string \| string[], "code"?: string, "details"?: object, "retryAfterSeconds"?: integer, "timestamp": "<ISO-8601>" }`. `code` is present only where listed in §5; clients must tolerate its absence. Validation errors (400) carry `message` as a list of strings. |
+| 429 | Body `retryAfterSeconds` (1..86400) and HTTP header `Retry-After` with the same value. |
+| Phones | Sent as typed; the server normalizes Palestinian `059/056` and Israeli `05x` mobiles to E.164 (`+9705[69]xxxxxxx`, `+9725xxxxxxxx`). |
+| Money | Decimal strings with the company currency's precision (`ILS`, `USD`, `EUR` 2 decimals, `JOD` 3), plus a `currency` field. Never parse into floating point for arithmetic. |
+| Dates | ISO-8601 UTC on the wire. Display rules: OD-21 (dd/MM/yyyy, Latin digits). |
+| Concurrency | Every parcel write sends the parcel's current `revision`. A stale revision returns 409 `REVISION_CONFLICT`: reload and let the driver retry. |
+| Retries | No idempotency keys in v1. Never auto-replay a POST. If a write's outcome is unknown (timeout), reload the parcel and compare `status`/`revision` before offering a retry. |
+| Pagination | Query `page` (≥1, default 1) and `pageSize` (1..100, default 25). Response `{ items, total, page, pageSize }`. |
+| Tenant | The company always comes from the signed token. Never send a company id. |
+
+## 2. Session handling (OD-61, OD-119)
+
+| Response | Meaning | App behavior |
+| --- | --- | --- |
+| 401 on any call | Access token expired or session ended | Call refresh once (single-flight). If refresh returns 401, the session has ended: clear tokens, go to login, show "انتهت الجلسة، سجّل الدخول مرة ثانية" / "Your session ended, please sign in again". |
+| 403 on refresh, message `Access Denied: Token mismatch` | This device's session was replaced by a newer sign-in (OD-119) | Clear tokens and go to login. |
+| 403 with `DRIVER_ENDPOINT_ONLY` / `DRIVER_REQUIRED` | Wrong token kind for the route | Programming error; do not sign out on other 403s. |
+
+Logout ends the access token immediately as well as the refresh token.
+
+## 3. Endpoints
+
+### 3.1 Auth — Available (PR-1 and earlier)
+
+| Method | Path | Auth | Request body | 200 `data` | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/driver/auth/signin` | none | `{ phone: string (≤16 after normalization), password: string }` | `{ accessToken, refreshToken, user: { id, role: "DRIVER", workerId, orgId } }` | 400 invalid phone (no code); 401 `INVALID_CREDENTIALS`; 429 `RATE_LIMITED` |
+| POST | `/driver/auth/refresh` | refresh token | none | `{ accessToken, refreshToken, user: { id, role: "DRIVER", workerId, orgId, name, email: "" } }` | 401 session ended; 403 token mismatch (replaced session) |
+| POST | `/driver/auth/logout` | refresh token | none | `{ loggedOut: true }` | 401 when the refresh token is invalid or expired (the session is already over; clear tokens locally) |
+| GET | `/driver/auth/me` | access token | — | `{ id, role: "DRIVER", workerId, companyId, phone, name, suspended: boolean, offboarded: boolean }` | 401; 403 `DRIVER_REQUIRED` |
+| POST | `/driver/invitations/accept` | none | `{ token: 64 lowercase hex, password: string (≥6, at least one uppercase letter) }` | `{ accepted: true }` | 400 `Invalid or expired invitation` / `Driver invitation expired` / `Driver invitation already used or revoked`; 409 phone already linked; 429 `RATE_LIMITED` |
+
+- `user` fields common to sign-in and refresh: `id`, `role`, `workerId`, `orgId`. Refresh also returns `name` and `email` (always `""` for drivers). Read only the common fields.
+- Logout ends only the presented session: logging out with an older device's refresh token does not end a newer session. The response is the same either way.
+- Activation today: the company sends a link `<web origin>/driver/activate#token=<64 hex>` (valid 48 hours). The web page calls `/driver/invitations/accept`. A mobile deep link is not part of v1.
+- Sign-in throttling (per instance, 15-minute window): 10 attempts per phone and source, 20 per phone, 100 per source address.
+
+### 3.2 Tasks and parcels — Planned (PR-2)
+
+| Method | Path | Query / body | 200 `data` | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/driver/tasks` | `status?` = `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `FAILED_DELIVERY`; `page`, `pageSize` | `{ items: Task[], total, page, pageSize }` | 401; 403 `DRIVER_OFFBOARDED` |
+| GET | `/driver/parcels/:id` | — | `ParcelDetail` | 401; 403 `DRIVER_OFFBOARDED`; 404 `PARCEL_NOT_FOUND` (also when the parcel is not assigned to this driver) |
+
+`Task`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `parcelId` | uuid | |
+| `kind` | `"DELIVERY"` | Only kind in v1; Phase 5 may add kinds (OD-115). |
+| `trackingNumber` | string \| null | |
+| `status` | `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `FAILED_DELIVERY` | |
+| `priority` | `NORMAL` \| `HIGH` \| `URGENT` | |
+| `recipientName`, `recipientPhone`, `secondaryPhone` | string \| null | Phones in E.164; display per OD-40. |
+| `destination` | string | Composed display address. |
+| `destinationLocality`, `destinationArea`, `destinationLandmark` | string \| null | OD-36 structured parts. |
+| `latitude`, `longitude` | number \| null | Exact pin when set. |
+| `amountToCollect` | decimal string | `collectionTotal()`; `"0.00"` when nothing to collect. |
+| `currency` | `ILS` \| `USD` \| `EUR` \| `JOD` | |
+| `attemptCount` | integer | |
+| `scheduledAt` | ISO \| null | |
+| `revision` | integer | Send back on writes. |
+
+`ParcelDetail` = `Task` plus `pieces`, `weight`, `description`, `instructions`, `customerNotes`, `merchantName`, and `attempts: [{ outcome: "FAILED" \| "DELIVERED", reason, note, createdAt }]`. Merchant pricing, fees, ledger and other drivers are never included.
+
+### 3.3 Delivery actions — Planned (PR-3)
+
+| Method | Path | Body | 200 `data` | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/driver/parcels/:id/start-delivery` | `{ revision }` | `ParcelDetail` | 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 404 `PARCEL_NOT_FOUND`; 409 `REVISION_CONFLICT` / `INVALID_TRANSITION` |
+| POST | `/driver/parcels/:id/delivered` | `{ revision, note?: string ≤1000 }` | `ParcelDetail` | as above + 409 `COD_REQUIRED` when `amountToCollect` > 0 (OD-117) |
+| POST | `/driver/parcels/:id/failed` | `{ revision, reason: FailureReason, note?: string ≤1000 }` | `ParcelDetail` | as above + 400 when `reason` is unknown or `OTHER` has no note |
+
+### 3.4 Location sharing — Planned (PR-4)
+
+| Method | Path | Body | 200 `data` | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/driver/location/sharing` | `{ consent: true, expectedRevision: integer ≥0 }` | `{ sessionId, revision, sharing: true }` | 400 no consent; 403 `DRIVER_SUSPENDED`; 409 stale revision or already sharing |
+| DELETE | `/driver/location/sharing/:sessionId` | — | `{ revision, sharing: false }` | 400 unknown session |
+| POST | `/driver/location` | `{ sessionId, sequence: 1.., latitude, longitude, capturedAt: ISO-Z with ms, accuracy?: m 0..10000, speed?: m/s 0..100, heading?: 0..<360 }` | `{ accepted: true }` | 400 invalid or stale point; 409 out-of-order `sequence`; 429 faster than one point every 2 s |
+
+- Only the latest point is stored (OD-121). A driver is shown online to the company admin only while sharing and a point is fresher than 45 seconds.
+- Sharing requires explicit consent and is stopped by the driver. A suspended driver cannot start sharing (OD-118).
+
+## 4. Driver state machine (v1)
+
+| Action | Allowed from | Result status | Custody | Ledger / side effects |
+| --- | --- | --- | --- | --- |
+| start-delivery | `ASSIGNED`, `FAILED_DELIVERY` | `OUT_FOR_DELIVERY` | `DRIVER` (OD-116 interim: the driver's tap is the receipt confirmation) | History entry with the driver as actor |
+| delivered | `OUT_FOR_DELIVERY`, only when `amountToCollect` = 0 | `DELIVERED` | `CUSTOMER` | Existing `DELIVERY_FEE` merchant-ledger charge; attempt recorded |
+| failed | `OUT_FOR_DELIVERY` | `FAILED_DELIVERY` | unchanged | Attempt recorded with reason; no fee (OD-113); no automatic return (BR-022) |
+
+Every other transition stays with company staff. Only the assigned driver may act. Account states:
+
+| Driver state | Auth endpoints | Tasks / parcel reads | Actions and location start |
+| --- | --- | --- | --- |
+| Active | yes | yes | yes |
+| Suspended (BR-118, OD-118) | yes (login kept) | yes (read-only) | 403 `DRIVER_SUSPENDED` |
+| Offboarded (BR-117, OD-118) | `me` reports `offboarded: true` | 403 `DRIVER_OFFBOARDED` | 403 `DRIVER_OFFBOARDED` |
+| Access revoked | 401 (session ended; sign-in fails) | 401 | 401 |
+
+## 5. Error codes
+
+| Code | HTTP | Meaning | Status |
+| --- | --- | --- | --- |
+| `INVALID_CREDENTIALS` | 401 | Phone or password wrong, or the account cannot sign in | Available |
+| `RATE_LIMITED` | 429 | Too many sign-in or activation attempts; see `retryAfterSeconds` / `Retry-After` | Available |
+| `DRIVER_REQUIRED` | 403 | A non-driver token on a driver route | Available |
+| `DRIVER_ENDPOINT_ONLY` | 403 | A driver token on a staff route | Available |
+| `PLAN_LIMIT_REACHED` | 409 | Company plan limit (OD-90); not expected on driver routes | Available (shared) |
+| `SUBSCRIPTION_READ_ONLY` | 409 | The company subscription is read-only (OD-98); drivers get a generic message. In-flight parcel work and location stay allowed | Available (shared) |
+| `PARCEL_NOT_FOUND` | 404 | No such parcel assigned to this driver | Planned (PR-2) |
+| `DRIVER_OFFBOARDED` | 403 | The driver is offboarded | Planned (PR-2) |
+| `DRIVER_SUSPENDED` | 403 | The driver is suspended; read-only | Planned (PR-3) |
+| `REVISION_CONFLICT` | 409 | Stale `revision` | Planned (PR-3) |
+| `INVALID_TRANSITION` | 409 | The action is not allowed from the current status | Planned (PR-3) |
+| `COD_REQUIRED` | 409 | The parcel has an amount to collect; v1 cannot deliver it | Planned (PR-3) |
+
+A 401 without a code always means "session ended or token invalid". A 400 without a code is input validation.
+
+## 6. Failed-delivery reasons (OD-120)
+
+| Code | العربية | English |
+| --- | --- | --- |
+| `CUSTOMER_UNREACHABLE` | تعذّر التواصل مع العميل | Customer unreachable |
+| `CUSTOMER_NOT_AVAILABLE` | العميل غير متواجد | Customer not available |
+| `CUSTOMER_REFUSED` | العميل رفض الاستلام | Customer refused the parcel |
+| `CUSTOMER_REQUESTED_RESCHEDULE` | العميل طلب موعدًا آخر | Customer asked for another time |
+| `WRONG_ADDRESS` | العنوان غير صحيح | Wrong address |
+| `ADDRESS_INACCESSIBLE` | تعذّر الوصول إلى العنوان | Address not accessible |
+| `COD_NOT_AVAILABLE` | المبلغ غير متوفر لدى العميل | Customer cannot pay the amount |
+| `DAMAGED` | الطرد تالف | Parcel damaged |
+| `OTHER` | سبب آخر (الملاحظة مطلوبة) | Other (note required) |
+
+## 7. Shared values
+
+- `ShipmentStatus`: `CREATED`, `RECEIVED_FROM_MERCHANT`, `AT_WAREHOUSE`, `ASSIGNED`, `OUT_FOR_DELIVERY`, `DELIVERED`, `FAILED_DELIVERY`, `RETURN_IN_PROGRESS`, `RETURNED_TO_WAREHOUSE`, `RETURNED_TO_MERCHANT`, `CANCELLED` (legacy values may appear in old data: `READY_FOR_DISPATCH`, `PICKED_UP`, `RESCHEDULED`, `ON_HOLD`, `RETURNED`). Status tones follow `frontend/components/ui/status-map.ts`.
+- `ShipmentPriority`: `NORMAL`, `HIGH`, `URGENT`.
+- Currencies: `ILS` (2), `USD` (2), `EUR` (2), `JOD` (3).
+
+## 8. Deployment note (rate limiting)
+
+`TRUST_PROXY` is off by default: the server uses the TCP peer address and ignores `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the hop count (1..5) or a comma-separated list of proxy addresses / CIDR ranges (`loopback`, `linklocal`, `uniquelocal` also accepted) so each phone is rate limited by its own address. `true` is refused.

@@ -13,7 +13,7 @@ export class RefreshTokenGuard extends AuthGuard('jwt-refresh') {
     const allowed = await (isObservable(result) ? firstValueFrom(result) : result);
     const user = context.switchToHttp().getRequest<{ user?: { role?: string } }>().user;
     const driverEndpoint = Reflect.getMetadata(DRIVER_ENDPOINT, context.getHandler()) || Reflect.getMetadata(DRIVER_ENDPOINT, context.getClass());
-    if (user?.role === 'DRIVER' && !driverEndpoint) throw new ForbiddenException('Driver access is restricted to driver endpoints');
+    if (user?.role === 'DRIVER' && !driverEndpoint) throw new ForbiddenException({ message: 'Driver access is restricted to driver endpoints', code: 'DRIVER_ENDPOINT_ONLY' });
     return allowed;
   }
 }

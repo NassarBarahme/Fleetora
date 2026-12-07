@@ -17,6 +17,8 @@ import { DriversModule } from '../src/modules/drivers/drivers.module.js';
 import { StaffModule } from '../src/modules/staff/staff.module.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
+import { HttpExceptionFilter } from '../src/common/exceptions-filter/http-exception.filter.js';
+import { JWT_ALGORITHM } from '../src/modules/auth/token/token-secrets.js';
 import { PersistedDriverIdentityVerifier } from '../src/modules/fleet/driver-identity.verifier.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
@@ -131,6 +133,7 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     app.useGlobalInterceptors(new TransformInterceptor());
+    app.useGlobalFilters(new HttpExceptionFilter());
     await app.listen(0, '127.0.0.1');
   });
   beforeEach(async () => {
@@ -420,10 +423,14 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
       suspended: false,
     });
     for (const path of ['/drivers', '/company/staff', '/auth/session'])
-      await request(app.getHttpServer())
-        .get(path)
-        .auth(accessToken, { type: 'bearer' })
-        .expect(403);
+      expect(
+        (
+          await request(app.getHttpServer())
+            .get(path)
+            .auth(accessToken, { type: 'bearer' })
+            .expect(403)
+        ).body,
+      ).toMatchObject({ code: 'DRIVER_ENDPOINT_ONLY' });
     await request(app.getHttpServer())
       .post('/auth/refresh')
       .auth(refreshToken, { type: 'bearer' })
@@ -437,10 +444,55 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
       .get('/driver/auth/me')
       .auth(accessToken, { type: 'bearer' })
       .expect(401);
-    await request(app.getHttpServer())
+    const denied = await request(app.getHttpServer())
       .post('/driver/auth/signin')
       .send({ phone: '0591234567', password })
       .expect(401);
+    expect(denied.body).toMatchObject({ success: false, code: 'INVALID_CREDENTIALS' });
+  });
+
+  it('OD-119 refresh returns the sign-in user shape with workerId; logout ends only the caller session', async () => {
+    await service.accept({ token: tokenOf(await invite()), password });
+    const http = () => request(app.getHttpServer());
+    const signin = async () =>
+      (await http().post('/driver/auth/signin').send({ phone: '0591234567', password }).expect(200)).body.data as {
+        accessToken: string;
+        refreshToken: string;
+        user: { id: string };
+      };
+    const first = await signin();
+    const refreshed = await http().post('/driver/auth/refresh').auth(first.refreshToken, { type: 'bearer' }).expect(200);
+    expect(refreshed.body.data.user).toMatchObject({ id: first.user.id, role: 'DRIVER', workerId, orgId: actor.orgId });
+    const current = refreshed.body.data as { accessToken: string; refreshToken: string };
+    // One active session (OD-119): a new sign-in replaces the stored session.
+    const second = await signin();
+    await http().post('/driver/auth/refresh').auth(current.refreshToken, { type: 'bearer' }).expect(403);
+    // A stale device logging out must not end the newer session.
+    expect((await http().post('/driver/auth/logout').auth(current.refreshToken, { type: 'bearer' }).expect(200)).body.data).toEqual({ loggedOut: true });
+    await http().get('/driver/auth/me').auth(second.accessToken, { type: 'bearer' }).expect(200);
+    // A refresh token forged for another company never ends this driver's session.
+    const user = await prisma.User.where({ id: second.user.id }).first();
+    const foreignToken = await jwt.signAsync(
+      { sub: second.user.id, email: '', role: 'DRIVER', orgId: foreign.orgId, typ: 'refresh', sessionVersion: user!.authVersion, companyVersion: 0 },
+      { secret: 'driver-integration-refresh-secret-0123456789', algorithm: JWT_ALGORITHM, expiresIn: '1h' },
+    );
+    await http().post('/driver/auth/logout').auth(foreignToken, { type: 'bearer' }).expect(200);
+    await http().get('/driver/auth/me').auth(second.accessToken, { type: 'bearer' }).expect(200);
+    // The real logout clears the refresh session and ends the access token immediately.
+    await http().post('/driver/auth/logout').auth(second.refreshToken, { type: 'bearer' }).expect(200);
+    await http().post('/driver/auth/refresh').auth(second.refreshToken, { type: 'bearer' }).expect(401);
+    await http().get('/driver/auth/me').auth(second.accessToken, { type: 'bearer' }).expect(401);
+    await http().post('/driver/auth/logout').auth(second.accessToken, { type: 'bearer' }).expect(401);
+    // Signing in again works after logout.
+    await signin();
+  });
+
+  it('OD-118 a suspended driver keeps login (read-only) and still refreshes with workerId', async () => {
+    await service.accept({ token: tokenOf(await invite()), password });
+    await prisma.Worker.where({ id: workerId }).update({ status: 'SUSPENDED' });
+    const signed = (await request(app.getHttpServer()).post('/driver/auth/signin').send({ phone: '0591234567', password }).expect(200)).body.data;
+    const refreshed = await request(app.getHttpServer()).post('/driver/auth/refresh').auth(signed.refreshToken, { type: 'bearer' }).expect(200);
+    expect(refreshed.body.data.user.workerId).toBe(workerId);
   });
 
   it('telemetry verifies a signed persisted driver identity and rejects fabricated proof, staff and revoked sessions', async () => {
@@ -595,9 +647,11 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
         .set('X-Forwarded-For', `198.51.100.${i + 1}`)
         .send({ phone: phones[i % phones.length], password: 'Wrong123' })
         .expect(401);
-    await request(app.getHttpServer())
+    const limited = await request(app.getHttpServer())
       .post('/driver/auth/signin')
       .send({ phone: phones[0], password })
       .expect(429);
+    expect(limited.body).toMatchObject({ success: false, code: 'RATE_LIMITED' });
+    expect(limited.headers['retry-after']).toBe(String(limited.body.retryAfterSeconds));
   });
 });
