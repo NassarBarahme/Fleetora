@@ -13,6 +13,7 @@ One source of truth per topic. If a document is not listed here as the source, d
 | Engineering workflow | [docs/CODEX_WORKFLOW.md](CODEX_WORKFLOW.md) | How agents work and verify. |
 | Backend engineering | [backend/ENGINEERING_STANDARD.md](../backend/ENGINEERING_STANDARD.md), [backend/prisma-8.md](../backend/prisma-8.md) | Backend standard; Prisma workflow. |
 | Security gates | [docs/PHASE6B_SECURITY_CHECKLIST.md](PHASE6B_SECURITY_CHECKLIST.md) | Tenant/security checklist for new features. |
+| Shared Dart package (OD-122) | [docs/product/SHARED_PACKAGE.md](product/SHARED_PACKAGE.md) | What belongs in `packages/fleetora_core`, shared items, change rules, backend contracts, consumers. |
 | Design (UI-00 / OD-22 / OD-21) | [docs/product/DESIGN_SYSTEM.md](product/DESIGN_SYSTEM.md) | Single binding design law: tokens, components, copy, RTL, dates and accessibility. |
 | Runbooks | [docs/live-fleet-tracking.runbook.txt](live-fleet-tracking.runbook.txt), [backend/deployment/](../backend/deployment/) | Operational procedures. |
 | App setup | [frontend/README.md](../frontend/README.md), [backend/README.md](../backend/README.md), [apps/merchant_app/README.md](../apps/merchant_app/README.md) | Local development. |

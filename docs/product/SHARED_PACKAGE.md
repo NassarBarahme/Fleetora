@@ -1,0 +1,129 @@
+# Fleetora shared Dart package — `packages/fleetora_core`
+
+- **Status:** created 2026-12-07 as PR-0 of the driver work (OD-122). It starts as a **copy**. Nothing has been moved out of `apps/merchant_app`, and no app consumes the package yet.
+- **Audience:** the Flutter app owners (merchant app, driver app) and anyone changing shared client behavior.
+- **Package changelog:** [packages/fleetora_core/CHANGELOG.md](../../packages/fleetora_core/CHANGELOG.md).
+
+## 1. Purpose and what belongs in the package
+
+The package holds client infrastructure that the Fleetora Flutter apps share, so that every app shows the same theme, formats and session behavior and uses the same API contract.
+
+An item belongs in `packages/fleetora_core` only when **all** of these hold:
+
+1. Two or more apps use it, or will use it in their approved scope.
+2. It contains no app-specific business logic. Apps keep their roles, permissions, workflows, models and endpoint lists.
+3. It is not a screen. Generic widgets (for example the pin picker) are allowed when their copy and configuration are injected.
+
+**What stays in an app:** feature screens and routes, the app's API facade (for example `merchant_api.dart`), wire models (merchant `Parcel`, driver `Task`), permissions and role checks, localized copy (`translations.json`, ARB files), the app's auth paths and identity call, providers that wire the package together, and app assets such as fonts.
+
+The backend remains authoritative for business rules, permissions and company ownership. Nothing in the package decides what a user may do. Status tones are presentation only.
+
+## 2. Shared items
+
+`lib/fleetora_core.dart` is the only public entry point. Everything else is under `lib/src/`.
+
+| Name | Path (`packages/fleetora_core/`) | Purpose | Owner | Source it mirrors | Status |
+| --- | --- | --- | --- | --- | --- |
+| `ApiClient`, `SessionEndReason`, `objectJson` | `lib/src/networking/api_client.dart` | Envelope parsing, bearer tokens, single-flight refresh, safe GET replay only, stale-session response rejection, OD-61 session end | Both app owners | `apps/merchant_app/lib/core/networking/api_client.dart`; OD-61, OD-119; [DRIVER_API_V1.md](DRIVER_API_V1.md) §1–2 | copy |
+| `AuthPaths`, `CredentialKind` | `lib/src/networking/auth_paths.dart` | Each app injects its sign-in, refresh and logout paths and which token logout presents. No path is hard-coded. | Both app owners | Merchant `/auth/*`; driver `/driver/auth/*` (DRIVER_API_V1 §3.1) | copy |
+| `Tokens` | `lib/src/networking/tokens.dart` | Strict access/refresh token pair | Both app owners | Merchant `Tokens` in `models.dart` (hand-written; no code generation) | copy |
+| `TokenStore`, `DeviceTokenStore` | `lib/src/authentication/token_store.dart` | Secure storage per API origin; memory only on the web; corrupted entries are deleted | Both app owners | `apps/merchant_app/lib/core/authentication/token_store.dart` | copy |
+| `SessionControllerBase<T>` | `lib/src/authentication/session_controller.dart` | Riverpod session lifecycle: restore, sign in, identity reload after refresh, logout, end of session. The app supplies its client and identity call. | Both app owners | `SessionController` in `apps/merchant_app/lib/core/authentication/session.dart`; OD-61 | copy |
+| `ApiFailure`, `FailureKind` | `lib/src/errors/api_failure.dart` | Safe failure type with optional machine `code` and `retryAfterSeconds`. Server messages are never kept. | Both app owners | `apps/merchant_app/lib/core/errors/api_failure.dart`; OD-90 envelope | copy |
+| `AppConfig` | `lib/src/config/app_config.dart` | `API_BASE_URL` / `MAP_STYLE_URL` dart-defines; HTTPS-only in release | Both app owners | `apps/merchant_app/lib/core/config/app_config.dart` | copy |
+| `exactMoney` | `lib/src/formatting/money.dart` | Renders the server's decimal string without floating point or arithmetic | Both app owners | `apps/merchant_app/lib/core/formatting/value_format.dart` | copy |
+| `normalizeMobilePhone`, `formatPhoneDisplay` | `lib/src/formatting/phone.dart` | OD-28 input normalization; OD-40 national grouped display (render LTR) | Both app owners | Merchant `mobile_phone.dart`; `frontend/lib/phone.ts`; OD-28, OD-40 | copy |
+| `formatDate`, `formatTime`, `formatDateTime`, `formatIsoDateTime`, `formatClock` | `lib/src/formatting/date_time.dart` | dd/MM/yyyy with Latin digits; 12-hour AM/PM or ص/م | Both app owners | `frontend/lib/date-time.ts`; OD-21 | copy |
+| `trackingNumberText` | `lib/src/formatting/tracking_number.dart` | 3–3–4 tracking-number display | Both app owners | Merchant `value_format.dart`; OD-27 | copy |
+| `StatusTone`, `statusTones`, `statusTone`, `ShipmentStatus`, `ShipmentPriority` | `lib/src/status/status.dart` | Status and priority values with presentation tones; unknown values are neutral | Both app owners | `frontend/components/ui/status-map.ts` (tone source of truth); DRIVER_API_V1 §7; DESIGN_SYSTEM.md status table | copy |
+| `FleetoraColors`, `ToneColors`, `FleetoraTheme` | `lib/src/theme/` | OD-22 navy/amber tokens, tone colors and Material theme | Both app owners | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) token table; OD-22 | copy |
+| `GeoPin` | `lib/src/location/geo_pin.dart` | Validated coordinates | Both app owners | `apps/merchant_app/lib/core/location/geo_pin.dart` | copy |
+| `PinField`, `PinPickerLabels`, `pickLocation` | `lib/src/location/pin_picker.dart` | Map pin picker with explicit confirmation. Labels and the map style URL are injected. | Both app owners | `apps/merchant_app/lib/core/location/pin_picker.dart`; OD-23 for map framing | copy |
+| l10n generator | `tool/generate-localizations.cjs` | Builds an app's `lib/l10n/app_{en,ar}.arb` from its `l10n/translations.json` and `lib/features/**/translations.json`. The copy stays in the app. | Both app owners | `apps/merchant_app/tool/generate-localizations.cjs` | copy |
+
+"copy" means the package holds a copy and the source app still uses its own version. "adopted" means the source app imports the package and has deleted its own copy.
+
+### Differences from the merchant copies
+
+These changes generalize the merchant code. They do not change merchant behavior, because the merchant app does not use the package yet.
+
+- `ApiClient` takes `AuthPaths`. `signIn` accepts a credentials map (email or phone), returns the response `data` and leaves trimming to the app. Logout sends the token named by `logoutCredential` and always clears locally. A 403 from the refresh call ends the session (DRIVER_API_V1 §2, token mismatch). A 429 maps to `FailureKind.rateLimited`. `onExpired` became `onSessionEnded(SessionEndReason)`, which is called after storage is cleared.
+- `SessionControllerBase` only ends a session on 401 by default (OD-61). The merchant controller also signs out on a 403 from `/merchant/me`. If the merchant app needs that when it adopts the package, it overrides `endsSession`. A restore whose refresh returns 401 lands signed out instead of in an error state.
+- The l10n generator takes `--app <dir>`, holds no copy of its own, and rejects duplicate keys, invalid keys and missing locales.
+
+## 3. Consuming the package and adding an item
+
+Add a path dependency in the app's `pubspec.yaml`, then import the barrel only:
+
+```yaml
+dependencies:
+  fleetora_core:
+    path: ../../packages/fleetora_core
+```
+
+```dart
+import 'package:fleetora_core/fleetora_core.dart';
+
+final config = AppConfig(AppConfig.configuredUrl);
+final client = ApiClient(
+  config,
+  DeviceTokenStore(config.apiBaseUrl),
+  authPaths: const AuthPaths(
+    signIn: '/driver/auth/signin',
+    refresh: '/driver/auth/refresh',
+    logout: '/driver/auth/logout',
+    logoutCredential: CredentialKind.refresh,
+  ),
+);
+```
+
+The app declares the `NotoSansArabic` font asset that `FleetoraTheme.light()` names. Localized copy is generated per app with `node packages/fleetora_core/tool/generate-localizations.cjs --app apps/<app>`, followed by `flutter gen-l10n` in the app.
+
+**To add an item:**
+
+1. Check it against the rule in §1.
+2. Write the tests first under `packages/fleetora_core/test/`.
+3. Put the code under `lib/src/` and export only its public names from `lib/fleetora_core.dart`.
+4. Add a row to the table in §2 and a `CHANGELOG.md` entry.
+5. Run `flutter analyze` and `flutter test` in the package.
+
+## 4. Change rules
+
+- Any change under `packages/fleetora_core/` needs a pull request reviewed by **both** app owners (merchant app and driver app).
+- Every change adds an entry to `packages/fleetora_core/CHANGELOG.md`.
+- No breaking change without a migration note in that entry: what changed, and the exact edit each consumer must make. The consumers in §7 are updated in the same PR or in a linked follow-up PR.
+- Tests are required for every change. `flutter analyze` must be clean and `flutter test` must pass. CI runs both in the `Flutter core package` job.
+- The package never adds business rules. A change that would need one goes to `DECISIONS.md` first.
+
+## 5. Backend contracts the package assumes
+
+| Contract | What the package relies on | Source |
+| --- | --- | --- |
+| Success envelope | `{ success: true, data, timestamp }`. Anything else on a 2xx is `invalidResponse`. | [DRIVER_API_V1.md §1](DRIVER_API_V1.md#1-conventions) |
+| Error envelope | `{ success: false, data: null, message, code?, details?, retryAfterSeconds?, timestamp }`. Only `code` (upper-case machine code) and `retryAfterSeconds` are read. `message` is never shown or kept. | DRIVER_API_V1 §1, §5; OD-90 |
+| 429 | `retryAfterSeconds` (1..86400) in the body, or the `Retry-After` header | DRIVER_API_V1 §1 |
+| Session end | 401 → one single-flight refresh → if refresh is refused (401, or 403 token mismatch) the session ends. A 403 on any other call never ends it. | OD-61, OD-119; DRIVER_API_V1 §2 |
+| Auth paths | Merchant: `/auth/signin`, `/auth/refresh`, `/auth/logout` (logout with the access token). Driver: `/driver/auth/signin`, `/driver/auth/refresh`, `/driver/auth/logout` (logout with the refresh token). Refresh always presents the refresh token. | DRIVER_API_V1 §3.1; `backend/src/modules/auth/auth.controller.ts` |
+| Token lifetimes | Driver: access 10 minutes, refresh 7 days. Refresh rotates both, and the new pair is always stored. | DRIVER_API_V1 §1 |
+| Pagination | `page`, `pageSize` query; `{ items, total, page, pageSize }`. Parsed by each app's models. | DRIVER_API_V1 §1 |
+| Revision / idempotency | Writes send the record's `revision`; 409 `REVISION_CONFLICT` means reload. The client never replays a POST. Driver v1 has no idempotency keys; merchant writes that send `idempotencyKey` keep doing so in the app. | DRIVER_API_V1 §1 |
+| Money | Decimal strings plus a `currency` field (`ILS`/`USD`/`EUR` 2 decimals, `JOD` 3). Never parsed to floating point. | DRIVER_API_V1 §1, §7 |
+| Dates | ISO-8601 UTC on the wire | DRIVER_API_V1 §1; OD-21 |
+
+## 6. Known divergences to resolve later
+
+| Divergence | Resolution |
+| --- | --- |
+| The merchant app still uses the teal theme (`apps/merchant_app/lib/app/theme/app_theme.dart`), which OD-22 superseded. | When the merchant app adopts `FleetoraTheme`, coordinated with the merchant app owner. |
+| The merchant app keeps its own copies of every item in §2. | Delete each copy once the merchant app imports the package. Then mark the row "adopted". |
+| Merchant `financialDate` uses `yMMMd` + `jm`, not OD-21. | Replaced by `formatDateTime` on adoption. |
+| Dates are shown in the device time zone. The web shows Asia/Hebron (OD-29). | Needs a time-zone source (a package or server-provided offsets). Raise it as a decision before changing. |
+| `exactMoney` shows the currency code after the amount and uses Arabic-Indic digits in Arabic. DESIGN_SYSTEM §list pattern describes "20 ₪" (number then symbol). | Owner decision needed on the mobile money display. Unchanged from the merchant app until then. |
+| The merchant session signs out on a 403 from `/merchant/me`. The package default (OD-61) does not. | Merchant owner decides on adoption: keep (override `endsSession`) or align with OD-61. |
+
+## 7. Consumers
+
+| App | Path | Status |
+| --- | --- | --- |
+| Merchant app | `apps/merchant_app` | Not adopted yet. It still uses its own copies and switches in its own PR (OD-122). |
+| Driver app | `apps/driver_app` | Planned. It will be the first consumer. |

@@ -767,3 +767,21 @@ Contract for the Flutter driver app: [DRIVER_API_V1.md](DRIVER_API_V1.md). PR-1 
 | Rate limiting behind a proxy | `TRUST_PROXY` off by default (TCP peer used, forwarded headers ignored); accepts a hop count 1..5 or proxy IP/CIDR/named ranges; refuses `true` and malformed values at startup. | `be/common/utils/trust-proxy.ts`, `be/main.ts` | `trust-proxy.spec.ts`, `be/drivers/driver-auth.http.spec.ts` |
 
 Verification: unit specs written first and failing on missing modules. Backend typecheck, lint, unit suite; owned disposable PostgreSQL integration (`run-parcel-integration.cjs`, every `*.auth-integration.spec.ts`): 44 migration-data and 429 behavior tests passed, 1 pre-existing skip; backend and frontend production builds passed. No migration. No Flutter code changed.
+
+## OD-122 - Shared Dart package `packages/fleetora_core`, PR-0 (2026-12-07)
+
+The package is a copy (OD-122). Nothing under `apps/merchant_app` was changed. Items, sources, change rules and consumers: [SHARED_PACKAGE.md](SHARED_PACKAGE.md). `pkg/` = `packages/fleetora_core/`.
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-122 | Package with a single barrel, a copy of the merchant infrastructure, and no merchant or driver models, screens or endpoints | `pkg/lib/fleetora_core.dart`, `pkg/lib/src/**` | whole `pkg/test/` suite |
+| OD-61 / OD-119 | Single-flight refresh with injected auth paths (merchant `/auth/*`, driver `/driver/auth/*`, driver logout with the refresh token). A refused refresh (401, or 403 token mismatch) ends the session after storage is cleared; a 403 on any other call never does. | `pkg/lib/src/networking/api_client.dart`, `auth_paths.dart`, `pkg/lib/src/authentication/session_controller.dart` | `pkg/test/networking/api_client_test.dart` (injected paths, five concurrent 401s → one refresh, OD-61 group), `pkg/test/authentication/session_controller_test.dart` |
+| OD-90 (client side) | Error envelope: optional upper-case `code`; 429 → `rateLimited` with `retryAfterSeconds` from the body or the `Retry-After` header (1..86400). `message` is never kept. | `pkg/lib/src/errors/api_failure.dart`, `api_client.dart` | `api_client_test.dart` › "error envelope" group |
+| OD-21 / OD-27 / OD-28 / OD-40 | dd/MM/yyyy with Latin digits, 12-hour AM/PM or ص/م; tracking 3–3–4; phone normalization; national grouped phone display | `pkg/lib/src/formatting/*.dart` | `pkg/test/formatting/formatting_test.dart` |
+| Money (BR money rules, DRIVER_API_V1 §1) | Renders the server's decimal string exactly (ILS 2 / JOD 3 decimals), with no float and no arithmetic | `pkg/lib/src/formatting/money.dart` | `formatting_test.dart` › "money" group |
+| OD-22 / UI-00 | Navy/amber tokens and Material theme with navy text on amber; tone colors from DESIGN_SYSTEM.md; no teal | `pkg/lib/src/theme/*.dart` | `pkg/test/theme/theme_test.dart`, `pkg/test/status/status_test.dart` |
+| Status tones (`status-map.ts`) | Every `ShipmentStatus` (including legacy values) and priority has an explicit tone; unknown values are neutral | `pkg/lib/src/status/status.dart` | `status_test.dart` |
+| Pin picker | Copy with injected labels and map style URL | `pkg/lib/src/location/*.dart` | `pkg/test/location/location_test.dart` |
+| l10n tool | Generic `--app` generator that rejects duplicate keys, invalid keys and missing locales | `pkg/tool/generate-localizations.cjs` | `pkg/tool/generate-localizations.test.cjs` |
+
+Verification: tests written first and failing on the empty barrel. `flutter test` passed **53/53**, `flutter analyze` reported no issues, and the l10n tool passed **3/3** under `node --test` (Flutter 3.47.7 / Dart 3.13.5). CI job `flutter-core` added. No backend change, no migration.
