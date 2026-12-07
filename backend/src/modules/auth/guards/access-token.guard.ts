@@ -26,7 +26,7 @@ export class AccessTokenGuard extends AuthGuard('jwt') {
     if (request.user?.companyStatus && !companyApprovalAllows(request.user.companyStatus, 'request') && !this.reflector.getAllAndOverride<boolean>(COMPANY_STATUS_ALLOWED, [context.getHandler(), context.getClass()]))
       throw new ForbiddenException('Company approval required');
     if (request.user?.role === 'DRIVER' && !this.reflector.getAllAndOverride<boolean>(DRIVER_ENDPOINT, [context.getHandler(), context.getClass()]))
-      throw new ForbiddenException('Driver access is restricted to driver endpoints');
+      throw new ForbiddenException({ message: 'Driver access is restricted to driver endpoints', code: 'DRIVER_ENDPOINT_ONLY' });
     return allowed;
   }
 }

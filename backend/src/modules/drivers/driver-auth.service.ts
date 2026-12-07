@@ -31,7 +31,10 @@ export class DriverAuthService {
       credential?.user?.password ?? (await this.dummy),
     );
     if (!credential || !matches)
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException({
+        message: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+      });
     return this.repository.session(
       credential,
       async (userId, companyId, workerId, sessionVersion, companyVersion) => {
@@ -65,5 +68,22 @@ export class DriverAuthService {
   }
   me(actor: TokenPayload) {
     return this.repository.me(actor);
+  }
+  /** Resolves the linked Worker before a refresh rotates the session. */
+  async workerOf(actor: TokenPayload) {
+    const workerId = actor.orgId
+      ? await this.repository.workerOf(actor.sub, actor.orgId)
+      : null;
+    if (!workerId) throw new UnauthorizedException('Driver account required');
+    return workerId;
+  }
+  async logout(actor: TokenPayload, refreshToken: string) {
+    if (actor.orgId)
+      await this.repository.endSession(
+        actor.sub,
+        actor.orgId,
+        createRefreshTokenVerifier(refreshToken),
+      );
+    return { loggedOut: true as const };
   }
 }

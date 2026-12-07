@@ -3,6 +3,7 @@ import {
   Catch,
   ArgumentsHost,
   HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
 
@@ -10,7 +11,22 @@ type ExceptionBody = {
   message?: string | string[];
   code?: unknown;
   details?: unknown;
+  retryAfterSeconds?: unknown;
 };
+
+const MAX_RETRY_AFTER_SECONDS = 86_400;
+
+/** 429 only: a positive whole number of seconds the client should wait. */
+function retryAfter(status: number, body: ExceptionBody | null) {
+  const value = body?.retryAfterSeconds;
+  return status === HttpStatus.TOO_MANY_REQUESTS &&
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    value <= MAX_RETRY_AFTER_SECONDS
+    ? value
+    : undefined;
+}
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -24,6 +40,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exceptionResponse
         : null;
     const message = body ? (body.message ?? exception.message) : exception.message;
+    const retryAfterSeconds = retryAfter(status, body);
+    if (retryAfterSeconds !== undefined)
+      response.setHeader('Retry-After', String(retryAfterSeconds));
 
     response.status(status).json({
       success: false,
@@ -34,6 +53,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ...(body && typeof body.code === 'string' && body.details && typeof body.details === 'object'
         ? { details: body.details }
         : {}),
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       timestamp: new Date().toISOString(),
     });
   }

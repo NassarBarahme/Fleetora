@@ -35,6 +35,14 @@ import {
   hashDriverToken,
 } from './driver-identity.service.js';
 
+function requireDriver(actor: TokenPayload) {
+  if (actor.role !== 'DRIVER')
+    throw new ForbiddenException({
+      message: 'Driver account required',
+      code: 'DRIVER_REQUIRED',
+    });
+}
+
 @DriverEndpoint()
 @Controller('driver')
 export class DriverAuthController {
@@ -64,6 +72,7 @@ export class DriverAuthController {
       throw new HttpException(
         {
           message: 'Too many sign-in attempts',
+          code: 'RATE_LIMITED',
           retryAfterSeconds: limit.retryAfterSeconds,
         },
         429,
@@ -89,6 +98,7 @@ export class DriverAuthController {
       throw new HttpException(
         {
           message: 'Too many activation attempts',
+          code: 'RATE_LIMITED',
           retryAfterSeconds: limit.retryAfterSeconds,
         },
         429,
@@ -99,17 +109,27 @@ export class DriverAuthController {
   @Get('auth/me')
   @Header('Cache-Control', 'no-store')
   me(@GetCurrentUser() actor: TokenPayload) {
-    if (actor.role !== 'DRIVER')
-      throw new ForbiddenException('Driver account required');
+    requireDriver(actor);
     return this.driver.me(actor);
   }
   @UseGuards(RefreshTokenGuard)
   @Post('auth/refresh')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  refresh(@GetCurrentUser() actor: TokenPayload & { refreshToken: string }) {
-    if (actor.role !== 'DRIVER')
-      throw new ForbiddenException('Driver account required');
-    return this.auth.refreshTokens(actor.sub, actor.refreshToken, true, actor.companyVersion);
+  async refresh(@GetCurrentUser() actor: TokenPayload & { refreshToken: string }) {
+    requireDriver(actor);
+    // OD-119: same user shape as sign-in (adds workerId; existing fields kept).
+    const workerId = await this.driver.workerOf(actor);
+    const session = await this.auth.refreshTokens(actor.sub, actor.refreshToken, true, actor.companyVersion);
+    return { ...session, user: { ...session.user, workerId } };
+  }
+  /** Ends the presented session only; takes the refresh token as Bearer. */
+  @UseGuards(RefreshTokenGuard)
+  @Post('auth/logout')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  logout(@GetCurrentUser() actor: TokenPayload & { refreshToken: string }) {
+    requireDriver(actor);
+    return this.driver.logout(actor, actor.refreshToken);
   }
 }

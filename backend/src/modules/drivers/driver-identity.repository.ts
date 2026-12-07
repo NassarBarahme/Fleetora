@@ -482,7 +482,10 @@ export class DriverIdentityRepository {
           user.password !== credential.user?.password ||
           user.authVersion !== credential.user?.authVersion
         )
-          throw new UnauthorizedException('Invalid credentials');
+          throw new UnauthorizedException({
+            message: 'Invalid credentials',
+            code: 'INVALID_CREDENTIALS',
+          });
         const issued = await issue(
           user.id,
           companyId,
@@ -496,6 +499,31 @@ export class DriverIdentityRepository {
         return issued.result;
       }),
     );
+  }
+  /** The Worker a driver login is linked to, scoped to the signed company. */
+  async workerOf(userId: string, companyId: string): Promise<string | null> {
+    const account = await this.prisma.db.orm.public.DriverAccount.where({
+      userId,
+      companyId,
+    })
+      .select('workerId')
+      .first();
+    return account?.workerId ?? null;
+  }
+  /**
+   * OD-119 logout: ends the session only when the presented refresh token is the one
+   * currently stored for this driver in this company. Bumping authVersion also ends
+   * the matching access token at once. A stale or foreign token changes nothing.
+   */
+  async endSession(userId: string, companyId: string, refreshVerifier: string) {
+    await this.prisma.db.transaction(async (tx) => {
+      await tx.execute(
+        this.prisma.db.raw
+          .sql`UPDATE users SET "refreshToken"=NULL, "authVersion"="authVersion"+1 WHERE "id"=${userId} AND "companyId"=${companyId} AND "role"='DRIVER' AND "refreshToken"=${refreshVerifier}`
+          .affectedCount()
+          .build(),
+      );
+    });
   }
   async me(actor: TokenPayload) {
     if (actor.role !== 'DRIVER' || !actor.orgId)
