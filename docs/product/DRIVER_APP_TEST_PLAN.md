@@ -69,3 +69,53 @@ Rules: [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md). `fleetora_core` 0.4.0
 
 - The action bar (OD-132 disabled Confirm delivery with "التحصيل غير متاح في هذه النسخة، تواصل مع العمليات" / "Collection isn't available in this version — contact operations", and OD-133 confirmation dialogs), infinite scroll paging (OD-134), Toast and ConnectionBanner have no screen until Driver API PR-2/PR-3. They are covered by widget tests in `packages/fleetora_core/test/widgets/` only.
 - The pin picker icon change (OD-130) is not used by the driver app.
+
+
+## Driver API v1 PR-2 reads (`feature/driver-api-reads`)
+
+Backend only: `GET /driver/tasks` and `GET /driver/parcels/:id` (DRIVER_API_V1 §3.2). Local Docker backend on `http://localhost:3001`, seeded as in Common setup step 2. Run in PowerShell; the password comes from `DEV_SEED_PASSWORD` in your shell and is never echoed.
+
+1. **Prepare data in the web admin** (`admin@demo.fleetora.test`): the seed already gives the activated driver **محمود دويكات** (+970599100201) open parcels (batch B05: one ASSIGNED, one OUT_FOR_DELIVERY; B10: one FAILED_DELIVERY). Optionally assign one more parcel to him from Parcels › إسناد سائق.
+2. **Sign in as the seed driver:**
+
+   ```powershell
+   $api = 'http://localhost:3001'
+   $signin = Invoke-RestMethod -Method Post -Uri "$api/driver/auth/signin" -ContentType 'application/json' `
+     -Body (@{ phone = '0599100201'; password = $env:DEV_SEED_PASSWORD } | ConvertTo-Json)
+   $headers = @{ Authorization = "Bearer $($signin.data.accessToken)" }
+   ```
+
+   Expected: `$signin.success` is `True`; `$signin.data.user.role` is `DRIVER`.
+3. **List tasks:**
+
+   ```powershell
+   $tasks = Invoke-RestMethod -Uri "$api/driver/tasks" -Headers $headers
+   $tasks.data | Select-Object total, page, pageSize
+   $tasks.data.items | Select-Object parcelId, status, priority, amountToCollect, currency, trackingNumber
+   ```
+
+   Expected: `page` 1, `pageSize` 25, `total` equal to the number of his ASSIGNED / OUT_FOR_DELIVERY / FAILED_DELIVERY parcels (no DELIVERED or other drivers' parcels). Each item has exactly: `parcelId, kind ("DELIVERY"), trackingNumber, status, priority, recipientName, recipientPhone, secondaryPhone, destination, destinationLocality, destinationArea, destinationLandmark, latitude, longitude, amountToCollect, currency, attemptCount, scheduledAt, revision`. `amountToCollect` is a decimal string such as `"85.00"` (`"0.00"` for prepaid). No `deliveryFee`, `serviceFee`, `merchantId` or `companyId`.
+4. **Filter and page:**
+
+   ```powershell
+   (Invoke-RestMethod -Uri "$api/driver/tasks?status=OUT_FOR_DELIVERY" -Headers $headers).data.items.status
+   (Invoke-RestMethod -Uri "$api/driver/tasks?page=1&pageSize=1" -Headers $headers).data | Select-Object total, page, pageSize
+   try { Invoke-RestMethod -Uri "$api/driver/tasks?pageSize=101" -Headers $headers } catch { $_.Exception.Response.StatusCode.value__ }
+   try { Invoke-RestMethod -Uri "$api/driver/tasks?status=DELIVERED" -Headers $headers } catch { $_.Exception.Response.StatusCode.value__ }
+   ```
+
+   Expected: only `OUT_FOR_DELIVERY`; one item with the full `total`; `400` and `400`.
+5. **Parcel detail:**
+
+   ```powershell
+   $id = $tasks.data.items[0].parcelId
+   $parcel = (Invoke-RestMethod -Uri "$api/driver/parcels/$id" -Headers $headers).data
+   $parcel | Select-Object parcelId, status, merchantName, pieces, weight, description, instructions, customerNotes, amountToCollect
+   $parcel.attempts
+   ```
+
+   Expected: the Task fields plus `pieces, weight, description, instructions, customerNotes, merchantName, attempts`; each attempt has only `outcome, reason, note, createdAt` (ISO UTC). The FAILED_DELIVERY parcel shows its attempt.
+6. **Not mine → 404:** take a parcel id assigned to another driver (web admin, Parcels) and call `Invoke-RestMethod -Uri "$api/driver/parcels/<id>" -Headers $headers`. Expected: 404 with `code` `PARCEL_NOT_FOUND` (read it with `$_.ErrorDetails.Message | ConvertFrom-Json`).
+7. **Staff token → 403:** sign in as `admin@demo.fleetora.test` (`POST $api/auth/signin` with `email`/`password`) and call `/driver/tasks` with that token. Expected: 403, `code` `DRIVER_REQUIRED`.
+8. **Account states** (web admin, Drivers): suspend the driver → step 3 still returns 200 (OD-118); reactivate. Offboard a throwaway driver (without revoking) and call `/driver/tasks` with its token → 403 `DRIVER_OFFBOARDED`. Revoke access → 401.
+9. **Driver app:** run the app with `DRIVER_TASKS_SOURCE=api` (Common setup step 5) and sign in as the seed driver. Expected: the Tasks tab lists the same parcels as step 3 with the right badges and COD amounts, instead of the "Not found." error from the previous section.
