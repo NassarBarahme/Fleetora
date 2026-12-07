@@ -1,0 +1,217 @@
+import 'dart:async';
+
+import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/session/driver_session.dart';
+import '../core/widgets/feedback.dart';
+import '../features/auth/activation_info_page.dart';
+import '../features/auth/login_page.dart';
+import '../features/profile/profile_page.dart';
+import '../features/tasks/data/tasks_repository.dart';
+import '../features/tasks/tasks_page.dart';
+import 'driver_shell.dart';
+import 'localization/copy.dart';
+import 'localization/generated/app_localizations.dart';
+import 'localization/locale_state.dart';
+
+const _publicPaths = {'/login', '/activation'};
+
+/// Where the session state sends [path]; null keeps it.
+String? sessionRedirect(
+  AsyncValue<Object?> session,
+  String path, {
+  required bool offboarded,
+}) {
+  final signedIn = session.asData?.value != null;
+  if (!signedIn && (session.isLoading || session.hasError)) {
+    return path == '/session' ? null : '/session';
+  }
+  if (!signedIn) return _publicPaths.contains(path) ? null : '/login';
+  // OD-118: an offboarded driver is fully denied; only sign-out remains.
+  if (offboarded) return path == '/offboarded' ? null : '/offboarded';
+  if (_publicPaths.contains(path) ||
+      path == '/session' ||
+      path == '/offboarded' ||
+      path == '/') {
+    return '/tasks';
+  }
+  return null;
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final changes = ValueNotifier<int>(0);
+  ref.listen(sessionProvider, (_, _) => changes.value++);
+  final router = GoRouter(
+    initialLocation: '/tasks',
+    refreshListenable: changes,
+    redirect: (context, state) {
+      final session = ref.read(sessionProvider);
+      return sessionRedirect(
+        session,
+        state.uri.path,
+        offboarded: session.asData?.value?.offboarded ?? false,
+      );
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(
+        path: '/activation',
+        builder: (_, _) => const ActivationInfoPage(),
+      ),
+      GoRoute(path: '/session', builder: (_, _) => const _SessionPage()),
+      GoRoute(path: '/offboarded', builder: (_, _) => const _OffboardedPage()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => DriverShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/tasks', builder: (_, _) => const TasksPage()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
+            ],
+          ),
+        ],
+      ),
+    ],
+    errorBuilder: (context, _) =>
+        Scaffold(body: Center(child: Text(context.tr('notFoundPage')))),
+  );
+  ref.onDispose(() {
+    router.dispose();
+    changes.dispose();
+  });
+  return router;
+});
+
+/// Restoring the stored session, or a restore that failed (e.g. offline).
+class _SessionPage extends ConsumerWidget {
+  const _SessionPage();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    return Scaffold(
+      body: SafeArea(
+        child: session.hasError && !session.isLoading
+            ? ErrorView(
+                error: session.error!,
+                onRetry: () => ref.invalidate(sessionProvider),
+              )
+            : Center(
+                child: Semantics(
+                  label: context.tr('loading'),
+                  child: const CircularProgressIndicator(),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _OffboardedPage extends ConsumerWidget {
+  const _OffboardedPage();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: Text(context.tr('appName'))),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.block, size: 48, color: FleetoraColors.danger),
+              const SizedBox(height: 16),
+              Text(
+                context.tr('offboardedTitle'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(context.tr('offboardedBody'), textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: ref.read(sessionProvider.notifier).logout,
+                icon: const Icon(Icons.logout),
+                label: Text(context.tr('signOut')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class FleetoraDriverApp extends ConsumerStatefulWidget {
+  const FleetoraDriverApp({super.key});
+  @override
+  ConsumerState<FleetoraDriverApp> createState() => _FleetoraDriverAppState();
+}
+
+class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  bool get _configured =>
+      ref.read(appConfigProvider) != null &&
+      ref.read(tasksSourceProvider) != null;
+
+  /// Picks up suspension or offboarding that happened while in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _configured) {
+      unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = ref.watch(localeProvider);
+    final theme = FleetoraTheme.light();
+    if (ref.watch(appConfigProvider) == null ||
+        ref.watch(tasksSourceProvider) == null) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(context.tr('configuration')),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      onGenerateTitle: (context) => context.tr('appName'),
+      theme: theme,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}

@@ -135,4 +135,4 @@ The app declares the `NotoSansArabic` font asset that `FleetoraTheme.light()` na
 | App | Path | Status |
 | --- | --- | --- |
 | Merchant app | `apps/merchant_app` | Not adopted yet. It still uses its own copies and switches in its own PR (OD-122). |
-| Driver app | `apps/driver_app` | Planned. It will be the first consumer. |
+| Driver app | `apps/driver_app` | Consumer (the first), since the driver-app skeleton (2026-12-07). Imports the barrel by path and keeps no copies of §2 items. It supplies its own auth paths (`/driver/auth/*`, logout with the refresh token), `/driver/auth/me` identity, copy and fonts. CI runs its analyze and tests in the `flutter-core` job. |

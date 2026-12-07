@@ -1,0 +1,384 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:fleetora_core/fleetora_core.dart';
+import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fakes.dart';
+
+final phoneField = find.byKey(const Key('login.phone'));
+final passwordField = find.byKey(const Key('login.password'));
+final submitButton = find.byKey(const Key('login.submit'));
+
+ResponseBody emptyTasks() =>
+    ok({'items': <Object?>[], 'total': 0, 'page': 1, 'pageSize': 25});
+
+bool submitEnabled(WidgetTester tester) =>
+    tester.widget<FilledButton>(submitButton).onPressed != null;
+
+Future<void> fillAndSubmit(
+  WidgetTester tester, {
+  String phone = '059 910 0202',
+  String password = 'Secret1',
+}) async {
+  await tester.enterText(phoneField, phone);
+  await tester.enterText(passwordField, password);
+  await tester.tap(submitButton);
+}
+
+void main() {
+  late FakeBackend backend;
+  setUp(
+    () => backend = FakeBackend()..on('GET /driver/tasks', (_) => emptyTasks()),
+  );
+
+  group('sign-in', () {
+    testWidgets('starts on sign-in when nothing is stored', (tester) async {
+      await pumpApp(tester, backend, MemoryTokens());
+      expect(find.text('Driver sign in'), findsOneWidget);
+      expect(backend.calls, isEmpty);
+    });
+
+    testWidgets('requires both fields and a valid mobile number before calling '
+        'the server', (tester) async {
+      await pumpApp(tester, backend, MemoryTokens());
+      await tester.tap(submitButton);
+      await tester.pump();
+      expect(find.text('Enter your mobile number.'), findsOneWidget);
+      expect(find.text('Enter your password.'), findsOneWidget);
+      await fillAndSubmit(tester, phone: '12345');
+      await tester.pump();
+      expect(
+        find.text('Enter a valid mobile number, for example 059 123 4567.'),
+        findsOneWidget,
+      );
+      expect(backend.calls, isEmpty);
+    });
+
+    testWidgets('shows progress while signing in, then opens the Tasks tab', (
+      tester,
+    ) async {
+      final pending = Completer<ResponseBody>();
+      backend
+        ..on('POST /driver/auth/signin', (_) => pending.future)
+        ..on('GET /driver/auth/me', (_) => ok(me()));
+      final store = MemoryTokens();
+      await pumpApp(tester, backend, store);
+      await fillAndSubmit(tester);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(submitEnabled(tester), isFalse);
+      pending.complete(ok(tokenPair('1')));
+      await tester.pumpAndSettle();
+      expect(find.text('No tasks assigned to you right now.'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
+      expect(find.text('Profile'), findsWidgets);
+      expect(store.value?.accessToken, 'access-1');
+    });
+
+    testWidgets('maps INVALID_CREDENTIALS without showing the server message', (
+      tester,
+    ) async {
+      backend.on(
+        'POST /driver/auth/signin',
+        (_) => refuse(401, code: 'INVALID_CREDENTIALS'),
+      );
+      await pumpApp(tester, backend, MemoryTokens());
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The phone number or password is incorrect.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Server message'), findsNothing);
+      expect(
+        find.text('Your session ended, please sign in again'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('maps a network failure', (tester) async {
+      backend.on('POST /driver/auth/signin', (_) => throw Exception('offline'));
+      await pumpApp(tester, backend, MemoryTokens());
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Cannot reach the server. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('429 shows Retry-After, counts down and blocks resubmission', (
+      tester,
+    ) async {
+      backend.on(
+        'POST /driver/auth/signin',
+        (_) => refuse(
+          429,
+          code: 'RATE_LIMITED',
+          retryAfterSeconds: 3,
+          headers: {
+            'retry-after': ['3'],
+          },
+        ),
+      );
+      await pumpApp(tester, backend, MemoryTokens());
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Too many attempts. Try again in 3 seconds.'),
+        findsOneWidget,
+      );
+      expect(submitEnabled(tester), isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.text('Too many attempts. Try again in 2 seconds.'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.textContaining('Too many attempts'), findsNothing);
+      expect(submitEnabled(tester), isTrue);
+      expect(backend.calls, hasLength(1));
+    });
+
+    testWidgets('429 reads the Retry-After header when the body omits it', (
+      tester,
+    ) async {
+      backend.on(
+        'POST /driver/auth/signin',
+        (_) => refuse(
+          429,
+          headers: {
+            'retry-after': ['2'],
+          },
+        ),
+      );
+      await pumpApp(tester, backend, MemoryTokens());
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Too many attempts. Try again in 2 seconds.'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('explains activation on the web; no in-app activation', (
+      tester,
+    ) async {
+      await pumpApp(tester, backend, MemoryTokens());
+      await tester.tap(find.text('First time? How to activate your account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Activate your account'), findsOneWidget);
+      expect(find.textContaining('48 hours'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Back to sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Driver sign in'), findsOneWidget);
+      expect(backend.calls, isEmpty);
+    });
+  });
+
+  group('session', () {
+    testWidgets('restores the stored session into the shell', (tester) async {
+      backend.on('GET /driver/auth/me', (_) => ok(me()));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expect(find.text('No tasks assigned to you right now.'), findsOneWidget);
+    });
+
+    testWidgets('an ended session (401, refresh 401) returns to sign-in with '
+        'the OD-61 notice', (tester) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => refuse(401))
+        ..on('POST /driver/auth/refresh', (_) => refuse(401));
+      final store = MemoryTokens(Tokens.fromJson(tokenPair('1')));
+      await pumpApp(tester, backend, store);
+      expect(find.text('Driver sign in'), findsOneWidget);
+      expect(
+        find.text('Your session ended, please sign in again'),
+        findsOneWidget,
+      );
+      expect(store.value, isNull);
+    });
+
+    testWidgets('a replaced session (refresh 403 token mismatch) ends it', (
+      tester,
+    ) async {
+      var expired = false;
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('GET /driver/tasks', (_) => expired ? refuse(401) : emptyTasks())
+        ..on(
+          'POST /driver/auth/refresh',
+          (_) => refuse(403, message: 'Access Denied: Token mismatch'),
+        );
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expired = true;
+      await tester.tap(find.byKey(const Key('tasks.reload')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Your session ended, please sign in again'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a 403 on a read does not sign the driver out', (tester) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('GET /driver/tasks', (_) => refuse(403, code: 'DRIVER_REQUIRED'));
+      final store = MemoryTokens(Tokens.fromJson(tokenPair('1')));
+      await pumpApp(tester, backend, store);
+      expect(
+        find.text('This account cannot use the driver app.'),
+        findsOneWidget,
+      );
+      expect(find.text('Driver sign in'), findsNothing);
+      expect(store.value, isNotNull);
+    });
+
+    testWidgets('sign out from Profile sends the refresh token and shows no '
+        'session-ended notice', (tester) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}));
+      final store = MemoryTokens(Tokens.fromJson(tokenPair('1')));
+      await pumpApp(tester, backend, store);
+      await tester.tap(find.text('Profile').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(backend.calls.last.path, '/driver/auth/logout');
+      expect(backend.calls.last.bearer, 'refresh-1');
+      expect(find.text('Driver sign in'), findsOneWidget);
+      expect(
+        find.text('Your session ended, please sign in again'),
+        findsNothing,
+      );
+      expect(store.value, isNull);
+    });
+  });
+
+  group('account states', () {
+    testWidgets('an offboarded driver sees only the closed-account screen', (
+      tester,
+    ) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me(offboarded: true)))
+        ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expect(find.text('Your account is no longer active'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(backend.paths, isNot(contains('GET /driver/tasks')));
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(find.text('Driver sign in'), findsOneWidget);
+    });
+
+    testWidgets('DRIVER_OFFBOARDED on tasks reloads the identity and closes '
+        'the app', (tester) async {
+      var offboarded = false;
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me(offboarded: offboarded)))
+        ..on('GET /driver/tasks', (_) {
+          offboarded = true;
+          return refuse(403, code: 'DRIVER_OFFBOARDED');
+        });
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expect(find.text('Your account is no longer active'), findsOneWidget);
+    });
+
+    testWidgets('a suspended driver keeps the app with a read-only banner', (
+      tester,
+    ) async {
+      backend.on('GET /driver/auth/me', (_) => ok(me(suspended: true)));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+      );
+      expect(find.textContaining('Your account is suspended.'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    });
+  });
+
+  group('shell', () {
+    testWidgets('mock tasks render money, dates and phones via the core '
+        'formatters, marked as sample data', (tester) async {
+      backend.on('GET /driver/auth/me', (_) => ok(me()));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+        tasksSource: TasksSource.mock,
+      );
+      expect(backend.paths, isNot(contains('GET /driver/tasks')));
+      expect(find.text('Sample data — not real tasks.'), findsOneWidget);
+      expect(find.text('12.50 ₪'), findsOneWidget);
+      expect(find.text('5.250 JOD'), findsOneWidget);
+      expect(find.text('Scheduled: 07/12/2026, 12:00 PM'), findsOneWidget);
+      final phone = tester.widget<Text>(find.text('059 912 3456'));
+      expect(phone.textDirection, TextDirection.ltr);
+    });
+
+    testWidgets('RTL smoke: Arabic lays out right-to-left, phones stay LTR', (
+      tester,
+    ) async {
+      backend.on('GET /driver/auth/me', (_) => ok(me()));
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(),
+        locale: const Locale('ar'),
+      );
+      expect(find.text('تسجيل دخول السائق'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text('تسجيل دخول السائق'))),
+        TextDirection.rtl,
+      );
+      final phoneInput = tester.widget<TextField>(
+        find.descendant(of: phoneField, matching: find.byType(TextField)),
+      );
+      expect(phoneInput.textDirection, TextDirection.ltr);
+
+      backend.on('POST /driver/auth/signin', (_) => ok(tokenPair('1')));
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الملف الشخصي').last);
+      await tester.pumpAndSettle();
+      final phone = tester.widget<Text>(find.text('059 910 0202'));
+      expect(phone.textDirection, TextDirection.ltr);
+      expect(
+        Directionality.of(tester.element(find.text('رقم الجوال'))),
+        TextDirection.rtl,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the language toggle switches to Arabic', (tester) async {
+      await pumpApp(tester, backend, MemoryTokens());
+      await tester.tap(find.text('العربية'));
+      await tester.pumpAndSettle();
+      expect(find.text('تسجيل دخول السائق'), findsOneWidget);
+    });
+  });
+}

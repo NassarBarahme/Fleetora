@@ -135,3 +135,19 @@ jobs:
       - run: flutter test --no-pub
       - name: l10n generator tests
         run: node --test tool/generate-localizations.test.cjs
+      # Driver app: the first consumer of the package (path dependency).
+      - name: Driver app dependencies
+        working-directory: apps/driver_app
+        run: flutter pub get --enforce-lockfile
+      - name: Driver app localized copy is up to date
+        working-directory: apps/driver_app
+        run: |
+          node ../../packages/fleetora_core/tool/generate-localizations.cjs --app .
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n lib/app/localization/generated
+      - name: Driver app analyze
+        working-directory: apps/driver_app
+        run: flutter analyze --no-pub
+      - name: Driver app test
+        working-directory: apps/driver_app
+        run: flutter test --no-pub

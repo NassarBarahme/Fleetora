@@ -1,0 +1,17 @@
+{
+  "login_title": { "en": "Driver sign in", "ar": "تسجيل دخول السائق" },
+  "login_phone": { "en": "Mobile number", "ar": "رقم الجوال" },
+  "login_password": { "en": "Password", "ar": "كلمة المرور" },
+  "login_showPassword": { "en": "Show password", "ar": "إظهار كلمة المرور" },
+  "login_hidePassword": { "en": "Hide password", "ar": "إخفاء كلمة المرور" },
+  "login_submit": { "en": "Sign in", "ar": "تسجيل الدخول" },
+  "login_phoneRequired": { "en": "Enter your mobile number.", "ar": "أدخل رقم جوالك." },
+  "login_passwordRequired": { "en": "Enter your password.", "ar": "أدخل كلمة المرور." },
+  "login_activateLink": { "en": "First time? How to activate your account", "ar": "أول مرة؟ كيف تفعّل حسابك" },
+  "activation_title": { "en": "Activate your account", "ar": "تفعيل حسابك" },
+  "activation_step1": { "en": "Your company sends you an invitation link by SMS or WhatsApp.", "ar": "ترسل لك شركتك رابط دعوة عبر رسالة نصية أو واتساب." },
+  "activation_step2": { "en": "Open the link in your phone's browser and choose a password (at least 6 characters with one capital letter).", "ar": "افتح الرابط في متصفح هاتفك واختر كلمة مرور (6 أحرف على الأقل، منها حرف إنجليزي كبير)." },
+  "activation_step3": { "en": "Come back to this app and sign in with your mobile number and the new password.", "ar": "ارجع إلى هذا التطبيق وسجّل الدخول برقم جوالك وكلمة المرور الجديدة." },
+  "activation_expiry": { "en": "The link works for 48 hours and only once. If it expired or does not work, ask your company to send a new one.", "ar": "الرابط صالح لمدة 48 ساعة ولمرة واحدة. إذا انتهت صلاحيته أو لم يعمل، اطلب من شركتك إرسال رابط جديد." },
+  "activation_back": { "en": "Back to sign in", "ar": "العودة لتسجيل الدخول" }
+}

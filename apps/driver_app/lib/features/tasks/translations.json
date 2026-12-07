@@ -1,0 +1,12 @@
+{
+  "tasks_title": { "en": "My tasks", "ar": "مهامي" },
+  "tasks_empty": { "en": "No tasks assigned to you right now.", "ar": "لا توجد مهام مُسندة إليك حاليًا." },
+  "tasks_sample": { "en": "Sample data — not real tasks.", "ar": "بيانات تجريبية — ليست مهامًا حقيقية." },
+  "tasks_toCollect": { "en": "To collect", "ar": "للتحصيل" },
+  "tasks_scheduled": { "en": "Scheduled", "ar": "الموعد" },
+  "status_ASSIGNED": { "en": "Assigned", "ar": "مُسند" },
+  "status_OUT_FOR_DELIVERY": { "en": "Out for delivery", "ar": "قيد التوصيل" },
+  "status_FAILED_DELIVERY": { "en": "Delivery failed", "ar": "فشل التوصيل" },
+  "priority_HIGH": { "en": "High", "ar": "عالية" },
+  "priority_URGENT": { "en": "Urgent", "ar": "عاجلة" }
+}
