@@ -785,3 +785,21 @@ The package is a copy (OD-122). Nothing under `apps/merchant_app` was changed. I
 | l10n tool | Generic `--app` generator that rejects duplicate keys, invalid keys and missing locales | `pkg/tool/generate-localizations.cjs` | `pkg/tool/generate-localizations.test.cjs` |
 
 Verification: tests written first and failing on the empty barrel. `flutter test` passed **56/56** (after OD-123/OD-124; 53/53 before), `flutter analyze` reported no issues, and the l10n tool passed **3/3** under `node --test` (Flutter 3.47.7 / Dart 3.13.5). CI job `flutter-core` added. No backend change, no migration.
+
+## Driver app skeleton `apps/driver_app` (2026-12-07)
+
+First consumer of `packages/fleetora_core` (OD-122). Builds only what Driver API v1 already serves (DRIVER_API_V1 §3.1). Tasks have a repository interface with a mock that is refused in release builds. No backend change, no migration, `apps/merchant_app` untouched. `drv/` = `apps/driver_app/`.
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| BR-035 / DRIVER_API_V1 §3.1 | Phone + password sign-in on `/driver/auth/signin` (phone sent as typed after the OD-28 format check); session restore from secure storage; identity from `/driver/auth/me`, parsed strictly (role `DRIVER`) | `drv/lib/core/session/driver_session.dart`, `driver_identity.dart`, `drv/lib/features/auth/login_page.dart` | `drv/test/session_test.dart`, `driver_identity_test.dart`, `app_flow_test.dart` › "sign-in" group |
+| OD-61 / OD-119 | Refresh on the injected driver paths; logout with the refresh token, always cleared locally; 401 that refresh cannot fix, or refresh 403 (token mismatch), ends the session with the AR/EN notice; any other 403 keeps it | `driver_session.dart` (`driverAuthPaths`, `DriverSessionController`), `drv/lib/app/app.dart` (`sessionRedirect`) | `session_test.dart` (refresh rotation, refresh 401/403, `/me` 403, logout ×3), `app_flow_test.dart` › "session" group |
+| OD-90 (client) / DRIVER_API_V1 §1, §5 | Every §5 machine code mapped to AR/EN copy, kind fallback when the code is absent; server `message` never shown; 429 shows Retry-After (body or header) with a countdown that blocks resubmission | `drv/lib/core/errors/failure_message.dart`, `login_page.dart` | `failure_message_test.dart`, `app_flow_test.dart` › "429 …" |
+| OD-98 | `SUBSCRIPTION_READ_ONLY` shows the generic company message only | `failure_message.dart` | `failure_message_test.dart` |
+| OD-118 / BR-117 / BR-118 | Suspended: read-only banner in the shell. Offboarded (`me.offboarded` or `DRIVER_OFFBOARDED`): only the closed-account screen with sign-out. Identity re-read on resume. | `app.dart`, `drv/lib/app/driver_shell.dart`, `drv/lib/features/tasks/tasks_page.dart` | `session_test.dart` › "refreshIdentity …", `app_flow_test.dart` › "account states" group |
+| Activation (DRIVER_API_V1 §3.1) | Explanation screen only (web link, 48 hours, single use); no in-app activation | `drv/lib/features/auth/activation_info_page.dart` | `app_flow_test.dart` › "explains activation on the web …" |
+| OD-22 / OD-40 / OD-123 / OD-124 / UI-00 | `FleetoraTheme`, Noto Sans Arabic, AR (default, RTL)/EN; phones LTR via `formatPhoneDisplay`; money via `formatMoney`; dates via `formatIsoDateTime` (Asia/Hebron); bottom navigation with Tasks and Profile placeholders | `drv/lib/app/**`, `drv/lib/core/widgets/feedback.dart`, `tasks_page.dart`, `drv/lib/features/profile/profile_page.dart` | `app_flow_test.dart` › "shell" group (RTL smoke, formatters) |
+| OD-115 (contract only) | `Task` / page parsing per §3.2; `ApiTasksRepository` (`GET /driver/tasks`, planned PR-2) and `MockTasksRepository`, chosen by `DRIVER_TASKS_SOURCE`; mock refused in release | `drv/lib/features/tasks/data/*.dart` | `drv/test/tasks/tasks_repository_test.dart` |
+| Transport | `API_BASE_URL` dart-define, HTTPS only in release; cleartext only in the Android debug manifest | `driver_session.dart` (`appConfigProvider`), `drv/android/app/src/{main,debug}/AndroidManifest.xml` | `AppConfig` tests in `pkg/test/config/` |
+
+Verification: tests written first (red before implementation). `flutter test` passed **54/54**, `flutter analyze` reported no issues (Flutter 3.47.7 / Dart 3.13.5). CI job `flutter-core` extended with the driver app (lockfile, l10n freshness, analyze, test). Fake HTTP backend only: no live backend, device or iOS validation.

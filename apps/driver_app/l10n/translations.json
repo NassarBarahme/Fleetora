@@ -1,0 +1,130 @@
+{
+  "appName": {
+    "en": "Fleetora Driver",
+    "ar": "Fleetora للسائقين"
+  },
+  "configuration": {
+    "en": "The app is not configured correctly. Check API_BASE_URL (HTTPS in release builds) and DRIVER_TASKS_SOURCE.",
+    "ar": "التطبيق غير مُعدّ بشكل صحيح. تحقق من API_BASE_URL (HTTPS في نسخ الإصدار) ومن DRIVER_TASKS_SOURCE."
+  },
+  "loading": {
+    "en": "Loading…",
+    "ar": "جارٍ التحميل…"
+  },
+  "retry": {
+    "en": "Try again",
+    "ar": "حاول مرة ثانية"
+  },
+  "language": {
+    "en": "العربية",
+    "ar": "English"
+  },
+  "signOut": {
+    "en": "Sign out",
+    "ar": "تسجيل الخروج"
+  },
+  "nav_tasks": {
+    "en": "Tasks",
+    "ar": "المهام"
+  },
+  "nav_profile": {
+    "en": "Profile",
+    "ar": "الملف الشخصي"
+  },
+  "notFoundPage": {
+    "en": "Page not found",
+    "ar": "الصفحة غير موجودة"
+  },
+  "sessionEnded": {
+    "en": "Your session ended, please sign in again",
+    "ar": "انتهت الجلسة، سجّل الدخول مرة ثانية"
+  },
+  "suspendedBanner": {
+    "en": "Your account is suspended. You can view your tasks but cannot act on them. Contact your company.",
+    "ar": "حسابك موقوف. يمكنك عرض مهامك دون تنفيذ أي إجراء. تواصل مع شركتك."
+  },
+  "offboardedTitle": {
+    "en": "Your account is no longer active",
+    "ar": "حسابك لم يعد فعّالًا"
+  },
+  "offboardedBody": {
+    "en": "Your company has ended your work as a driver, so the app is closed for this account. Contact your company if you think this is a mistake.",
+    "ar": "أنهت شركتك عملك كسائق، لذلك التطبيق مغلق لهذا الحساب. تواصل مع شركتك إذا كنت تعتقد أن هذا خطأ."
+  },
+  "error_network": {
+    "en": "Cannot reach the server. Check your connection and try again.",
+    "ar": "تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة ثانية."
+  },
+  "error_invalidCredentials": {
+    "en": "The phone number or password is incorrect.",
+    "ar": "رقم الهاتف أو كلمة المرور غير صحيحة."
+  },
+  "error_invalidPhone": {
+    "en": "Enter a valid mobile number, for example 059 123 4567.",
+    "ar": "أدخل رقم جوال صحيحًا، مثل 059 123 4567."
+  },
+  "error_rateLimited": {
+    "en": "Too many attempts. Try again in SECONDS seconds.",
+    "ar": "محاولات كثيرة. حاول مرة ثانية بعد SECONDS ثانية."
+  },
+  "error_rateLimitedLater": {
+    "en": "Too many attempts. Try again later.",
+    "ar": "محاولات كثيرة. حاول مرة ثانية لاحقًا."
+  },
+  "error_driverOffboarded": {
+    "en": "Your account is no longer active. Contact your company.",
+    "ar": "حسابك لم يعد فعّالًا. تواصل مع شركتك."
+  },
+  "error_driverSuspended": {
+    "en": "Your account is suspended. Contact your company.",
+    "ar": "حسابك موقوف. تواصل مع شركتك."
+  },
+  "error_driverOnly": {
+    "en": "This account cannot use the driver app.",
+    "ar": "هذا الحساب لا يمكنه استخدام تطبيق السائق."
+  },
+  "error_companyUnavailable": {
+    "en": "The company cannot accept this change right now — please contact the company.",
+    "ar": "لا تستطيع الشركة قبول هذا التغيير الآن — يرجى التواصل مع الشركة."
+  },
+  "error_parcelNotFound": {
+    "en": "This parcel is not assigned to you.",
+    "ar": "هذا الطرد غير مُسند إليك."
+  },
+  "error_revisionConflict": {
+    "en": "This parcel changed. Reload it and try again.",
+    "ar": "تغيّر هذا الطرد. أعد تحميله وحاول مرة ثانية."
+  },
+  "error_invalidTransition": {
+    "en": "This action is not allowed for the parcel's current status.",
+    "ar": "هذا الإجراء غير مسموح في حالة الطرد الحالية."
+  },
+  "error_codRequired": {
+    "en": "This parcel has an amount to collect and cannot be delivered from this app version.",
+    "ar": "على هذا الطرد مبلغ للتحصيل ولا يمكن تسليمه من هذا الإصدار من التطبيق."
+  },
+  "error_validation": {
+    "en": "Some details are not valid. Check them and try again.",
+    "ar": "بعض البيانات غير صحيحة. تحقق منها وحاول مرة ثانية."
+  },
+  "error_forbidden": {
+    "en": "You do not have access to this.",
+    "ar": "ليست لديك صلاحية لهذا."
+  },
+  "error_notFound": {
+    "en": "Not found.",
+    "ar": "غير موجود."
+  },
+  "error_conflict": {
+    "en": "This changed in the meantime. Reload and try again.",
+    "ar": "تغيّر هذا في الأثناء. أعد التحميل وحاول مرة ثانية."
+  },
+  "error_server": {
+    "en": "Something went wrong on the server. Try again.",
+    "ar": "حدث خطأ في الخادم. حاول مرة ثانية."
+  },
+  "error_sessionChanged": {
+    "en": "Your session changed. Try again.",
+    "ar": "تغيّرت الجلسة. حاول مرة ثانية."
+  }
+}

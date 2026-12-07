@@ -1,0 +1,8 @@
+{
+  "profile_title": { "en": "Profile", "ar": "الملف الشخصي" },
+  "profile_name": { "en": "Name", "ar": "الاسم" },
+  "profile_phone": { "en": "Mobile number", "ar": "رقم الجوال" },
+  "profile_status": { "en": "Account status", "ar": "حالة الحساب" },
+  "profile_active": { "en": "Active", "ar": "فعّال" },
+  "profile_suspended": { "en": "Suspended", "ar": "موقوف" }
+}
