@@ -15,6 +15,7 @@ One source of truth per topic. If a document is not listed here as the source, d
 | Security gates | [docs/PHASE6B_SECURITY_CHECKLIST.md](PHASE6B_SECURITY_CHECKLIST.md) | Tenant/security checklist for new features. |
 | Shared Dart package (OD-122) | [docs/product/SHARED_PACKAGE.md](product/SHARED_PACKAGE.md) | What belongs in `packages/fleetora_core`, shared items, change rules, backend contracts, consumers. |
 | Design (UI-00 / OD-22 / OD-21) | [docs/product/DESIGN_SYSTEM.md](product/DESIGN_SYSTEM.md) | Single binding design law: tokens, components, copy, RTL, dates and accessibility. |
+| Mobile design (OD-125..OD-135) | [docs/product/DESIGN_SYSTEM_MOBILE.md](product/DESIGN_SYSTEM_MOBILE.md) | Flutter-only patterns; every value comes from DESIGN_SYSTEM.md. |
 | Runbooks | [docs/live-fleet-tracking.runbook.txt](live-fleet-tracking.runbook.txt), [backend/deployment/](../backend/deployment/) | Operational procedures. |
 | App setup | [frontend/README.md](../frontend/README.md), [backend/README.md](../backend/README.md), [apps/merchant_app/README.md](../apps/merchant_app/README.md) | Local development. |
 | Archive | [docs/archive/](archive/) | Superseded. Do not use. |

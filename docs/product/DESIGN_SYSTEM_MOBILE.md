@@ -1,6 +1,6 @@
 # Fleetora mobile design addendum — UI-00 for Flutter
 
-- **Status:** owner-approved 2026-12-07 (OD-125..OD-131).
+- **Status:** owner-approved 2026-12-07 (OD-125..OD-135).
 - **Scope:** every Flutter app that uses `packages/fleetora_core`: the driver app today, and the merchant app when it adopts the package. Web UI is governed by [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) alone.
 - **Single source of values (OD-125):** every color, size, radius, weight and spacing value comes from [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). This file adds only mobile patterns and cites that file for values. If the two disagree on a value, DESIGN_SYSTEM.md wins. If they disagree on a mobile pattern, this file wins.
 - **Implementation:** `packages/fleetora_core` (theme, typography, widgets). Apps compose these pieces and never redefine them.
@@ -58,7 +58,7 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 | Item | Mobile rule |
 | --- | --- |
 | Radii | Cards and dialogs 10 (`rounded-lg`); controls and inputs 8 (`--radius`); badges and dots fully round only |
-| Spacing | The DESIGN_SYSTEM.md quarter-rem scale only. Screen padding 16; card inset 16; control gap 8–12; section gap 24 |
+| Spacing | The DESIGN_SYSTEM.md quarter-rem scale only. Screen padding 16; card inset 16 (accepted mobile exception to the web 20–24, OD-135); control gap 8–12; section gap 24 |
 | Touch targets | At least **48dp** in both dimensions for every interactive element. This is stricter than the web's 44px. |
 | Focus | A visible **2px `FleetoraColors.focusRing` (#3273B5)** border on every focused control, for keyboards and switch access. Inputs use the same 2px focused border. |
 | Motion | `FleetoraMotion.standard` (180ms). `FleetoraMotion.of(context)` returns zero when the platform asks for reduced motion. Spinners are replaced by a static icon under reduced motion. |
@@ -73,7 +73,7 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 | Variant | Look | Material equivalent | Use |
 | --- | --- | --- | --- |
 | `primary` | Amber, navy text | `FilledButton` | The **single** primary action on the screen |
-| `secondary` (**default**) | Filled `#F5F7FA`, navy text, no border | `ElevatedButton` (flat) | Every other action |
+| `secondary` (**default**) | Filled `#F5F7FA`, navy text, no border | `ElevatedButton` (flat, accepted by OD-135) | Every other action |
 | `outline` | Surface, `--border-strong` border | `OutlinedButton` | Secondary emphasis |
 | `ghost` | Transparent, navy text | `TextButton` | Tertiary links such as "How to activate" |
 | `danger` | `--destructive`, white text | — | Destructive confirmation only |
@@ -108,7 +108,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 - **App bar:** navy with white title (`titleLarge`). At most one Refresh action per screen.
 - **Bottom navigation:** `NavigationBar` on navy with exactly two destinations, **Tasks** (المهام) and **Profile** (الملف الشخصي). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
 - **Language switch:** on the sign-in screen and on Profile; it shows the other language's name.
-- **Log out:** on Profile. The offboarded screen replaces the whole app and carries the same action, because Profile is not reachable there.
+- **Log out:** on Profile. The offboarded screen replaces the whole app and carries the same action, because Profile is not reachable there (accepted exception to OD-24, OD-135).
 - **Account-state banners** sit under the app bar, above content: suspended (warning) and connection (§6).
 - **Direction:** the locale sets direction. Use `EdgeInsetsDirectional` and `AlignmentDirectional`. Phones, tracking numbers, money and dates render LTR.
 
@@ -127,7 +127,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
    - "التحصيل" / "COD": the amount from `formatMoney`, LTR, only when the amount is not zero.
    - "الموعد" / "Scheduled": `formatIsoDateTime` (Asia/Hebron), only when set.
 5. The whole card opens Task details (with the PR-2 details screen). Pull to refresh is allowed.
-6. **Pagination:** the API pages by 25 (DRIVER_API_V1 §1). The pattern for loading further pages is not decided yet.
+6. **Pagination (OD-134):** infinite scroll with page size 25 (DRIVER_API_V1 §1). While the next page loads, a footer loader sits under the last card. If it fails, a footer retry row ("إعادة المحاولة" / "Try again", with the mapped error) replaces the loader; items already loaded always stay. A failure of the first page uses `ErrorState`.
 
 ### 8.2 Task details (with DRIVER_API_V1 §3.2–3.3)
 
@@ -139,18 +139,19 @@ Banners for account state (suspended) use the same strip pattern with the warnin
    - Parcel: pieces, weight, description, instructions, customer notes, merchant name.
    - COD: the amount and currency (OD-123).
    - Attempts: outcome badge, reason label (OD-120), note and date (OD-124).
-4. **Action bar**, docked at the bottom above the safe area, with at most one primary and one secondary action, all 48dp:
+4. **Action bar** (`ActionBar` in `fleetora_core`), docked at the bottom above the safe area, with at most one primary and one secondary action, all 48dp:
 
 | Status (DRIVER_API_V1 §4) | Primary | Secondary |
 | --- | --- | --- |
 | ASSIGNED | بدء التوصيل / Start delivery | — |
 | OUT_FOR_DELIVERY, `amountToCollect` = 0 | تأكيد التسليم / Confirm delivery | تسجيل تعذر التسليم / Record failed delivery |
-| OUT_FOR_DELIVERY, `amountToCollect` > 0 | **Open:** BLOCKED — DECISION REQUIRED (OD-117 vs OD-131, see §11) | تسجيل تعذر التسليم / Record failed delivery |
+| OUT_FOR_DELIVERY, `amountToCollect` > 0 | تأكيد التسليم / Confirm delivery, **disabled**, with the reason under it: "التحصيل غير متاح في هذه النسخة، تواصل مع العمليات" / "Collection isn't available in this version — contact operations" (OD-132) | تسجيل تعذر التسليم / Record failed delivery |
 | FAILED_DELIVERY | بدء التوصيل / Start delivery | — |
 | Driver suspended (OD-118), any status | none: the suspended banner explains it | none |
 
-5. **Record failed delivery** collects the OD-120 reason (required) and a note (required for OTHER, at most 1000 characters). Labels come from DRIVER_API_V1 §6.
-6. **Errors:** a REVISION_CONFLICT reloads the parcel and shows the conflict message. A write with an unknown outcome reloads and compares before offering a retry (DRIVER_API_V1 §1).
+5. **Confirmation (OD-133):** Start delivery and Confirm delivery open `showConfirmDialog` (verb + object title and button, the consequence, cancel first). Record failed delivery opens its reason sheet, which is its confirmation. A disabled action never opens a dialog. The disabled reason is announced with the button (`ActionSpec.disabledReason`).
+6. **Record failed delivery** collects the OD-120 reason (required) and a note (required for OTHER, at most 1000 characters). Labels come from DRIVER_API_V1 §6.
+7. **Errors:** a REVISION_CONFLICT reloads the parcel and shows the conflict message. A write with an unknown outcome reloads and compares before offering a retry (DRIVER_API_V1 §1).
 
 ## 9. Glossary (OD-125: the web words win)
 
@@ -213,8 +214,9 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 10. Writes never auto-replay. An unknown outcome reloads and compares `revision` before offering a retry.
 11. Widget tests cover the states, RTL and 200% text. Rule IDs are recorded in TRACEABILITY.md.
 
-## 11. Open items
+## 11. Decided items and scope
 
-- **BLOCKED — DECISION REQUIRED (OD-117, OD-131):** the primary action for OUT_FOR_DELIVERY when `amountToCollect` > 0. OD-131 makes Confirm delivery primary with Record failed delivery secondary. OD-117 refuses Confirm delivery for COD parcels in v1, so either Record failed delivery becomes primary or the screen has no primary.
-- Not decided: whether Start delivery and Confirm delivery ask for confirmation first; the task-list pattern for further pages; tablet layouts; offline queue UI (FR-DR-06, outside v1).
+- The COD case of OUT_FOR_DELIVERY is decided by OD-132 (§8.2), confirmation by OD-133 (§8.2), list paging by OD-134 (§8.1), and the mobile exceptions by OD-135 (§3, §4, §7). No design decision is open in this file.
+- Outside v1 and not designed here: tablet layouts, and the offline queue UI (FR-DR-06).
 - Dark mode is out of scope (§3).
+- OD-132 is replaced by the OD-04 delivery + COD flow when that ships.

@@ -2,6 +2,15 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.4.0 — 2026-12-07
+
+- Added `ActionBar`, `ActionSpec` and `ConfirmationSpec` for record screens (DESIGN_SYSTEM_MOBILE.md §8.2). The bar shows one amber primary action and an optional secondary.
+  - A primary with `disabledReason` keeps its place and variant but is disabled. The reason shows under it and is announced as the button's hint (OD-132).
+  - An action with `confirmation` asks through `showConfirmDialog`, and the dialog runs it (OD-133). A disabled action never opens its dialog.
+  - While any action runs, both buttons are disabled.
+- The pin picker marker uses `Icons.location_on_outlined` (OD-130); a test now checks that the package uses outlined icons only.
+- Migration note: additive. The driver app picks up 0.4.0 by path with no code change. Not a consumer: merchant app.
+
 ## 0.3.0 — 2026-12-07
 
 Mobile design layer (OD-125..OD-131, [DESIGN_SYSTEM_MOBILE.md](../../docs/product/DESIGN_SYSTEM_MOBILE.md)).

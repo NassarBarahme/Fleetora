@@ -15,7 +15,7 @@ The Fleetora driver app (package `fleetora_driver`). It talks only to the Driver
 - Machine error codes (DRIVER_API_V1 §5) map to Arabic and English messages. Server messages are never shown.
 - Suspended drivers see a read-only banner. Offboarded drivers see only a "closed account" screen with sign-out. The identity is re-read when the app returns to the foreground.
 - Activation stays on the web. The app only explains how to use the invitation link. There is no in-app activation in v1.
-- The app shell uses the OD-22 navy/amber theme and Noto Sans Arabic. It supports Arabic (default, RTL) and English. Phones are shown per OD-40, always LTR. Money uses `formatMoney` (OD-123) and dates use the Asia/Hebron formatters (OD-124). Bottom navigation has two placeholder tabs: Tasks and Profile.
+- The app shell uses the OD-22 navy/amber theme and the Inter (English) and Noto Sans Arabic (Arabic) fonts bundled in `fleetora_core` (OD-126); the app bundles no fonts of its own. It follows [DESIGN_SYSTEM_MOBILE.md](../../docs/product/DESIGN_SYSTEM_MOBILE.md). It supports Arabic (default, RTL) and English. Phones are shown per OD-40, always LTR. Money uses `formatMoney` (OD-123) and dates use the Asia/Hebron formatters (OD-124). Bottom navigation has two placeholder tabs: Tasks and Profile.
 
 ## Tasks data source
 

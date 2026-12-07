@@ -184,7 +184,7 @@ class _PinDialogState extends State<_PinDialog> {
                           size: const Size(40, 40),
                           alignment: Alignment.bottomCenter,
                           child: Icon(
-                            Icons.location_pin,
+                            Icons.location_on_outlined,
                             size: 40,
                             color: Theme.of(context).colorScheme.primary,
                           ),
