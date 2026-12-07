@@ -107,3 +107,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build
+
+  flutter-core:
+    name: Flutter core package (analyze, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/fleetora_core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Pinned to the merchant README: Flutter stable 3.47.7 / Dart 3.13.5.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+      - name: Check the pinned toolchain
+        run: |
+          flutter --version
+          flutter --version | grep -q "Flutter 3.47.7"
+          flutter --version | grep -q "Dart 3.13.5"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: l10n generator tests
+        run: node --test tool/generate-localizations.test.cjs
