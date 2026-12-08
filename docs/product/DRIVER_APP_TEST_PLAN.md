@@ -122,3 +122,37 @@ Backend only: `GET /driver/tasks` and `GET /driver/parcels/:id` (DRIVER_API_V1 �
 7. **Staff token → 403:** sign in as `admin@demo.fleetora.test` (`POST $api/auth/signin` with `email`/`password`) and call `/driver/tasks` with that token. Expected: 403, `code` `DRIVER_REQUIRED`.
 8. **Account states** (web admin, Drivers): suspend the driver → step 3 still returns 200 (OD-118); reactivate. Offboard a throwaway driver (without revoking) and call `/driver/tasks` with its token → 403 `DRIVER_OFFBOARDED`. Revoke access → 401.
 9. **Driver app:** run the app with `DRIVER_TASKS_SOURCE=api` (Common setup step 5) and sign in as the seed driver. Expected: the Tasks tab lists the same parcels as step 3 with the right badges and COD amounts, instead of the "Not found." error from the previous section.
+
+
+## Driver app Tasks tab and Task details (`feature/driver-app-tasks`)
+
+Read-only Tasks tab and Task details on the real API (DESIGN_SYSTEM_MOBILE.md §8, OD-132..OD-136). Common setup applies. Run twice: with `--dart-define=DRIVER_TASKS_SOURCE=api` against the local Docker backend, and with `mock` for paging (the seed driver has too few open parcels to fill two pages).
+
+### A. List (API source, seed driver +970599100201)
+
+1. Sign in. Expected: the Tasks tab shows filter chips "الكل" / "All" (selected), "مسند إلى سائق", "قيد التوصيل", "تعذر التسليم", then "آخر تحديث: …" / "Last updated: …" in Hebron time, then the cards.
+2. Compare with the API: run step 3 of the PR-2 section (`$tasks.data.items.parcelId`). Expected: the cards appear in exactly that order (OD-136: URGENT, HIGH, NORMAL, oldest first). Raise one parcel's priority in the web admin, pull down to refresh: it moves to the top and the time updates.
+3. Each card: tracking number (LTR), status badge with a dot, a priority badge only for URGENT/HIGH, recipient name, destination, "التحصيل: 85 ₪" / "COD: 85 ₪" only when there is an amount.
+4. Tap "قيد التوصيل". Expected: only OUT_FOR_DELIVERY parcels (the backend log shows `status=OUT_FOR_DELIVERY`). Tap "تعذر التسليم" when none exist: "لا توجد مهام بهذه الحالة حاليًا." with "عرض الكل", which returns to All.
+5. The app bar Refresh (outlined icon) and pull-to-refresh both reload; pressing both quickly sends one request.
+6. Stop the backend container only if you own the stack and can restart it; otherwise switch the emulator to airplane mode. Pull to refresh. Expected: the cards stay and a red toast says "تعذّر الوصول إلى الخادم…" with a close button. Reconnect.
+
+### B. Paging (mock source)
+
+1. Run with `DRIVER_TASKS_SOURCE=mock`. Expected: the "بيانات تجريبية" banner, 25 cards first (URGENT first, then HIGH), and a footer loader at the end that loads 7 more (32 in total) with no duplicates.
+2. API footer retry: with the API source and more than 25 open parcels for the driver, switch to airplane mode before reaching the end. Expected: a footer row with the error and "إعادة المحاولة" under the loaded cards, which stay. Reconnect and tap it: the next page appends.
+
+### C. Details
+
+1. Tap a card. Expected: "تفاصيل المهمة" with tracking number, badges, then the sections المستلم, العنوان, التحصيل, الطرد, محاولات التسليم. No start/deliver/fail buttons.
+2. Phones show as "059 912 3456", left-to-right also in Arabic. Tap the call icon (tooltip "اتصال على …"). Expected: the emulator dialer opens with the E.164 number.
+3. A parcel with a pin shows a small map centered on it (no panning); without a pin: "لم يُحدَّد موقع التسليم على الخريطة.".
+4. The FAILED_DELIVERY seed parcel lists its attempt with a red "تعذر التسليم" badge, the reason label and a dd/MM/yyyy h:mm ص/م time.
+5. In the web admin, reassign the open parcel to another driver, then pull to refresh the details. Expected: "هذا الطرد غير مُسند إليك." with "إعادة المحاولة", never a server message.
+
+### D. Account states, language and size
+
+1. Suspend the driver in the web admin and reopen the app. Expected: the warning banner, and the list and details still load.
+2. Offboard a throwaway driver signed in on the emulator and pull to refresh. Expected: the closed-account screen.
+3. Switch to English on Profile: same screens in English, LTR.
+4. Android Settings › Display › Font size at maximum (200%), screen width 360dp: the list (header scrolls with the cards), the filter chips and the details have no clipped text; the chips and call buttons stay at least 48dp.

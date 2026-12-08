@@ -116,6 +116,17 @@ class Task {
 
   /// True when the decimal string has any non-zero digit (no arithmetic).
   bool get hasAmountToCollect => amountToCollect.contains(RegExp('[1-9]'));
+
+  /// The exact delivery pin, when both coordinates are set and valid.
+  GeoPin? get pin {
+    final latitude = this.latitude, longitude = this.longitude;
+    if (latitude == null || longitude == null) return null;
+    try {
+      return GeoPin(latitude, longitude);
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
 /// `{ items, total, page, pageSize }` (DRIVER_API_V1 §1).
@@ -150,4 +161,100 @@ class TaskPage {
   final int total;
   final int page;
   final int pageSize;
+}
+
+final _instant = RegExp(r'^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$');
+
+/// One delivery attempt of a parcel (DRIVER_API_V1 §3.2).
+class ParcelAttempt {
+  const ParcelAttempt({
+    required this.outcome,
+    required this.reason,
+    required this.note,
+    required this.createdAt,
+  });
+
+  factory ParcelAttempt.fromJson(Map<String, Object?> json) {
+    final outcome = json['outcome'];
+    final reason = json['reason'];
+    final note = json['note'];
+    final createdAt = json['createdAt'];
+    if (outcome is! String ||
+        outcome.isEmpty ||
+        reason is! String? ||
+        note is! String? ||
+        createdAt is! String ||
+        !_instant.hasMatch(createdAt) ||
+        DateTime.tryParse(createdAt) == null) {
+      throw const ApiFailure(FailureKind.invalidResponse);
+    }
+    return ParcelAttempt(
+      outcome: outcome,
+      reason: reason,
+      note: note,
+      createdAt: createdAt,
+    );
+  }
+
+  /// `FAILED` or `DELIVERED`.
+  final String outcome;
+  final String? reason;
+  final String? note;
+
+  /// ISO-8601 instant; display with `formatIsoDateTime` (Asia/Hebron).
+  final String createdAt;
+}
+
+/// `ParcelDetail` = Task plus parcel facts, merchant name and attempts.
+class ParcelDetail {
+  const ParcelDetail({
+    required this.task,
+    required this.pieces,
+    required this.weight,
+    required this.description,
+    required this.instructions,
+    required this.customerNotes,
+    required this.merchantName,
+    required this.attempts,
+  });
+
+  factory ParcelDetail.fromJson(Map<String, Object?> json) {
+    Never invalid() => throw const ApiFailure(FailureKind.invalidResponse);
+    String? optionalText(String key) {
+      final value = json[key];
+      return value is String? ? value : invalid();
+    }
+
+    final pieces = json['pieces'];
+    final weight = json['weight'];
+    final attempts = json['attempts'];
+    if (pieces is! int ||
+        pieces < 1 ||
+        weight is! num? ||
+        attempts is! List<Object?>) {
+      invalid();
+    }
+    return ParcelDetail(
+      task: Task.fromJson(json),
+      pieces: pieces,
+      weight: weight?.toDouble(),
+      description: optionalText('description'),
+      instructions: optionalText('instructions'),
+      customerNotes: optionalText('customerNotes'),
+      merchantName: optionalText('merchantName'),
+      attempts: [
+        for (final attempt in attempts)
+          ParcelAttempt.fromJson(objectJson(attempt)),
+      ],
+    );
+  }
+
+  final Task task;
+  final int pieces;
+  final double? weight;
+  final String? description;
+  final String? instructions;
+  final String? customerNotes;
+  final String? merchantName;
+  final List<ParcelAttempt> attempts;
 }

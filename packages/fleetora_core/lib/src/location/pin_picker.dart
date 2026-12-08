@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
 import 'geo_pin.dart';
+import 'pin_preview.dart';
 
 /// Localized copy for the pin picker, supplied by the app.
 class PinPickerLabels {
@@ -156,8 +157,12 @@ class _PinDialogState extends State<_PinDialog> {
                   initStyle: widget.mapStyleUrl,
                   initZoom: 8,
                   initCenter: Geographic(
-                    lon: widget.initial?.longitude ?? 35.2,
-                    lat: widget.initial?.latitude ?? 31.9,
+                    lon:
+                        widget.initial?.longitude ??
+                        PinPreview.defaultCenter.lon,
+                    lat:
+                        widget.initial?.latitude ??
+                        PinPreview.defaultCenter.lat,
                   ),
                 ),
                 onEvent: (event) {
@@ -183,11 +188,7 @@ class _PinDialogState extends State<_PinDialog> {
                           ),
                           size: const Size(40, 40),
                           alignment: Alignment.bottomCenter,
-                          child: Icon(
-                            Icons.location_on_outlined,
-                            size: 40,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                          child: const PinMarker(),
                         ),
                       ],
                     ),

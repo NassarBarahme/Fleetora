@@ -46,5 +46,193 @@
   "tasks_loading": {
     "en": "Loading your tasks…",
     "ar": "جارٍ تحميل مهامك…"
+  },
+  "tasks_filter_ALL": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "tasks_filterLabel": {
+    "en": "Filter tasks by status",
+    "ar": "تصفية المهام حسب الحالة"
+  },
+  "tasks_emptyFiltered": {
+    "en": "No tasks with this status right now.",
+    "ar": "لا توجد مهام بهذه الحالة حاليًا."
+  },
+  "tasks_showAll": {
+    "en": "Show all",
+    "ar": "عرض الكل"
+  },
+  "tasks_updated": {
+    "en": "Last updated: TIME",
+    "ar": "آخر تحديث: TIME"
+  },
+  "tasks_loadingMore": {
+    "en": "Loading more tasks…",
+    "ar": "جارٍ تحميل مهام أخرى…"
+  },
+  "details_title": {
+    "en": "Task details",
+    "ar": "تفاصيل المهمة"
+  },
+  "details_loading": {
+    "en": "Loading the task…",
+    "ar": "جارٍ تحميل المهمة…"
+  },
+  "details_recipient": {
+    "en": "Recipient",
+    "ar": "المستلم"
+  },
+  "details_recipientName": {
+    "en": "Recipient name",
+    "ar": "اسم المستلم"
+  },
+  "details_phone": {
+    "en": "Recipient phone",
+    "ar": "هاتف المستلم"
+  },
+  "details_secondaryPhone": {
+    "en": "Secondary phone",
+    "ar": "هاتف بديل"
+  },
+  "details_call": {
+    "en": "Call PHONE",
+    "ar": "اتصال على PHONE"
+  },
+  "details_callFailed": {
+    "en": "Cannot open the phone app.",
+    "ar": "تعذّر فتح تطبيق الهاتف."
+  },
+  "details_address": {
+    "en": "Address",
+    "ar": "العنوان"
+  },
+  "details_locality": {
+    "en": "City or town",
+    "ar": "المدينة أو البلدة"
+  },
+  "details_area": {
+    "en": "Area or street",
+    "ar": "المنطقة أو الشارع"
+  },
+  "details_landmark": {
+    "en": "Landmark",
+    "ar": "معلم قريب"
+  },
+  "details_map": {
+    "en": "Delivery location map",
+    "ar": "خريطة موقع التسليم"
+  },
+  "details_noPin": {
+    "en": "The delivery location is not pinned on the map.",
+    "ar": "لم يُحدَّد موقع التسليم على الخريطة."
+  },
+  "details_parcel": {
+    "en": "Parcel",
+    "ar": "الطرد"
+  },
+  "details_merchant": {
+    "en": "Merchant",
+    "ar": "تاجر"
+  },
+  "details_pieces": {
+    "en": "Pieces",
+    "ar": "عدد القطع"
+  },
+  "details_weight": {
+    "en": "Weight (kg)",
+    "ar": "الوزن (كغ)"
+  },
+  "details_description": {
+    "en": "Description",
+    "ar": "الوصف"
+  },
+  "details_instructions": {
+    "en": "Delivery instructions",
+    "ar": "تعليمات التسليم"
+  },
+  "details_customerNotes": {
+    "en": "Customer notes",
+    "ar": "ملاحظات العميل"
+  },
+  "details_nothingToCollect": {
+    "en": "Nothing to collect.",
+    "ar": "لا يوجد مبلغ للتحصيل."
+  },
+  "details_attempts": {
+    "en": "Delivery attempts",
+    "ar": "محاولات التسليم"
+  },
+  "details_noAttempts": {
+    "en": "No delivery attempts yet.",
+    "ar": "لا توجد محاولات تسليم بعد."
+  },
+  "attempt_FAILED": {
+    "en": "Delivery failed",
+    "ar": "تعذر التسليم"
+  },
+  "attempt_DELIVERED": {
+    "en": "Delivered",
+    "ar": "تم التسليم"
+  },
+  "attempt_other": {
+    "en": "Attempt",
+    "ar": "محاولة"
+  },
+  "reason_CUSTOMER_UNREACHABLE": {
+    "en": "Customer unreachable",
+    "ar": "تعذّر التواصل مع العميل"
+  },
+  "reason_CUSTOMER_NOT_AVAILABLE": {
+    "en": "Customer not available",
+    "ar": "العميل غير متواجد"
+  },
+  "reason_CUSTOMER_REFUSED": {
+    "en": "Customer refused the parcel",
+    "ar": "العميل رفض الاستلام"
+  },
+  "reason_CUSTOMER_REQUESTED_RESCHEDULE": {
+    "en": "Customer asked for another time",
+    "ar": "العميل طلب موعدًا آخر"
+  },
+  "reason_WRONG_ADDRESS": {
+    "en": "Wrong address",
+    "ar": "العنوان غير صحيح"
+  },
+  "reason_ADDRESS_INACCESSIBLE": {
+    "en": "Address not accessible",
+    "ar": "تعذّر الوصول إلى العنوان"
+  },
+  "reason_COD_NOT_AVAILABLE": {
+    "en": "Customer cannot pay the amount",
+    "ar": "المبلغ غير متوفر لدى العميل"
+  },
+  "reason_DAMAGED": {
+    "en": "Parcel damaged",
+    "ar": "الطرد تالف"
+  },
+  "reason_OTHER": {
+    "en": "Other",
+    "ar": "سبب آخر"
+  },
+  "reason_UNREACHABLE": {
+    "en": "Customer unreachable",
+    "ar": "تعذر التواصل مع العميل"
+  },
+  "reason_CUSTOMER_CANCELLED": {
+    "en": "Customer cancellation",
+    "ar": "طلب العميل الإلغاء"
+  },
+  "reason_ATTEMPTS_EXHAUSTED": {
+    "en": "Attempts exhausted",
+    "ar": "استنفاد محاولات التسليم"
+  },
+  "reason_MERCHANT_REQUESTED": {
+    "en": "Merchant requested return",
+    "ar": "طلب التاجر الإرجاع"
+  },
+  "reason_unknown": {
+    "en": "Reason not specified",
+    "ar": "سبب غير محدد"
   }
 }
