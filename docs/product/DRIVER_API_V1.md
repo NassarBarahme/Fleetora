@@ -1,7 +1,7 @@
 # Fleetora Driver API v1 — contract
 
 - **Status:** owner-approved 2026-12-07 (OD-115..OD-122). Audience: the Flutter driver app team.
-- **Availability:** sections marked **Available (PR-1)** are implemented and merged to `main` (PR #75, `feature/driver-api-auth`). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
+- **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 on `feature/driver-api-actions` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
 - **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection, custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
 
@@ -51,7 +51,7 @@ Logout ends the access token immediately as well as the refresh token.
 - Activation today: the company sends a link `<web origin>/driver/activate#token=<64 hex>` (valid 48 hours). The web page calls `/driver/invitations/accept`. A mobile deep link is not part of v1.
 - Sign-in throttling (per instance, 15-minute window): 10 attempts per phone and source, 20 per phone, 100 per source address.
 
-### 3.2 Tasks and parcels — Planned (PR-2)
+### 3.2 Tasks and parcels — Available (PR-2)
 
 | Method | Path | Query / body | 200 `data` | Errors |
 | --- | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ Logout ends the access token immediately as well as the refresh token.
 
 `ParcelDetail` = `Task` plus `pieces`, `weight`, `description`, `instructions`, `customerNotes`, `merchantName`, and `attempts: [{ outcome: "FAILED" \| "DELIVERED", reason, note, createdAt }]`. Merchant pricing, fees, ledger and other drivers are never included.
 
-### 3.3 Delivery actions — Planned (PR-3)
+### 3.3 Delivery actions — Available (PR-3)
 
 | Method | Path | Body | 200 `data` | Errors |
 | --- | --- | --- | --- | --- |
@@ -127,12 +127,12 @@ Every other transition stays with company staff. Only the assigned driver may ac
 | `DRIVER_ENDPOINT_ONLY` | 403 | A driver token on a staff route | Available |
 | `PLAN_LIMIT_REACHED` | 409 | Company plan limit (OD-90); not expected on driver routes | Available (shared) |
 | `SUBSCRIPTION_READ_ONLY` | 409 | The company subscription is read-only (OD-98); drivers get a generic message. In-flight parcel work and location stay allowed | Available (shared) |
-| `PARCEL_NOT_FOUND` | 404 | No such parcel assigned to this driver | Planned (PR-2) |
-| `DRIVER_OFFBOARDED` | 403 | The driver is offboarded | Planned (PR-2) |
-| `DRIVER_SUSPENDED` | 403 | The driver is suspended; read-only | Planned (PR-3) |
-| `REVISION_CONFLICT` | 409 | Stale `revision` | Planned (PR-3) |
-| `INVALID_TRANSITION` | 409 | The action is not allowed from the current status | Planned (PR-3) |
-| `COD_REQUIRED` | 409 | The parcel has an amount to collect; v1 cannot deliver it | Planned (PR-3) |
+| `PARCEL_NOT_FOUND` | 404 | No such parcel assigned to this driver | Available (PR-2) |
+| `DRIVER_OFFBOARDED` | 403 | The driver is offboarded | Available (PR-2) |
+| `DRIVER_SUSPENDED` | 403 | The driver is suspended; read-only | Available (PR-3) |
+| `REVISION_CONFLICT` | 409 | Stale `revision` | Available (PR-3) |
+| `INVALID_TRANSITION` | 409 | The action is not allowed from the current status | Available (PR-3) |
+| `COD_REQUIRED` | 409 | The parcel has an amount to collect; v1 cannot deliver it | Available (PR-3) |
 
 A 401 without a code always means "session ended or token invalid". A 400 without a code is input validation.
 
