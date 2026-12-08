@@ -1,0 +1,218 @@
+import 'package:fleetora_core/fleetora_core.dart';
+import 'package:fleetora_driver/core/clock.dart';
+import 'package:fleetora_driver/core/phone_launcher.dart';
+import 'package:fleetora_driver/features/tasks/task_details_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/fakes.dart';
+import '../support/task_fixtures.dart';
+
+final dialed = <String>[];
+List<Override> get overrides => [
+  clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 10)),
+  phoneLauncherProvider.overrideWithValue((e164) async {
+    dialed.add(e164);
+    return true;
+  }),
+  // The real MapLibre view needs a device; tests see a keyed stand-in.
+  pinMapBuilderProvider.overrideWithValue(
+    (pin, label) => SizedBox(
+      key: Key('map.${pin.latitude},${pin.longitude}'),
+      height: 200,
+      child: Text(label),
+    ),
+  ),
+];
+
+Future<void> openDetails(
+  WidgetTester tester,
+  FakeBackend backend,
+  Map<String, Object?> detail, {
+  Locale locale = const Locale('en'),
+}) async {
+  backend
+    ..on('GET /driver/auth/me', (_) => ok(me()))
+    ..on(
+      'GET /driver/tasks',
+      serveTasks([taskJson(7, status: detail['status']! as String)]),
+    )
+    ..on('GET /driver/parcels/p-0007', (_) => ok(detail));
+  await pumpApp(
+    tester,
+    backend,
+    MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+    locale: locale,
+    overrides: overrides,
+  );
+  await tester.tap(find.byKey(const ValueKey('task.p-0007')));
+  await tester.pumpAndSettle();
+}
+
+/// Drags the details down until [finder] has been built (lazy list).
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 30 && finder.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -150));
+    await tester.pumpAndSettle();
+  }
+  expect(finder, findsWidgets);
+}
+
+void main() {
+  late FakeBackend backend;
+  setUp(() {
+    backend = FakeBackend();
+    dialed.clear();
+  });
+
+  testWidgets('opens the details from the list and shows every section', (
+    tester,
+  ) async {
+    await openDetails(tester, backend, parcelJson(7));
+    expect(backend.paths, contains('GET /driver/parcels/p-0007'));
+    expect(find.text('Task details'), findsOneWidget);
+    for (final text in [
+      'Delivery failed',
+      'Recipient 7',
+      'Nablus, Rafidia Street 7',
+      'Nablus',
+      'Rafidia',
+      'Near the mosque',
+    ]) {
+      await reveal(tester, find.text(text));
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+    await reveal(tester, find.byKey(const Key('map.32.2227,35.2621')));
+    for (final text in [
+      '117 ₪',
+      'Fictional boutique',
+      'Books',
+      'Ring twice',
+      'After 5 PM',
+      '2',
+      '1.5',
+    ]) {
+      await reveal(tester, find.text(text));
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+  });
+
+  testWidgets('phones are national format, LTR, and tap to call with E.164', (
+    tester,
+  ) async {
+    await openDetails(tester, backend, parcelJson(7));
+    final primary = tester.widget<Text>(find.text('059 912 3456'));
+    expect(primary.textDirection, TextDirection.ltr);
+    expect(
+      tester.widget<Text>(find.text('052 123 4567')).textDirection,
+      TextDirection.ltr,
+    );
+    await tester.tap(find.byTooltip('Call 059 912 3456'));
+    await tester.pump();
+    expect(dialed, ['+970599123456']);
+    final call = tester.getSize(find.byTooltip('Call 059 912 3456'));
+    expect(call.width, greaterThanOrEqualTo(48));
+    expect(call.height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('attempts show outcome, reason label, note and the Hebron time', (
+    tester,
+  ) async {
+    await openDetails(tester, backend, parcelJson(7));
+    await reveal(tester, find.text('No answer'));
+    expect(find.text('Delivery attempts'), findsOneWidget);
+    expect(find.text('Customer unreachable'), findsOneWidget);
+    expect(find.text('07/12/2026, 12:00 PM'), findsOneWidget);
+    final badge = tester.widget<StatusBadge>(
+      find.ancestor(
+        of: find.text('Delivery failed').last,
+        matching: find.byType(StatusBadge),
+      ),
+    );
+    expect(badge.status, 'FAILED');
+  });
+
+  testWidgets(
+    'without a pin: a note instead of the map; without attempts: a note',
+    (tester) async {
+      await openDetails(
+        tester,
+        backend,
+        parcelJson(7, latitude: null, longitude: null, attempts: []),
+      );
+      await reveal(
+        tester,
+        find.text('The delivery location is not pinned on the map.'),
+      );
+      expect(find.byKey(const Key('map.32.2227,35.2621')), findsNothing);
+      await reveal(tester, find.text('No delivery attempts yet.'));
+    },
+  );
+
+  testWidgets('no write actions in this release', (tester) async {
+    await openDetails(
+      tester,
+      backend,
+      parcelJson(7, status: 'OUT_FOR_DELIVERY'),
+    );
+    for (final label in [
+      'Start delivery',
+      'Confirm delivery',
+      'Record failed delivery',
+    ]) {
+      expect(find.text(label), findsNothing);
+    }
+    expect(find.byType(ActionBar), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testWidgets(
+    'a parcel no longer assigned is an Error state with mapped copy',
+    (tester) async {
+      backend
+        ..on('GET /driver/auth/me', (_) => ok(me()))
+        ..on('GET /driver/tasks', serveTasks([taskJson(7)]))
+        ..on(
+          'GET /driver/parcels/p-0007',
+          (_) => refuse(404, code: 'PARCEL_NOT_FOUND'),
+        );
+      await pumpApp(
+        tester,
+        backend,
+        MemoryTokens(Tokens.fromJson(tokenPair('1'))),
+        overrides: overrides,
+      );
+      await tester.tap(find.byKey(const ValueKey('task.p-0007')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.text('This parcel is not assigned to you.'), findsOneWidget);
+      expect(find.textContaining('Server message'), findsNothing);
+    },
+  );
+
+  for (final (code, heading) in [('en', 'Recipient'), ('ar', 'المستلم')]) {
+    testWidgets(
+      '$code details at 360dp and 200% text: no overflow, phone LTR',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await openDetails(tester, backend, parcelJson(7), locale: Locale(code));
+        expect(tester.takeException(), isNull);
+        expect(find.text(heading), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('059 912 3456')).textDirection,
+          TextDirection.ltr,
+        );
+        await reveal(
+          tester,
+          find.text('07/12/2026, 12:00 ${code == 'ar' ? 'م' : 'PM'}'),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}

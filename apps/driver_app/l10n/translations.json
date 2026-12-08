@@ -130,5 +130,9 @@
   "refresh": {
     "en": "Refresh",
     "ar": "تحديث"
+  },
+  "close": {
+    "en": "Close",
+    "ar": "إغلاق"
   }
 }

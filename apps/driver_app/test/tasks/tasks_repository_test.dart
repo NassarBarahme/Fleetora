@@ -124,11 +124,14 @@ void main() {
 
   group('MockTasksRepository', () {
     test('returns valid Task shapes that pass the same parser', () async {
-      final page = await MockTasksRepository().listTasks();
+      final first = await MockTasksRepository().listTasks();
+      expect(first.page, 1);
+      expect(first.pageSize, 25);
+      expect(first.items, hasLength(25));
+      // Every task, in one page, to check each shape.
+      final page = await MockTasksRepository().listTasks(pageSize: 100);
       expect(page.items, isNotEmpty);
       expect(page.total, page.items.length);
-      expect(page.page, 1);
-      expect(page.pageSize, 25);
       for (final task in page.items) {
         expect(TaskStatus.values.map((s) => s.wire), contains(task.status));
         expect(

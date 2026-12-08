@@ -2,6 +2,12 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.5.0 — 2026-12-08
+
+- Added `PinPreview`, a read-only MapLibre map with one pin for record screens (DESIGN_SYSTEM_MOBILE.md §8.2). It centers on the pin at zoom 15 with gestures off. Without a pin it falls back to the OD-23 framing (Palestine, about 31.9N / 35.2E). `PinPreview.optionsFor` exposes the map options for tests.
+- Added `PinMarker`, the outlined pin now shared by the picker and the preview. The picker's fallback center reuses `PinPreview.defaultCenter`; its behavior is unchanged.
+- Migration note: additive. Driver app: picks up 0.5.0 by path and uses `PinPreview` on Task details. Merchant app: not a consumer.
+
 ## 0.4.0 — 2026-12-07
 
 - Added `ActionBar`, `ActionSpec` and `ConfirmationSpec` for record screens (DESIGN_SYSTEM_MOBILE.md §8.2). The bar shows one amber primary action and an optional secondary.

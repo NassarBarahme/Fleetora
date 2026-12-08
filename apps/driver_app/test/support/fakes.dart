@@ -11,6 +11,7 @@ import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 class MemoryTokens implements TokenStore {
   MemoryTokens([this.value]);
@@ -142,8 +143,10 @@ ProviderContainer testContainer(
   FakeBackend backend,
   TokenStore store, {
   TasksSource tasksSource = TasksSource.api,
+  List<Override> overrides = const [],
 }) => ProviderContainer(
   overrides: [
+    ...overrides,
     appConfigProvider.overrideWithValue(testConfig),
     tasksSourceProvider.overrideWithValue(tasksSource),
     clientProvider.overrideWith((ref) {
@@ -162,8 +165,14 @@ Future<ProviderContainer> pumpApp(
   Locale locale = const Locale('en'),
   TasksSource tasksSource = TasksSource.api,
   bool settle = true,
+  List<Override> overrides = const [],
 }) async {
-  final container = testContainer(backend, store, tasksSource: tasksSource);
+  final container = testContainer(
+    backend,
+    store,
+    tasksSource: tasksSource,
+    overrides: overrides,
+  );
   container.read(localeProvider.notifier).set(locale);
   await tester.pumpWidget(
     UncontrolledProviderScope(

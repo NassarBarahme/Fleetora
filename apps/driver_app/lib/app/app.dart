@@ -11,6 +11,7 @@ import '../features/auth/activation_info_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/tasks/data/tasks_repository.dart';
+import '../features/tasks/task_details_page.dart';
 import '../features/tasks/tasks_page.dart';
 import 'driver_shell.dart';
 import 'localization/copy.dart';
@@ -68,7 +69,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/tasks', builder: (_, _) => const TasksPage()),
+              GoRoute(
+                path: '/tasks',
+                builder: (_, _) => const TasksPage(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) =>
+                        TaskDetailsPage(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(

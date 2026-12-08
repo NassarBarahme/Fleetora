@@ -21,6 +21,7 @@ export 'src/formatting/phone.dart'
     show normalizeMobilePhone, formatPhoneDisplay;
 export 'src/formatting/tracking_number.dart' show trackingNumberText;
 export 'src/location/geo_pin.dart' show GeoPin;
+export 'src/location/pin_preview.dart' show PinPreview, PinMarker;
 export 'src/location/pin_picker.dart'
     show PinField, PinPickerLabels, pickLocation;
 export 'src/networking/api_client.dart'

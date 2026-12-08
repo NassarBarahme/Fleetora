@@ -437,7 +437,14 @@ void main() {
       locale: const Locale('ar'),
       tasksSource: TasksSource.mock,
     );
-    expect(find.text('مسند إلى سائق'), findsOneWidget);
+    // The filter chip carries the same label; check the card's badge.
+    expect(
+      find.descendant(
+        of: find.byType(StatusBadge),
+        matching: find.text('مسند إلى سائق'),
+      ),
+      findsWidgets,
+    );
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
       find.text('تعذر التسليم'),
@@ -448,7 +455,7 @@ void main() {
   });
 
   group('shell', () {
-    testWidgets('mock tasks render money, dates and phones via the core '
+    testWidgets('mock tasks render badges, money and dates via the core '
         'formatters, marked as sample data', (tester) async {
       backend.on('GET /driver/auth/me', (_) => ok(me()));
       await pumpApp(
@@ -459,28 +466,51 @@ void main() {
       );
       expect(backend.paths, isNot(contains('GET /driver/tasks')));
       expect(find.text('Sample data — not real tasks.'), findsOneWidget);
+      // OD-136 server order in the mock: URGENT first, then HIGH.
+      final urgent = find.byKey(
+        const ValueKey('task.00000000-0000-4000-8000-000000000001'),
+      );
+      final high = find.byKey(
+        const ValueKey('task.00000000-0000-4000-8000-000000000003'),
+      );
+      expect(
+        tester.getTopLeft(urgent).dy,
+        lessThan(tester.getTopLeft(high).dy),
+      );
       // OD-128: StatusBadge with the web glossary labels (OD-125).
-      for (final (status, label) in [
-        ('ASSIGNED', 'Assigned to driver'),
-        ('OUT_FOR_DELIVERY', 'Out for delivery'),
-        ('FAILED_DELIVERY', 'Delivery failed'),
-        ('URGENT', 'Urgent'),
-        ('HIGH', 'High'),
+      for (final (card, status, label) in [
+        (urgent, 'ASSIGNED', 'Assigned to driver'),
+        (urgent, 'URGENT', 'Urgent'),
+        (high, 'FAILED_DELIVERY', 'Delivery failed'),
+        (high, 'HIGH', 'High'),
       ]) {
         final badge = tester.widget<StatusBadge>(
           find.ancestor(
-            of: find.text(label),
+            of: find.descendant(of: card, matching: find.text(label)),
             matching: find.byType(StatusBadge),
           ),
         );
         expect(badge.status, status);
       }
-      expect(find.text('COD: '), findsNWidgets(2));
-      expect(find.text('12.50 ₪'), findsOneWidget);
-      expect(find.text('5.250 JOD'), findsOneWidget);
-      expect(find.text('Scheduled: 07/12/2026, 12:00 PM'), findsOneWidget);
-      final phone = tester.widget<Text>(find.text('059 912 3456'));
-      expect(phone.textDirection, TextDirection.ltr);
+      expect(
+        find.descendant(of: urgent, matching: find.text('12.50 ₪')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: high, matching: find.text('5.250 JOD')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: urgent,
+          matching: find.text('Scheduled: 07/12/2026, 12:00 PM'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(find.text('12.50 ₪')).textDirection,
+        TextDirection.ltr,
+      );
     });
 
     testWidgets('RTL smoke: Arabic lays out right-to-left, phones stay LTR', (

@@ -6,16 +6,21 @@ import '../../../core/session/driver_session.dart';
 import 'mock_tasks.dart';
 import 'task.dart';
 
-/// The driver's assigned tasks (DRIVER_API_V1 §3.2).
+/// The driver's assigned tasks and parcels (DRIVER_API_V1 §3.2).
+///
+/// The order of [listTasks] is the server's (OD-136); callers never re-sort.
 abstract interface class TasksRepository {
   Future<TaskPage> listTasks({
     TaskStatus? status,
     int page = 1,
     int pageSize = 25,
   });
+
+  /// 404 `PARCEL_NOT_FOUND` when the parcel is not assigned to this driver.
+  Future<ParcelDetail> parcel(String id);
 }
 
-/// `GET /driver/tasks` (Planned, PR-2 of the driver API).
+/// `GET /driver/tasks` and `GET /driver/parcels/:id`.
 class ApiTasksRepository implements TasksRepository {
   ApiTasksRepository(this._client);
   final ApiClient _client;
@@ -37,10 +42,18 @@ class ApiTasksRepository implements TasksRepository {
       ),
     ),
   );
+
+  @override
+  Future<ParcelDetail> parcel(String id) async => ParcelDetail.fromJson(
+    objectJson(
+      await _client.request('/driver/parcels/${Uri.encodeComponent(id)}'),
+    ),
+  );
 }
 
-/// In-memory sample tasks in the exact contract shape, so screens can be built
-/// before the endpoint exists. Never available in release builds.
+/// In-memory sample tasks behaving like the server: the same JSON shapes, the
+/// OD-136 order (priority rank, then age, then id), the same paging bounds
+/// and 404 `PARCEL_NOT_FOUND`. Never available in release builds.
 class MockTasksRepository implements TasksRepository {
   @override
   Future<TaskPage> listTasks({
@@ -52,16 +65,33 @@ class MockTasksRepository implements TasksRepository {
       throw const ApiFailure(FailureKind.validation, status: 400);
     }
     final matching = [
-      for (final json in mockTaskJson)
-        if (status == null || json['status'] == status.wire) json,
+      for (final parcel in mockParcelsInServerOrder())
+        if (status == null || parcel['status'] == status.wire) parcel,
     ];
     final start = (page - 1) * pageSize;
     return TaskPage.fromJson({
-      'items': matching.skip(start).take(pageSize).toList(),
+      'items': [
+        for (final parcel in matching.skip(start).take(pageSize))
+          mockTaskOf(parcel),
+      ],
       'total': matching.length,
       'page': page,
       'pageSize': pageSize,
     });
+  }
+
+  @override
+  Future<ParcelDetail> parcel(String id) async {
+    for (final parcel in mockParcelsInServerOrder()) {
+      if (parcel['parcelId'] == id) {
+        return ParcelDetail.fromJson(mockDetailOf(parcel));
+      }
+    }
+    throw const ApiFailure(
+      FailureKind.notFound,
+      status: 404,
+      code: 'PARCEL_NOT_FOUND',
+    );
   }
 }
 
