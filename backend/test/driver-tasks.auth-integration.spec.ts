@@ -280,8 +280,15 @@ describe('Driver API v1 PR-2 reads (OD-115..OD-118) on disposable PostgreSQL', (
     const beyond = (await tasks(me.token, { page: 9, pageSize: 2 }).expect(200)).body.data;
     expect(beyond).toMatchObject({ items: [], total: 5, page: 9 });
     expect((await tasks(me.token, { pageSize: 100 }).expect(200)).body.data.pageSize).toBe(100);
-    for (const query of [{ page: 0 }, { pageSize: 0 }, { pageSize: 101 }, { page: 'x' }, { pageSize: 2.5 }])
-      await tasks(me.token, query).expect(400);
+    const outOfBounds: Array<{ name: string; query: Record<string, string | number> }> = [
+      { name: 'page below 1', query: { page: 0 } },
+      { name: 'pageSize below 1', query: { pageSize: 0 } },
+      { name: 'pageSize above 100', query: { pageSize: 101 } },
+      { name: 'non-numeric page', query: { page: 'x' } },
+      { name: 'fractional pageSize', query: { pageSize: 2.5 } },
+    ];
+    for (const { name, query } of outOfBounds)
+      expect((await tasks(me.token, query)).status, name).toBe(400);
   });
 
   it('amountToCollect is collectionTotal(): LEGACY adds customer-paid fees, FINAL_INCLUSIVE never does', async () => {
