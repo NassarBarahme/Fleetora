@@ -954,7 +954,8 @@ export class ParcelOperationsRepository {
     });
     return this.parcelResult(actor, id);
   }
-  private async recordAttempt(
+  /** Shared by the staff attempt/transition actions and the driver API (PR-3). */
+  async recordAttempt(
     tx: ParcelTransaction,
     actor: TokenPayload,
     parcel: ParcelRow,

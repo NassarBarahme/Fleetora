@@ -156,3 +156,69 @@ Read-only Tasks tab and Task details on the real API (DESIGN_SYSTEM_MOBILE.md §
 2. Offboard a throwaway driver signed in on the emulator and pull to refresh. Expected: the closed-account screen.
 3. Switch to English on Profile: same screens in English, LTR.
 4. Android Settings › Display › Font size at maximum (200%), screen width 360dp: the list (header scrolls with the cards), the filter chips and the details have no clipped text; the chips and call buttons stay at least 48dp.
+
+
+## Driver API v1 PR-3 actions (`feature/driver-api-actions`)
+
+Backend only: `POST /driver/parcels/:id/start-delivery`, `/delivered`, `/failed` (DRIVER_API_V1 §3.3, §4). Rebuild and restart the local Docker backend from this branch first (only if you own the stack). Run in PowerShell; reuse `$api` and `$headers` from step 2 of the PR-2 section (sign in again if the 10-minute access token expired). Errors are read with `$_.ErrorDetails.Message | ConvertFrom-Json`.
+
+1. **Helpers:**
+
+   ```powershell
+   function Invoke-DriverAction($id, $action, $body) {
+     try {
+       (Invoke-RestMethod -Method Post -Uri "$api/driver/parcels/$id/$action" -Headers $headers `
+         -ContentType 'application/json' -Body ($body | ConvertTo-Json)).data
+     } catch {
+       $err = $_.ErrorDetails.Message | ConvertFrom-Json
+       [pscustomobject]@{ http = $_.Exception.Response.StatusCode.value__; code = $err.code; message = $err.message }
+     }
+   }
+   function Get-DriverParcel($id) { (Invoke-RestMethod -Uri "$api/driver/parcels/$id" -Headers $headers).data }
+   $tasks = (Invoke-RestMethod -Uri "$api/driver/tasks" -Headers $headers).data.items
+   $tasks | Select-Object parcelId, status, amountToCollect, revision
+   ```
+
+2. **Start delivery (ASSIGNED → OUT_FOR_DELIVERY):**
+
+   ```powershell
+   $p = $tasks | Where-Object status -eq 'ASSIGNED' | Select-Object -First 1
+   $r = Invoke-DriverAction $p.parcelId 'start-delivery' @{ revision = $p.revision }
+   $r | Select-Object parcelId, status, revision
+   ```
+
+   Expected: `status` `OUT_FOR_DELIVERY`, `revision` one higher. In the web admin the parcel history shows the status change by the driver (not the admin) and custody "Driver".
+3. **Stale revision and repeat:** run the same call again with the old `$p.revision`. Expected: 409 `REVISION_CONFLICT`. Run it with the new `$r.revision`. Expected: 409 `INVALID_TRANSITION` (already out for delivery).
+4. **Delivered with an amount to collect (OD-117):**
+
+   ```powershell
+   $cod = Get-DriverParcel $p.parcelId
+   if ([decimal]$cod.amountToCollect -gt 0) { Invoke-DriverAction $cod.parcelId 'delivered' @{ revision = $cod.revision } }
+   ```
+
+   Expected (seed parcels carry COD): 409 `COD_REQUIRED`; `Get-DriverParcel` still shows `OUT_FOR_DELIVERY` with the same revision.
+5. **Failed delivery (OD-120):**
+
+   ```powershell
+   Invoke-DriverAction $cod.parcelId 'failed' @{ revision = $cod.revision; reason = 'OTHER' }
+   Invoke-DriverAction $cod.parcelId 'failed' @{ revision = $cod.revision; reason = 'UNREACHABLE' }
+   $f = Invoke-DriverAction $cod.parcelId 'failed' @{ revision = $cod.revision; reason = 'COD_NOT_AVAILABLE'; note = 'Customer will pay next visit' }
+   $f | Select-Object status, attemptCount, revision; $f.attempts | Select-Object -Last 1
+   ```
+
+   Expected: the first two return 400 (OTHER without a note, unknown reason) and change nothing; the third returns `FAILED_DELIVERY` with one more attempt (`outcome` `FAILED`, `reason` `COD_NOT_AVAILABLE`, the note). The web admin shows no return started and no new merchant-ledger fee.
+6. **Restart from FAILED_DELIVERY:** `Invoke-DriverAction $f.parcelId 'start-delivery' @{ revision = $f.revision }`. Expected: `OUT_FOR_DELIVERY` again.
+7. **Delivered without an amount:** in the web admin create a prepaid parcel (amount to collect 0, merchant pays the fees), assign it to the seed driver, then:
+
+   ```powershell
+   $free = (Invoke-RestMethod -Uri "$api/driver/tasks?status=ASSIGNED" -Headers $headers).data.items |
+     Where-Object amountToCollect -eq '0.00' | Select-Object -First 1
+   $s = Invoke-DriverAction $free.parcelId 'start-delivery' @{ revision = $free.revision }
+   $d = Invoke-DriverAction $free.parcelId 'delivered' @{ revision = $s.revision; note = 'Handed to recipient' }
+   $d | Select-Object status, attemptCount; $d.attempts | Select-Object -Last 1
+   ```
+
+   Expected: `DELIVERED`, a `DELIVERED` attempt with the note; the parcel leaves `/driver/tasks`; the web admin shows custody "Customer" and the merchant's delivery-fee ledger line (when the merchant pays fees).
+8. **Not mine → 404:** `Invoke-DriverAction '<parcel id of another driver>' 'start-delivery' @{ revision = 1 }`. Expected: 404 `PARCEL_NOT_FOUND`.
+9. **Staff token → 403:** call any action with an admin token in `$headers`. Expected: 403 `DRIVER_REQUIRED`.
+10. **Account states (OD-118):** suspend the driver in the web admin → every action returns 403 `DRIVER_SUSPENDED` while `Get-DriverParcel` still works; reactivate. Offboard a throwaway driver → 403 `DRIVER_OFFBOARDED`. Revoke access → 401.
