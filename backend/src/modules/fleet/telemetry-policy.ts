@@ -112,13 +112,25 @@ export function assertTelemetryOrder(
     input.sequence <= previous.sequence ||
     input.capturedAt <= previous.capturedAt
   )
-    throw new ConflictException('Telemetry is duplicate or out of order');
+    throw new ConflictException({
+      message: 'Telemetry is duplicate or out of order',
+      code: 'LOCATION_OUT_OF_ORDER',
+    });
   if (
     previous.receivedAt &&
     now - previous.receivedAt < TELEMETRY_MIN_INTERVAL_MS
   )
     throw new HttpException(
-      'Telemetry updates are too frequent',
+      {
+        message: 'Telemetry updates are too frequent',
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil(
+            (TELEMETRY_MIN_INTERVAL_MS - (now - previous.receivedAt)) / 1000,
+          ),
+        ),
+      },
       HttpStatus.TOO_MANY_REQUESTS,
     );
   if (

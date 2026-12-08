@@ -127,25 +127,36 @@ There is no durable event replay/outbox: reconnect/manual Retry resnapshots from
 the database. Application crashes between commit and publish can delay delivery
 until resnapshot. Company-first row locks prioritize consistency at current scale.
 
-FUTURE DRIVER APP — EXTERNAL INGESTION IS DISABLED
+DRIVER APP INGESTION (DRIVER API V1 PR-4)
 
-There is no DRIVER User login mapped to Worker in the current application.
+Drivers sign in with DRIVER users mapped to a Worker (Driver API v1 PR-1).
+Location ingestion is registered only on the driver routes (docs/product/
+DRIVER_API_V1.md section 3.4), all behind the access-token guard and
+@DriverEndpoint:
+  POST   /driver/location/sharing             {consent:true, expectedRevision}
+  DELETE /driver/location/sharing/:sessionId
+  POST   /driver/location                      {sessionId,sequence,latitude,
+         longitude,capturedAt,accuracy?,speed?,heading?}
 POST /drivers/me/location and socket GPS-ingestion handlers are NOT registered.
-DriverTelemetryService exists with a typed DriverIdentityVerifier port; the
-registered UnconfiguredDriverIdentityVerifier rejects every proof by default.
-Company-admin credentials must never be used as a driver identity substitute.
+Staff tokens get 403 DRIVER_REQUIRED there; driver tokens get 403
+DRIVER_ENDPOINT_ONLY on /fleet/* and the HQ routes.
 
-A future reviewed driver-auth integration must provide a trusted verifier that
-derives the Worker/company from a server-validated credential and checks expiry,
-revocation, device/session ownership and tenant context. Do not construct identity
-from body fields or model/AI output. Existing User auth/signup is not changed.
+FleetModule registers PersistedDriverIdentityVerifier as the
+DRIVER_IDENTITY_VERIFIER. The signed access token is the proof: the verifier
+re-checks signature, token type, persisted DRIVER user, session version, company
+access and the driver account, and DriverTelemetryService repeats that check under
+the company and worker locks. Worker/company always come from that identity,
+never from body fields or model/AI output. Offboarded drivers get 403
+DRIVER_OFFBOARDED; suspended drivers cannot start sharing or send points (403
+DRIVER_SUSPENDED) but can stop; revoked access is 401.
+UnconfiguredDriverIdentityVerifier remains only as a deny-all test double.
 
-Service contract after that adapter exists:
+Service contract:
   startSharing(proof, {consent:true, expectedRevision}) -> {sessionId,tracking}
   accept(proof, {sessionId,sequence,latitude,longitude,capturedAt,
                  accuracy?,speed?,heading?}) -> tracking
   stopSharing(proof, sessionId) -> tracking
-  sessionId is returned only to the trusted ingestion caller, never fleet viewers.
+  sessionId is returned only to the driver, never to fleet viewers.
 
 Explicit consent starts a server-generated session. Stop retains the last point
 but prevents more samples; an old session cannot stop/overwrite a newer one.
@@ -159,6 +170,9 @@ Speed 0..100m/s, heading [0,360), accuracy 0..10,000m; finite valid coordinates
 are mandatory. Implausible jumps are rejected with bounded accuracy tolerance.
 Do not queue/replay unlimited old points; rejected/uncertain writes must not be
 blindly retried. Authenticated-driver and company/worker checks run under locks.
+Errors: 409 REVISION_CONFLICT / SHARING_ALREADY_ACTIVE on start, 400
+SHARING_NOT_ACTIVE for a stopped/replaced/foreign session, 409
+LOCATION_OUT_OF_ORDER, 429 RATE_LIMITED with Retry-After (OD-137).
 
 LOCAL RUN / VERIFICATION
 
@@ -185,8 +199,8 @@ disposable loopback database/role ending _test, with the latest migration applie
 ONLY to that disposable database. Set FLEETORA_ALLOW_DESTRUCTIVE_AUTH_TESTS=true.
 Tests verify current_database/current_user/session_user before fixtures/cleanup.
 The application's DATABASE_URL and remote hosts are explicitly disallowed here.
-Run the fleet HTTP, fleet tracking and vehicle deletion integration files with
-test:auth:integration and --maxWorkers=1. Tests delete their fictional fixture rows.
+Run the fleet HTTP, fleet tracking, driver location and vehicle deletion
+integration files with test:auth:integration and --maxWorkers=1. Tests delete their fictional fixture rows.
 
 Normal application preview requires an approved matching database schema and a
 legitimately provisioned/verified Company Admin; do not invent passwords, bypass
@@ -205,6 +219,6 @@ After Company Admin login, open التتبع المباشر, choose حدد مق�
 or enter latitude/longitude, optionally drag the preview/add an address, and press
 حفظ الموقع. Cancel must make no change. Reload and check the saved HQ on both
 the full map and Overview. Existing real workers appear without fabricated GPS;
-no current mobile integration means they have no new live positions to show.
+they show live positions only after their driver app shares location (PR-4).
 On an unapplied tracking schema, endpoints return 503 and the UI must show a
 recoverable unavailable state, not an empty company or successful HQ save.

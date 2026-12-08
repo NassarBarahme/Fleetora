@@ -365,12 +365,13 @@ describe('fleet tracking on owned disposable PostgreSQL', () => {
       expectedRevision: 3,
     });
     expect(second.sessionId).not.toBe(first.sessionId);
+    // DRIVER_API_V1 §3.4 (PR-4): a stale session is 400 SHARING_NOT_ACTIVE.
     await expect(
       telemetry.accept(proof, { ...sample(first.sessionId), sequence: 2 }),
-    ).rejects.toMatchObject({ status: 403 });
+    ).rejects.toMatchObject({ status: 400 });
     await expect(
       telemetry.stopSharing(proof, first.sessionId),
-    ).rejects.toMatchObject({ status: 409 });
+    ).rejects.toMatchObject({ status: 400 });
   });
   it('serializes concurrent HQ creates and sharing starts with exactly one winner', async () => {
     const heads = await Promise.allSettled([
