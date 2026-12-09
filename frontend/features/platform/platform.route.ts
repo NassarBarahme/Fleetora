@@ -19,6 +19,7 @@ import {
   record,
 } from "./platform-contract";
 import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
+import { isAttention } from "./platform-attention-contract";
 import { parsePlatformAnalytics } from "./platform-analytics-contract";
 import { auditExportQuery, auditQuery, isAuditActors, isAuditExport, isAuditPage } from "@/features/audit/audit-contract";
 import {
@@ -65,6 +66,11 @@ export async function handlePlatform(request: NextRequest) {
     } else if (input.action === "overviewAnalytics") {
       if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
       path = "platform/analytics/overview";
+      method = "GET";
+    } else if (input.action === "attention") {
+      // Needs-attention inbox: read-only aggregate facts per company (BR-049).
+      if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
+      path = "platform/attention";
       method = "GET";
     } else if (input.action === "audit") {
       // BR-053/OD-80: read-only platform audit log; every filter is validated here and again by the API.
@@ -312,6 +318,7 @@ export async function handlePlatform(request: NextRequest) {
         !validSubscriptionData(input.action, result.data)) ||
       (input.action === "companyUsage" && !isCompanyUsage(result.data)) ||
       (input.action === "companies" && !isCompanyPage(result.data)) ||
+      (input.action === "attention" && !isAttention(result.data)) ||
       (input.action === "audit" && !isAuditPage(result.data)) ||
       (input.action === "auditExport" && !isAuditExport(result.data)) ||
       (input.action === "auditActors" && !isAuditActors(result.data))

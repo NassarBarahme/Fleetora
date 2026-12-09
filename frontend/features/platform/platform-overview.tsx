@@ -18,6 +18,7 @@ import { NoAccess } from "@/components/shared/no-access";
 import { isPlatformMe, type PlatformMe } from "./platform-contract";
 import { PlatformShell } from "./platform-shell";
 import { PlatformAnalyticsCharts } from "./platform-analytics-charts";
+import { PlatformAttentionCard } from "./platform-attention-card";
 import { isAuditPage } from "@/features/audit/audit-contract";
 import { parsePlatformAnalytics, type PlatformAnalytics } from "./platform-analytics-contract";
 
@@ -261,6 +262,8 @@ function Overview() {
           <div className="px-4 pb-2 sm:px-5"><PanelMessage kind="error">{c("Pending approvals could not be loaded", "تعذّر تحميل طلبات الموافقة")}</PanelMessage></div>
         ) : null}
       </Card>
+
+      <PlatformAttentionCard reload={reload} />
 
       <PlatformAnalyticsCharts analytics={analytics} />
 
