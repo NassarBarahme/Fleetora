@@ -6,7 +6,6 @@ import {
   type INestApplication,
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { Temporal } from 'temporal-polyfill';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +18,6 @@ import { PlatformModule } from '../src/modules/platform/platform.module.js';
 import { PlatformPlansModule } from '../src/modules/platform-plans/platform-plans.module.js';
 import { CompaniesModule } from '../src/modules/companies/companies.module.js';
 import { PlatformService } from '../src/modules/platform/platform.service.js';
-import type { TokenPayload } from '../src/modules/auth/token/token.payload.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor.js';
 import { AuthPostgresTestGuard, readAuthPostgresIdentity } from './auth-postgres.safety.js';
@@ -44,7 +42,6 @@ describe('platform needs-attention inbox and company-list subscription filters o
     ACCESS_TOKEN_SECRET: 'subscriptions-access-test-secret-only',
     REFRESH_TOKEN_SECRET: 'subscriptions-refresh-test-secret-only',
   });
-  const jwt = new JwtService({ secret: 'subscriptions-access-test-secret-only' });
   const password = 'SubsPass1';
   let prisma: PrismaService, app: INestApplication, platform: PlatformService, owner: string;
   const companies: string[] = [], users: string[] = [], plans: string[] = [];
