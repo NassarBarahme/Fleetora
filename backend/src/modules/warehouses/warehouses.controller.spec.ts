@@ -31,6 +31,14 @@ const companyA = '11111111-1111-4111-8111-111111111111';
 const companyB = '22222222-2222-4222-8222-222222222222';
 const hubId = '33333333-3333-4333-8333-333333333333';
 const otherId = '44444444-4444-4444-8444-444444444444';
+const empty = {
+  phone: null,
+  contactName: null,
+  openingHours: null,
+  instructions: null,
+  heldParcels: 0,
+  openPickups: 0,
+};
 const rows = [
   {
     id: hubId,
@@ -38,6 +46,12 @@ const rows = [
     name: 'Main Hub',
     address: 'Fictional industrial zone 4',
     archivedAt: null,
+    phone: '+970 2 123 4567',
+    contactName: 'Lina Haddad',
+    openingHours: 'Sun-Thu 08:00-17:00',
+    instructions: 'Use gate B',
+    heldParcels: 3,
+    openPickups: 1,
     createdAt: 'fixture-private',
   },
   {
@@ -46,6 +60,7 @@ const rows = [
     name: 'Old Annex',
     address: 'Fictional side street 7',
     archivedAt: '2026-11-01T00:00:00Z',
+    ...empty,
   },
   {
     id: otherId,
@@ -53,6 +68,15 @@ const rows = [
     name: 'Other Company Hub',
     address: 'Fictional foreign road 9',
     archivedAt: null,
+    ...empty,
+  },
+];
+const receipts = [
+  {
+    parcelId: '66666666-6666-4666-8666-666666666666',
+    trackingNumber: 'FL-100234',
+    kind: 'AT_WAREHOUSE',
+    receivedAt: '2026-12-08T09:30:00.000Z',
   },
 ];
 
@@ -73,6 +97,7 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
   const isCompanyActiveForUser = vi.fn();
   const findPage = vi.fn();
   const findOne = vi.fn();
+  const findReceipts = vi.fn();
   const create = vi.fn();
   const update = vi.fn();
   const setArchived = vi.fn();
@@ -95,7 +120,7 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
       ],
     })
       .overrideProvider(WarehousesRepository)
-      .useValue({ findPage, findOne, create, update, setArchived })
+      .useValue({ findPage, findOne, findReceipts, create, update, setArchived })
       .compile();
     app = module.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
@@ -130,6 +155,9 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
       async (companyId: string, id: string) =>
         rows.find((row) => row.companyId === companyId && row.id === id) ??
         null,
+    );
+    findReceipts.mockImplementation(async (_companyId: string, id: string) =>
+      id === hubId ? receipts : [],
     );
     create.mockResolvedValue(hubId);
     update.mockResolvedValue(undefined);
@@ -182,6 +210,12 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
           name: 'Main Hub',
           address: 'Fictional industrial zone 4',
           archived: false,
+          phone: '+970 2 123 4567',
+          contactName: 'Lina Haddad',
+          openingHours: 'Sun-Thu 08:00-17:00',
+          instructions: 'Use gate B',
+          heldParcels: 3,
+          openPickups: 1,
         },
       ],
       page: 1,
@@ -235,12 +269,97 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
     }).expect(201);
     const [calledActor, input] = create.mock.calls[0];
     expect(calledActor).toMatchObject({ sub: actor.id, orgId: companyA });
-    expect({ ...input }).toEqual(valid);
+    expect({ ...input }).toEqual({
+      ...valid,
+      phone: null,
+      contactName: null,
+      openingHours: null,
+      instructions: null,
+    });
     expect(response.body.data).toMatchObject({
       companyId: companyA,
       warehouse: { id: hubId, archived: false },
     });
   });
+
+  it('accepts the optional contact, hours and instructions, trimmed, with blanks cleared', async () => {
+    await write('post', '/warehouses', {
+      ...valid,
+      phone: '  +970  2 123 4567 ',
+      contactName: ' Lina   Haddad ',
+      openingHours: ' Sun-Thu 08:00-17:00 ',
+      instructions: '   ',
+    }).expect(201);
+    expect({ ...create.mock.calls[0][1] }).toEqual({
+      ...valid,
+      phone: '+970 2 123 4567',
+      contactName: 'Lina Haddad',
+      openingHours: 'Sun-Thu 08:00-17:00',
+      instructions: null,
+    });
+  });
+
+  it('ignores a map pin sent by an older client instead of storing or rejecting it', async () => {
+    await write('post', '/warehouses', {
+      ...valid,
+      latitude: 31.9,
+      longitude: 35.2,
+    }).expect(201);
+    const input = { ...create.mock.calls[0][1] };
+    expect('latitude' in input).toBe(false);
+    expect('longitude' in input).toBe(false);
+  });
+
+  for (const extra of [
+    { phone: '1'.repeat(31) },
+    { contactName: 'x'.repeat(121) },
+    { openingHours: 'x'.repeat(301) },
+    { instructions: 'x'.repeat(1001) },
+    { phone: 12345 },
+  ])
+    it(`rejects invalid optional warehouse data ${JSON.stringify(extra).slice(0, 40)}`, async () => {
+      await write('post', '/warehouses', { ...valid, ...extra }).expect(400);
+      await write('patch', `/warehouses/${hubId}`, { ...valid, ...extra }).expect(400);
+      expect(create).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+  it('shows one warehouse with its counts and recent receipts', async () => {
+    const response = await get(`/warehouses/${hubId}`).expect(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body.data).toEqual({
+      companyId: companyA,
+      warehouse: expect.objectContaining({
+        id: hubId,
+        heldParcels: 3,
+        openPickups: 1,
+        phone: '+970 2 123 4567',
+      }),
+      receipts,
+    });
+    expect(findReceipts).toHaveBeenCalledWith(companyA, hubId);
+  });
+
+  it('does not read receipts of another company warehouse', async () => {
+    await get(`/warehouses/${otherId}`).expect(404);
+    expect(findReceipts).not.toHaveBeenCalled();
+  });
+
+  // OD-204: staff roles read the warehouses; only the Company Admin writes.
+  for (const role of ['OPERATIONS', 'WAREHOUSE'] as const)
+    it(`lets ${role} read warehouses but never write them`, async () => {
+      actor.role = role;
+      await get().expect(200);
+      await get(`/warehouses/${hubId}`).expect(200);
+      await write('post', '/warehouses', valid).expect(403);
+      await write('patch', `/warehouses/${hubId}`, valid).expect(403);
+      await write('put', `/warehouses/${hubId}/archive`, {
+        archived: true,
+      }).expect(403);
+      expect(create).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(setArchived).not.toHaveBeenCalled();
+    });
 
   it('edits and archives through explicit operations only', async () => {
     await write('patch', `/warehouses/${hubId}`, valid).expect(200);
@@ -334,5 +453,42 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
       archived: true,
     }).expect(409);
     expect(conflict.body.message).toBe('Warehouse has open pickup requests');
+  });
+
+  // OD-202: the archive refusal names the pickups that block it.
+  it('returns the blocking pickups with an archive refusal', async () => {
+    const pickups = [
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        status: 'CONFIRMED',
+        merchantName: 'Fictional Shop',
+      },
+    ];
+    setArchived.mockRejectedValue(
+      new ConflictException({
+        message: 'Warehouse has open pickup requests',
+        code: 'WAREHOUSE_OPEN_PICKUPS',
+        details: { pickups },
+      }),
+    );
+    const conflict = await write('put', `/warehouses/${hubId}/archive`, {
+      archived: true,
+    }).expect(409);
+    expect(conflict.body.code).toBe('WAREHOUSE_OPEN_PICKUPS');
+    expect(conflict.body.details).toEqual({ pickups });
+  });
+
+  it('refuses a duplicate warehouse name with a conflict', async () => {
+    create.mockRejectedValue(
+      new ConflictException({
+        message: 'A warehouse with this name already exists',
+        code: 'WAREHOUSE_NAME_TAKEN',
+      }),
+    );
+    const conflict = await write('post', '/warehouses', valid).expect(409);
+    expect(conflict.body.message).toBe(
+      'A warehouse with this name already exists',
+    );
+    expect(conflict.body.code).toBe('WAREHOUSE_NAME_TAKEN');
   });
 });
