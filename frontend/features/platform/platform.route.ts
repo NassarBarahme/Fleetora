@@ -18,9 +18,11 @@ import {
   isPlatformOverview,
   record,
 } from "./platform-contract";
+import { companiesQuery } from "@/features/companies/company-filters";
 import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
+import { isAttention } from "./platform-attention-contract";
 import { parsePlatformAnalytics } from "./platform-analytics-contract";
-import { auditQuery, isAuditActors, isAuditPage } from "@/features/audit/audit-contract";
+import { auditExportQuery, auditQuery, isAuditActors, isAuditExport, isAuditPage } from "@/features/audit/audit-contract";
 import {
   isPlanAction,
   planConflicts,
@@ -66,11 +68,22 @@ export async function handlePlatform(request: NextRequest) {
       if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
       path = "platform/analytics/overview";
       method = "GET";
+    } else if (input.action === "attention") {
+      // Needs-attention inbox: read-only aggregate facts per company (BR-049).
+      if (Object.keys(input).some(key => key !== "action" && key !== "userId")) return reply("invalid", 400);
+      path = "platform/attention";
+      method = "GET";
     } else if (input.action === "audit") {
       // BR-053/OD-80: read-only platform audit log; every filter is validated here and again by the API.
       const query = auditQuery(input);
       if (!query) return reply("invalid", 400);
       path = `platform/audit?${query}`;
+      method = "GET";
+    } else if (input.action === "auditExport") {
+      // FR-PL-04: the CSV of the filtered audit log; same filters as the list, no paging (the API caps the rows).
+      const query = auditExportQuery(input);
+      if (query === null) return reply("invalid", 400);
+      path = `platform/audit/export${query ? `?${query}` : ""}`;
       method = "GET";
     } else if (input.action === "auditActors") {
       if (Object.keys(input).some((key) => !["action", "userId", "search", "id"].includes(key)) ||
@@ -130,7 +143,10 @@ export async function handlePlatform(request: NextRequest) {
           (typeof input.planId !== "string" || !uuid.test(input.planId)))
       )
         return reply("invalid", 400);
-      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}), ...(typeof input.planId === "string" ? { planId: input.planId } : {}) })}`;
+      // Subscription phase, expiry window, near-limit and sort are optional and validated here and by the API.
+      const subscription = companiesQuery(input);
+      if (!subscription) return reply("invalid", 400);
+      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}), ...(typeof input.planId === "string" ? { planId: input.planId } : {}), ...subscription })}`;
       method = "GET";
     } else if (input.action === "companyUsage") {
       // OD-69..OD-73: aggregate usage against effective limits (display only).
@@ -178,7 +194,7 @@ export async function handlePlatform(request: NextRequest) {
         adminEmail: input.adminEmail,
       };
     } else if (
-      ["company", "transitionCompany", "reissueCompanyAdmin"].includes(
+      ["company", "transitionCompany", "reissueCompanyAdmin", "revokeCompanyAdminInvitation"].includes(
         String(input.action),
       ) &&
       typeof input.id === "string" &&
@@ -219,9 +235,13 @@ export async function handlePlatform(request: NextRequest) {
           revision: input.revision,
         };
       } else if (input.action === "reissueCompanyAdmin") {
+        // Resend: the API emails a new single-use link and never returns it.
         path += "/admin-invitation";
         method = "POST";
         body = {};
+      } else if (input.action === "revokeCompanyAdminInvitation") {
+        path += "/admin-invitation";
+        method = "DELETE";
       }
     } else return reply("invalid", 400);
     const jar = {
@@ -280,14 +300,16 @@ export async function handlePlatform(request: NextRequest) {
               ? "forbidden"
               : response.status === 404
                 ? "not-found"
-                : response.status === 409
+                : response.status === 429
+                  ? "rate-limited"
+                  : response.status === 409
                   ? "conflict"
                   : response.status === 400
                     ? "invalid"
                     : "unavailable";
       return reply(
         status,
-        [400, 403, 404, 409].includes(response.status) ? response.status : 503,
+        [400, 403, 404, 409, 429].includes(response.status) ? response.status : 503,
       );
     }
     if (!record(result) || result.success !== true || !record(result.data))
@@ -306,7 +328,9 @@ export async function handlePlatform(request: NextRequest) {
         !validSubscriptionData(input.action, result.data)) ||
       (input.action === "companyUsage" && !isCompanyUsage(result.data)) ||
       (input.action === "companies" && !isCompanyPage(result.data)) ||
+      (input.action === "attention" && !isAttention(result.data)) ||
       (input.action === "audit" && !isAuditPage(result.data)) ||
+      (input.action === "auditExport" && !isAuditExport(result.data)) ||
       (input.action === "auditActors" && !isAuditActors(result.data))
     )
       return reply("unavailable", 503);

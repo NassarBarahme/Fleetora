@@ -78,7 +78,16 @@ export class CompaniesService {
     );
     return this.deliver(result, token);
   }
+  /**
+   * Resend: a new single-use invitation replaces the old one and is sent by email only. The token and
+   * activation link are never part of this response; if the email fails the owner can resend again.
+   */
   async reissue(actor: TokenPayload, id: string) {
+    const { company, delivery } = await this.reissueWithActivationUrl(actor, id);
+    return { company, delivery: delivery === 'EMAIL' ? ('EMAIL' as const) : ('FAILED' as const) };
+  }
+  /** Internal only (the dev seed accepts the invitation itself): never routed or returned by the API. */
+  async reissueWithActivationUrl(actor: TokenPayload, id: string) {
     const token = randomBytes(32).toString('hex');
     return this.deliver(
       await this.repository.reissue(actor, id, {
@@ -87,6 +96,9 @@ export class CompaniesService {
       }),
       token,
     );
+  }
+  revokeAdminInvitation(actor: TokenPayload, id: string) {
+    return this.repository.revokeAdminInvitation(actor, id);
   }
   private async deliver(
     result: Awaited<ReturnType<CompaniesRepository['create']>>,

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
@@ -95,6 +96,12 @@ export class PlatformCompaniesController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.companies.reissue(actor, id);
+  }
+  @Delete(':id/admin-invitation') @Header('Cache-Control', 'no-store') revokeInvitation(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.companies.revokeAdminInvitation(actor, id);
   }
 }
 @Controller('company')

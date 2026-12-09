@@ -11,7 +11,7 @@ export type AuditType = (typeof AUDIT_TYPES)[number];
 
 const ACTIONS = {
   COMPANY_STATUS: ['COMPANY_APPROVED', 'COMPANY_REJECTED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED'],
-  COMPANY_SETUP: ['COMPANY_CREATED', 'COMPANY_ADMIN_INVITED'],
+  COMPANY_SETUP: ['COMPANY_CREATED', 'COMPANY_ADMIN_INVITED', 'COMPANY_ADMIN_INVITATION_REVOKED'],
   SUBSCRIPTION: ['PLAN_ASSIGNED'],
   EXCEPTIONS: ['LIMIT_EXCEPTION_ADDED', 'LIMIT_EXCEPTION_REMOVED'],
   PAYMENTS: ['PAYMENT_RECORDED', 'PAYMENT_VOIDED'],
@@ -117,6 +117,7 @@ function details(row: AuditRow, action: AuditAction, lookups: AuditLookups): { d
     case 'COMPANY_CREATED':
       return { details: { status: statusTransition(action satisfies StatusAction, d) }, reason: text(field(d, 'reason')) };
     case 'COMPANY_ADMIN_INVITED':
+    case 'COMPANY_ADMIN_INVITATION_REVOKED':
       return { details: {}, reason: null };
     case 'PLAN_ASSIGNED': {
       const startsOn = day(field(d, 'startsOn'));
