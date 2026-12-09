@@ -40,12 +40,12 @@ describe('warehouse administration against disposable PostgreSQL', () => {
   async function cleanup() {
     guard.assertVerified();
     for (const id of [companyId, otherCompanyId]) {
-      await prisma.db.orm.public.PickupRequest.where({ companyId: id }).delete();
-      await prisma.db.orm.public.Merchant.where({ companyId: id }).delete();
+      await prisma.db.orm.public.PickupRequest.where({ companyId: id }).deleteAll();
+      await prisma.db.orm.public.Merchant.where({ companyId: id }).deleteAll();
       // Audit rows RESTRICT warehouse and company deletion (fixtures only; the product never deletes them).
       await prisma.db.orm.public.WarehouseEvent.where({ companyId: id }).deleteAll();
-      await prisma.Warehouse.where({ companyId: id }).delete();
-      await prisma.User.where({ companyId: id }).delete();
+      await prisma.Warehouse.where({ companyId: id }).deleteAll();
+      await prisma.User.where({ companyId: id }).deleteAll();
       await deleteCompanySubscriptionRows(prisma, { id });
       await prisma.Company.where({ id }).delete();
     }
