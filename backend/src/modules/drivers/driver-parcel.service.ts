@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
@@ -14,18 +13,20 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { enterCompany } from '../companies/company-access.gate.js';
-import { amount, collectionTotal, money } from '../parcels/parcel-domain.js';
+import { collectionTotal } from '../parcels/parcel-domain.js';
 import { ParcelOperationsRepository } from '../parcels/parcel-operations.repository.js';
 import {
   ParcelStore,
   type ParcelRow,
   type ParcelTransaction,
 } from '../parcels/parcel-store.js';
+import { recordCodCollection } from '../parcels/cod-collection.js';
 import {
-  assertMerchantActive,
-  recordCodCollection,
-} from '../parcels/cod-collection.js';
-import { companyCurrency } from '../parcels/company-currency.js';
+  assertCollectible,
+  deliveryPayloadHash,
+  replays,
+  type Idempotency,
+} from '../parcels/cod-delivery.js';
 import { DriverTasksService } from './driver-tasks.service.js';
 import type {
   DriverDeliveredDto,
@@ -46,9 +47,6 @@ const DB_CONFLICTS = ['23505', 'P2002', '40001', '40P01'];
 
 /** OD-147: driver COD delivery is off unless the server says exactly "true". */
 const COD_FLAG = 'DRIVER_COD_DELIVERY_ENABLED';
-
-/** A driver write that is replayed by its idempotency key (OD-144). */
-type Idempotency = { key: string; payloadHash: string };
 
 const codRequired = () =>
   new ConflictException({
@@ -105,12 +103,17 @@ export class DriverParcelService {
       cod && input.idempotencyKey
         ? {
             key: input.idempotencyKey,
-            payloadHash: payloadHash(actor, id, {
-              revision: input.revision,
-              note: note ?? null,
-              amount: input.amount ?? null,
-              currency: input.currency ?? null,
-            }),
+            payloadHash: deliveryPayloadHash(
+              'DRIVER_DELIVERED',
+              actor.sub,
+              id,
+              {
+                revision: input.revision,
+                note: note ?? null,
+                amount: input.amount ?? null,
+                currency: input.currency ?? null,
+              },
+            ),
           }
         : undefined;
     return this.act(
@@ -175,31 +178,7 @@ export class DriverParcelService {
         message: 'Parcel not found',
         code: 'PARCEL_NOT_FOUND',
       });
-    await assertMerchantActive(tx, companyId, parcel.merchantId);
-    await companyCurrency(tx, companyId, input.currency);
-    if (input.currency !== parcel.currency)
-      throw new BadRequestException(
-        `Currency must be the parcel currency (${parcel.currency})`,
-      );
-    if (money(input.amount, parcel.currency) !== total)
-      throw new ConflictException({
-        message: 'The amount must equal the amount to collect',
-        code: 'AMOUNT_MISMATCH',
-        details: {
-          amountToCollect: amount(total, parcel.currency),
-          currency: parcel.currency,
-        },
-      });
-    if (
-      await tx.orm.public.CodCollection.where({
-        companyId,
-        shipmentId: parcel.id,
-      }).first()
-    )
-      throw new ConflictException({
-        message: 'A collection is already recorded for this parcel',
-        code: 'COLLECTION_EXISTS',
-      });
+    await assertCollectible(tx, parcel, total, input);
     await this.operations.recordAttempt(
       tx,
       actor,
@@ -271,8 +250,7 @@ export class DriverParcelService {
         const workerId = await this.activeDriver(tx, actor, companyId);
         // OD-144: the key is checked before the revision, so a retry of a
         // write that succeeded replays it instead of conflicting.
-        if (idempotency && (await this.replays(tx, companyId, idempotency)))
-          return;
+        if (idempotency && (await replays(tx, companyId, idempotency))) return;
         const parcel = await tx.orm.public.Shipment.where({
           id,
           companyId,
@@ -310,7 +288,7 @@ export class DriverParcelService {
         databaseConflict(error) &&
         idempotency &&
         (await this.prisma.db.transaction((tx) =>
-          this.replays(tx, companyId, idempotency),
+          replays(tx, companyId, idempotency),
         ))
       )
         return this.reads.parcel(actor, id);
@@ -328,28 +306,6 @@ export class DriverParcelService {
       );
     }
     return this.reads.parcel(actor, id);
-  }
-
-  /**
-   * True when [idempotency] was already used for this exact request (replay);
-   * 409 IDEMPOTENCY_KEY_REUSED when the key belongs to a different request.
-   */
-  private async replays(
-    tx: ParcelTransaction,
-    companyId: string,
-    idempotency: Idempotency,
-  ) {
-    const previous = await tx.orm.public.MonetaryRequest.where({
-      companyId,
-      key: idempotency.key,
-    }).first();
-    if (!previous) return false;
-    if (previous.payloadHash !== idempotency.payloadHash)
-      throw new ConflictException({
-        message: 'Idempotency key belongs to a different request',
-        code: 'IDEMPOTENCY_KEY_REUSED',
-      });
-    return true;
   }
 
   /**
@@ -408,22 +364,4 @@ function databaseConflict(error: unknown) {
     ('code' in error && DB_CONFLICTS.includes(String(error.code))) ||
     ('sqlState' in error && DB_CONFLICTS.includes(String(error.sqlState)))
   );
-}
-
-/** The request a key stands for: action, driver, parcel and the body without the key. */
-function payloadHash(
-  actor: TokenPayload,
-  parcelId: string,
-  input: Record<string, unknown>,
-) {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        action: 'DRIVER_DELIVERED',
-        actorId: actor.sub,
-        parcelId,
-        input: Object.entries(input).sort(([a], [b]) => a.localeCompare(b)),
-      }),
-    )
-    .digest('hex');
 }

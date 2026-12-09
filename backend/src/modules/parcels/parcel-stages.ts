@@ -88,6 +88,8 @@ export type RowActions = {
 export function rowActions(
   role: string,
   parcel: { status: string; custody: string | null; workerId: string | null },
+  /** OD-156: delivery needs the collection, which only COMPANY_ADMIN may record (OD-144). */
+  deliveryRequiresCollection = false,
 ): RowActions {
   const can = capabilities(role);
   const targets = TRANSITIONS[parcel.status] ?? [];
@@ -95,6 +97,11 @@ export function rowActions(
     transitions: targets.filter(
       (target) =>
         !DEDICATED_TARGETS.includes(target) &&
+        !(
+          target === 'DELIVERED' &&
+          deliveryRequiresCollection &&
+          role !== 'COMPANY_ADMIN'
+        ) &&
         (RECEIVING_STATUSES.includes(target)
           ? can.warehouseOperations
           : can.manageParcels) &&

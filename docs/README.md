@@ -30,7 +30,7 @@ Start Docker Desktop in Linux-container mode first. Copy the root `.env.example`
 | `start-fleetora.bat neon` | Start only the API and web app, using `DATABASE_URL` from `backend/.env`. Does not start PostgreSQL or run migrations against Neon. |
 | `stop-fleetora.bat` | Stop the Compose stack and keep the database volume and local data. |
 
-The local stack sets `DRIVER_COD_DELIVERY_ENABLED=true`, so a driver can deliver a COD parcel with the exact cash amount (DRIVER_API_V1 §3.3, OD-147). It is false by default in code, `backend/.env.example` and `docker-compose.neon.yml`; enabling it in production is an explicit owner decision tied to the Phase 7 cash controls.
+The local stack sets `DRIVER_COD_DELIVERY_ENABLED=true`, so a driver can deliver a COD parcel with the exact cash amount (DRIVER_API_V1 §3.3, OD-147). It is false by default in code, `backend/.env.example` and `docker-compose.neon.yml`; enabling it in production is an explicit owner decision tied to the Phase 7 cash controls. The local stack also sets `STAFF_COD_DELIVERY_ENFORCED=true`: staff can mark a parcel with an amount to collect DELIVERED only as COMPANY_ADMIN together with the collection (OD-156). It is false by default in code, `backend/.env.example` and `docker-compose.neon.yml`; enable it in production only after the web dialog is live (backend with the flag off, then the UI, then the flag).
 
 Starts rebuild missing or changed images automatically; append `rebuild` to force it. Stop the stack before changing database modes. Ports 3000 and 3001 must be free. Local mail is captured in Mailpit at `http://127.0.0.1:8025` and is never forwarded to recipients. Neon mode does not start local PostgreSQL or Mailpit, and its migrations remain an explicit operator action.
 

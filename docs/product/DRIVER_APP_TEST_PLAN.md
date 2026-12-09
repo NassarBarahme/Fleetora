@@ -376,3 +376,14 @@ Backend only, no app change. Local Docker stack rebuilt from this branch (only i
 3. **Wrong amount:** on another COD parcel send `amount = '1.00'` with a new key. Expected: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`; the parcel is still `OUT_FOR_DELIVERY` and has no collection.
 4. **Old app body:** send only `@{ revision = $cod2.revision }`. Expected: 409 `COD_REQUIRED`.
 5. **Flag off:** set `DRIVER_COD_DELIVERY_ENABLED: "false"` in `docker-compose.yml` locally (do not commit), restart the backend (only if you own the stack), and repeat step 1 on another COD parcel. Expected: 409 `COD_REQUIRED`; nothing changes. Restore the file afterwards.
+
+
+## Staff COD delivery, backend (`feature/staff-cod-delivery-backend`, OD-155..OD-159)
+
+Local stack rebuilt from this branch (only if you own it); `docker-compose.yml` sets `STAFF_COD_DELIVERY_ENFORCED=true`. Sign in on the web to read nothing; these steps call the API with staff tokens. In PowerShell, sign in as `admin@demo.fleetora.test` and as the demo operations user and keep `$adminHeaders` / `$opsHeaders` (`Invoke-RestMethod -Method Post -Uri "$api/auth/signin" -Body (@{ email = …; password = … } | ConvertTo-Json) -ContentType 'application/json'`, then `@{ Authorization = "Bearer $($r.data.accessToken)" }`). Pick an OUT_FOR_DELIVERY parcel with COD (`$p`) from the web admin or `GET $api/parcels`.
+
+1. **Read model:** `(Invoke-RestMethod -Uri "$api/parcels/$($p.id)" -Headers $opsHeaders).data | Select-Object deliveryRequiresCollection, allowedTransitions`. Expected: `True` and no `DELIVERED`. With `$adminHeaders`: `True` and `DELIVERED` offered.
+2. **Operations is refused:** `Invoke-RestMethod -Method Post -Uri "$api/parcels/$($p.id)/attempts" -Headers $opsHeaders -ContentType 'application/json' -Body (@{ revision = $p.revision; outcome = 'DELIVERED' } | ConvertTo-Json)`. Expected: 409 `COD_REQUIRED`; the parcel is unchanged.
+3. **Admin delivers with the collection:** same call with `$adminHeaders` and the body `@{ revision = $p.revision; outcome = 'DELIVERED'; amount = '<amount to collect>'; currency = 'ILS'; method = 'BANK_TRANSFER'; idempotencyKey = ('qa_' + [guid]::NewGuid().ToString('N')) }`. Expected: 200, status Delivered; the parcel shows the collection with method Bank transfer recorded by the admin, a goods ledger entry and "COD collected" in history. Repeat the same body: 200 and still one collection. A wrong amount on another parcel: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`.
+4. **Nothing to collect:** an OUT_FOR_DELIVERY parcel without COD delivers for the operations user without a collection, as before.
+5. **Flag off:** set `STAFF_COD_DELIVERY_ENFORCED: "false"` locally (do not commit), restart the backend (only if you own the stack), repeat step 2. Expected: 200 as today, no collection; collect afterwards with "Record COD collection" (OD-148). Restore the file.
