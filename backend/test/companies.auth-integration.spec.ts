@@ -79,7 +79,7 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
   const tokenOf = (url: string) =>
     new URLSearchParams(new URL(url).hash.slice(1)).get('token')!;
   const call = (
-    method: 'get' | 'post' | 'patch',
+    method: 'get' | 'post' | 'patch' | 'delete',
     path: string,
     token = owner,
   ) => api()[method](path).auth(token, { type: 'bearer' });
@@ -302,6 +302,55 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
         .expect(201);
     },
   );
+  it('resends the administrator invitation at most 3 times an hour per company, audited, and a failed email is reported without a link', async () => {
+    const address = `${randomUUID()}@example.invalid`;
+    const created = await call('post', '/platform/companies')
+      .send({ name: 'Resend limit', currency: 'ILS', adminName: 'Admin', adminEmail: address })
+      .expect(201);
+    const companyId = created.body.data.company.id as string;
+    companies.push(companyId);
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      await call('post', `/platform/companies/${companyId}/admin-invitation`).send({}).expect(201);
+    await call('post', `/platform/companies/${companyId}/admin-invitation`).send({}).expect(429);
+    const events = await prisma.db.orm.public.CompanyAccessEvent.where({ companyId, action: 'COMPANY_ADMIN_INVITED' }).all();
+    expect(events).toHaveLength(3);
+    // The limit is per company: another company is not affected.
+    const other = await call('post', '/platform/companies')
+      .send({ name: 'Resend other', currency: 'ILS', adminName: 'Admin', adminEmail: `${randomUUID()}@example.invalid` })
+      .expect(201);
+    companies.push(other.body.data.company.id);
+    await call('post', `/platform/companies/${other.body.data.company.id}/admin-invitation`).send({}).expect(201);
+    // An hour later the window has moved on.
+    await prisma.db.orm.public.CompanyAccessEvent.where({ companyId, action: 'COMPANY_ADMIN_INVITED' }).update({ createdAt: Temporal.Now.instant().subtract({ hours: 2 }) });
+    mail.sendInvitationEmail.mockRejectedValueOnce(new Error('smtp down'));
+    const failed = await call('post', `/platform/companies/${companyId}/admin-invitation`).send({}).expect(201);
+    expect(failed.body.data.delivery).toBe('FAILED');
+    expect(JSON.stringify(failed.body)).not.toMatch(/token|activationUrl|activate/i);
+  });
+  it('shows the invitation state to the platform and lets only a Super Admin revoke a pending invitation, audited', async () => {
+    const created = await call('post', '/platform/companies')
+      .send({ name: 'Revoke me', currency: 'ILS', adminName: 'Admin', adminEmail: `${randomUUID()}@example.invalid` })
+      .expect(201);
+    const companyId = created.body.data.company.id as string;
+    companies.push(companyId);
+    const state = async () => (await call('get', `/platform/companies/${companyId}`).expect(200)).body.data.adminInvitation as { state: string; expiresAt: string | null };
+    expect(await state()).toMatchObject({ state: 'PENDING' });
+    const company = await signup();
+    await call('delete', `/platform/companies/${companyId}/admin-invitation`, company.token).expect(403);
+    await api().delete(`/platform/companies/${companyId}/admin-invitation`).expect(401);
+    const token = tokenOf(created.body.data.activationUrl);
+    await call('delete', `/platform/companies/${companyId}/admin-invitation`).expect(200);
+    expect(await state()).toEqual({ state: 'REVOKED', expiresAt: null });
+    await api().post('/company/admin-invitations/accept').send({ token, name: 'Primary admin', password }).expect(400);
+    await call('delete', `/platform/companies/${companyId}/admin-invitation`).expect(409);
+    expect(await prisma.db.orm.public.CompanyAccessEvent.where({ companyId, action: 'COMPANY_ADMIN_INVITATION_REVOKED' }).all()).toHaveLength(1);
+    // Resend is still possible after a revoke, and an expired invitation is reported as EXPIRED.
+    await call('post', `/platform/companies/${companyId}/admin-invitation`).send({}).expect(201);
+    expect(await state()).toMatchObject({ state: 'PENDING' });
+    await prisma.db.orm.public.CompanyAdminInvitation.where({ companyId, revokedAt: null, acceptedAt: null }).update({ expiresAt: Temporal.Now.instant().subtract({ hours: 1 }) });
+    expect(await state()).toEqual({ state: 'EXPIRED', expiresAt: null });
+    await call('delete', `/platform/companies/${companyId}/admin-invitation`).expect(409);
+  });
   it('OD-55 keeps company-app routes for company users and does not open them to Super Admins', async () => {
     const company = await signup();
     await call('get', '/company/status', company.token).expect(200);
@@ -731,11 +780,15 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
     )
       .send({})
       .expect(201);
+    // The token is only ever emailed: the response carries the delivery result and no link.
+    expect(fresh.body.data).not.toHaveProperty('activationUrl');
+    expect(JSON.stringify(fresh.body)).not.toContain('token');
+    expect(fresh.body.data.delivery).toBe('EMAIL');
     await api()
       .post('/company/admin-invitations/accept')
       .send({ token: first, name: 'Primary admin', password })
       .expect(400);
-    const second = tokenOf(fresh.body.data.activationUrl);
+    const second = tokenOf(mail.sendInvitationEmail.mock.calls.at(-1)![0].url);
     await prisma.db.orm.public.CompanyAdminInvitation.where({
       companyId,
       revokedAt: null,
@@ -752,7 +805,8 @@ describe('BR-045/047/068 company lifecycle on disposable PostgreSQL', () => {
       )
         .send({})
         .expect(201),
-      token = tokenOf(renewed.body.data.activationUrl);
+      token = tokenOf(mail.sendInvitationEmail.mock.calls.at(-1)![0].url);
+    expect(renewed.body.data).not.toHaveProperty('activationUrl');
     const accepts = await Promise.all([
       api()
         .post('/company/admin-invitations/accept')

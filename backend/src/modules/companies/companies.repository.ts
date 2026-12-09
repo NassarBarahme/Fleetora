@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -20,6 +22,7 @@ import { endsOnBounds } from '../platform-plans/company-attention.js';
 import { readNearLimitCompanies } from '../platform-plans/company-usage.counter.js';
 import { readGraceDays, readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
 import { businessDate } from '../../common/business-time.js';
+import { adminInvitationState, resendLimitReached } from './admin-invitation.js';
 import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
@@ -309,6 +312,7 @@ export class CompaniesRepository {
         subscriptionPhase: (await readSubscriptionStatus(this.prisma.db.orm.public, id)).phase,
       },
       primaryAdminId: company.primaryAdminId,
+      adminInvitation: await this.adminInvitation(id),
       admins: admins.map((u) => ({
         id: u.id,
         name: u.fullName,
@@ -332,6 +336,14 @@ export class CompaniesRepository {
         createdAt: e.createdAt.toString(),
       })),
     };
+  }
+  /** Platform-only view of the latest administrator invitation: its state and expiry, never the token or hash. */
+  private async adminInvitation(companyId: string) {
+    const latest = await this.prisma.db.orm.public.CompanyAdminInvitation.where({ companyId })
+      .orderBy((i) => i.createdAt.desc())
+      .first();
+    const state = adminInvitationState(latest ?? null, Temporal.Now.instant());
+    return { state, expiresAt: latest && state === 'PENDING' ? latest.expiresAt.toString() : null };
   }
   async self(actor: TokenPayload, activeOnly = false) {
     if (!actor.orgId) throw new ForbiddenException('Company context required');
@@ -524,6 +536,12 @@ export class CompaniesRepository {
       }).first();
       if (!user?.email)
         throw new ConflictException('Primary admin is already activated');
+      // At most 3 resends per hour per company, counted from the audit log under the company lock.
+      const recent = await tx.orm.public.CompanyAccessEvent.where({ companyId: id, action: 'COMPANY_ADMIN_INVITED' })
+        .where((e) => e.createdAt.gt(Temporal.Now.instant().subtract({ hours: 1 })))
+        .all();
+      if (resendLimitReached(recent.map((e) => e.createdAt), Temporal.Now.instant()))
+        throw new HttpException('Too many invitation resends for this company. Try again later', HttpStatus.TOO_MANY_REQUESTS);
       for (const old of await tx.orm.public.CompanyAdminInvitation.where({
         companyId: id,
         acceptedAt: null,
@@ -538,13 +556,30 @@ export class CompaniesRepository {
         issuedById: actor.sub,
         ...invitation,
       });
-      await this.audit(tx, actor.sub, id, 'COMPANY_ADMIN_INVITED', {});
+      await this.audit(tx, actor.sub, id, 'COMPANY_ADMIN_INVITED', { resent: true });
       return {
         company: await this.view(company, tx),
         invitationId: row.id,
         email: user.email,
         name: user.fullName,
       };
+    });
+  }
+  /** Revokes the pending administrator invitation; the platform owner can then issue a fresh one. */
+  async revokeAdminInvitation(actor: TokenPayload, id: string) {
+    await this.authorize(actor);
+    return this.transaction(async (tx) => {
+      const company = await this.lockCompany(tx, id);
+      await this.lockUser(tx, actor.sub);
+      await this.authorize(actor, tx);
+      const pending = await tx.orm.public.CompanyAdminInvitation.where({ companyId: id, acceptedAt: null, revokedAt: null })
+        .where((i) => i.expiresAt.gt(Temporal.Now.instant()))
+        .orderBy((i) => i.createdAt.desc())
+        .first();
+      if (!pending) throw new ConflictException('There is no pending invitation to revoke');
+      await tx.orm.public.CompanyAdminInvitation.where({ id: pending.id, companyId: id }).update({ revokedAt: Temporal.Now.instant() });
+      await this.audit(tx, actor.sub, id, 'COMPANY_ADMIN_INVITATION_REVOKED', {});
+      return { company: await this.view(company, tx) };
     });
   }
   async accept(tokenHash: string, name: string, password: string) {
