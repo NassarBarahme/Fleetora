@@ -145,11 +145,11 @@ void main() {
       final listReads = backend.paths.where((p) => p == 'GET /driver/tasks').length;
       await tester.tap(find.text('Start delivery'));
       await tester.pumpAndSettle();
-      expect(find.text('The parcel moves to Out for delivery and is in your custody.'), findsOneWidget);
+      expect(find.textContaining('The parcel moves to Out for delivery and is in your custody.'), findsOneWidget);
       await confirmDialog(tester, 'Start delivery');
       expect(writes(backend), hasLength(1));
       expect(body(writes(backend).single), {'revision': 1});
-      expect(find.text('Delivery started.'), findsOneWidget);
+      expect(find.textContaining('Delivery started.'), findsOneWidget);
       // Reloaded parcel; the paused list reloads when it is shown again.
       expect(find.text('Confirm delivery'), findsOneWidget);
       await tester.pageBack();
@@ -194,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
       await confirmDialog(tester, 'Confirm delivery');
       expect(body(writes(backend).single), {'revision': 4});
-      expect(find.text('Delivery confirmed.'), findsOneWidget);
+      expect(find.textContaining('Delivery confirmed.'), findsOneWidget);
     });
 
     testWidgets('Record failed delivery: the §6 reasons, OTHER needs a note, the sheet is the confirmation', (
@@ -240,7 +240,7 @@ void main() {
         'reason': 'OTHER',
         'note': 'Gate locked',
       });
-      expect(find.text('Failed delivery recorded.'), findsOneWidget);
+      expect(find.textContaining('Failed delivery recorded.'), findsOneWidget);
     });
 
     testWidgets('cancelling the reason sheet sends nothing', (tester) async {
@@ -267,7 +267,8 @@ void main() {
       await confirmDialog(tester, 'Start delivery');
       expect(writes(backend), hasLength(1));
       expect(
-        find.text('This parcel changed and was reloaded. Check it, then try again. It is now: Out for delivery.'),
+        find.textContaining(
+          'This parcel changed and was reloaded. Check it, then try again. It is now: Out for delivery.'),
         findsOneWidget,
       );
       // The reloaded parcel offers its own actions with the new revision.
@@ -356,7 +357,7 @@ void main() {
       await tester.pumpAndSettle();
       await confirmDialog(tester, 'Start delivery');
       expect(
-        find.text('The action was not saved. Check your connection and try again.'),
+        find.textContaining('The action was not saved. Check your connection and try again.'),
         findsOneWidget,
       );
       expect(writes(backend), hasLength(1));

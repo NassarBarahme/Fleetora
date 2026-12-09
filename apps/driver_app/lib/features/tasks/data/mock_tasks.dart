@@ -61,7 +61,8 @@ const List<Map<String, Object?>> _handwritten = [
     'parcelId': '00000000-0000-4000-8000-000000000002',
     'createdAt': '2026-12-01T08:05:00Z',
     'kind': 'DELIVERY',
-    'trackingNumber': '1000000002',
+    // A legacy number, as most seeded and older parcels carry (shown as-is).
+    'trackingNumber': 'FL-2C9C8E534FEC4B369E633E2EF7E34AA1',
     'status': 'OUT_FOR_DELIVERY',
     'priority': 'NORMAL',
     'recipientName': 'Omar Saleh',

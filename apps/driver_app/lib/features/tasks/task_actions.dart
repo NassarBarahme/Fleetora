@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/errors/failure_message.dart';
+import 'parcel_number.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 
@@ -128,17 +129,23 @@ String actionFailureText(ActionFailure failure, String Function(String) tr) {
 /// sheet stays open and pending until it completes, then closes.
 Future<void> showFailedDeliverySheet(
   BuildContext context, {
+  required String? trackingNumber,
   required Future<void> Function(String reason, String? note) onSubmit,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => _FailedDeliverySheet(onSubmit: onSubmit),
+  builder: (_) =>
+      _FailedDeliverySheet(trackingNumber: trackingNumber, onSubmit: onSubmit),
 );
 
 class _FailedDeliverySheet extends StatefulWidget {
-  const _FailedDeliverySheet({required this.onSubmit});
+  const _FailedDeliverySheet({
+    required this.trackingNumber,
+    required this.onSubmit,
+  });
+  final String? trackingNumber;
   final Future<void> Function(String reason, String? note) onSubmit;
   @override
   State<_FailedDeliverySheet> createState() => _FailedDeliverySheetState();
@@ -190,6 +197,11 @@ class _FailedDeliverySheetState extends State<_FailedDeliverySheet> {
                   style: text.titleMedium,
                 ),
               ),
+              if (parcelNumberLine(widget.trackingNumber, context.tr)
+                  case final line?) ...[
+                const SizedBox(height: 4),
+                Text(line, style: text.bodyMedium),
+              ],
               const SizedBox(height: 4),
               Text(
                 context.tr('action_failedConsequence'),
