@@ -160,6 +160,18 @@ class TasksListController extends AsyncNotifier<TasksListState> {
     await loadMore();
   }
 
+  /// OD-151 foreground refresh: reloads page 1 (through [refresh], a read
+  /// only) when the shown list is older than [maxAge]. Nothing to do while
+  /// loading, after a failed first read (its Error state has the retry), or
+  /// while a refresh is already running.
+  Future<void> refreshIfStale(Duration maxAge) async {
+    final current = state.value;
+    if (current == null || state.isLoading || _refreshing != null) return;
+    final age = ref.read(clockProvider)().difference(current.updatedAt);
+    if (age <= maxAge) return;
+    await refresh();
+  }
+
   /// Reloads page 1. Concurrent calls share one request. With tasks already
   /// shown, a failure keeps them and is rethrown for the caller to report;
   /// without tasks it becomes the Error state.

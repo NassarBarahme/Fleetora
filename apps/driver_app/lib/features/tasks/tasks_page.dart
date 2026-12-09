@@ -21,12 +21,39 @@ class TasksPage extends ConsumerStatefulWidget {
   ConsumerState<TasksPage> createState() => _TasksPageState();
 }
 
+/// OD-151: back in the foreground, a list older than this reloads page 1.
+const foregroundRefreshAge = Duration(seconds: 60);
+
 class _TasksPageState extends ConsumerState<TasksPage> {
   TaskStatus? _filter;
+  late final AppLifecycleListener _lifecycle;
 
-  Future<void> _refresh() async {
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _report(
+        ref
+            .read(tasksListProvider(_filter).notifier)
+            .refreshIfStale(foregroundRefreshAge),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Pull-to-refresh and the app bar Refresh: page 1 again (a read only).
+  Future<void> _refresh() =>
+      _report(ref.read(tasksListProvider(_filter).notifier).refresh());
+
+  /// A failed reload keeps the loaded tasks and says why in a toast.
+  Future<void> _report(Future<void> reload) async {
     try {
-      await ref.read(tasksListProvider(_filter).notifier).refresh();
+      await reload;
     } on ApiFailure catch (failure) {
       // An ended session already shows the OD-61 notice on sign-in.
       if (!mounted ||

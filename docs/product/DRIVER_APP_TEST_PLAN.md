@@ -326,3 +326,18 @@ Android emulator (API 34 recommended, plus one API 33 run for the notification p
 15. **Revoke access while sharing:** start sharing, revoke the driver's access in the web admin. Expected: the marker disappears; on the phone the session ends (sign-in screen) and the notification goes. Re-invite and sign in: sharing is off until consent.
 16. **Log out while sharing:** Profile › Log out. Expected: the backend log shows `DELETE /driver/location/sharing/:id` before the logout; the notification goes; Live Tracking shows Offline at once.
 17. **Arabic and large text:** switch to العربية and set font size to maximum at 360dp. Expected: the sharing line on Tasks, the Profile card, the consent screen and the action bar fit without clipping, right-to-left.
+
+
+## Driver quick actions (`feature/driver-task-quick-actions`, OD-151)
+
+Phone or emulator with the app built from this branch against the local backend. Use a seed driver with an OUT_FOR_DELIVERY task that has a pin, one without a pin, and one with no recipient phone.
+
+1. **Call recipient:** open a task with a phone. Expected: "Call recipient" / "الاتصال بالمستلم" under the badges; the phone in the Recipient section reads "059 912 3456" left-to-right in both languages. Tap: the dialer opens with the number filled in and does not call by itself. A task without a phone shows no Call button.
+2. **Open in maps, pin:** on the task with a pin tap "Open in maps" / "فتح في الخرائط". Expected: the maps app (or an app chooser) opens at the exact pin. Backend log: no request from the tap.
+3. **Open in maps, no pin:** on the task without a pin. Expected: maps searches the text address shown under Address.
+4. **No maps app:** on an emulator image without a maps app (or with Maps disabled in Settings › Apps). Expected: "No maps app is available on this phone." / "لا يوجد تطبيق خرائط على هذا الهاتف.", nothing else happens.
+5. **Final status:** confirm delivery of a parcel with nothing to collect and stay on its details. Expected: no Call, no Open in maps, no call icon next to the phone.
+6. **Suspended:** suspend the driver in the web admin and pull to refresh on details. Expected: no action bar, Call and Open in maps still work (they only open phone apps).
+7. **Pull-to-refresh:** on Tasks pull down. Expected: "Last updated" changes; loaded pages and the footer retry behave as before; backend log shows only `GET /driver/tasks?page=1`, never a POST.
+8. **Foreground refresh:** press Home, return within a minute. Expected: no reload ("Last updated" unchanged). Change a task in the web admin, wait more than 60 s, return. Expected: one `GET /driver/tasks?page=1` and the change shows; no POST.
+9. **Arabic, English and large text:** at font size 130% and at maximum on a 360dp phone, both buttons fit side by side or wrap their labels without clipping; in Arabic Call is on the right.
