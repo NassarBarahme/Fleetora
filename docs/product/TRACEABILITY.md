@@ -1004,3 +1004,20 @@ Verification, honestly (2026-12-09): backend unit 1712/1712 (116 files); backend
 | OD-153 compact sharing row | `apps/driver_app/lib/features/location/sharing_card.dart` (compact) | `task_card_test.dart` › "… 130% text …"; `sharing_card_test.dart` (200% text) |
 
 Verification: tests were written before the code. Driver app `flutter analyze` clean, `flutter test` passed (see PR). AR/EN at 360dp with 130% and 200% text, no overflow. Not run: device.
+
+## OD-211..OD-218 - Company settings redesign (2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-211 sections, section nav (tabs at 390px), sticky save bar, leave guard, 409 reuse | `fe/features/company-settings/*`, `fe/components/ui/section-nav.tsx`, `sticky-save-bar.tsx` | `company-settings.browser.spec.ts` (16); `settings-model.action.spec.ts` |
+| OD-212 email, website, tax number; field-name audit | `be/companies/companies.dto.ts`, `company-profile-changes.ts`, `companies.repository.ts#save`; migration `company_profile_contact` (3 nullable columns, 1 CHECK) | `company-profile.dto.spec.ts`, `company-profile-changes.spec.ts`, `company-profile-contract.spec.ts`; integration `company-settings` › OD-212 |
+| OD-213 `GET /company/usage` (COMPANY_ADMIN, from the token) | `companies.repository.ts#usage`, `companies.controller.ts` | integration `company-settings` › OD-213; `company-usage.action.spec.ts` |
+| OD-214 logo in PostgreSQL | `contract.prisma#CompanyLogo` (`company_logos`, cascade, size and type CHECKs); migration `company_logos` | `company-logo-contract.spec.ts`; integration `company-settings` › logo |
+| OD-215 upload security: magic bytes, SVG and polyglot refused, 128-2048 px, 1 MB, 512x512 WebP, metadata dropped, nosniff, sandbox CSP, private no-cache, ETag, rate limit, `company.branding` denied in READ_ONLY, audit without content | `be/companies/company-logo.policy.ts`, `company-logo.upload.ts`, `company-logo.limiter.ts`, `companies.repository.ts#saveLogo, #removeLogo, #readLogo`, `company-access.gate.ts`; `fe/features/companies/company-logo.route.ts` | `company-logo.policy.spec.ts` (21), `company-logo.limiter.spec.ts` (4), `subscription-read-only.spec.ts`; integration logo (9 tests: roles, cross-company, READ_ONLY, audit, concurrency, rate limit); `company-logo.action.spec.ts` (10); `logo-model.action.spec.ts` |
+| OD-216 logo shown in the settings header, Branding card and header chip; initials fallback; sign-in page not branded; session carries `logoVersion` to staff only | `fe/components/shared/company-logo.tsx`, `company-logo-store.ts`, `branding-section.tsx`, `logo-crop-dialog.tsx`; `be/auth/auth.service.ts#getSessionUser` | `company-logo.browser.spec.ts` (11); `session.action.spec.ts` (OD-216); `auth.signin.spec.ts` |
+| OD-217 `sharp` accepted | `backend/package.json` (0.35.6, exact) | Loads and encodes a WebP on Windows and in the production `node:24-alpine` image (built and run once) |
+| OD-218 headquarters keeps coordinates and pin; larger inline map | `fe/features/company-hq/hq-card.tsx` | `company-settings.browser.spec.ts` › OD-218 |
+
+Verification, honestly (2026-12-10): backend unit 1834/1834 (126 files); backend `tsc`, `tsc -p tsconfig.tests.json` and oxlint clean; `prisma migration check` passed. Disposable-PostgreSQL run of `company-settings.auth-integration.spec.ts`: 26/26 with migration and strict verification. Frontend: action suite 851 passed and 1 failed (a `-0` in my new crop helper, fixed; that spec re-run 8/8 and the session specs 99/99); `tsc` and ESLint clean; `build:isolated` succeeded. Browser: `company-logo.browser.spec.ts` 11/11. Migrations applied to the local `fleetora` database only (2 migrations, 6 additive operations).
+
+**Not run to completion:** the full backend integration set and the full browser suite were stopped by the machine running low on memory. Not re-run after the logo UI landed: the settings browser spec (16/16 before it), the headquarters specs (47/47 before it) and every other spec that renders the header chip. No after-screenshots were taken. The platform audit does not render profile or logo events (unchanged for profile events).
