@@ -7,6 +7,10 @@ export const companyErrors: Record<string, [string, string]> = {
     "The company changed or this action is no longer allowed. Refresh and try again.",
     "تغيّرت الشركة أو لم يعد الإجراء مسموحًا. حدّث وحاول مجددًا.",
   ],
+  "rate-limited": [
+    "Too many invitations were sent to this company. Try again in an hour.",
+    "أُرسلت دعوات كثيرة لهذه الشركة. حاول مجددًا بعد ساعة.",
+  ],
   "email-in-use": [
     "An account already uses this email.",
     "يوجد حساب يستخدم هذا البريد الإلكتروني.",

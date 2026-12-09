@@ -1,5 +1,6 @@
 import { record } from "@/features/platform/platform-contract";
 import { SUBSCRIPTION_PHASES, type SubscriptionPhase } from "@/lib/auth/session.types";
+import { isInvitationState, type InvitationState } from "./admin-invitation";
 export type Company = {
   id: string;
   name: string;
@@ -49,6 +50,8 @@ export type CompanyDetails = {
   headquarters?: { locality: string | null; street: string | null; landmark: string | null } | null;
   /** OD-76: newest first. */
   statusHistory?: StatusHistoryEntry[];
+  /** Latest administrator invitation: its state and, while pending, its expiry. Never a token. */
+  adminInvitation?: { state: InvitationState; expiresAt: string | null };
 };
 export const COMPANY_STATUSES = ["PENDING", "ACTIVE", "SUSPENDED", "REJECTED"] as const;
 export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
@@ -104,6 +107,8 @@ export function isCompanyDetails(value: unknown): value is CompanyDetails {
         typeof e.action === "string" &&
         typeof e.createdAt === "string",
     ) &&
+    (value.adminInvitation === undefined || (record(value.adminInvitation) && Object.keys(value.adminInvitation).sort().join() === "expiresAt,state" &&
+      isInvitationState(value.adminInvitation.state) && (value.adminInvitation.expiresAt === null || typeof value.adminInvitation.expiresAt === "string"))) &&
     (value.statusHistory === undefined || (Array.isArray(value.statusHistory) && value.statusHistory.every(isHistoryEntry))) &&
     (value.headquarters === undefined || value.headquarters === null ||
       (record(value.headquarters) && optionalText(value.headquarters.locality) && optionalText(value.headquarters.street) && optionalText(value.headquarters.landmark)))

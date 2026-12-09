@@ -194,7 +194,7 @@ export async function handlePlatform(request: NextRequest) {
         adminEmail: input.adminEmail,
       };
     } else if (
-      ["company", "transitionCompany", "reissueCompanyAdmin"].includes(
+      ["company", "transitionCompany", "reissueCompanyAdmin", "revokeCompanyAdminInvitation"].includes(
         String(input.action),
       ) &&
       typeof input.id === "string" &&
@@ -235,9 +235,13 @@ export async function handlePlatform(request: NextRequest) {
           revision: input.revision,
         };
       } else if (input.action === "reissueCompanyAdmin") {
+        // Resend: the API emails a new single-use link and never returns it.
         path += "/admin-invitation";
         method = "POST";
         body = {};
+      } else if (input.action === "revokeCompanyAdminInvitation") {
+        path += "/admin-invitation";
+        method = "DELETE";
       }
     } else return reply("invalid", 400);
     const jar = {
@@ -296,14 +300,16 @@ export async function handlePlatform(request: NextRequest) {
               ? "forbidden"
               : response.status === 404
                 ? "not-found"
-                : response.status === 409
+                : response.status === 429
+                  ? "rate-limited"
+                  : response.status === 409
                   ? "conflict"
                   : response.status === 400
                     ? "invalid"
                     : "unavailable";
       return reply(
         status,
-        [400, 403, 404, 409].includes(response.status) ? response.status : 503,
+        [400, 403, 404, 409, 429].includes(response.status) ? response.status : 503,
       );
     }
     if (!record(result) || result.success !== true || !record(result.data))
