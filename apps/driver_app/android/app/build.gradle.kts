@@ -26,7 +26,10 @@ if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = tr
 
 android {
     namespace = "com.fleetora.driver"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android 14.x compiles against SDK 37 (its 14.0.0 changelog).
+    // compileSdk only changes which APIs the build sees; targetSdk and minSdk stay
+    // Flutter's defaults, so runtime behavior is unchanged.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

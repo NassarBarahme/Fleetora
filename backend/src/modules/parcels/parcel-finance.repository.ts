@@ -23,10 +23,8 @@ import {
 } from './parcel-store.js';
 import {
   amount,
-  assertActiveMerchant,
   assertFullAmount,
   assertRevision,
-  collectionTotal,
   company,
   money,
   settlementTotals,
@@ -47,6 +45,7 @@ import type {
   SettlementCreateDto,
 } from './parcel.dto.js';
 import { companyCurrency } from './company-currency.js';
+import { assertMerchantActive, recordCodCollection } from './cod-collection.js';
 
 type CurrencyPreview = PreviewDto & { currency: string };
 @Injectable()
@@ -118,62 +117,21 @@ export class ParcelFinanceRepository {
         }).first();
         if (!parcel?.merchantId)
           throw new NotFoundException('Parcel not found');
-        await this.activeMerchant(tx, companyId, parcel.merchantId);
-        if (parcel.status !== 'DELIVERED')
-          throw new ConflictException(
-            'Only delivered parcels can be collected',
-          );
-        assertFullAmount(
-          money(input.amount, parcel.currency),
-          collectionTotal(
-            parcel.codMinor,
-            parcel.deliveryFeeMinor,
-            parcel.serviceFeeMinor,
-            parcel.feePayer,
-            parcel.pricingMode,
-          ),
-        );
-        if (
-          await tx.orm.public.CodCollection.where({
-            companyId,
-            shipmentId: parcel.id,
-          }).first()
-        )
-          throw new ConflictException('Collection already recorded');
-        const collection = await tx.orm.public.CodCollection.create({
-          companyId,
-          shipmentId: parcel.id,
-          merchantId: parcel.merchantId,
-          workerId: parcel.workerId,
-          currency: parcel.currency,
-          amountMinor: money(input.amount, parcel.currency),
-          goodsMinor: parcel.codMinor,
-          method: input.method,
-          reference: input.reference ?? null,
-          notes: input.notes ?? null,
-          recordedBy: actor.sub,
-        });
-        if (parcel.codMinor > 0n)
-          await tx.orm.public.MerchantLedgerEntry.create({
-            companyId,
-            merchantId: parcel.merchantId,
-            shipmentId: parcel.id,
-            collectionId: collection.id,
-            currency: parcel.currency,
-            kind: 'GOODS',
-            amountMinor: parcel.codMinor,
-            reason: 'Goods COD collected; awaiting company remittance',
-            actorId: actor.sub,
-            postingKey: `GOODS:${parcel.id}`,
-          });
-        await this.store.event(
+        // OD-148: the staff path collects parcels that are already DELIVERED.
+        return recordCodCollection(
+          this.store,
           tx,
+          companyId,
           parcel,
           actor,
-          'COD_COLLECTED',
-          input.reference,
+          input,
+          (row) => {
+            if (row.status !== 'DELIVERED')
+              throw new ConflictException(
+                'Only delivered parcels can be collected',
+              );
+          },
         );
-        return collection.id;
       },
     );
     return this.collection(actor, id);
@@ -354,19 +312,12 @@ export class ParcelFinanceRepository {
     return { companyId, entry: wire(entry) };
   }
   /** OD-13: money operations only for an ACTIVE merchant of this company. */
-  private async activeMerchant(
+  private activeMerchant(
     tx: ParcelTransaction,
     companyId: string,
     merchantId: string,
   ) {
-    const merchant = await tx.orm.public.Merchant.where({
-      companyId,
-      id: merchantId,
-    })
-      .select('activationStatus')
-      .first();
-    if (!merchant) throw new NotFoundException('Merchant not found');
-    assertActiveMerchant(merchant);
+    return assertMerchantActive(tx, companyId, merchantId);
   }
   /** OD-02: settlements always run in the company currency (OD-13: ACTIVE merchant). */
   private async inCompanyCurrency(
