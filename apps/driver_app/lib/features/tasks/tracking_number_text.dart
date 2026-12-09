@@ -12,7 +12,7 @@ String middleEllipsis(String value, int keep) {
       '${value.substring(value.length - tail)}';
 }
 
-/// The tracking number as a tertiary line on the task card (OD-150): small,
+/// The tracking number as a tertiary line on the task card (OD-153): small,
 /// muted, tabular digits, LTR and always one line. The value and its format
 /// are the web's (`trackingNumberText`, OD-27); only the display is shortened.
 /// A 3-3-4 number fits whole; a long legacy number (`FL-` + 32 hex) loses its

@@ -177,7 +177,7 @@ class _FilterBar extends StatelessWidget {
     return Semantics(
       container: true,
       label: context.tr('tasks_filterLabel'),
-      // One row that scrolls sideways; it never wraps (OD-150).
+      // One row that scrolls sideways; it never wraps (OD-153).
       child: SingleChildScrollView(
         key: const Key('tasks.filters'),
         scrollDirection: Axis.horizontal,
@@ -320,7 +320,7 @@ class _FooterRetry extends StatelessWidget {
   );
 }
 
-/// One task in the list, in the order a driver reads it (OD-150): recipient,
+/// One task in the list, in the order a driver reads it (OD-153): recipient,
 /// destination, status (and priority), the amount to collect, the schedule,
 /// then the tracking number as a tertiary line. The whole card opens the
 /// details.

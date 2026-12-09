@@ -10,7 +10,7 @@ import 'parcel_number_test.dart' show legacy;
 import 'task_details_test.dart' show openDetails;
 import 'tasks_page_test.dart' show card, signedIn;
 
-/// OD-150: the driver's card reads recipient → address → status and COD →
+/// OD-153: the driver's card reads recipient → address → status and COD →
 /// tracking number (tertiary, one line, middle ellipsis for the long form).
 Map<String, Object?> legacyTask(int n, {String amount = '0.00'}) => {
   ...taskJson(n, amount: amount),
@@ -24,7 +24,7 @@ void main() {
   late FakeBackend backend;
   setUp(() => backend = FakeBackend());
 
-  group('tracking number on the card (OD-150)', () {
+  group('tracking number on the card (OD-153)', () {
     testWidgets('a long FL- number is one line, ellipsized in the middle, '
         'LTR, with the full value announced', (tester) async {
       tester.view.physicalSize = const Size(720, 1600);
@@ -205,7 +205,7 @@ void main() {
     });
   }
 
-  group('task details (OD-150)', () {
+  group('task details (OD-153)', () {
     testWidgets('the full number is selectable and can be copied', (
       tester,
     ) async {

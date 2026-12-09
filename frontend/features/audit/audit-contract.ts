@@ -4,7 +4,7 @@ import { PLAN_LIMITS, type PlanLimit } from "@/features/plans/plan-contract";
 export const AUDIT_TYPES = ["COMPANY_STATUS", "COMPANY_SETUP", "SUBSCRIPTION", "EXCEPTIONS", "PAYMENTS", "PLANS", "TEAM", "SETTINGS"] as const;
 export type AuditType = (typeof AUDIT_TYPES)[number];
 export const AUDIT_ACTIONS = [
-  "COMPANY_APPROVED", "COMPANY_REJECTED", "COMPANY_SUSPENDED", "COMPANY_REACTIVATED", "COMPANY_CREATED", "COMPANY_ADMIN_INVITED",
+  "COMPANY_APPROVED", "COMPANY_REJECTED", "COMPANY_SUSPENDED", "COMPANY_REACTIVATED", "COMPANY_CREATED", "COMPANY_ADMIN_INVITED", "COMPANY_ADMIN_INVITATION_REVOKED",
   "PLAN_ASSIGNED", "LIMIT_EXCEPTION_ADDED", "LIMIT_EXCEPTION_REMOVED", "PAYMENT_RECORDED", "PAYMENT_VOIDED",
   "PLAN_CREATED", "PLAN_VERSIONED", "PLAN_ARCHIVED",
   "PLATFORM_INVITATION_ISSUED", "PLATFORM_INVITATION_ACCEPTED", "PLATFORM_INVITATION_REVOKED", "PLATFORM_STAFF_CHANGED", "PLATFORM_BOOTSTRAP_ISSUED",
@@ -90,12 +90,9 @@ const calendarDay = (value: string) => {
   const parsed = new Date(Date.UTC(year, month - 1, date));
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === date;
 };
-/** BFF validation of an audit read: returns the backend query string, or null when any field is invalid. */
-export function auditQuery(input: Record<string, unknown>): string | null {
-  if (Object.keys(input).some((key) => !QUERY_KEYS.includes(key))) return null;
-  const page = input.page ?? 1, pageSize = input.pageSize ?? 25;
-  if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || typeof pageSize !== "number" || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return null;
-  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+/** The filters shared by the list and the export; null when any value is invalid. */
+function filterParams(input: Record<string, unknown>): URLSearchParams | null {
+  const params = new URLSearchParams();
   for (const key of ["actorId", "companyId"] as const) {
     const value = input[key];
     if (value === undefined || value === "") continue;
@@ -118,5 +115,30 @@ export function auditQuery(input: Record<string, unknown>): string | null {
     if (typeof input.search !== "string" || input.search.length > 100) return null;
     if (input.search.trim()) params.set("search", input.search.trim());
   }
-  return params.toString();
+  return params;
+}
+/** BFF validation of an audit read: returns the backend query string, or null when any field is invalid. */
+export function auditQuery(input: Record<string, unknown>): string | null {
+  if (Object.keys(input).some((key) => !QUERY_KEYS.includes(key))) return null;
+  const page = input.page ?? 1, pageSize = input.pageSize ?? 25;
+  if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || typeof pageSize !== "number" || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return null;
+  const filters = filterParams(input);
+  if (!filters) return null;
+  return new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...Object.fromEntries(filters) }).toString();
+}
+/** FR-PL-04: the export takes the list filters and no paging (the server caps the rows). */
+export function auditExportQuery(input: Record<string, unknown>): string | null {
+  if (Object.keys(input).some((key) => !QUERY_KEYS.includes(key) || key === "page" || key === "pageSize")) return null;
+  return filterParams(input)?.toString() ?? null;
+}
+export type AuditExport = { filename: string; csv: string; rowCount: number; total: number; truncated: boolean };
+const countOf = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0;
+/** The export response: one CSV file and its counts, nothing else. */
+export function isAuditExport(value: unknown): value is AuditExport {
+  return typeof value === "object" && value !== null && !Array.isArray(value) &&
+    Object.keys(value).sort().join() === "csv,filename,rowCount,total,truncated" &&
+    "filename" in value && typeof value.filename === "string" && /^[a-z0-9-]+\.csv$/.test(value.filename) &&
+    "csv" in value && typeof value.csv === "string" &&
+    "rowCount" in value && countOf(value.rowCount) && "total" in value && countOf(value.total) &&
+    "truncated" in value && typeof value.truncated === "boolean";
 }

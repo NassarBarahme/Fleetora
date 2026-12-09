@@ -17,8 +17,13 @@ import {
   normalizeWarehouseInput,
 } from "./warehouses.types";
 import type {
+  BlockingPickups,
+  NormalizedWarehouseInput,
   Warehouse,
+  WarehouseDetailRequest,
+  WarehouseDetailResult,
   WarehouseQuery,
+  WarehouseReceipt,
   WarehouseResult,
   WarehouseScope,
   WarehouseWrite,
@@ -47,6 +52,10 @@ function validQuery(query: WarehouseQuery): boolean {
     query.pageSize <= 50
   );
 }
+const nullableText = (value: unknown): value is string | null =>
+  value === null || typeof value === "string";
+const count = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
 function parseWarehouse(value: unknown): Warehouse | null {
   if (
     !object(value) ||
@@ -54,7 +63,13 @@ function parseWarehouse(value: unknown): Warehouse | null {
     !uuid.test(value.id) ||
     typeof value.name !== "string" ||
     typeof value.address !== "string" ||
-    typeof value.archived !== "boolean"
+    typeof value.archived !== "boolean" ||
+    !nullableText(value.phone) ||
+    !nullableText(value.contactName) ||
+    !nullableText(value.openingHours) ||
+    !nullableText(value.instructions) ||
+    !count(value.heldParcels) ||
+    !count(value.openPickups)
   )
     return null;
   return {
@@ -62,7 +77,53 @@ function parseWarehouse(value: unknown): Warehouse | null {
     name: value.name,
     address: value.address,
     archived: value.archived,
+    phone: value.phone,
+    contactName: value.contactName,
+    openingHours: value.openingHours,
+    instructions: value.instructions,
+    heldParcels: value.heldParcels,
+    openPickups: value.openPickups,
   };
+}
+function parseReceipt(value: unknown): WarehouseReceipt | null {
+  if (
+    !object(value) ||
+    typeof value.parcelId !== "string" ||
+    !uuid.test(value.parcelId) ||
+    !(value.trackingNumber === null || typeof value.trackingNumber === "string") ||
+    (value.kind !== "AT_WAREHOUSE" && value.kind !== "RETURNED_TO_WAREHOUSE") ||
+    typeof value.receivedAt !== "string" ||
+    Number.isNaN(Date.parse(value.receivedAt))
+  )
+    return null;
+  return {
+    parcelId: value.parcelId,
+    trackingNumber: value.trackingNumber,
+    kind: value.kind,
+    receivedAt: value.receivedAt,
+  };
+}
+const PICKUP_STATUSES = ["REQUESTED", "PROPOSED", "CONFIRMED"];
+// OD-202: only a well-formed archive refusal is shown; anything else stays a plain conflict.
+function parseBlocking(body: unknown): BlockingPickups | null {
+  if (!object(body) || body.code !== "WAREHOUSE_OPEN_PICKUPS") return null;
+  const details = body.details;
+  if (!object(details) || !Array.isArray(details.pickups) || !count(details.total))
+    return null;
+  const pickups: BlockingPickups["pickups"] = [];
+  for (const item of details.pickups) {
+    if (
+      !object(item) ||
+      typeof item.id !== "string" ||
+      !uuid.test(item.id) ||
+      typeof item.status !== "string" ||
+      !PICKUP_STATUSES.includes(item.status) ||
+      typeof item.merchantName !== "string"
+    )
+      return null;
+    pickups.push({ id: item.id, status: item.status, merchantName: item.merchantName });
+  }
+  return { pickups, total: details.total };
 }
 
 type AuthorizedSession =
@@ -169,13 +230,67 @@ export async function readWarehousesForSession(
   }
 }
 
-function validWrite(operation: WarehouseWrite): WarehouseWrite | null {
+export async function readWarehouseDetailForSession(
+  jar: SessionCookies,
+  expected: WarehouseScope,
+  request: WarehouseDetailRequest,
+): Promise<WarehouseDetailResult> {
+  if (!object(request) || typeof request.id !== "string" || !uuid.test(request.id))
+    return { status: "invalid" };
+  const authorized = await authorizeWarehouseSession(jar, expected);
+  if (authorized.status !== "ready") return authorized;
+  const { bearer, companyId } = authorized;
+  try {
+    const endpoint = getBackendEndpoint(`warehouses/${request.id}`);
+    if (!endpoint) return { status: "unavailable" };
+    const response = await requestBackend(endpoint, { method: "GET", bearer });
+    if (response.status === 401) {
+      clearSessionCookies(jar);
+      return { status: "unauthenticated" };
+    }
+    if (response.status === 403) return { status: "forbidden" };
+    if (response.status === 404) return { status: "not-found" };
+    if (response.status === 400) return { status: "invalid" };
+    if (!response.ok) return { status: "unavailable" };
+    const body = await readBackendBody(response);
+    if (!object(body) || body.success !== true || !object(body.data))
+      return { status: "unavailable" };
+    const data = body.data;
+    if (typeof data.companyId !== "string" || !data.companyId)
+      return { status: "unavailable" };
+    if (data.companyId !== companyId) return { status: "changed" };
+    const warehouse = parseWarehouse(data.warehouse);
+    if (!warehouse || warehouse.id !== request.id || !Array.isArray(data.receipts))
+      return { status: "unavailable" };
+    const receipts: WarehouseReceipt[] = [];
+    for (const item of data.receipts) {
+      const parsed = parseReceipt(item);
+      if (!parsed) return { status: "unavailable" };
+      receipts.push(parsed);
+    }
+    return { status: "detail", data: { warehouse, receipts } };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+const optionalText = (value: unknown) =>
+  value === undefined || value === null || typeof value === "string";
+type ValidWrite =
+  | { kind: "create"; input: NormalizedWarehouseInput }
+  | { kind: "edit"; id: string; input: NormalizedWarehouseInput }
+  | { kind: "archive"; id: string; archived: boolean };
+function validWrite(operation: WarehouseWrite): ValidWrite | null {
   if (!object(operation)) return null;
   if (operation.kind === "create" || operation.kind === "edit") {
     if (
       !object(operation.input) ||
       typeof operation.input.name !== "string" ||
-      typeof operation.input.address !== "string"
+      typeof operation.input.address !== "string" ||
+      !optionalText(operation.input.phone) ||
+      !optionalText(operation.input.contactName) ||
+      !optionalText(operation.input.openingHours) ||
+      !optionalText(operation.input.instructions)
     )
       return null;
     const input = normalizeWarehouseInput(operation.input);
@@ -226,7 +341,7 @@ export async function writeWarehouseForSession(
       body:
         operation.kind === "archive"
           ? { archived: operation.archived }
-          : { name: operation.input.name, address: operation.input.address },
+          : operation.input,
       bearer,
       expectedCompany: companyId,
     });
@@ -238,7 +353,21 @@ export async function writeWarehouseForSession(
     if (response.status === 400) return { status: "invalid" };
     if (response.status === 404 && operation.kind !== "create")
       return { status: "not-found" };
-    if (response.status === 409) return companyConflict(response);
+    if (response.status === 409) {
+      const copy = response.clone();
+      const conflict = await companyConflict(response);
+      if (conflict.refusal) return conflict;
+      const detail = await readBackendBody(copy);
+      const blocking = operation.kind === "archive" ? parseBlocking(detail) : null;
+      if (blocking) return { status: "conflict", blocking };
+      if (
+        operation.kind !== "archive" &&
+        object(detail) &&
+        detail.code === "WAREHOUSE_NAME_TAKEN"
+      )
+        return { status: "conflict", duplicateName: true };
+      return conflict;
+    }
     if (!response.ok) return { status: "uncertain" };
     const body = await readBackendBody(response);
     if (!object(body) || body.success !== true || !object(body.data))

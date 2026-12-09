@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AUDIT_ACTIONS, isAuditActors, isAuditPage, type AuditAction, type AuditEntry } from "./audit-contract";
+import { AUDIT_ACTIONS, auditExportQuery, auditQuery, isAuditActors, isAuditExport, isAuditPage, type AuditAction, type AuditEntry } from "./audit-contract";
 import { AUDIT_TYPE_LABELS, auditSentence, planChange, planLabel, statusChange, SYSTEM_PLAN_LINK, SINCE_REGISTRATION } from "./audit-copy";
 
 const owner = { id: "10000000-0000-4000-8000-000000000001", name: "Platform Owner" };
@@ -18,6 +18,7 @@ test.describe("OD-80 one shared translator: audit sentences in English and Arabi
     [entry("COMPANY_REACTIVATED"), "Reactivated the company", "إعادة تفعيل الشركة"],
     [entry("COMPANY_CREATED"), "Created the company", "إنشاء الشركة"],
     [entry("COMPANY_ADMIN_INVITED"), "Sent a new admin invitation", "إرسال دعوة جديدة لمدير الشركة"],
+    [entry("COMPANY_ADMIN_INVITATION_REVOKED"), "Revoked the admin invitation", "إلغاء دعوة مدير الشركة"],
     [entry("PLAN_ASSIGNED", { previousPlan: legacy, plan: basic }), "Changed the plan to Basic · Version 2", "تغيير الباقة إلى الأساسية · الإصدار 2"],
     [entry("LIMIT_EXCEPTION_ADDED", { limit: { key: "maxDrivers", value: 12 } }), "Raised the Drivers limit to 12", "رفع الحد «السائقون» إلى 12"],
     [entry("LIMIT_EXCEPTION_ADDED", { limit: { key: "maxMerchants", value: null } }), "Made the Merchants limit unlimited", "جعل الحد «التجار» بلا حدود"],
@@ -80,5 +81,36 @@ test.describe("BR-053 audit response contract rejects anything raw", () => {
   test("actor picker options need a real id and name", () => {
     expect(isAuditActors({ items: [owner] })).toBe(true);
     expect(isAuditActors({ items: [{ id: "owner", name: "Owner" }] })).toBe(false);
+  });
+});
+
+const id = "30000000-0000-4000-8000-000000000009";
+test.describe("FR-PL-04 audit export request and response", () => {
+  test("the export carries exactly the list filters and never paging", () => {
+    expect(auditExportQuery({ action: "auditExport", userId: "u" })).toBe("");
+    const query = new URLSearchParams(auditExportQuery({ action: "auditExport", userId: "u", actorId: owner.id, companyId: id, type: "PAYMENTS", from: "2026-12-01", to: "2026-12-31", search: " قدس " }) ?? "");
+    expect(Object.fromEntries(query)).toEqual({ actorId: owner.id, companyId: id, type: "PAYMENTS", from: "2026-12-01", to: "2026-12-31", search: "قدس" });
+    expect(auditExportQuery({ action: "auditExport", userId: "u", page: 2 })).toBeNull();
+    expect(auditExportQuery({ action: "auditExport", userId: "u", pageSize: 100 })).toBeNull();
+    expect(auditExportQuery({ action: "auditExport", userId: "u", limit: 5 })).toBeNull();
+  });
+  test("rejects the same invalid filters as the list", () => {
+    for (const bad of [{ actorId: "owner" }, { companyId: "1" }, { type: "PROFILE" }, { from: "2026-02-30" }, { from: "2026-12-31", to: "2026-12-01" }, { search: "x".repeat(101) }])
+      expect(auditExportQuery({ action: "auditExport", userId: "u", ...bad })).toBeNull();
+  });
+  test("the list query is unchanged and still pages", () => {
+    expect(auditQuery({ action: "audit", userId: "u" })).toBe("page=1&pageSize=25");
+    expect(auditQuery({ action: "audit", userId: "u", page: 2, pageSize: 50, companyId: id })).toBe(`page=2&pageSize=50&companyId=${id}`);
+  });
+  test("accepts only a CSV file with counts", () => {
+    const ok = { filename: "fleetora-audit-log.csv", csv: "\uFEFFWhen\r\n", rowCount: 0, total: 0, truncated: false };
+    expect(isAuditExport(ok)).toBe(true);
+    expect(isAuditExport({ ...ok, filename: "../x.csv" })).toBe(false);
+    expect(isAuditExport({ ...ok, filename: "audit.html" })).toBe(false);
+    expect(isAuditExport({ ...ok, csv: 5 })).toBe(false);
+    expect(isAuditExport({ ...ok, rowCount: -1 })).toBe(false);
+    expect(isAuditExport({ ...ok, truncated: "no" })).toBe(false);
+    expect(isAuditExport({ ...ok, extra: 1 })).toBe(false);
+    expect(isAuditExport(null)).toBe(false);
   });
 });

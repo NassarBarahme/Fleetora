@@ -13,17 +13,20 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table } from "@/components/ui/table";
+import { Toast } from "@/components/ui/toast";
 import { PlatformShell } from "@/features/platform/platform-shell";
 import { record } from "@/features/platform/platform-contract";
 import { isPlanList, isPlanResult } from "@/features/plans/plan-contract";
-import { formatDateTime, formatRelativeAge } from "@/lib/date-time";
+import { formatDate, formatDateTime, formatRelativeAge } from "@/lib/date-time";
 import { useLocale } from "@/lib/i18n";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { cn } from "@/lib/utils";
 import { useCompanyRequest } from "./company-client";
+import { EXPIRY_WINDOWS, SORT_OPTIONS, filterRequest, parsePhase, parseSort, parseWindow, readFilters, writeFilters, type SubscriptionFilters } from "./company-filters";
 import { COMPANY_STATUSES, companyPlanName, isCompany, isCompanyPage, type CompanyPage, type CompanyStatus } from "./company-contract";
 import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
 import { CompanyDialog } from "./company-dialog";
+import { CompanyQuickActions } from "./company-quick-actions";
 import { CompanyFields, basicCompanyInput } from "./company-fields";
 import { usePlatformIdentity } from "./company-transitions";
 
@@ -45,11 +48,14 @@ export function CompaniesList() {
   const status: CompanyStatus | "" = isStatus(rawStatus) ? rawStatus : "";
   const rawPlan = params.get("plan");
   const planId = rawPlan && uuid.test(rawPlan) ? rawPlan : "";
+  // OD-95: subscription phase, expiry window, near plan limit and sort live in the URL like the other filters.
+  const subscription = readFilters(params);
+  const { phase, expires, near, sort } = subscription;
   // UX-01: the search draft stays local and never enters the URL.
   const searchState = useDebouncedSearch();
   const search = searchState.search;
   const [page, setPage] = useState({ key: "", value: 1 });
-  const filterKey = `${status}|${planId}|${search}`;
+  const filterKey = `${status}|${planId}|${phase}|${expires}|${near}|${sort}|${search}`;
   if (page.key !== filterKey) setPage({ key: filterKey, value: 1 });
   const current = page.key === filterKey ? page.value : 1;
   const [reload, setReload] = useState(0);
@@ -60,20 +66,21 @@ export function CompaniesList() {
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    void request({ action: "companies", page: current, pageSize: PAGE_SIZE, search, status, ...(planId ? { planId } : {}) }).then((result) => {
+    void request({ action: "companies", page: current, pageSize: PAGE_SIZE, search, status, ...(planId ? { planId } : {}), ...filterRequest({ phase, expires, near, sort }) }).then((result) => {
       if (!active) return;
       if (result.status === "ready" && isCompanyPage(result.data)) setList({ key: readKey, data: result.data, error: "" });
       else setList({ key: readKey, data: null, error: result.status === "ready" ? "unavailable" : String(result.status) });
     });
     return () => { active = false; };
-  }, [ready, request, current, search, status, planId, readKey]);
+  }, [ready, request, current, search, status, planId, phase, expires, near, sort, readKey]);
   const loaded = list?.key === readKey ? list : null;
   const counts = list?.data?.counts ?? null;
 
-  const setUrl = (next: { status?: CompanyStatus | ""; plan?: string }) => {
+  const setUrl = (next: { status?: CompanyStatus | ""; plan?: string; subscription?: Partial<SubscriptionFilters> }) => {
     const url = new URL(window.location.href);
     for (const [key, value] of [["status", next.status ?? status], ["plan", next.plan ?? planId]] as const)
       if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+    writeFilters(url, { ...subscription, ...next.subscription });
     window.history.pushState(null, "", `${url.pathname}${url.search}`);
   };
   // UX-01 plan picker: server-side search over the catalogue (archived plans included: companies may keep them).
@@ -92,9 +99,11 @@ export function CompaniesList() {
     if (result.status !== "ready" || !isPlanList(result.data)) throw new Error("Plans unavailable");
     return result.data.items.map((item) => ({ value: item.id, label: ar ? item.nameAr : item.nameEn }));
   }, [request, ar]);
-  const filtered = Boolean(status || planId || search);
-  const clearFilters = () => { searchState.setText(""); setPlan(null); setUrl({ status: "", plan: "" }); };
+  const filtered = Boolean(status || planId || search || phase || expires || near || sort);
+  const clearFilters = () => { searchState.setText(""); setPlan(null); setUrl({ status: "", plan: "", subscription: { phase: "", expires: 0, near: false, sort: "" } }); };
 
+  const [done, setDone] = useState<[string, string] | null>(null);
+  const quickDone = (message: [string, string]) => { setDone(message); setReload((value) => value + 1); };
   const [create, setCreate] = useState(false), [busy, setBusy] = useState(false), [createError, setCreateError] = useState("");
   const [invitation, setInvitation] = useState<{ url?: string; delivery: string } | null>(null), [copied, setCopied] = useState(false);
   async function createCompany(event: FormEvent<HTMLFormElement>) {
@@ -130,6 +139,7 @@ export function CompaniesList() {
         {ready && <Button variant="outline" onClick={() => setReload((value) => value + 1)}>{c("Refresh", "تحديث")}</Button>}
       </PageHeader>
       {identityError && <ErrorState title={c(...(companyErrors[identityError] ?? companyErrors.unavailable))} />}
+      <div aria-live="polite">{done && <div className="mb-4"><Toast onDismiss={() => setDone(null)} dismissLabel={c("Dismiss", "إغلاق")}>{c(done[0], done[1])}</Toast></div>}</div>
       {invitation && <section role="status" className="mb-4 space-y-3 rounded-lg border bg-surface p-4">
         <p>{invitation.delivery === "EMAIL" ? c("Activation invitation sent by email.", "أُرسلت دعوة التفعيل بالبريد الإلكتروني.") : c("Email is unavailable. Share the activation link securely with the primary admin.", "البريد غير متاح. شارك رابط التفعيل بأمان مع المدير الأساسي.")}</p>
         {invitation.url && <Button variant="outline" onClick={async () => {
@@ -165,6 +175,35 @@ export function CompaniesList() {
               onChange={(option) => { setPlan(option); resolved.current = option?.value ?? ""; setUrl({ plan: option?.value ?? "" }); }} search={searchPlans}
               messages={{ loading: c("Loading plans…", "جارٍ تحميل الباقات…"), empty: c("No plans match.", "لا توجد باقات مطابقة."), error: c("Plans could not be loaded.", "تعذّر تحميل الباقات.") }} />
           </div>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="company-phase">{c("Subscription", "الاشتراك")}</Label>
+            <Select id="company-phase" value={phase} onChange={(event) => setUrl({ subscription: { phase: parsePhase(event.target.value) } })}>
+              <option value="">{c("Any subscription", "أي اشتراك")}</option>
+              <option value="ACTIVE">{c("Active", "نشط")}</option>
+              <option value="GRACE">{c(...subscriptionPhases.GRACE)}</option>
+              <option value="READ_ONLY">{c(...subscriptionPhases.READ_ONLY)}</option>
+            </Select>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="company-expiry">{c("Subscription ends", "انتهاء الاشتراك")}</Label>
+            <Select id="company-expiry" value={String(expires)} onChange={(event) => setUrl({ subscription: { expires: parseWindow(event.target.value) } })}>
+              <option value="0">{c("Any time", "في أي وقت")}</option>
+              {EXPIRY_WINDOWS.map((days) => <option key={days} value={days}>{c(`Within ${days} days`, `خلال ${days} يومًا`)}</option>)}
+            </Select>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="company-usage">{c("Plan usage", "استخدام الباقة")}</Label>
+            <Select id="company-usage" value={near ? "1" : ""} onChange={(event) => setUrl({ subscription: { near: event.target.value === "1" } })}>
+              <option value="">{c("Any usage", "أي استخدام")}</option>
+              <option value="1">{c("Near a limit (90% or more)", "قريبة من حد (90% أو أكثر)")}</option>
+            </Select>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="company-sort">{c("Sort by", "الترتيب")}</Label>
+            <Select id="company-sort" value={sort} onChange={(event) => setUrl({ subscription: { sort: parseSort(event.target.value) } })}>
+              {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{c(option.label[0], option.label[1])}</option>)}
+            </Select>
+          </div>
           {filtered && <div className="sm:col-span-2"><Button variant="ghost" onClick={clearFilters}>{c("Clear filters", "مسح الفلاتر")}</Button></div>}
         </div>
       </>}
@@ -172,13 +211,14 @@ export function CompaniesList() {
       {loaded?.error && <ErrorState title={c("Companies could not be loaded", "تعذّر تحميل الشركات")} hint={c(...(companyErrors[loaded.error] ?? companyErrors.unavailable))}
         action={<Button onClick={() => setReload((value) => value + 1)}>{c("Retry", "إعادة المحاولة")}</Button>} />}
       {items && !items.length && (filtered
-        ? <EmptyState title={c("No companies match these filters.", "لا توجد شركات مطابقة لهذه الفلاتر.")} hint={c("Try another status, plan or search.", "جرّب حالة أو باقة أو بحثًا آخر.")} action={<Button variant="outline" onClick={clearFilters}>{c("Clear filters", "مسح الفلاتر")}</Button>} />
+        ? <EmptyState title={c("No companies match these filters.", "لا توجد شركات مطابقة لهذه الفلاتر.")} hint={c("Try another status, plan, subscription filter or search.", "جرّب حالة أو باقة أو فلتر اشتراك أو بحثًا آخر.")} action={<Button variant="outline" onClick={clearFilters}>{c("Clear filters", "مسح الفلاتر")}</Button>} />
         : <EmptyState title={c("No companies yet.", "لا توجد شركات بعد.")} hint={c("Create a company or wait for registrations to review.", "أنشئ شركة أو انتظر طلبات التسجيل لمراجعتها.")} action={<Button variant="outline" onClick={() => setCreate(true)}>{c("Create company", "إنشاء شركة")}</Button>} />)}
       {items && items.length > 0 && <>
         <Table aria-label={c("Companies", "الشركات")}>
           <thead className="border-b bg-secondary text-xs leading-5 text-muted-foreground">
-            <tr>{[c("Company", "الشركة"), c("City", "المدينة"), c("Status", "الحالة"), c("Plan", "الباقة"), c("Created", "تاريخ الإنشاء")].map((label) =>
-              <th key={label} scope="col" className="px-4 py-3 text-start font-semibold whitespace-nowrap">{label}</th>)}</tr>
+            <tr>{[c("Company", "الشركة"), c("City", "المدينة"), c("Status", "الحالة"), c("Plan", "الباقة"), c("Subscription ends", "انتهاء الاشتراك"), c("Created", "تاريخ الإنشاء")].map((label) =>
+              <th key={label} scope="col" className="px-4 py-3 text-start font-semibold whitespace-nowrap">{label}</th>)}
+              <th scope="col" className="px-4 py-3"><span className="sr-only">{c("Quick actions", "إجراءات سريعة")}</span></th></tr>
           </thead>
           <tbody className="divide-y divide-border">
             {items.map((item) => <tr key={item.id} onClick={open(item.id)} className="cursor-pointer align-middle transition-colors hover:bg-muted/70 focus-within:bg-primary-subtle motion-reduce:transition-none">
@@ -189,7 +229,9 @@ export function CompaniesList() {
               <td className="px-4 py-3"><StatusBadge value={item.status}>{statusLabel(item.status)}</StatusBadge></td>
               <td className="px-4 py-3 whitespace-nowrap">{item.platformPlan ? <>{companyPlanName(item.platformPlan, locale)} · <bdi className="tabular-nums">v{item.platformPlan.version}</bdi></> : "—"}
                 {item.subscriptionPhase && item.subscriptionPhase !== "ACTIVE" && <StatusBadge value={item.subscriptionPhase} className="ms-2">{c(...subscriptionPhases[item.subscriptionPhase])}</StatusBadge>}</td>
+              <td className="px-4 py-3 whitespace-nowrap">{item.subscriptionEndsOn ? <bdi>{formatDate(item.subscriptionEndsOn, locale)}</bdi> : <span className="text-muted-foreground">{c("No end date", "بلا تاريخ انتهاء")}</span>}</td>
               <td className="px-4 py-3 whitespace-nowrap">{item.createdAt ? <time dateTime={item.createdAt} title={formatDateTime(item.createdAt, locale)}>{formatRelativeAge(item.createdAt, now, locale)}</time> : "—"}</td>
+              <td className="px-4 py-2 text-end"><CompanyQuickActions company={item} onDone={quickDone} /></td>
             </tr>)}
           </tbody>
         </Table>
