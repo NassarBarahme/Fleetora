@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { ParcelsModule } from '../parcels/parcels.module.js';
+import { FleetModule } from '../fleet/fleet.module.js';
+import { FleetEventsModule } from '../fleet/fleet-events.module.js';
 import { DriverAuthController } from './driver-auth.controller.js';
 import { DriverAccessController } from './driver-access.controller.js';
 import { DriverIdentityRepository } from './driver-identity.repository.js';
@@ -10,12 +12,14 @@ import { DriverTasksController } from './driver-tasks.controller.js';
 import { DriverTasksRepository } from './driver-tasks.repository.js';
 import { DriverTasksService } from './driver-tasks.service.js';
 import { DriverParcelService } from './driver-parcel.service.js';
+import { DriverLocationController } from './driver-location.controller.js';
 @Module({
-  imports: [AuthModule, ParcelsModule],
+  imports: [AuthModule, ParcelsModule, FleetModule, FleetEventsModule],
   controllers: [
     DriverAuthController,
     DriverAccessController,
     DriverTasksController,
+    DriverLocationController,
   ],
   providers: [
     DriverIdentityRepository,

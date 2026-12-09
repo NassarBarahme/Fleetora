@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
   validateTelemetry,
@@ -116,6 +117,35 @@ describe('trusted driver telemetry policy', () => {
         now,
       ),
     ).not.toThrow();
+  });
+  it('DRIVER_API_V1 §3.4: 409 LOCATION_OUT_OF_ORDER and 429 RATE_LIMITED with whole retry seconds', () => {
+    const previous = {
+      sequence: 3,
+      latitude: 31.9,
+      longitude: 35.2,
+      capturedAt: now - 5000,
+      receivedAt: now - 5000,
+      accuracy: 5,
+    };
+    const failure = (input: typeof sample, prior: typeof previous) => {
+      try {
+        assertTelemetryOrder(validateTelemetry(input, now), prior, now);
+      } catch (error) {
+        if (error instanceof HttpException) return error;
+        throw error;
+      }
+      throw new Error('expected a rejection');
+    };
+    for (const sequence of [3, 2]) {
+      const error = failure({ ...sample, sequence }, previous);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toMatchObject({ code: 'LOCATION_OUT_OF_ORDER' });
+    }
+    for (const [elapsed, seconds] of [[0, 2], [500, 2], [1000, 1], [1999, 1]]) {
+      const error = failure({ ...sample, sequence: 4 }, { ...previous, receivedAt: now - elapsed });
+      expect(error.getStatus()).toBe(429);
+      expect(error.getResponse()).toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: seconds });
+    }
   });
   it('uses geographic distance without swapping longitude/latitude', () => {
     expect(distanceMeters(0, 0, 0, 1)).toBeCloseTo(111195, -1);

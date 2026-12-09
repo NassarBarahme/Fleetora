@@ -114,3 +114,24 @@ test("validates realtime payloads and headquarters writes at the boundary", () =
   expect(parseHeadquartersEvent({ companyId: "company-a", headquarters: saved }, "company-a")?.headquarters).toEqual({ ...saved, locality: null, street: null, landmark: null });
   expect(parseHeadquartersEvent({ companyId: "company-a", headquarters: { ...saved, locality: 5 } }, "company-a")).toBeNull();
 });
+
+test("Driver API PR-4: a fresh point from /driver/location is Online for 45 s, then Offline (fake clock)", () => {
+  // Shape produced by GET /fleet/locations and fleet:location-updated after POST /driver/location.
+  const started = Date.parse("2026-12-08T10:00:00.000Z");
+  const received = started + 1_200;
+  const tracking = { revision: 2, sharing: true, sharingStartedAt: new Date(started).toISOString(),
+    location: { latitude: 31.9, longitude: 35.2, capturedAt: new Date(received - 200).toISOString(), receivedAt: new Date(received).toISOString(), accuracy: 8, speed: 4, heading: 90 } };
+  const wire = { companyId: "company-a", serverTime: new Date(received).toISOString(), freshnessSeconds: 45, headquarters: null,
+    drivers: [{ id: "driver-a", name: "Driver", phone: "+970599000001", vehicle: null, tracking }] };
+  const parsed = parseSnapshot(wire, "company-a");
+  expect(parsed).not.toBeNull();
+  const [row] = parsed!.drivers;
+  expect(isDriverOnline(row, received, parsed!.freshnessSeconds)).toBe(true);
+  expect(isDriverOnline(row, received - 200 + 45_000, parsed!.freshnessSeconds)).toBe(true);
+  expect(isDriverOnline(row, received - 200 + 45_001, parsed!.freshnessSeconds)).toBe(false);
+  expect(countDriverLocationStates(parsed!.drivers, received + 60_000, 45)).toEqual({ online: 0, offline: 1, noLocation: 0 });
+  const event = parseTrackingEvent({ companyId: "company-a", driverId: "driver-a", serverTime: wire.serverTime, tracking }, "company-a");
+  expect(event?.tracking).toEqual(row.tracking);
+  // Stop keeps the last point but the driver is Offline at once.
+  expect(isDriverOnline({ ...row, tracking: { ...row.tracking, sharing: false, revision: 3 } }, received, 45)).toBe(false);
+});

@@ -222,3 +222,79 @@ Backend only: `POST /driver/parcels/:id/start-delivery`, `/delivered`, `/failed`
 8. **Not mine → 404:** `Invoke-DriverAction '<parcel id of another driver>' 'start-delivery' @{ revision = 1 }`. Expected: 404 `PARCEL_NOT_FOUND`.
 9. **Staff token → 403:** call any action with an admin token in `$headers`. Expected: 403 `DRIVER_REQUIRED`.
 10. **Account states (OD-118):** suspend the driver in the web admin → every action returns 403 `DRIVER_SUSPENDED` while `Get-DriverParcel` still works; reactivate. Offboard a throwaway driver → 403 `DRIVER_OFFBOARDED`. Revoke access → 401.
+
+
+## Driver API v1 PR-4 location sharing (`feature/driver-api-location`)
+
+Backend only: `POST /driver/location/sharing`, `DELETE /driver/location/sharing/:sessionId`, `POST /driver/location` (DRIVER_API_V1 §3.4, OD-118, OD-121, OD-137). Rebuild and restart the local Docker backend from this branch first (only if you own the stack). Run in PowerShell; reuse `$api` and `$headers` from step 2 of the PR-2 section (sign in again if the 10-minute access token expired). In a browser, sign in to the web app as the driver's Company Admin and open `/app/live-map` (التتبع المباشر) next to the terminal.
+
+1. **Helpers:**
+
+   ```powershell
+   function Invoke-DriverLocation($method, $path, $body) {
+     try {
+       $params = @{ Method = $method; Uri = "$api$path"; Headers = $headers }
+       if ($body) { $params.ContentType = 'application/json'; $params.Body = ($body | ConvertTo-Json -Compress) }
+       (Invoke-RestMethod @params).data
+     } catch {
+       $err = $_.ErrorDetails.Message | ConvertFrom-Json
+       [pscustomobject]@{ http = $_.Exception.Response.StatusCode.value__; code = $err.code; message = $err.message; retryAfterSeconds = $err.retryAfterSeconds }
+     }
+   }
+   function Send-DriverPoint($sessionId, $sequence, $lat, $lon) {
+     Invoke-DriverLocation Post '/driver/location' @{
+       sessionId = $sessionId; sequence = $sequence; latitude = $lat; longitude = $lon
+       capturedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+       accuracy = 8; speed = 4; heading = 90
+     }
+   }
+   ```
+
+2. **Start sharing:**
+
+   ```powershell
+   Invoke-DriverLocation Post '/driver/location/sharing' @{ expectedRevision = 0 }
+   $s = Invoke-DriverLocation Post '/driver/location/sharing' @{ consent = $true; expectedRevision = 0 }
+   $s
+   ```
+
+   Expected: the first call is 400 (no consent). `$s` is `sessionId`, `revision` 1, `sharing` True. If it is 409 `REVISION_CONFLICT` the driver shared before: use the `revision` from your last stop (see BLOCKED item 1 in DECISIONS.md if it is unknown). On `/app/live-map` nothing moves yet: sharing without a point does not make the driver Online.
+3. **Send points (Nablus, about 30 m apart, every 5 s):**
+
+   ```powershell
+   $lat = 32.2211; $lon = 35.2544
+   foreach ($n in 1..6) { Send-DriverPoint $s.sessionId $n ($lat + $n * 0.0003) $lon; Start-Sleep -Seconds 5 }
+   ```
+
+   Expected: each call returns `accepted` True. On `/app/live-map`, within a few seconds of the first point and without reloading, the driver's marker appears at the point and moves north with each point; the driver is counted under the **Online** (متصل) filter, and the driver details show "Online now" (متصل الآن), speed 14 km/h, heading 90°, accuracy 8 m. Reloading the page shows the same position (REST snapshot).
+4. **Interval and order:**
+
+   ```powershell
+   Send-DriverPoint $s.sessionId 7 ($lat + 0.0021) $lon; Send-DriverPoint $s.sessionId 8 ($lat + 0.0022) $lon
+   Start-Sleep -Seconds 3; Send-DriverPoint $s.sessionId 7 ($lat + 0.0021) $lon
+   Send-DriverPoint $s.sessionId 9 91 $lon
+   ```
+
+   Expected: the second point is 429 `RATE_LIMITED` with `retryAfterSeconds` 1 or 2; the replayed sequence 7 is 409 `LOCATION_OUT_OF_ORDER`; latitude 91 is 400. The map keeps the last accepted point.
+5. **Goes Offline after 45 s:** send nothing for 50 seconds. Expected: within about 45 s of the last accepted point the driver moves to the **Offline** (غير متصل) filter, the details show "Previous location" (موقع سابق) and the marker stays at the last position, muted. One more point (`Send-DriverPoint $s.sessionId 10 ($lat + 0.0024) $lon`) makes the driver Online again.
+6. **Stop sharing:**
+
+   ```powershell
+   $stop = Invoke-DriverLocation Delete "/driver/location/sharing/$($s.sessionId)"
+   $stop
+   Send-DriverPoint $s.sessionId 11 ($lat + 0.0025) $lon
+   Invoke-DriverLocation Delete "/driver/location/sharing/$([guid]::NewGuid())"
+   ```
+
+   Expected: `$stop` is `revision` (one higher than the last point) and `sharing` False; the map shows the driver Offline at once, last position kept. The point after stop and the random session are 400 `SHARING_NOT_ACTIVE`.
+7. **Restart with the revision:** `Invoke-DriverLocation Post '/driver/location/sharing' @{ consent = $true; expectedRevision = 0 }` → 409 `REVISION_CONFLICT`. Then `$s = Invoke-DriverLocation Post '/driver/location/sharing' @{ consent = $true; expectedRevision = $stop.revision }` → a new `sessionId`. Starting again now → 409 `SHARING_ALREADY_ACTIVE`. Stop it with `Invoke-DriverLocation Delete "/driver/location/sharing/$($s.sessionId)"`.
+8. **Wrong token kinds:** with an admin token in `$headers`, any of the three calls → 403 `DRIVER_REQUIRED`. With the driver token, `Invoke-RestMethod -Uri "$api/fleet/locations" -Headers $headers` → 403 `DRIVER_ENDPOINT_ONLY`. Signed in to the web app as Operations, Accountant or Warehouse, `/app/live-map` is not available (OD-38).
+9. **Account states (OD-118):** suspend the driver in the web admin → start and points return 403 `DRIVER_SUSPENDED`, stop still works (OD-140); reactivate. Offboard a throwaway driver → all three 403 `DRIVER_OFFBOARDED`. Revoke access → 401.
+10. **Read the sharing state (OD-138):**
+
+    ```powershell
+    Invoke-DriverLocation Get '/driver/location/sharing'
+    ```
+
+    Expected: while sharing, `sharing` True with `sessionId`, `revision` and `startedAt`; after a stop, `sharing` False with `revision` only. To simulate a lost app state, clear `$s`, read the state, then stop with the returned `sessionId` (`Invoke-DriverLocation Delete "/driver/location/sharing/$((Invoke-DriverLocation Get '/driver/location/sharing').sessionId)"`) and start again with the returned `revision`. With an admin token → 403 `DRIVER_REQUIRED`; offboarded driver → 403 `DRIVER_OFFBOARDED`.
+11. **Suspend / offboard / revoke end sharing (OD-139):** start sharing and send points until the driver is Online on `/app/live-map`, then suspend the driver in the web admin. Expected: without reloading, the driver's marker disappears from the map and the driver no longer counts as Online or Offline (no location); `Invoke-DriverLocation Get '/driver/location/sharing'` shows `sharing` False with a higher `revision`. Reactivate: a point with the old `$s.sessionId` → 400 `SHARING_NOT_ACTIVE`; sharing starts again only with `consent = $true` and the new `revision`. Repeat with Revoke access (sign in again after re-inviting) and with Offboard on a throwaway driver (marker disappears; every location call 403 `DRIVER_OFFBOARDED`).

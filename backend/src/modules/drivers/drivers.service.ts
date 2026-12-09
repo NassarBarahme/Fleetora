@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { DriversRepository } from './drivers.repository.js';
+import { FleetEvents } from '../fleet/fleet-events.js';
 import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
 import type { DriverInputDto } from './dto/driver-input.dto.js';
 import type {
@@ -34,6 +35,7 @@ export class DriversService {
   constructor(
     @Inject(DriversRepository) private readonly repository: DriversRepository,
     @Inject(VehiclesRepository) private readonly vehicles: VehiclesRepository,
+    @Inject(FleetEvents) private readonly events: FleetEvents,
   ) {}
 
   private companyId(actor: TokenPayload | undefined): string {
@@ -165,7 +167,9 @@ export class DriversService {
     reason?: string,
   ): Promise<DriverDetails> {
     this.companyId(actor);
-    await this.repository.setSuspended(actor, id, suspended, reason);
+    // OD-139: suspension ends sharing; announce it after commit.
+    const ended = await this.repository.setSuspended(actor, id, suspended, reason);
+    if (ended) this.events.publish({ name: 'fleet:driver-status-changed', data: ended });
     return this.details(actor, id);
   }
 }

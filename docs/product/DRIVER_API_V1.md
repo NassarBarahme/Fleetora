@@ -1,7 +1,7 @@
 # Fleetora Driver API v1 — contract
 
 - **Status:** owner-approved 2026-12-07 (OD-115..OD-122). Audience: the Flutter driver app team.
-- **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 on `feature/driver-api-actions` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
+- **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 merged to `main` (PR #81, `feature/driver-api-actions`), PR-4 on `feature/driver-api-location` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
 - **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection, custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
 
@@ -89,16 +89,23 @@ Logout ends the access token immediately as well as the refresh token.
 | POST | `/driver/parcels/:id/delivered` | `{ revision, note?: string ≤1000 }` | `ParcelDetail` | as above + 409 `COD_REQUIRED` when `amountToCollect` > 0 (OD-117) |
 | POST | `/driver/parcels/:id/failed` | `{ revision, reason: FailureReason, note?: string ≤1000 }` | `ParcelDetail` | as above + 400 when `reason` is unknown or `OTHER` has no note |
 
-### 3.4 Location sharing — Planned (PR-4)
+### 3.4 Location sharing — Available (PR-4)
 
 | Method | Path | Body | 200 `data` | Errors |
 | --- | --- | --- | --- | --- |
-| POST | `/driver/location/sharing` | `{ consent: true, expectedRevision: integer ≥0 }` | `{ sessionId, revision, sharing: true }` | 400 no consent; 403 `DRIVER_SUSPENDED`; 409 stale revision or already sharing |
-| DELETE | `/driver/location/sharing/:sessionId` | — | `{ revision, sharing: false }` | 400 unknown session |
-| POST | `/driver/location` | `{ sessionId, sequence: 1.., latitude, longitude, capturedAt: ISO-Z with ms, accuracy?: m 0..10000, speed?: m/s 0..100, heading?: 0..<360 }` | `{ accepted: true }` | 400 invalid or stale point; 409 out-of-order `sequence`; 429 faster than one point every 2 s |
+| GET | `/driver/location/sharing` | — | `{ sharing: true, sessionId, revision, startedAt }` or `{ sharing: false, revision }` (OD-138) | 401; 403 `DRIVER_OFFBOARDED` (suspended drivers can read) |
+| POST | `/driver/location/sharing` | `{ consent: true, expectedRevision: integer ≥0 }` | `{ sessionId, revision, sharing: true }` | 400 no consent (no code); 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 409 `REVISION_CONFLICT` (stale `expectedRevision`) / `SHARING_ALREADY_ACTIVE` |
+| DELETE | `/driver/location/sharing/:sessionId` | — | `{ revision, sharing: false }` | 400 `SHARING_NOT_ACTIVE` (not the current session; a malformed id has no code); 403 `DRIVER_OFFBOARDED` |
+| POST | `/driver/location` | `{ sessionId, sequence: 1.., latitude, longitude, capturedAt: ISO-Z with ms, accuracy?: m 0..10000, speed?: m/s 0..100, heading?: 0..<360 }` | `{ accepted: true }` | 400 invalid or stale point (no code); 400 `SHARING_NOT_ACTIVE` (session stopped, replaced or not this driver's); 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 409 `LOCATION_OUT_OF_ORDER` (`sequence` or `capturedAt` not increasing); 429 `RATE_LIMITED` faster than one accepted point every 2 s |
 
 - Only the latest point is stored (OD-121). A driver is shown online to the company admin only while sharing and a point is fresher than 45 seconds.
-- Sharing requires explicit consent and is stopped by the driver. A suspended driver cannot start sharing (OD-118).
+- Sharing requires explicit consent and is stopped by the driver. A suspended driver cannot start sharing or send points (OD-118) but can still stop sharing (OD-140).
+- Suspension, offboarding and access revocation end the active session in the same transaction and clear the latest point, so the driver leaves Live Tracking at once (OD-139). The old `sessionId` then gets 400 `SHARING_NOT_ACTIVE`; after reinstatement the driver must consent again (a new session).
+- `revision` counts every change to the driver's sharing state (start, each accepted point, stop, end by OD-139). Send the `revision` from the last start or stop response as the next `expectedRevision`; the first start sends `0`.
+- After process death or a reinstall, call `GET /driver/location/sharing` (OD-138): resume with the returned `sessionId` (the next `sequence` must be higher than any sent before; if unknown, stop and start a new session) or stop it; when `sharing` is false use its `revision` as `expectedRevision`.
+- Recommended send interval: every 10 s while moving and every 30 s when stationary (well inside the 45 s Online window; the server minimum is 2 s). Never queue or replay old points.
+- A point is refused (400, no code) when `capturedAt` is more than 120 s old, more than 30 s in the future or before the sharing start, when a body field is unknown (including any worker or company id), or when the move from the last point is physically implausible. Do not replay refused points.
+- 400 messages on these routes are a single string, not a list.
 
 ## 4. Driver state machine (v1)
 
@@ -122,7 +129,7 @@ Every other transition stays with company staff. Only the assigned driver may ac
 | Code | HTTP | Meaning | Status |
 | --- | --- | --- | --- |
 | `INVALID_CREDENTIALS` | 401 | Phone or password wrong, or the account cannot sign in | Available |
-| `RATE_LIMITED` | 429 | Too many sign-in or activation attempts; see `retryAfterSeconds` / `Retry-After` | Available |
+| `RATE_LIMITED` | 429 | Too many sign-in or activation attempts, or location points closer than 2 s (PR-4); see `retryAfterSeconds` / `Retry-After` | Available |
 | `DRIVER_REQUIRED` | 403 | A non-driver token on a driver route | Available |
 | `DRIVER_ENDPOINT_ONLY` | 403 | A driver token on a staff route | Available |
 | `PLAN_LIMIT_REACHED` | 409 | Company plan limit (OD-90); not expected on driver routes | Available (shared) |
@@ -130,9 +137,12 @@ Every other transition stays with company staff. Only the assigned driver may ac
 | `PARCEL_NOT_FOUND` | 404 | No such parcel assigned to this driver | Available (PR-2) |
 | `DRIVER_OFFBOARDED` | 403 | The driver is offboarded | Available (PR-2) |
 | `DRIVER_SUSPENDED` | 403 | The driver is suspended; read-only | Available (PR-3) |
-| `REVISION_CONFLICT` | 409 | Stale `revision` | Available (PR-3) |
+| `REVISION_CONFLICT` | 409 | Stale `revision` (PR-3) or `expectedRevision` (PR-4) | Available (PR-3) |
 | `INVALID_TRANSITION` | 409 | The action is not allowed from the current status | Available (PR-3) |
 | `COD_REQUIRED` | 409 | The parcel has an amount to collect; v1 cannot deliver it | Available (PR-3) |
+| `SHARING_ALREADY_ACTIVE` | 409 | Location sharing is already on; stop it with its `sessionId` first | Available (PR-4) |
+| `SHARING_NOT_ACTIVE` | 400 | The `sessionId` is not this driver's active (for stop: current) sharing session | Available (PR-4) |
+| `LOCATION_OUT_OF_ORDER` | 409 | Duplicate or older `sequence` / `capturedAt`; drop the point | Available (PR-4) |
 
 A 401 without a code always means "session ended or token invalid". A 400 without a code is input validation.
 
