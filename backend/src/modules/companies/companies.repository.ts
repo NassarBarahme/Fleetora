@@ -205,7 +205,7 @@ export class CompaniesRepository {
       SELECT c.id FROM companies c
       LEFT JOIN LATERAL (SELECT a."endsOn" FROM company_plan_assignments a WHERE a."companyId"=c.id ORDER BY a.sequence DESC LIMIT 1) cur ON true
       WHERE (${status}='' OR (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END)=${status})
-      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
       AND (CASE WHEN cur."endsOn" IS NULL THEN ${bound.none}='yes' ELSE (${bound.min}='' OR cur."endsOn">=${bound.min}) AND (${bound.max}='' OR cur."endsOn"<=${bound.max}) END)
       AND (${nearIds === null ? 'all' : 'near'}='all' OR c.id = ANY(string_to_array(${nearList}, ',')))
@@ -226,7 +226,7 @@ export class CompaniesRepository {
       SELECT (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END) AS status, count(*)::int AS count
       FROM companies c
       LEFT JOIN LATERAL (SELECT a."endsOn" FROM company_plan_assignments a WHERE a."companyId"=c.id ORDER BY a.sequence DESC LIMIT 1) cur ON true
-      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
       AND (CASE WHEN cur."endsOn" IS NULL THEN ${bound.none}='yes' ELSE (${bound.min}='' OR cur."endsOn">=${bound.min}) AND (${bound.max}='' OR cur."endsOn"<=${bound.max}) END)
       AND (${nearIds === null ? 'all' : 'near'}='all' OR c.id = ANY(string_to_array(${nearList}, ',')))
