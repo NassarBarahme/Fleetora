@@ -271,7 +271,7 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
     expect(payments.rowCount).toBe((await read({ type: 'PAYMENTS' })).total);
     expect(payments.csv).toContain('PAYMENT_RECORDED');
     expect(payments.csv).not.toContain('COMPANY_APPROVED');
-    for (const query of [{ type: 'PROFILE' }, { pageSize: '5' }, { actorId: 'owner' }])
+    for (const query of [{ type: 'PROFILE' }, { pageSize: '5' }, { actorId: 'owner' }] as Record<string, string>[])
       await call('get', `/platform/audit/export?${new URLSearchParams(query)}`).expect(400);
   });
 
