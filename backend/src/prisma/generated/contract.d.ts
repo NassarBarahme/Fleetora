@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655'>;
+  StorageHashBase<'090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -300,6 +300,7 @@ export type FieldOutputTypes = {
     };
     readonly CompanyAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly actorId: CodecTypes['pg/text@1']['output'];
       readonly action: CodecTypes['pg/text@1']['output'];
@@ -330,6 +331,7 @@ export type FieldOutputTypes = {
     };
     readonly CompanyLimitException: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly limitKey: CodecTypes['pg/text@1']['output'];
       readonly value: CodecTypes['pg/int4@1']['output'] | null;
@@ -352,6 +354,7 @@ export type FieldOutputTypes = {
     };
     readonly CompanyPayment: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly periodFrom: CodecTypes['pg/text@1']['output'];
       readonly periodTo: CodecTypes['pg/text@1']['output'];
@@ -497,6 +500,7 @@ export type FieldOutputTypes = {
     };
     readonly MerchantAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly merchantId: CodecTypes['pg/text@1']['output'];
       readonly actorId: CodecTypes['pg/text@1']['output'];
@@ -771,6 +775,7 @@ export type FieldOutputTypes = {
     };
     readonly PlatformAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly actorId: CodecTypes['pg/text@1']['output'] | null;
       readonly subjectId: CodecTypes['pg/text@1']['output'];
       readonly action: CodecTypes['pg/text@1']['output'];
@@ -812,6 +817,7 @@ export type FieldOutputTypes = {
     };
     readonly PlatformPlanEvent: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly planId: CodecTypes['pg/text@1']['output'];
       readonly versionId: CodecTypes['pg/text@1']['output'];
       readonly actorId: CodecTypes['pg/text@1']['output'];
@@ -972,6 +978,7 @@ export type FieldOutputTypes = {
     };
     readonly ShipmentHistory: {
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly shipmentId: CodecTypes['pg/text@1']['output'];
       readonly event: CodecTypes['pg/text@1']['output'];
       readonly actorId: CodecTypes['pg/text@1']['output'] | null;
@@ -1145,6 +1152,7 @@ export type FieldInputTypes = {
     };
     readonly CompanyAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly actorId: CodecTypes['pg/text@1']['input'];
       readonly action: CodecTypes['pg/text@1']['input'];
@@ -1175,6 +1183,7 @@ export type FieldInputTypes = {
     };
     readonly CompanyLimitException: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly limitKey: CodecTypes['pg/text@1']['input'];
       readonly value: CodecTypes['pg/int4@1']['input'] | null;
@@ -1197,6 +1206,7 @@ export type FieldInputTypes = {
     };
     readonly CompanyPayment: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly periodFrom: CodecTypes['pg/text@1']['input'];
       readonly periodTo: CodecTypes['pg/text@1']['input'];
@@ -1342,6 +1352,7 @@ export type FieldInputTypes = {
     };
     readonly MerchantAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly merchantId: CodecTypes['pg/text@1']['input'];
       readonly actorId: CodecTypes['pg/text@1']['input'];
@@ -1616,6 +1627,7 @@ export type FieldInputTypes = {
     };
     readonly PlatformAccessEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly actorId: CodecTypes['pg/text@1']['input'] | null;
       readonly subjectId: CodecTypes['pg/text@1']['input'];
       readonly action: CodecTypes['pg/text@1']['input'];
@@ -1657,6 +1669,7 @@ export type FieldInputTypes = {
     };
     readonly PlatformPlanEvent: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly planId: CodecTypes['pg/text@1']['input'];
       readonly versionId: CodecTypes['pg/text@1']['input'];
       readonly actorId: CodecTypes['pg/text@1']['input'];
@@ -1817,6 +1830,7 @@ export type FieldInputTypes = {
     };
     readonly ShipmentHistory: {
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly shipmentId: CodecTypes['pg/text@1']['input'];
       readonly event: CodecTypes['pg/text@1']['input'];
       readonly actorId: CodecTypes['pg/text@1']['input'] | null;
@@ -1995,6 +2009,7 @@ export type StorageColumnTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly details: CodecTypes['pg/json@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
     };
     readonly company_admin_invitations: {
       readonly acceptedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
@@ -2029,6 +2044,7 @@ export type StorageColumnTypes = {
       readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly removedById: CodecTypes['pg/text@1']['output'] | null;
       readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly value: CodecTypes['pg/int4@1']['output'] | null;
     };
     readonly company_memberships: {
@@ -2051,6 +2067,7 @@ export type StorageColumnTypes = {
       readonly periodTo: CodecTypes['pg/text@1']['output'];
       readonly recordedById: CodecTypes['pg/text@1']['output'];
       readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly voidedById: CodecTypes['pg/text@1']['output'] | null;
       readonly voidReason: CodecTypes['pg/text@1']['output'] | null;
@@ -2159,6 +2176,7 @@ export type StorageColumnTypes = {
       readonly details: CodecTypes['pg/json@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly merchantId: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
     };
     readonly merchant_imports: {
       readonly companyId: CodecTypes['pg/text@1']['output'];
@@ -2465,6 +2483,7 @@ export type StorageColumnTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly details: CodecTypes['pg/json@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly subjectId: CodecTypes['pg/text@1']['output'];
     };
     readonly platform_admin_grants: {
@@ -2497,6 +2516,7 @@ export type StorageColumnTypes = {
       readonly details: CodecTypes['pg/json@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly planId: CodecTypes['pg/text@1']['output'];
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly versionId: CodecTypes['pg/text@1']['output'];
     };
     readonly platform_plan_versions: {
@@ -2598,6 +2618,7 @@ export type StorageColumnTypes = {
       readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly oldWorkerId: CodecTypes['pg/text@1']['output'] | null;
       readonly oldWorkerName: CodecTypes['pg/text@1']['output'] | null;
+      readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly shipmentId: CodecTypes['pg/text@1']['output'];
       readonly toStatus: CodecTypes['pg/text@1']['output'] | null;
     };
@@ -2840,6 +2861,7 @@ export type StorageColumnInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly details: CodecTypes['pg/json@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
     };
     readonly company_admin_invitations: {
       readonly acceptedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
@@ -2874,6 +2896,7 @@ export type StorageColumnInputTypes = {
       readonly removedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly removedById: CodecTypes['pg/text@1']['input'] | null;
       readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly value: CodecTypes['pg/int4@1']['input'] | null;
     };
     readonly company_memberships: {
@@ -2896,6 +2919,7 @@ export type StorageColumnInputTypes = {
       readonly periodTo: CodecTypes['pg/text@1']['input'];
       readonly recordedById: CodecTypes['pg/text@1']['input'];
       readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly voidedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly voidedById: CodecTypes['pg/text@1']['input'] | null;
       readonly voidReason: CodecTypes['pg/text@1']['input'] | null;
@@ -3004,6 +3028,7 @@ export type StorageColumnInputTypes = {
       readonly details: CodecTypes['pg/json@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly merchantId: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
     };
     readonly merchant_imports: {
       readonly companyId: CodecTypes['pg/text@1']['input'];
@@ -3310,6 +3335,7 @@ export type StorageColumnInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly details: CodecTypes['pg/json@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly subjectId: CodecTypes['pg/text@1']['input'];
     };
     readonly platform_admin_grants: {
@@ -3342,6 +3368,7 @@ export type StorageColumnInputTypes = {
       readonly details: CodecTypes['pg/json@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly planId: CodecTypes['pg/text@1']['input'];
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly versionId: CodecTypes['pg/text@1']['input'];
     };
     readonly platform_plan_versions: {
@@ -3443,6 +3470,7 @@ export type StorageColumnInputTypes = {
       readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly oldWorkerId: CodecTypes['pg/text@1']['input'] | null;
       readonly oldWorkerName: CodecTypes['pg/text@1']['input'] | null;
+      readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly shipmentId: CodecTypes['pg/text@1']['input'];
       readonly toStatus: CodecTypes['pg/text@1']['input'] | null;
     };
@@ -3624,6 +3652,7 @@ export type StorageColumnInputTypes = {
 export namespace Models {
   export type public_CompanyAccessEvent = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     companyId: CodecTypes['pg/text@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'];
     action: CodecTypes['pg/text@1']['output'];
@@ -3706,6 +3735,7 @@ export namespace Models {
   };
   export type public_PlatformPlanEvent = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     planId: CodecTypes['pg/text@1']['output'];
     versionId: CodecTypes['pg/text@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'];
@@ -3734,6 +3764,7 @@ export namespace Models {
   };
   export type public_CompanyLimitException = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     companyId: CodecTypes['pg/text@1']['output'];
     limitKey: CodecTypes['pg/text@1']['output'];
     value: CodecTypes['pg/int4@1']['output'] | null;
@@ -3749,6 +3780,7 @@ export namespace Models {
   };
   export type public_CompanyPayment = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     companyId: CodecTypes['pg/text@1']['output'];
     periodFrom: CodecTypes['pg/text@1']['output'];
     periodTo: CodecTypes['pg/text@1']['output'];
@@ -3766,6 +3798,7 @@ export namespace Models {
   };
   export type public_PlatformAccessEvent = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'] | null;
     subjectId: CodecTypes['pg/text@1']['output'];
     action: CodecTypes['pg/text@1']['output'];
@@ -4239,6 +4272,7 @@ export namespace Models {
   };
   export type public_ShipmentHistory = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     shipmentId: CodecTypes['pg/text@1']['output'];
     event: CodecTypes['pg/text@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'] | null;
@@ -4642,6 +4676,7 @@ export namespace Models {
   };
   export type public_MerchantAccessEvent = {
     id: CodecTypes['pg/text@1']['output'];
+    sequence: CodecTypes['pg/int8@1']['output'];
     companyId: CodecTypes['pg/text@1']['output'];
     merchantId: CodecTypes['pg/text@1']['output'];
     actorId: CodecTypes['pg/text@1']['output'];
@@ -5524,6 +5559,15 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
                 readonly companyId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -5764,6 +5808,15 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
                 readonly companyId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -5963,6 +6016,15 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
                 };
                 readonly companyId: {
                   readonly nativeType: 'text';
@@ -6911,6 +6973,15 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
                 };
                 readonly companyId: {
                   readonly nativeType: 'text';
@@ -9729,6 +9800,15 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
                 readonly actorId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -9953,6 +10033,15 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
                 };
                 readonly planId: {
                   readonly nativeType: 'text';
@@ -10796,6 +10885,15 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                };
+                readonly sequence: {
+                  readonly nativeType: 'int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
                 };
                 readonly shipmentId: {
                   readonly nativeType: 'text';
@@ -13531,6 +13629,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13574,6 +13676,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly companyId: { readonly column: 'companyId' };
                 readonly actorId: { readonly column: 'actorId' };
                 readonly action: { readonly column: 'action' };
@@ -13750,6 +13853,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13816,6 +13923,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly companyId: { readonly column: 'companyId' };
                 readonly limitKey: { readonly column: 'limitKey' };
                 readonly value: { readonly column: 'value' };
@@ -13909,6 +14017,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13983,6 +14095,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly companyId: { readonly column: 'companyId' };
                 readonly periodFrom: { readonly column: 'periodFrom' };
                 readonly periodTo: { readonly column: 'periodTo' };
@@ -15152,6 +15265,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -15211,6 +15328,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly companyId: { readonly column: 'companyId' };
                 readonly merchantId: { readonly column: 'merchantId' };
                 readonly actorId: { readonly column: 'actorId' };
@@ -17444,6 +17562,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly actorId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -17474,6 +17596,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly actorId: { readonly column: 'actorId' };
                 readonly subjectId: { readonly column: 'subjectId' };
                 readonly action: { readonly column: 'action' };
@@ -17734,6 +17857,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly planId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -17793,6 +17920,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly planId: { readonly column: 'planId' };
                 readonly versionId: { readonly column: 'versionId' };
                 readonly actorId: { readonly column: 'actorId' };
@@ -19015,6 +19143,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
               readonly shipmentId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -19090,6 +19222,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly sequence: { readonly column: 'sequence' };
                 readonly shipmentId: { readonly column: 'shipmentId' };
                 readonly event: { readonly column: 'event' };
                 readonly actorId: { readonly column: 'actorId' };

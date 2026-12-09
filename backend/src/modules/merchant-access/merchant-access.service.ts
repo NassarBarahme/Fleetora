@@ -462,7 +462,7 @@ export class MerchantAccessService {
         merchantId: context.merchantId,
       })
         .select('id', 'actorId', 'action', 'details', 'createdAt')
-        .orderBy((event) => event.createdAt.desc())
+        .orderBy([(event) => event.createdAt.desc(), (event) => event.sequence.desc()])
         .limit(200)
         .all(),
     };
