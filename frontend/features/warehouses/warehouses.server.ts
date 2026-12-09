@@ -16,7 +16,6 @@ import {
   isValidWarehouseInput,
   normalizeWarehouseInput,
 } from "./warehouses.types";
-import { isValidPin } from "./warehouses.types";
 import type {
   BlockingPickups,
   NormalizedWarehouseInput,
@@ -55,8 +54,6 @@ function validQuery(query: WarehouseQuery): boolean {
 }
 const nullableText = (value: unknown): value is string | null =>
   value === null || typeof value === "string";
-const nullableNumber = (value: unknown): value is number | null =>
-  value === null || (typeof value === "number" && Number.isFinite(value));
 const count = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 function parseWarehouse(value: unknown): Warehouse | null {
@@ -71,9 +68,6 @@ function parseWarehouse(value: unknown): Warehouse | null {
     !nullableText(value.contactName) ||
     !nullableText(value.openingHours) ||
     !nullableText(value.instructions) ||
-    !nullableNumber(value.latitude) ||
-    !nullableNumber(value.longitude) ||
-    !isValidPin(value.latitude, value.longitude) ||
     !count(value.heldParcels) ||
     !count(value.openPickups)
   )
@@ -87,8 +81,6 @@ function parseWarehouse(value: unknown): Warehouse | null {
     contactName: value.contactName,
     openingHours: value.openingHours,
     instructions: value.instructions,
-    latitude: value.latitude,
-    longitude: value.longitude,
     heldParcels: value.heldParcels,
     openPickups: value.openPickups,
   };
@@ -284,8 +276,6 @@ export async function readWarehouseDetailForSession(
 
 const optionalText = (value: unknown) =>
   value === undefined || value === null || typeof value === "string";
-const optionalNumber = (value: unknown) =>
-  value === undefined || value === null || typeof value === "number";
 type ValidWrite =
   | { kind: "create"; input: NormalizedWarehouseInput }
   | { kind: "edit"; id: string; input: NormalizedWarehouseInput }
@@ -300,9 +290,7 @@ function validWrite(operation: WarehouseWrite): ValidWrite | null {
       !optionalText(operation.input.phone) ||
       !optionalText(operation.input.contactName) ||
       !optionalText(operation.input.openingHours) ||
-      !optionalText(operation.input.instructions) ||
-      !optionalNumber(operation.input.latitude) ||
-      !optionalNumber(operation.input.longitude)
+      !optionalText(operation.input.instructions)
     )
       return null;
     const input = normalizeWarehouseInput(operation.input);

@@ -7,8 +7,6 @@ export type Warehouse = {
   contactName: string | null;
   openingHours: string | null;
   instructions: string | null;
-  latitude: number | null;
-  longitude: number | null;
   /** Parcels currently AT_WAREHOUSE here. */
   heldParcels: number;
   /** Pickup requests still waiting to use this warehouse. */
@@ -60,7 +58,7 @@ export type WarehouseResult =
         | "invalid"
         | "unavailable";
     };
-/** What the form submits: optional text may be blank, and the map pin is both numbers or neither. */
+/** What the form submits: optional text may be blank,. */
 export type WarehouseInput = {
   name: string;
   address: string;
@@ -68,8 +66,6 @@ export type WarehouseInput = {
   contactName?: string | null;
   openingHours?: string | null;
   instructions?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
 };
 /** The complete record sent to the backend: blank optional text becomes null. */
 export type NormalizedWarehouseInput = {
@@ -79,8 +75,6 @@ export type NormalizedWarehouseInput = {
   contactName: string | null;
   openingHours: string | null;
   instructions: string | null;
-  latitude: number | null;
-  longitude: number | null;
 };
 export type WarehouseWrite =
   | { kind: "create"; input: WarehouseInput }
@@ -122,22 +116,10 @@ export function normalizeWarehouseInput(
     contactName: line(input.contactName),
     openingHours: line(input.openingHours),
     instructions: instructions === "" ? null : instructions,
-    latitude: input.latitude ?? null,
-    longitude: input.longitude ?? null,
   };
 }
 const within = (value: string | null, max: number) =>
   value === null || (typeof value === "string" && value.length <= max);
-const coordinate = (value: unknown, limit: number) =>
-  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;
-/** True when the optional map pin is both coordinates in range, or neither. */
-export function isValidPin(
-  latitude: number | null | undefined,
-  longitude: number | null | undefined,
-): boolean {
-  if ((latitude ?? null) === null && (longitude ?? null) === null) return true;
-  return coordinate(latitude, 90) && coordinate(longitude, 180);
-}
 export function isValidWarehouseInput(input: NormalizedWarehouseInput): boolean {
   return (
     typeof input.name === "string" &&
@@ -149,7 +131,6 @@ export function isValidWarehouseInput(input: NormalizedWarehouseInput): boolean 
     within(input.phone, 30) &&
     within(input.contactName, 120) &&
     within(input.openingHours, 300) &&
-    within(input.instructions, 1000) &&
-    isValidPin(input.latitude, input.longitude)
+    within(input.instructions, 1000)
   );
 }

@@ -137,7 +137,6 @@ function Counts({ warehouse }: { warehouse: Warehouse }) {
 function Contact({ warehouse }: { warehouse: Warehouse }) {
   const { t } = useLocale();
   const missing = t("Not provided");
-  const { latitude, longitude } = warehouse;
   return (
     <Card className="mt-6">
       <h3 className="font-semibold text-brand-navy">{t("Contact and hours")}</h3>
@@ -150,22 +149,6 @@ function Contact({ warehouse }: { warehouse: Warehouse }) {
         </Row>
         <Row label={t("Opening hours")}>
           {warehouse.openingHours ? <bdi>{warehouse.openingHours}</bdi> : missing}
-        </Row>
-        <Row label={t("Map pin (optional)")}>
-          {latitude !== null && longitude !== null ? (
-            <a
-              href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <bdi dir="ltr" className="tabular-nums">{latitude}, {longitude}</bdi>
-              {" · "}
-              {t("Open in map")}
-            </a>
-          ) : (
-            missing
-          )}
         </Row>
         <div className="sm:col-span-2">
           <dt className="text-xs text-muted-foreground">{t("Instructions")}</dt>
