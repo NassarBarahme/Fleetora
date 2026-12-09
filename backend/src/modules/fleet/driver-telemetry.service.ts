@@ -118,6 +118,41 @@ export class DriverTelemetryService {
       }),
     );
   }
+  /**
+   * OD-138: the signed-in driver's own sharing state, so an app that lost its
+   * session id or revision can resume or stop. Read-only and unlocked; allowed
+   * while suspended, 403 DRIVER_OFFBOARDED when offboarded (revoked is 401).
+   * The session id is returned only to its driver and only while sharing.
+   */
+  async sharingState(proof: unknown) {
+    const actor = await this.identity.verify(proof);
+    const orm = this.repository.prisma.db.orm.public;
+    const worker = await orm.Worker.where({
+      id: actor.workerId,
+      companyId: actor.companyId,
+    })
+      .select('offboardedAt')
+      .first();
+    if (!worker) throw new UnauthorizedException();
+    if (worker.offboardedAt)
+      throw new ForbiddenException({
+        message: 'Driver offboarded',
+        code: 'DRIVER_OFFBOARDED',
+      });
+    const row = await orm.DriverTrackingState.where({
+      workerId: actor.workerId,
+      companyId: actor.companyId,
+    })
+      .select('sharing', 'sharingSessionId', 'sharingStartedAt', 'revision')
+      .first();
+    if (!row?.sharing) return { sharing: false, revision: row?.revision ?? 0 };
+    return {
+      sharing: true,
+      sessionId: row.sharingSessionId,
+      revision: row.revision,
+      startedAt: new Date(instantToMs(row.sharingStartedAt)).toISOString(),
+    };
+  }
   /** `input` is an untrusted request body: `{ consent: true, expectedRevision }` only. */
   async startSharing(proof: unknown, input: unknown) {
     const value: Record<string, unknown> =

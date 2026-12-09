@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  Get,
   Header,
   HttpCode,
   Inject,
@@ -37,6 +38,13 @@ export class DriverLocationController {
     @Inject(DriverTelemetryService)
     private readonly telemetry: DriverTelemetryService,
   ) {}
+
+  /** OD-138: current state, so a client that lost its session can resume or stop. */
+  @Get('sharing')
+  @Header('Cache-Control', 'private, no-store')
+  state(@GetCurrentUser() actor: TokenPayload, @Req() request: Request) {
+    return this.telemetry.sharingState(proof(actor, request));
+  }
 
   @Post('sharing')
   @HttpCode(200)

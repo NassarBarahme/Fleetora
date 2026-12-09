@@ -1,3 +1,4 @@
+import { FleetEvents } from '../src/modules/fleet/fleet-events.js';
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -105,7 +106,7 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
     prisma = new PrismaService();
     await guard.verify(() => readAuthPostgresIdentity(prisma));
     const repository = new DriverIdentityRepository(prisma);
-    service = new DriverIdentityService(repository, config);
+    service = new DriverIdentityService(repository, config, new FleetEvents());
     login = new DriverAuthService(
       repository,
       new TokenService(jwt, config),
@@ -272,7 +273,7 @@ describe('BR-035/043/117/118 driver identity on disposable PostgreSQL', () => {
   });
   it('issues HTTP fragment invitations only for approved development loopback origins', async () => {
     for (const host of ['localhost', '127.0.0.1', '[::1]']) {
-      const development = new DriverIdentityService(new DriverIdentityRepository(prisma), new ConfigService({ NODE_ENV: 'development', SALT_ROUNDS: 4, FRONTEND_URL: `http://${host}:3000` }));
+      const development = new DriverIdentityService(new DriverIdentityRepository(prisma), new ConfigService({ NODE_ENV: 'development', SALT_ROUNDS: 4, FRONTEND_URL: `http://${host}:3000` }), new FleetEvents());
       const issued = await development.issue(actor, workerId);
       const url = new URL(issued.url);
       expect(url.origin).toBe(`http://${host}:3000`);

@@ -47,6 +47,8 @@ const FRESHNESS_MS = 45_000;
  * worker lock, re-verify under the lock, state read, update, re-read).
  */
 const QUERIES_PER_POINT = 24;
+/** Statements one GET /driver/location/sharing costs (guard auth, verifier, worker, state). */
+const QUERIES_PER_STATE_READ = 11;
 
 describe('Driver API v1 PR-4 location sharing (OD-118, OD-121, OD-38) on disposable PostgreSQL', () => {
   const guard = new AuthPostgresTestGuard();
@@ -505,6 +507,160 @@ describe('Driver API v1 PR-4 location sharing (OD-118, OD-121, OD-38) on disposa
       const second = await count(2);
       expect(second).toBe(first);
       expect(first).toBe(QUERIES_PER_POINT);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  const readState = (bearer: string) =>
+    api().get('/driver/location/sharing').auth(bearer, { type: 'bearer' });
+
+  /** Re-invites a revoked driver and signs in again (a new session for the same Worker). */
+  async function reinstate(owner: Owner, signed: Signed, phone: string): Promise<Signed> {
+    const issued = await identity.issue(owner.actor, signed.workerId);
+    const token = new URLSearchParams(new URL(issued.url).hash.slice(1)).get('token')!;
+    await identity.accept({ token, password });
+    const session = await login.signin(phone, password);
+    return { ...signed, token: session.accessToken };
+  }
+
+  it('OD-138: GET /driver/location/sharing returns the current state: none, active, after stop, after a replaced session', async () => {
+    expect((await readState(me.token).expect(200)).body.data).toEqual({ sharing: false, revision: 0 });
+    const first = await sharing(me);
+    const active = (await readState(me.token).expect(200)).body.data;
+    expect(active).toEqual({ sharing: true, sessionId: first.sessionId, revision: 1, startedAt: expect.any(String) });
+    expect(Number.isFinite(Date.parse(active.startedAt))).toBe(true);
+    await send(me.token, point(first.sessionId, 1)).expect(200);
+    expect((await readState(me.token).expect(200)).body.data).toMatchObject({ sharing: true, sessionId: first.sessionId, revision: 2 });
+    // A client that lost everything can stop with the read session id.
+    await stop(me.token, active.sessionId).expect(200);
+    const stopped = (await readState(me.token).expect(200)).body.data;
+    expect(stopped).toEqual({ sharing: false, revision: 3 });
+    const second = await start(me.token, { consent: true, expectedRevision: stopped.revision }).expect(200);
+    expect((await readState(me.token).expect(200)).body.data).toMatchObject({
+      sharing: true, sessionId: second.body.data.sessionId, revision: 4,
+    });
+    expect(second.body.data.sessionId).not.toBe(first.sessionId);
+    expect((await send(me.token, point(first.sessionId, 2)).expect(400)).body.code).toBe('SHARING_NOT_ACTIVE');
+    expect((await readState(me.token)).headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('OD-138: the state read is per driver and company; staff 403 DRIVER_REQUIRED, offboarded 403, suspended can read', async () => {
+    const mine = await sharing(me);
+    const theirs = await sharing(foreign);
+    expect((await readState(foreign.token).expect(200)).body.data.sessionId).toBe(theirs.sessionId);
+    expect((await readState(other.token).expect(200)).body.data).toEqual({ sharing: false, revision: 0 });
+    expect((await readState(me.token).expect(200)).body.data.sessionId).toBe(mine.sessionId);
+    expect((await readState(admin.token).expect(403)).body.code).toBe('DRIVER_REQUIRED');
+    await api().get('/driver/location/sharing').expect(401);
+    await drivers.setSuspended(admin.actor, me.workerId, true, 'Fixture suspension');
+    expect((await readState(me.token).expect(200)).body.data).toEqual({ sharing: false, revision: 2 });
+    await identity.offboard(admin.actor, other.workerId, false);
+    expect((await readState(other.token).expect(403)).body.code).toBe('DRIVER_OFFBOARDED');
+    await identity.revokeAccess(foreignAdmin.actor, foreign.workerId);
+    await readState(foreign.token).expect(401);
+  });
+
+  for (const action of ['suspend', 'offboard', 'revoke'] as const)
+    it(`OD-139: ${action} ends the active session, clears the live point (snapshot + socket) and needs new consent`, async () => {
+      const live = await socketFor(admin);
+      try {
+        const session = await sharing(me);
+        await send(me.token, point(session.sessionId, 1)).expect(200);
+        await until(() => live.events.some((e) => e.name === 'fleet:location-updated'), 'location event');
+        live.events.length = 0;
+        const before = await state(me.workerId);
+        if (action === 'suspend') await drivers.setSuspended(admin.actor, me.workerId, true, 'Fixture suspension');
+        if (action === 'offboard') await identity.offboard(admin.actor, me.workerId, false);
+        if (action === 'revoke') await identity.revokeAccess(admin.actor, me.workerId);
+        const after = await state(me.workerId);
+        expect(after).toMatchObject({
+          sharing: false, sharingSessionId: session.sessionId, revision: before!.revision + 1,
+          latitude: null, longitude: null, capturedAt: null, receivedAt: null, accuracy: null, speed: null, heading: null,
+        });
+        const row = (await snapshot(admin)).drivers.find((d: { id: string }) => d.id === me.workerId);
+        expect(row.tracking).toMatchObject({ sharing: false, location: null, revision: after!.revision });
+        await until(() => live.events.some((e) => e.name === 'fleet:driver-status-changed'), 'status event');
+        const event = live.events.find((e) => e.name === 'fleet:driver-status-changed')!;
+        expect(event.data).toMatchObject({ companyId: admin.actor.orgId, driverId: me.workerId, tracking: row.tracking });
+        expect(JSON.stringify(live.events)).not.toContain(session.sessionId);
+
+        // Reinstated (offboarding has no reinstatement): the old session stays dead,
+        // sharing needs explicit consent again with the current revision.
+        if (action === 'offboard') return;
+        let signed = me;
+        if (action === 'suspend') await drivers.setSuspended(admin.actor, me.workerId, false);
+        if (action === 'revoke') {
+          await readState(me.token).expect(401);
+          const worker = await orm().Worker.where({ id: me.workerId }).first();
+          signed = await reinstate(admin, me, worker!.phone);
+        }
+        expect((await send(signed.token, point(session.sessionId, 2)).expect(400)).body.code).toBe('SHARING_NOT_ACTIVE');
+        const current = (await readState(signed.token).expect(200)).body.data;
+        expect(current).toEqual({ sharing: false, revision: after!.revision });
+        await start(signed.token, { expectedRevision: current.revision }).expect(400);
+        const next = (await start(signed.token, { consent: true, expectedRevision: current.revision }).expect(200)).body.data;
+        expect(next.sessionId).not.toBe(session.sessionId);
+        await send(signed.token, point(next.sessionId, 1)).expect(200);
+      } finally {
+        live.socket.disconnect();
+      }
+    });
+
+  it('OD-139: ending is a no-op when the driver never shared; reactivation does not restart sharing', async () => {
+    await drivers.setSuspended(admin.actor, me.workerId, true, 'Fixture suspension');
+    expect(await state(me.workerId)).toBeNull();
+    const session = await sharing(other);
+    await stop(other.token, session.sessionId).expect(200);
+    await drivers.setSuspended(admin.actor, other.workerId, true, 'Fixture suspension');
+    // Already stopped with no point: nothing visible, nothing written.
+    expect(await state(other.workerId)).toMatchObject({ sharing: false, revision: 2 });
+    await drivers.setSuspended(admin.actor, other.workerId, false);
+    expect(await state(other.workerId)).toMatchObject({ sharing: false, revision: 2 });
+    // Stopped but the last point still shown: suspension clears it.
+    const again = (await start(other.token, { consent: true, expectedRevision: 2 }).expect(200)).body.data;
+    await send(other.token, point(again.sessionId, 1)).expect(200);
+    await stop(other.token, again.sessionId).expect(200);
+    await drivers.setSuspended(admin.actor, other.workerId, true, 'Fixture suspension');
+    expect(await state(other.workerId)).toMatchObject({ sharing: false, revision: 6, latitude: null });
+  });
+
+  it('OD-140: a suspended driver may still stop sharing with its session id', async () => {
+    const session = await sharing(me);
+    await drivers.setSuspended(admin.actor, me.workerId, true, 'Fixture suspension');
+    const stopped = await stop(me.token, session.sessionId).expect(200);
+    expect(stopped.body.data).toEqual({ revision: 2, sharing: false });
+    expect((await start(me.token, { consent: true, expectedRevision: 2 }).expect(403)).body.code).toBe('DRIVER_SUSPENDED');
+  });
+
+  it('OD-139 concurrency: a point racing a suspension never survives it', async () => {
+    for (let round = 0; round < 5; round++) {
+      await drivers.setSuspended(admin.actor, me.workerId, false);
+      const current = (await readState(me.token).expect(200)).body.data;
+      const session = (await start(me.token, { consent: true, expectedRevision: current.revision }).expect(200)).body.data;
+      const [pointResponse] = await Promise.all([
+        send(me.token, point(session.sessionId, 1)),
+        drivers.setSuspended(admin.actor, me.workerId, true, `Race ${round}`),
+      ]);
+      expect([200, 403], `round ${round}`).toContain(pointResponse.status);
+      if (pointResponse.status === 403) expect(pointResponse.body.code).toBe('DRIVER_SUSPENDED');
+      expect(await state(me.workerId), `round ${round}`).toMatchObject({ sharing: false, latitude: null, receivedAt: null });
+      const row = (await snapshot(admin)).drivers.find((d: { id: string }) => d.id === me.workerId);
+      expect(row.tracking.location).toBeNull();
+    }
+  });
+
+  it('OD-138: one state read costs a fixed number of queries', async () => {
+    await sharing(me);
+    const spy = vi.spyOn(pg.Client.prototype, 'query');
+    const count = async () => {
+      spy.mockClear();
+      await readState(me.token).expect(200);
+      return spy.mock.calls.length;
+    };
+    try {
+      const first = await count();
+      expect(await count()).toBe(first);
+      expect(first).toBe(QUERIES_PER_STATE_READ);
     } finally {
       spy.mockRestore();
     }

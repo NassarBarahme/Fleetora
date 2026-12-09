@@ -1,3 +1,4 @@
+import { FleetEvents } from '../src/modules/fleet/fleet-events.js';
 import { randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -66,7 +67,7 @@ describe('driver list tabs, counts and workload against disposable PostgreSQL', 
 
   beforeAll(async () => {
     prisma = new PrismaService();
-    service = new DriversService(new DriversRepository(prisma), new VehiclesRepository(prisma));
+    service = new DriversService(new DriversRepository(prisma), new VehiclesRepository(prisma), new FleetEvents());
     await guard.verify(() => readAuthPostgresIdentity(prisma));
   });
 

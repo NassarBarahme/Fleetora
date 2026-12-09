@@ -93,13 +93,17 @@ Logout ends the access token immediately as well as the refresh token.
 
 | Method | Path | Body | 200 `data` | Errors |
 | --- | --- | --- | --- | --- |
+| GET | `/driver/location/sharing` | — | `{ sharing: true, sessionId, revision, startedAt }` or `{ sharing: false, revision }` (OD-138) | 401; 403 `DRIVER_OFFBOARDED` (suspended drivers can read) |
 | POST | `/driver/location/sharing` | `{ consent: true, expectedRevision: integer ≥0 }` | `{ sessionId, revision, sharing: true }` | 400 no consent (no code); 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 409 `REVISION_CONFLICT` (stale `expectedRevision`) / `SHARING_ALREADY_ACTIVE` |
 | DELETE | `/driver/location/sharing/:sessionId` | — | `{ revision, sharing: false }` | 400 `SHARING_NOT_ACTIVE` (not the current session; a malformed id has no code); 403 `DRIVER_OFFBOARDED` |
 | POST | `/driver/location` | `{ sessionId, sequence: 1.., latitude, longitude, capturedAt: ISO-Z with ms, accuracy?: m 0..10000, speed?: m/s 0..100, heading?: 0..<360 }` | `{ accepted: true }` | 400 invalid or stale point (no code); 400 `SHARING_NOT_ACTIVE` (session stopped, replaced or not this driver's); 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 409 `LOCATION_OUT_OF_ORDER` (`sequence` or `capturedAt` not increasing); 429 `RATE_LIMITED` faster than one accepted point every 2 s |
 
 - Only the latest point is stored (OD-121). A driver is shown online to the company admin only while sharing and a point is fresher than 45 seconds.
-- Sharing requires explicit consent and is stopped by the driver. A suspended driver cannot start sharing or send points (OD-118) but can still stop sharing. Suspension and offboarding do not end a running session; its points are refused, so the driver shows offline after 45 seconds.
-- `revision` counts every change to the driver's sharing state (start, each accepted point, stop). Send the `revision` from the last start or stop response as the next `expectedRevision`; the first start sends `0`.
+- Sharing requires explicit consent and is stopped by the driver. A suspended driver cannot start sharing or send points (OD-118) but can still stop sharing (OD-140).
+- Suspension, offboarding and access revocation end the active session in the same transaction and clear the latest point, so the driver leaves Live Tracking at once (OD-139). The old `sessionId` then gets 400 `SHARING_NOT_ACTIVE`; after reinstatement the driver must consent again (a new session).
+- `revision` counts every change to the driver's sharing state (start, each accepted point, stop, end by OD-139). Send the `revision` from the last start or stop response as the next `expectedRevision`; the first start sends `0`.
+- After process death or a reinstall, call `GET /driver/location/sharing` (OD-138): resume with the returned `sessionId` (the next `sequence` must be higher than any sent before; if unknown, stop and start a new session) or stop it; when `sharing` is false use its `revision` as `expectedRevision`.
+- Recommended send interval: every 10 s while moving and every 30 s when stationary (well inside the 45 s Online window; the server minimum is 2 s). Never queue or replay old points.
 - A point is refused (400, no code) when `capturedAt` is more than 120 s old, more than 30 s in the future or before the sharing start, when a body field is unknown (including any worker or company id), or when the move from the last point is physically implausible. Do not replay refused points.
 - 400 messages on these routes are a single string, not a list.
 

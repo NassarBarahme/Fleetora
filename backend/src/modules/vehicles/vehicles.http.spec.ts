@@ -1,3 +1,4 @@
+import { FleetEvents } from '../fleet/fleet-events.js';
 import 'temporal-polyfill/full/global';
 import { Test } from '@nestjs/testing';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
@@ -67,6 +68,7 @@ describe('vehicle HTTP boundary with isolated persistence', () => {
       providers: [
         VehiclesService,
         DriversService,
+        FleetEvents,
         AccessTokenStrategy,
         { provide: VehiclesRepository, useValue: repository },
         {

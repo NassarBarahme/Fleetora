@@ -18,6 +18,7 @@ import {
   enterCompany,
 } from '../companies/company-access.gate.js';
 import type { FleetTransaction } from '../fleet/fleet.repository.js';
+import { endDriverSharing } from '../fleet/driver-sharing.js';
 import { normalizeDriverPhone } from './driver-phone.js';
 
 export type DriverCredential = NonNullable<
@@ -285,7 +286,9 @@ export class DriverIdentityRepository {
         actor.sub,
         'DRIVER_ACCESS_REVOKED',
       );
-      return { companyId, revoked: true };
+      // OD-139: revocation ends sharing and clears the live point.
+      const ended = await endDriverSharing(tx, companyId, workerId);
+      return { companyId, revoked: true, ended };
     });
   }
   offboard(actor: TokenPayload, workerId: string, revokeAccess: boolean) {
@@ -304,7 +307,9 @@ export class DriverIdentityRepository {
         'DRIVER_OFFBOARDED',
         { revokeAccess },
       );
-      return { companyId, offboarded: true, accessRevoked: revokeAccess };
+      // OD-139: offboarding ends sharing and clears the live point.
+      const ended = await endDriverSharing(tx, companyId, workerId);
+      return { companyId, offboarded: true, accessRevoked: revokeAccess, ended };
     });
   }
   async accept(tokenHash: string, passwordHash: string): Promise<DriverActivationOutcome> {

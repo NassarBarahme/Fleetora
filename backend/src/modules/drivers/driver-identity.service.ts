@@ -7,6 +7,7 @@ import { trustedActivationOrigin } from '../../common/utils/frontend-url.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { company } from '../parcels/parcel-domain.js';
 import { DriverIdentityRepository } from './driver-identity.repository.js';
+import { FleetEvents } from '../fleet/fleet-events.js';
 
 export const hashDriverToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -18,6 +19,7 @@ export class DriverIdentityService {
     @Inject(DriverIdentityRepository)
     private readonly repository: DriverIdentityRepository,
     @Inject(ConfigService) config: ConfigService,
+    @Inject(FleetEvents) private readonly events: FleetEvents,
   ) {
     this.origin = trustedActivationOrigin(config);
     this.rounds = Number(config.get<string | number>('SALT_ROUNDS') ?? 10);
@@ -43,11 +45,16 @@ export class DriverIdentityService {
   revokeInvitation(actor: TokenPayload, workerId: string) {
     return this.repository.revokeInvitation(actor, workerId);
   }
-  revokeAccess(actor: TokenPayload, workerId: string) {
-    return this.repository.revokeAccess(actor, workerId);
+  /** OD-139: the ended sharing session is announced after commit, never returned. */
+  async revokeAccess(actor: TokenPayload, workerId: string) {
+    const { ended, ...result } = await this.repository.revokeAccess(actor, workerId);
+    if (ended) this.events.publish({ name: 'fleet:driver-status-changed', data: ended });
+    return result;
   }
-  offboard(actor: TokenPayload, workerId: string, revokeAccess: boolean) {
-    return this.repository.offboard(actor, workerId, revokeAccess);
+  async offboard(actor: TokenPayload, workerId: string, revokeAccess: boolean) {
+    const { ended, ...result } = await this.repository.offboard(actor, workerId, revokeAccess);
+    if (ended) this.events.publish({ name: 'fleet:driver-status-changed', data: ended });
+    return result;
   }
   async accept(input: { token: string; password: string }) {
     if (!/^[a-f0-9]{64}$/.test(input.token))

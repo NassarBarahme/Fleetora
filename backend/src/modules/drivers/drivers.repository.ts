@@ -4,6 +4,8 @@ import { Temporal } from 'temporal-polyfill';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
+import { endDriverSharing } from '../fleet/driver-sharing.js';
+import type { FleetTrackingEvent } from '../fleet/fleet.types.js';
 import type { DriverInputDto } from './dto/driver-input.dto.js';
 import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
 import type { DriverListGroup, DriverListRow, DriverRow } from './drivers.types.js';
@@ -219,8 +221,8 @@ export class DriversRepository {
     id: string,
     suspended: boolean,
     reason?: string,
-  ): Promise<void> {
-    await lockedFleetWrite(
+  ): Promise<FleetTrackingEvent | null> {
+    return lockedFleetWrite(
       this.prisma,
       actor,
       'driver.suspension',
@@ -228,13 +230,15 @@ export class DriversRepository {
         const driver = await this.lockDriver(tx, id, companyId);
         if ((suspended && !reason?.trim()) || (reason !== undefined && (!reason.trim() || reason.length > 500)))
           throw new BadRequestException('A documented suspension reason is required (1 to 500 characters)');
-        if (suspended === (driver.status === 'SUSPENDED')) return;
+        if (suspended === (driver.status === 'SUSPENDED')) return null;
         await tx.orm.public.Worker.where({ id, companyId }).update({
           status: suspended ? 'SUSPENDED' : 'OFFLINE',
         });
         await tx.orm.public.DriverAccessEvent.create({ companyId, workerId: id, actorId: actor.sub,
           action: suspended ? 'DRIVER_SUSPENDED' : 'DRIVER_REACTIVATED',
           details: { previousStatus: driver.status, reason: reason?.trim() ?? null } });
+        // OD-139: suspension ends sharing and clears the live point.
+        return suspended ? endDriverSharing(tx, companyId, id) : null;
       },
       'manageDrivers',
     );
