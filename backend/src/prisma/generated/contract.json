@@ -2206,6 +2206,13 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -2245,6 +2252,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "sequence": {
+                  "column": "sequence"
                 }
               },
               "namespaceId": "public",
@@ -2577,6 +2587,13 @@
                   "kind": "scalar"
                 }
               },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
               "value": {
                 "nullable": true,
                 "type": {
@@ -2634,6 +2651,9 @@
                 },
                 "revision": {
                   "column": "revision"
+                },
+                "sequence": {
+                  "column": "sequence"
                 },
                 "value": {
                   "column": "value"
@@ -2841,6 +2861,13 @@
                   "kind": "scalar"
                 }
               },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
               "voidReason": {
                 "nullable": true,
                 "type": {
@@ -2912,6 +2939,9 @@
                 },
                 "revision": {
                   "column": "revision"
+                },
+                "sequence": {
+                  "column": "sequence"
                 },
                 "voidReason": {
                   "column": "voidReason"
@@ -4820,6 +4850,13 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -4880,6 +4917,9 @@
                 },
                 "merchantId": {
                   "column": "merchantId"
+                },
+                "sequence": {
+                  "column": "sequence"
                 }
               },
               "namespaceId": "public",
@@ -8479,6 +8519,13 @@
                   "kind": "scalar"
                 }
               },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
               "subjectId": {
                 "nullable": false,
                 "type": {
@@ -8504,6 +8551,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "sequence": {
+                  "column": "sequence"
                 },
                 "subjectId": {
                   "column": "subjectId"
@@ -8958,6 +9008,13 @@
                   "kind": "scalar"
                 }
               },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
               "versionId": {
                 "nullable": false,
                 "type": {
@@ -9019,6 +9076,9 @@
                 },
                 "planId": {
                   "column": "planId"
+                },
+                "sequence": {
+                  "column": "sequence"
                 },
                 "versionId": {
                   "column": "versionId"
@@ -11106,6 +11166,13 @@
                   "kind": "scalar"
                 }
               },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
               "shipmentId": {
                 "nullable": false,
                 "type": {
@@ -11176,6 +11243,9 @@
                 },
                 "oldWorkerName": {
                   "column": "oldWorkerName"
+                },
+                "sequence": {
+                  "column": "sequence"
                 },
                 "shipmentId": {
                   "column": "shipmentId"
@@ -13216,6 +13286,15 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
                 }
               },
               "foreignKeys": [
@@ -13571,6 +13650,15 @@
                   "nativeType": "int4",
                   "nullable": false
                 },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
+                },
                 "value": {
                   "codecId": "pg/int4@1",
                   "nativeType": "int4",
@@ -13847,6 +13935,15 @@
                     "value": 1
                   },
                   "nativeType": "int4",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
                   "nullable": false
                 },
                 "voidReason": {
@@ -15104,6 +15201,15 @@
                 "merchantId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
                   "nullable": false
                 }
               },
@@ -18924,6 +19030,15 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
+                },
                 "subjectId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -19248,6 +19363,15 @@
                 "planId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
                   "nullable": false
                 },
                 "versionId": {
@@ -20467,6 +20591,15 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": true
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int8",
+                  "nullable": false
                 },
                 "shipmentId": {
                   "codecId": "pg/text@1",
@@ -22170,7 +22303,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1"
+    "storageHash": "30d62073306db5147a05fd975ad6cefdd669471205ac124b9ae239db5fc0045d"
   },
   "execution": {
     "executionHash": "82f6da4de420560b9156711c8dbb340e3b7a813bf41c7bd84d7007ce08acf26f",
