@@ -8,6 +8,7 @@ import '../../app/localization/copy.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
+import 'parcel_number.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'task_actions.dart';
@@ -107,11 +108,15 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     ref.invalidate(parcelDetailProvider(widget.id));
     showToast(
       context,
-      message: context.tr(switch (action) {
-        DriverAction.startDelivery => 'action_startDone',
-        DriverAction.delivered => 'action_deliverDone',
-        DriverAction.failed => 'action_failedDone',
-      }),
+      message: withParcelNumber(
+        context.tr(switch (action) {
+          DriverAction.startDelivery => 'action_startDone',
+          DriverAction.delivered => 'action_deliverDone',
+          DriverAction.failed => 'action_failedDone',
+        }),
+        task.trackingNumber,
+        context.tr,
+      ),
       dismissLabel: context.tr('close'),
       tone: StatusTone.success,
     );
@@ -139,6 +144,8 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         // The reload shows its own error state; keep the write's message.
       }
     }
+    // Every message names the parcel by the number the web shows.
+    text = withParcelNumber(text, before.trackingNumber, tr);
     if (mounted) setState(() => _notice = text);
   }
 
@@ -213,6 +220,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         onPressed: () async => unawaited(
           showFailedDeliverySheet(
             context,
+            trackingNumber: detail.task.trackingNumber,
             onSubmit: (choice, note) =>
                 _write(detail, action, reason: choice, note: note),
           ),
@@ -227,8 +235,12 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       onPressed: () => _write(detail, action),
       confirmation: ConfirmationSpec(
         title: label,
-        consequence: context.tr(
-          start ? 'action_startConsequence' : 'action_deliverConsequence',
+        consequence: withParcelNumber(
+          context.tr(
+            start ? 'action_startConsequence' : 'action_deliverConsequence',
+          ),
+          detail.task.trackingNumber,
+          context.tr,
         ),
         confirmLabel: label,
         cancelLabel: context.tr('cancel'),
