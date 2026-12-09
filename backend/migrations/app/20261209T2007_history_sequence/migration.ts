@@ -1,8 +1,8 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/30d62073306db5147a05fd975ad6cefdd669471205ac124b9ae239db5fc0045d/contract';
-import endContract from '../../snapshots/30d62073306db5147a05fd975ad6cefdd669471205ac124b9ae239db5fc0045d/contract.json' with { type: 'json' };
-import type { Contract as Start } from '../../snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract';
-import startContract from '../../snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract';
+import endContract from '../../snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract.json' with { type: 'json' };
+import type { Contract as Start } from '../../snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract';
+import startContract from '../../snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract.json' with { type: 'json' };
 import { Migration, MigrationCLI, col, rawSql } from '@prisma/orm-postgres/migration';
 
 /** The history tables that gain an insertion-order sequence, with the column that holds each row's time. */

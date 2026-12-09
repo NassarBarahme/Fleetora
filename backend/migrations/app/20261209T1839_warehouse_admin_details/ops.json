@@ -1,0 +1,614 @@
+[
+  {
+    "id": "table.warehouse_events",
+    "label": "Create table \"warehouse_events\"",
+    "summary": "Creates table \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"warehouse_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"warehouse_events\"",
+        "sql": "CREATE TABLE \"public\".\"warehouse_events\" (\n  \"action\" text NOT NULL,\n  \"actorId\" text NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"details\" json NOT NULL,\n  \"id\" text NOT NULL,\n  \"warehouseId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"warehouse_events\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.warehouses.contactName",
+    "label": "Add column \"contactName\" to \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "contactName",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"contactName\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "contactName"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"contactName\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"contactName\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"contactName\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "contactName"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.warehouses.instructions",
+    "label": "Add column \"instructions\" to \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "instructions",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"instructions\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "instructions"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"instructions\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"instructions\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"instructions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "instructions"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.warehouses.nameKey",
+    "label": "Add column \"nameKey\" to \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "nameKey",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"nameKey\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "nameKey"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"nameKey\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"nameKey\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"nameKey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "nameKey"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.warehouses.openingHours",
+    "label": "Add column \"openingHours\" to \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "openingHours",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"openingHours\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "openingHours"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"openingHours\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"openingHours\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"openingHours\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "openingHours"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.warehouses.phone",
+    "label": "Add column \"phone\" to \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "phone",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"phone\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "phone"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"phone\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"phone\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"phone\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "warehouses",
+          "phone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.warehouses.warehouse_detail_lengths_9f0daf97",
+    "label": "Add check constraint \"warehouse_detail_lengths_9f0daf97\" on \"warehouses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "warehouse_detail_lengths_9f0daf97",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"warehouse_detail_lengths_9f0daf97\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_detail_lengths_9f0daf97",
+          "public",
+          "\"public\".\"warehouses\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"warehouse_detail_lengths_9f0daf97\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD CONSTRAINT \"warehouse_detail_lengths_9f0daf97\" CHECK ((\"phone\" IS NULL OR length(\"phone\") <= 30) AND (\"contactName\" IS NULL OR length(\"contactName\") <= 120) AND (\"openingHours\" IS NULL OR length(\"openingHours\") <= 300) AND (\"instructions\" IS NULL OR length(\"instructions\") <= 1000))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"warehouse_detail_lengths_9f0daf97\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_detail_lengths_9f0daf97",
+          "public",
+          "\"public\".\"warehouses\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.warehouses.name_key_backfill",
+    "label": "Fill \"nameKey\" for every warehouse except later case-insensitive duplicates",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"nameKey\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'warehouses' AND column_name = 'nameKey') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "set the name key on the first warehouse of each company and name",
+        "sql": "UPDATE \"public\".\"warehouses\" AS w SET \"nameKey\" = r.\"key\" FROM (SELECT \"id\", lower(btrim(regexp_replace(\"name\", '\\s+', ' ', 'g'))) AS \"key\", row_number() OVER (PARTITION BY \"companyId\", lower(btrim(regexp_replace(\"name\", '\\s+', ' ', 'g'))) ORDER BY (\"archivedAt\" IS NOT NULL), \"createdAt\", \"id\") AS \"rank\" FROM \"public\".\"warehouses\") AS r WHERE r.\"id\" = w.\"id\" AND r.\"rank\" = 1",
+        "params": []
+      },
+      {
+        "description": "warn, without naming anyone, when duplicates were left without a key",
+        "sql": "DO $$ DECLARE n integer; BEGIN SELECT count(*) INTO n FROM \"public\".\"warehouses\" WHERE \"nameKey\" IS NULL; IF n > 0 THEN RAISE WARNING 'warehouses: % existing warehouse(s) share a case-insensitive name with another one of the same company and keep a NULL nameKey; list them with the query in this migration', n; END IF; END $$",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure no key is shared and every warehouse without a key is a later duplicate of one that holds it",
+        "sql": "SELECT (NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" WHERE \"nameKey\" IS NOT NULL GROUP BY \"companyId\", \"nameKey\" HAVING count(*) > 1) AND NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" AS w WHERE w.\"nameKey\" IS NULL AND NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" AS o WHERE o.\"companyId\" = w.\"companyId\" AND o.\"nameKey\" = lower(btrim(regexp_replace(w.\"name\", '\\s+', ' ', 'g')))))) AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "unique.warehouses.warehouses_companyId_nameKey_key",
+    "label": "Add unique constraint on \"warehouses\" (companyId, nameKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "warehouses_companyId_nameKey_key",
+        "table": "warehouses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"warehouses_companyId_nameKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouses_companyId_nameKey_key",
+          "public",
+          "\"public\".\"warehouses\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"warehouses_companyId_nameKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD CONSTRAINT \"warehouses_companyId_nameKey_key\" UNIQUE (\"companyId\", \"nameKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"warehouses_companyId_nameKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouses_companyId_nameKey_key",
+          "public",
+          "\"public\".\"warehouses\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.warehouse_events.warehouse_events_companyId_createdAt_idx_5377e5d5",
+    "label": "Create index \"warehouse_events_companyId_createdAt_idx_5377e5d5\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "warehouse_events_companyId_createdAt_idx_5377e5d5",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"warehouse_events_companyId_createdAt_idx_5377e5d5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_companyId_createdAt_idx_5377e5d5\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"warehouse_events_companyId_createdAt_idx_5377e5d5\"",
+        "sql": "CREATE INDEX \"warehouse_events_companyId_createdAt_idx_5377e5d5\" ON \"public\".\"warehouse_events\" (\"companyId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"warehouse_events_companyId_createdAt_idx_5377e5d5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_companyId_createdAt_idx_5377e5d5\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.warehouse_events.warehouse_events_companyId_idx_33acc5ed",
+    "label": "Create index \"warehouse_events_companyId_idx_33acc5ed\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "warehouse_events_companyId_idx_33acc5ed",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"warehouse_events_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"warehouse_events_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"warehouse_events_companyId_idx_33acc5ed\" ON \"public\".\"warehouse_events\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"warehouse_events_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.warehouse_events.warehouse_events_warehouseId_companyId_idx_51e6a2af",
+    "label": "Create index \"warehouse_events_warehouseId_companyId_idx_51e6a2af\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "warehouse_events_warehouseId_companyId_idx_51e6a2af",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"warehouse_events_warehouseId_companyId_idx_51e6a2af\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_warehouseId_companyId_idx_51e6a2af\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"warehouse_events_warehouseId_companyId_idx_51e6a2af\"",
+        "sql": "CREATE INDEX \"warehouse_events_warehouseId_companyId_idx_51e6a2af\" ON \"public\".\"warehouse_events\" (\"warehouseId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"warehouse_events_warehouseId_companyId_idx_51e6a2af\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_warehouseId_companyId_idx_51e6a2af\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.warehouse_events.warehouse_events_warehouseId_createdAt_idx_8b03eb94",
+    "label": "Create index \"warehouse_events_warehouseId_createdAt_idx_8b03eb94\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "warehouse_events_warehouseId_createdAt_idx_8b03eb94",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"warehouse_events_warehouseId_createdAt_idx_8b03eb94\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_warehouseId_createdAt_idx_8b03eb94\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"warehouse_events_warehouseId_createdAt_idx_8b03eb94\"",
+        "sql": "CREATE INDEX \"warehouse_events_warehouseId_createdAt_idx_8b03eb94\" ON \"public\".\"warehouse_events\" (\"warehouseId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"warehouse_events_warehouseId_createdAt_idx_8b03eb94\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"warehouse_events_warehouseId_createdAt_idx_8b03eb94\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.warehouse_events.warehouse_events_companyId_fkey",
+    "label": "Add foreign key \"warehouse_events_companyId_fkey\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "warehouse_events_companyId_fkey",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"warehouse_events_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_events_companyId_fkey",
+          "public",
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"warehouse_events_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"warehouse_events\"\nADD CONSTRAINT \"warehouse_events_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"warehouse_events_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_events_companyId_fkey",
+          "public",
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.warehouse_events.warehouse_events_warehouseId_companyId_fkey",
+    "label": "Add foreign key \"warehouse_events_warehouseId_companyId_fkey\" on \"warehouse_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "warehouse_events_warehouseId_companyId_fkey",
+        "table": "warehouse_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"warehouse_events_warehouseId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_events_warehouseId_companyId_fkey",
+          "public",
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"warehouse_events_warehouseId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"warehouse_events\"\nADD CONSTRAINT \"warehouse_events_warehouseId_companyId_fkey\"\nFOREIGN KEY (\"warehouseId\", \"companyId\")\nREFERENCES \"public\".\"warehouses\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"warehouse_events_warehouseId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "warehouse_events_warehouseId_companyId_fkey",
+          "public",
+          "\"public\".\"warehouse_events\""
+        ]
+      }
+    ]
+  }
+]

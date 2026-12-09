@@ -1,4 +1,4 @@
--- at: 6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1
+-- at: d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655
 -- OD-210: history rows that exist before the insertion-order sequence. Rows are inserted in an order
 -- that differs from their time (C, A, B), and two rows share one timestamp (D1 then D2). After the
 -- migration the numbers must follow time first and the physical insertion order for equal times.

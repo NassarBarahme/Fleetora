@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import contract from './generated/contract.json' with { type: 'json' };
-// The contract before history rows got a sequence: the parent of the event order migration.
-import previous from '../../migrations/snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract.json' with { type: 'json' };
+// The contract warehouse administration: the parent of the event order migration.
+import previous from '../../migrations/snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract.json' with { type: 'json' };
 
 type Table = { columns: Record<string, { nullable: boolean; nativeType?: string; default?: { expression: string } }> };
 

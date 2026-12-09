@@ -152,10 +152,11 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
   const base = (id: string) => `/platform/companies/${id}/subscription`;
 
   it('OD-55 only a provisioned SUPER_ADMIN reads the log; it has no write routes', async () => {
-    for (const path of ['/platform/audit', '/platform/audit/actors']) await api().get(path).expect(401);
+    for (const path of ['/platform/audit', '/platform/audit/actors', '/platform/audit/export']) await api().get(path).expect(401);
     const company = await signup();
     await call('get', '/platform/audit', company.token).expect(403);
     await call('get', '/platform/audit/actors', company.token).expect(403);
+    await call('get', '/platform/audit/export', company.token).expect(403);
     const forged = jwt.sign({ sub: company.userId, role: 'PLATFORM_ADMIN', orgId: '', typ: 'access' });
     await call('get', '/platform/audit', forged).expect(403);
     for (const method of ['post', 'put', 'patch', 'delete'] as const)
@@ -260,6 +261,31 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
     expect((await read({ companyId: company.id })).items.map((entry) => entry.action)).toEqual(expected);
     const first = await read({ companyId: company.id, pageSize: 4, page: 1 }), second = await read({ companyId: company.id, pageSize: 4, page: 2 });
     expect([...first.items, ...second.items].map((entry) => entry.action)).toEqual(expected);
+  });
+
+  it('FR-PL-04 the CSV export is SUPER_ADMIN only, follows the list filters, neutralises formulas and exposes no identifiers', async () => {
+    const a = await approved(), b = await approved();
+    await prisma.Company.where({ id: a.id }).update({ name: '=HYPERLINK("http://evil.invalid")' });
+    await call('post', `${base(a.id)}/payments`).send({ periodFrom: '2026-10-01', periodTo: '2026-10-01', amount: '5.000', currency: 'JOD' }).expect(201);
+    const exported = async (query: Record<string, string> = {}) =>
+      (await call('get', `/platform/audit/export?${new URLSearchParams(query)}`).expect(200)).body.data as { filename: string; csv: string; rowCount: number; total: number; truncated: boolean };
+    const all = await exported();
+    expect(all.filename).toBe('fleetora-audit-log.csv');
+    expect(all.csv.startsWith('﻿')).toBe(true);
+    expect(all.truncated).toBe(false);
+    expect(all.rowCount).toBe((await read({})).total);
+    expect(all.csv).toContain("'=HYPERLINK");
+    expect(all.csv).not.toContain(a.id);
+    expect(all.csv).not.toContain(a.userId);
+    const filtered = await exported({ companyId: b.id });
+    expect(filtered.rowCount).toBe((await read({ companyId: b.id })).total);
+    expect(filtered.csv).not.toContain('HYPERLINK');
+    const payments = await exported({ type: 'PAYMENTS' });
+    expect(payments.rowCount).toBe((await read({ type: 'PAYMENTS' })).total);
+    expect(payments.csv).toContain('PAYMENT_RECORDED');
+    expect(payments.csv).not.toContain('COMPANY_APPROVED');
+    for (const query of [{ type: 'PROFILE' }, { pageSize: '5' }, { actorId: 'owner' }] as Record<string, string>[])
+      await call('get', `/platform/audit/export?${new URLSearchParams(query)}`).expect(400);
   });
 
   it('UX-01 actor picker returns platform team members only', async () => {

@@ -6,7 +6,8 @@ import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { amount } from '../parcels/parcel-domain.js';
 import { AUDIT_TYPES, auditActions, auditEntry, emptyLookups, sourceActions, type AuditEntry, type AuditLookups, type AuditRow } from './audit-entry.js';
 import { DIACRITICS, FOLD_FROM, FOLD_TO } from './audit-search.js';
-import type { AuditActorsDto, AuditPageDto } from './platform-audit.dto.js';
+import { AUDIT_EXPORT_MAX_ROWS, auditCsv } from './audit-csv.js';
+import type { AuditActorsDto, AuditExportDto, AuditFilterDto, AuditPageDto } from './platform-audit.dto.js';
 
 const ACTORS_LIMIT = 20;
 const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => typeof value === 'string' && value.length > 0))];
@@ -36,11 +37,32 @@ export class PlatformAuditRepository {
 
   async list(actor: TokenPayload, query: AuditPageDto) {
     await this.platform.identity(actor);
+    const offset = (query.page - 1) * query.pageSize;
+    const { total, entries } = await this.search(query, query.pageSize, offset);
+    return { items: entries, page: query.page, pageSize: query.pageSize, total, hasNext: offset + entries.length < total };
+  }
+
+  /**
+   * FR-PL-04: the same filtered, newest-first events as the list, as one CSV (at most 10,000 rows).
+   * Returned as data, not a stream: the API wraps every response in the standard envelope.
+   */
+  async export(actor: TokenPayload, query: AuditExportDto) {
+    await this.platform.identity(actor);
+    const { total, entries } = await this.search(query, AUDIT_EXPORT_MAX_ROWS, 0);
+    return {
+      filename: 'fleetora-audit-log.csv',
+      csv: auditCsv(entries),
+      rowCount: entries.length,
+      total,
+      truncated: total > entries.length,
+    };
+  }
+
+  private async search(query: AuditFilterDto, limit: number, offset: number) {
     const actions = (query.type ? auditActions(query.type) : AUDIT_TYPES.flatMap((type) => auditActions(type))).join(',');
     const term = normalizeLookupSearch(query.search ?? '');
     const actorId = query.actorId ?? '', companyId = query.companyId ?? '';
     const from = query.from ?? '', to = query.to ?? '';
-    const offset = (query.page - 1) * query.pageSize;
     const rows = await this.prisma.db.runtime().query(
       this.prisma.db.raw.sql`
         WITH e AS (
@@ -71,7 +93,7 @@ export class PlatformAuditRepository {
           AND (${term} = '' OR strpos(lower(translate(regexp_replace(concat_ws(' ', u."fullName", co.name, inv.email, su."fullName", e.details->>'reason', a.reason, x.reason, pv."nameEn", pv."nameAr", tv."nameEn", tv."nameAr"), ${DIACRITICS}, '', 'g'), ${FOLD_FROM}, ${FOLD_TO})), ${term}) > 0)
         ), t AS (SELECT count(*)::int AS total FROM f)
         SELECT t.total, p.source, p.id, to_char(p.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at, p."actorId", p.action, p."companyId", p."planId", p."subjectId", p.details::text AS details
-        FROM t LEFT JOIN LATERAL (SELECT * FROM f ORDER BY f.at DESC, f.source, f.sequence DESC, f.id DESC LIMIT ${query.pageSize} OFFSET ${offset}) p ON true
+        FROM t LEFT JOIN LATERAL (SELECT * FROM f ORDER BY f.at DESC, f.source, f.sequence DESC, f.id DESC LIMIT ${limit} OFFSET ${offset}) p ON true
         ORDER BY p.at DESC NULLS LAST, p.source, p.sequence DESC, p.id DESC
       `
         .returnsRow({
@@ -87,13 +109,7 @@ export class PlatformAuditRepository {
         : [],
     );
     const lookups = await this.lookups(page);
-    return {
-      items: page.map((row) => auditEntry(row, lookups)).filter((entry): entry is AuditEntry => entry !== null),
-      page: query.page,
-      pageSize: query.pageSize,
-      total,
-      hasNext: offset + page.length < total,
-    };
+    return { total, entries: page.map((row) => auditEntry(row, lookups)).filter((entry): entry is AuditEntry => entry !== null) };
   }
 
   /** UX-01 actor picker: platform team members only (the team is small; normalized name search in memory). */

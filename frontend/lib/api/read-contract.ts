@@ -18,6 +18,8 @@ import type {
   MerchantResult,
 } from "@/features/merchants/merchants.types";
 import type {
+  WarehouseDetailRequest,
+  WarehouseDetailResult,
   WarehouseQuery,
   WarehouseResult,
 } from "@/features/warehouses/warehouses.types";
@@ -40,6 +42,7 @@ export type ReadOperations = {
   vehicles: Extract<FleetOperation, { kind: "list" }>;
   merchants: MerchantRequest;
   warehouses: WarehouseQuery;
+  warehouseDetail: WarehouseDetailRequest;
   pricing: Extract<PricingOperation, { kind: "zones" | "plans" | "plan" }>;
   pickups: Extract<PickupOperation, { action: "list" | "detail" | "counts" }>;
   operationalPricing: Extract<PricingOperation, { kind: "quote" }>;
@@ -53,6 +56,7 @@ export type ReadResults = {
   vehicles: FleetResult;
   merchants: MerchantResult;
   warehouses: WarehouseResult;
+  warehouseDetail: WarehouseDetailResult;
   pricing: PricingResult;
   pickups: PickupResult;
   operationalPricing: PricingResult;
@@ -135,6 +139,8 @@ export function isReadRequest(value: unknown): value is ReadRequest {
       );
     case "warehouses":
       return pageQuery(q) && ["ACTIVE", "ARCHIVED"].includes(String(q.status));
+    case "warehouseDetail":
+      return text(q.id);
     case "pricing":
       return q.kind === "zones" || q.kind === "plans"
         ? typeof q.page === "number" &&
