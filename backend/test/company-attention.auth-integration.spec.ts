@@ -190,16 +190,16 @@ describe('platform needs-attention inbox and company-list subscription filters o
 
   it('OD-95: a phase filter and the phase shown in each row never disagree, and every company is in exactly one phase', async () => {
     const ids = {
-      none: await named('Phase none', null),
-      today: await named('Phase today', day(0)),
-      grace: await named('Phase grace', day(-7)),
-      readOnly: await named('Phase readonly', day(-8)),
-      future: await named('Phase future', day(40)),
+      none: await named('Lifecycle none', null),
+      today: await named('Lifecycle today', day(0)),
+      grace: await named('Lifecycle grace', day(-7)),
+      readOnly: await named('Lifecycle readonly', day(-8)),
+      future: await named('Lifecycle future', day(40)),
     };
     const fixtures = new Set(Object.values(ids));
     const seen = new Map<string, string>();
     for (const phase of ['ACTIVE', 'GRACE', 'READ_ONLY']) {
-      const page = await list(`phase=${phase}&search=Phase`);
+      const page = await list(`phase=${phase}&search=Lifecycle`);
       for (const item of page.items) {
         expect(item.subscriptionPhase, `${item.name} listed under ${phase}`).toBe(phase);
         if (fixtures.has(item.id)) {
@@ -213,7 +213,7 @@ describe('platform needs-attention inbox and company-list subscription filters o
     expect(seen.get(ids.today)).toBe('ACTIVE');
     expect(seen.get(ids.grace)).toBe('GRACE');
     expect(seen.get(ids.readOnly)).toBe('READ_ONLY');
-    const all = await list('search=Phase');
+    const all = await list('search=Lifecycle');
     for (const item of all.items) expect(item.subscriptionPhase).toBe(seen.get(item.id));
   });
 
