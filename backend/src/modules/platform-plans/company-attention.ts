@@ -1,5 +1,5 @@
 import { addBusinessDays } from '../../common/business-time.js';
-import type { SubscriptionPhase } from './subscription-phase.js';
+import { subscriptionStatus, type SubscriptionPhase } from './subscription-phase.js';
 import type { Limits } from './subscription-policy.js';
 import { USAGE_OF_LIMIT_ORDER, type UsageCounts } from './usage-policy.js';
 
@@ -67,4 +67,37 @@ export function nearLimitKeys(limits: Limits, counts: UsageCounts): (keyof Usage
     const limit = limits[limitKey];
     return limit !== null && counts[key] * 100 >= limit * NEAR_LIMIT_PERCENT;
   }).map(([key]) => key);
+}
+
+/** Inbox reasons, most severe first (READ_ONLY blocks writes; GRACE is about to). */
+export const ATTENTION_REASONS = ['READ_ONLY', 'GRACE', 'PENDING_APPROVAL', 'EXPIRING_SOON', 'NEAR_LIMIT'] as const;
+export type AttentionReason = (typeof ATTENTION_REASONS)[number];
+
+/**
+ * Why a company needs the platform owner's attention. Only PENDING approvals and ACTIVE (approved,
+ * not suspended) companies qualify; a suspended or rejected company is already a deliberate decision.
+ */
+export function attentionReasons(input: {
+  status: string;
+  endsOn: string | null;
+  graceDays: number;
+  today: string;
+  nearLimit: readonly (keyof UsageCounts)[];
+}): AttentionReason[] {
+  if (input.status === 'PENDING') return ['PENDING_APPROVAL'];
+  if (input.status !== 'ACTIVE') return [];
+  const reasons: AttentionReason[] = [];
+  const status = subscriptionStatus(input.endsOn, input.graceDays, input.today);
+  if (status.phase === 'READ_ONLY') reasons.push('READ_ONLY');
+  if (status.phase === 'GRACE') reasons.push('GRACE');
+  if (matchesBounds(input.endsOn, expiryBounds(ATTENTION_EXPIRY_DAYS, input.today))) reasons.push('EXPIRING_SOON');
+  if (input.nearLimit.length) reasons.push('NEAR_LIMIT');
+  return reasons;
+}
+
+const severity = (reasons: readonly AttentionReason[]) => Math.min(...reasons.map((reason) => ATTENTION_REASONS.indexOf(reason)));
+
+/** Most severe reason first, then by name (case-insensitive, stable). */
+export function sortAttention<T extends { name: string; reasons: readonly AttentionReason[] }>(rows: T[]): T[] {
+  return rows.sort((a, b) => severity(a.reasons) - severity(b.reasons) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
