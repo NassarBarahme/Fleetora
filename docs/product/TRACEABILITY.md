@@ -965,3 +965,9 @@ No behavior change. `be/` = `backend/src/modules/`, `it/` = `backend/test/cod-co
 Test order, honestly: the 9 characterization tests were written first and passed on the unchanged code (they needed two fixture corrections for database constraints: FINAL_INCLUSIVE needs its pricing snapshot and is merchant-paid only, a PENDING merchant is not a legacy activation). The extraction followed and they passed unchanged. The direct helper test was written after the extraction.
 
 Verification: isolated runner, every `*.auth-integration.spec.ts`: 44 files, 535 passed, 1 skipped (pre-existing Flutter-gated test); `cod-collection` 10/10; runner migrate + strict verify passed (no migration). Backend unit 1689/1689; typecheck, typecheck:test, lint clean; frontend tsc, lint, 779 action tests; both production builds pass. Docker compose build not run.
+
+## OD-152 - Company status history ordering (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-152 / OD-76 history sorted by instant, not by text | `backend/src/modules/companies/company-history.ts` | `company-history.spec.ts` › "orders by instant, not by text …"; `company-details.auth-integration.spec.ts` › "OD-76 …" (events pinned 1 ms and 1 s apart) |

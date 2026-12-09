@@ -13,3 +13,5 @@
 | 6 | `ConnectionBanner` is not wired in the driver app | `apps/driver_app` | The core widget exists (OD-129); the app shows no connection/sync banner yet. |
 | 7 | `docker compose build` is not run locally | CI `docker` job | Local verification skips it; CI runs it. |
 | 8 | Phase 6 driver items not covered | — | Custody handover screens, proof of delivery, offline queue (FR-DR-06), push notifications, COD collection (OD-04). Out of v1 (OD-117, OD-121). |
+| 9 | ISO timestamp strings compared as text (OD-152 bug class) | `frontend/features/companies/company-timeline-model.ts:21` (company History timeline sort), `frontend/features/plans/subscription-view.ts:25` (`lastPayment`) | Text comparison is wrong when fractions differ in length ("…00Z" sorts after "…00.003Z"). Fix: compare parsed instants (`Date.parse` / `Temporal.Instant.compare`). The backend `company-history.ts` sort was fixed with OD-152. |
+| 10 | Company status history can theoretically tie within the same millisecond | `company_access_events` (OD-76 history) | Accepted for now (OD-152). If it matters, add an insertion-order sequence column under a separate decision. |
