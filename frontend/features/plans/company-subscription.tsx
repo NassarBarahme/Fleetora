@@ -34,7 +34,7 @@ import { lastPayment, planChip, type PlanChip } from "./subscription-view";
 
 type Copy = [string, string];
 const limitCopy: Record<PlanLimit, Copy> = LIMIT_LABELS;
-const errors: Record<string, Copy> = {
+export const errors: Record<string, Copy> = {
   "archived-plan": ["Archived plans cannot be assigned. Choose an active plan.", "لا يمكن تعيين باقة مؤرشفة. اختر باقة نشطة."],
   stale: ["This subscription changed. It has been reloaded; review and try again.", "تغيّر هذا الاشتراك وأُعيد تحميله؛ راجع وحاول مجددًا."],
   "exception-exists": ["This limit already has an exception. Remove it first.", "لهذا الحد استثناء قائم. أزِله أولًا."],
@@ -348,7 +348,7 @@ function RowMenu({ label, items, disabled }: { label: string; items: { label: st
     </DropdownMenu>
   );
 }
-function ReasonField({ id }: { id: string }) {
+export function ReasonField({ id }: { id: string }) {
   const { locale } = useLocale();
   return (
     <div className="space-y-2">
@@ -358,7 +358,7 @@ function ReasonField({ id }: { id: string }) {
     </div>
   );
 }
-function FormError({ error }: { error: string }) {
+export function FormError({ error }: { error: string }) {
   const { locale } = useLocale();
   if (!error) return null;
   const [en, ar] = errors[error] ?? errors.unavailable;
@@ -369,7 +369,7 @@ type DialogShell = { open: boolean; busy: boolean; error: string; onClose: () =>
 const translate = (locale: string) => (en: string, ar: string) => (locale === "ar" ? ar : en);
 
 /** OD-62/OD-64/OD-65: an active plan's current version from today; Legacy has no end date. */
-function PlanDialog({ open, busy, error, onClose, ...form }: DialogShell & Omit<PlanFormProps, "busy" | "error">) {
+export function PlanDialog({ open, busy, error, onClose, ...form }: DialogShell & Omit<PlanFormProps, "busy" | "error">) {
   const c = translate(useLocale().locale);
   return (
     <CompanyDialog open={open} busy={busy} onOpenChange={(next) => { if (!next) onClose(); }} title={c("Change plan", "تغيير الباقة")}
@@ -494,7 +494,7 @@ function ExceptionForm({ busy, error, today, limits, onSubmit }: ExceptionFormPr
 }
 
 /** OD-18/OD-63: a manual payment record in any allowed currency, defaulting to the company's. */
-function PaymentDialog({ open, busy, error, onClose, ...form }: DialogShell & Omit<PaymentFormProps, "busy" | "error">) {
+export function PaymentDialog({ open, busy, error, onClose, ...form }: DialogShell & Omit<PaymentFormProps, "busy" | "error">) {
   const c = translate(useLocale().locale);
   return (
     <CompanyDialog open={open} busy={busy} onOpenChange={(next) => { if (!next) onClose(); }} title={c("Record payment", "تسجيل دفعة")}

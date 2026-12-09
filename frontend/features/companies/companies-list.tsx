@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table } from "@/components/ui/table";
+import { Toast } from "@/components/ui/toast";
 import { PlatformShell } from "@/features/platform/platform-shell";
 import { record } from "@/features/platform/platform-contract";
 import { isPlanList, isPlanResult } from "@/features/plans/plan-contract";
@@ -25,6 +26,7 @@ import { EXPIRY_WINDOWS, SORT_OPTIONS, filterRequest, parsePhase, parseSort, par
 import { COMPANY_STATUSES, companyPlanName, isCompany, isCompanyPage, type CompanyPage, type CompanyStatus } from "./company-contract";
 import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
 import { CompanyDialog } from "./company-dialog";
+import { CompanyQuickActions } from "./company-quick-actions";
 import { CompanyFields, basicCompanyInput } from "./company-fields";
 import { usePlatformIdentity } from "./company-transitions";
 
@@ -100,6 +102,8 @@ export function CompaniesList() {
   const filtered = Boolean(status || planId || search || phase || expires || near || sort);
   const clearFilters = () => { searchState.setText(""); setPlan(null); setUrl({ status: "", plan: "", subscription: { phase: "", expires: 0, near: false, sort: "" } }); };
 
+  const [done, setDone] = useState<[string, string] | null>(null);
+  const quickDone = (message: [string, string]) => { setDone(message); setReload((value) => value + 1); };
   const [create, setCreate] = useState(false), [busy, setBusy] = useState(false), [createError, setCreateError] = useState("");
   const [invitation, setInvitation] = useState<{ url?: string; delivery: string } | null>(null), [copied, setCopied] = useState(false);
   async function createCompany(event: FormEvent<HTMLFormElement>) {
@@ -135,6 +139,7 @@ export function CompaniesList() {
         {ready && <Button variant="outline" onClick={() => setReload((value) => value + 1)}>{c("Refresh", "تحديث")}</Button>}
       </PageHeader>
       {identityError && <ErrorState title={c(...(companyErrors[identityError] ?? companyErrors.unavailable))} />}
+      <div aria-live="polite">{done && <div className="mb-4"><Toast onDismiss={() => setDone(null)} dismissLabel={c("Dismiss", "إغلاق")}>{c(done[0], done[1])}</Toast></div>}</div>
       {invitation && <section role="status" className="mb-4 space-y-3 rounded-lg border bg-surface p-4">
         <p>{invitation.delivery === "EMAIL" ? c("Activation invitation sent by email.", "أُرسلت دعوة التفعيل بالبريد الإلكتروني.") : c("Email is unavailable. Share the activation link securely with the primary admin.", "البريد غير متاح. شارك رابط التفعيل بأمان مع المدير الأساسي.")}</p>
         {invitation.url && <Button variant="outline" onClick={async () => {
@@ -212,7 +217,8 @@ export function CompaniesList() {
         <Table aria-label={c("Companies", "الشركات")}>
           <thead className="border-b bg-secondary text-xs leading-5 text-muted-foreground">
             <tr>{[c("Company", "الشركة"), c("City", "المدينة"), c("Status", "الحالة"), c("Plan", "الباقة"), c("Subscription ends", "انتهاء الاشتراك"), c("Created", "تاريخ الإنشاء")].map((label) =>
-              <th key={label} scope="col" className="px-4 py-3 text-start font-semibold whitespace-nowrap">{label}</th>)}</tr>
+              <th key={label} scope="col" className="px-4 py-3 text-start font-semibold whitespace-nowrap">{label}</th>)}
+              <th scope="col" className="px-4 py-3"><span className="sr-only">{c("Quick actions", "إجراءات سريعة")}</span></th></tr>
           </thead>
           <tbody className="divide-y divide-border">
             {items.map((item) => <tr key={item.id} onClick={open(item.id)} className="cursor-pointer align-middle transition-colors hover:bg-muted/70 focus-within:bg-primary-subtle motion-reduce:transition-none">
@@ -225,6 +231,7 @@ export function CompaniesList() {
                 {item.subscriptionPhase && item.subscriptionPhase !== "ACTIVE" && <StatusBadge value={item.subscriptionPhase} className="ms-2">{c(...subscriptionPhases[item.subscriptionPhase])}</StatusBadge>}</td>
               <td className="px-4 py-3 whitespace-nowrap">{item.subscriptionEndsOn ? <bdi>{formatDate(item.subscriptionEndsOn, locale)}</bdi> : <span className="text-muted-foreground">{c("No end date", "بلا تاريخ انتهاء")}</span>}</td>
               <td className="px-4 py-3 whitespace-nowrap">{item.createdAt ? <time dateTime={item.createdAt} title={formatDateTime(item.createdAt, locale)}>{formatRelativeAge(item.createdAt, now, locale)}</time> : "—"}</td>
+              <td className="px-4 py-2 text-end"><CompanyQuickActions company={item} onDone={quickDone} /></td>
             </tr>)}
           </tbody>
         </Table>
