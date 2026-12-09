@@ -271,11 +271,7 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
     expect(payments.rowCount).toBe((await read({ type: 'PAYMENTS' })).total);
     expect(payments.csv).toContain('PAYMENT_RECORDED');
     expect(payments.csv).not.toContain('COMPANY_APPROVED');
-    // The export takes the list filters only: paging parameters are not part of it and are ignored, not rejected.
-    const ignored = await exported({ pageSize: '5', page: '2' });
-    expect(ignored.rowCount).toBe(all.rowCount);
-    expect(ignored.csv).toBe(all.csv);
-    for (const query of [{ type: 'PROFILE' }, { actorId: 'owner' }] as Record<string, string>[])
+    for (const query of [{ type: 'PROFILE' }, { pageSize: '5' }, { actorId: 'owner' }] as Record<string, string>[])
       await call('get', `/platform/audit/export?${new URLSearchParams(query)}`).expect(400);
   });
 
