@@ -43,6 +43,14 @@
     "en": "Tracking number",
     "ar": "رقم التتبع"
   },
+  "details_copyTracking": {
+    "en": "Copy tracking number",
+    "ar": "نسخ رقم التتبع"
+  },
+  "details_trackingCopied": {
+    "en": "Tracking number copied",
+    "ar": "تم نسخ رقم التتبع"
+  },
   "tasks_loading": {
     "en": "Loading your tasks…",
     "ar": "جارٍ تحميل مهامك…"

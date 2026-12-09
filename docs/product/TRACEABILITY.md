@@ -965,3 +965,15 @@ No behavior change. `be/` = `backend/src/modules/`, `it/` = `backend/test/cod-co
 Test order, honestly: the 9 characterization tests were written first and passed on the unchanged code (they needed two fixture corrections for database constraints: FINAL_INCLUSIVE needs its pricing snapshot and is merchant-paid only, a PENDING merchant is not a legacy activation). The extraction followed and they passed unchanged. The direct helper test was written after the extraction.
 
 Verification: isolated runner, every `*.auth-integration.spec.ts`: 44 files, 535 passed, 1 skipped (pre-existing Flutter-gated test); `cod-collection` 10/10; runner migrate + strict verify passed (no migration). Backend unit 1689/1689; typecheck, typecheck:test, lint clean; frontend tsc, lint, 779 action tests; both production builds pass. Docker compose build not run.
+
+## OD-150 - Driver task card polish (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-150 card order and COD line | `apps/driver_app/lib/features/tasks/tasks_page.dart` (`TaskCard`, `_CodLine`) | `task_card_test.dart` › "hierarchy …", "the COD line appears only …" |
+| OD-150 / OD-27 tracking number (tertiary, one line, middle ellipsis; value unchanged) | `apps/driver_app/lib/features/tasks/tracking_number_text.dart` | `task_card_test.dart` › "tracking number on the card" group |
+| OD-150 details: full number, selectable, copy | `apps/driver_app/lib/features/tasks/task_details_page.dart` (`_TrackingHeader`) | `task_card_test.dart` › "task details", `parcel_number_test.dart` › "a legacy number is shown whole and selectable …" |
+| OD-150 filter chips in one scrolling row | `tasks_page.dart` (`_FilterBar`, `_FilterChip`) | `task_card_test.dart` › "status chips sit in one horizontally scrolling row"; `tasks_page_test.dart` › "filters" |
+| OD-150 compact sharing row | `apps/driver_app/lib/features/location/sharing_card.dart` (compact) | `task_card_test.dart` › "… 130% text …"; `sharing_card_test.dart` (200% text) |
+
+Verification: tests were written before the code. Driver app `flutter analyze` clean, `flutter test` passed (see PR). AR/EN at 360dp with 130% and 200% text, no overflow. Not run: device.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/localization/copy.dart';
@@ -277,6 +278,56 @@ String statusKey(String status) =>
     ? 'status_$status'
     : 'status_other';
 
+/// The full tracking number, selectable and with a copy button (OD-150);
+/// the card shows a shortened form. Copies the value exactly as stored.
+class _TrackingHeader extends StatelessWidget {
+  const _TrackingHeader({required this.tracking});
+  final String tracking;
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: tracking));
+    if (!context.mounted) return;
+    showToast(
+      context,
+      message: context.tr('details_trackingCopied'),
+      dismissLabel: context.tr('close'),
+      tone: StatusTone.success,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            // The name; the selectable text supplies the number itself.
+            label: context.tr('tasks_tracking'),
+            child: SelectableText(
+              trackingNumberText(tracking),
+              key: const Key('details.tracking'),
+              textDirection: TextDirection.ltr,
+              // Hug the reading start in both directions.
+              textAlign: rtl ? TextAlign.right : TextAlign.left,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('details.copyTracking'),
+          tooltip: context.tr('details_copyTracking'),
+          icon: const Icon(Icons.copy_outlined),
+          onPressed: () => unawaited(_copy(context)),
+        ),
+      ],
+    );
+  }
+}
+
 class _Details extends ConsumerWidget {
   const _Details({required this.detail});
   final ParcelDetail detail;
@@ -290,20 +341,7 @@ class _Details extends ConsumerWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        if (tracking != null)
-          Semantics(
-            label:
-                '${context.tr('tasks_tracking')} ${trackingNumberText(tracking)}',
-            excludeSemantics: true,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                trackingNumberText(tracking),
-                textDirection: TextDirection.ltr,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-          ),
+        if (tracking != null) _TrackingHeader(tracking: tracking),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

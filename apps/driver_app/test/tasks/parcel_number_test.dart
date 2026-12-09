@@ -55,17 +55,21 @@ void main() {
     setUp(() => backend = FakeBackend());
 
     testWidgets(
-      'a legacy number is shown whole on the card and the details, LTR',
+      'a legacy number is shown whole and selectable on the details, LTR',
       (tester) async {
         await openDetails(
           tester,
           backend,
           detail('ASSIGNED', tracking: legacy),
         );
-        final header = tester.widget<Text>(find.text(legacy).first);
+        // Details show it whole and selectable; the card shortens it in the
+        // middle (OD-150, task_card_test.dart).
+        final header = tester.widget<SelectableText>(
+          find.byKey(const Key('details.tracking')),
+        );
+        expect(header.data, legacy);
         expect(header.textDirection, TextDirection.ltr);
         expect(header.maxLines, isNull);
-        expect(header.overflow, isNot(TextOverflow.ellipsis));
       },
     );
 

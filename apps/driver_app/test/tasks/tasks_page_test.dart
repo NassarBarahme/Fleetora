@@ -17,6 +17,11 @@ List<Override> get fixedClock => [
   clockProvider.overrideWithValue(() => clock.first),
 ];
 
+/// The vertical task list (the filter chips scroll sideways inside it).
+final taskList = find.byWidgetPredicate(
+  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+);
+
 Finder card(String parcelId) => find.byKey(ValueKey('task.$parcelId'));
 
 List<String> visibleOrder(WidgetTester tester) {
@@ -197,6 +202,11 @@ void main() {
         ]),
       );
       await signedIn(tester, backend);
+      // The chips scroll sideways (OD-150): bring this one into view.
+      await tester.ensureVisible(
+        find.byKey(const Key('tasks.filter.OUT_FOR_DELIVERY')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tasks.filter.OUT_FOR_DELIVERY')));
       await tester.pumpAndSettle();
       expect(taskCalls(backend).last.query, {
@@ -222,6 +232,11 @@ void main() {
     ) async {
       backend.on('GET /driver/tasks', serveTasks([taskJson(1)]));
       await signedIn(tester, backend);
+      // The chips scroll sideways (OD-150): bring this one into view.
+      await tester.ensureVisible(
+        find.byKey(const Key('tasks.filter.FAILED_DELIVERY')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tasks.filter.FAILED_DELIVERY')));
       await tester.pumpAndSettle();
       expect(find.text('No tasks with this status right now.'), findsOneWidget);
@@ -289,7 +304,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.byKey(const Key('tasks.footer.loading')),
           500,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: taskList,
         );
         // The request leaves on the next frames (Dio is asynchronous).
         for (var i = 0; i < 5; i++) {
@@ -305,7 +320,7 @@ void main() {
         await tester.scrollUntilVisible(
           card('p-0030'),
           300,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: taskList,
         );
         expect(find.byKey(const Key('tasks.footer.loading')), findsNothing);
         expect(
@@ -327,7 +342,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.byKey(const Key('tasks.footer.retry')),
           500,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: taskList,
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('tasks.footer.retry')), findsOneWidget);
@@ -353,7 +368,7 @@ void main() {
         await tester.scrollUntilVisible(
           card('p-0030'),
           300,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: taskList,
         );
         expect(find.byKey(const Key('tasks.footer.retry')), findsNothing);
       },
@@ -367,7 +382,7 @@ void main() {
       clock.first = DateTime.utc(2026, 12, 8, 10, 5);
       addTearDown(() => clock.first = DateTime.utc(2026, 12, 8, 10));
       await tester.fling(
-        find.byType(Scrollable).last,
+        taskList,
         const Offset(0, 400),
         1000,
       );
