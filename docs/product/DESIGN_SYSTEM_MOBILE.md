@@ -133,6 +133,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 
 1. **App bar:** back button and the tracking number.
 2. **Header:** status and priority badges.
+   - **Quick actions (OD-151):** under the badges, two outline buttons side by side, Call recipient (only with a phone) and Open in maps, while the parcel is ASSIGNED, OUT_FOR_DELIVERY or FAILED_DELIVERY. They only hand an intent to the phone and are never the screen's primary action.
 3. **Sections**, each with a titleSmall heading:
    - Recipient: name; phone and secondary phone (OD-40; `tel:` and `wa.me` links keep E.164).
    - Address: destination; locality, area and landmark (OD-36); a map preview when a pin exists (OD-23 framing).

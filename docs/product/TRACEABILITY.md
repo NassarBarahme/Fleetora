@@ -1012,3 +1012,14 @@ Verification, honestly (2026-12-09): backend unit 1712/1712 (116 files); backend
 | OD-153 compact sharing row | `apps/driver_app/lib/features/location/sharing_card.dart` (compact) | `task_card_test.dart` › "… 130% text …"; `sharing_card_test.dart` (200% text) |
 
 Verification: tests were written before the code. Driver app `flutter analyze` clean, `flutter test` passed (see PR). AR/EN at 360dp with 130% and 200% text, no overflow. Not run: device.
+
+## OD-151 - Driver quick actions (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-151 Call recipient (`tel:` E.164, hidden without a phone or on a final status) | `apps/driver_app/lib/core/phone_launcher.dart` (`telUri`), `task_details_page.dart` (`_QuickActions`, `_PhoneField.callable`) | `quick_actions_test.dart` › "tel: keeps …", "Call recipient opens …", "no phone …", "a final (delivered) parcel …" |
+| OD-151 Open in maps (pin, else text address; no app → message) | `apps/driver_app/lib/core/maps_launcher.dart`, `task_details_page.dart`; Android `<queries>` VIEW `geo` | `quick_actions_test.dart` › "URIs handed to the phone" group, "Open in maps …", "en/ar: no maps app …" |
+| OD-151 / OD-134 pull-to-refresh and 60 s foreground refresh, reads only | `tasks_list_controller.dart` (`refreshIfStale`), `tasks_page.dart` (`AppLifecycleListener`) | `tasks_refresh_test.dart` (3); `tasks_page_test.dart` › "pull-to-refresh …", "OD-134 infinite scroll" |
+| AR/EN, RTL/LTR, 130% text | as above | `quick_actions_test.dart` › "en/ar at 360dp and 130% text …" |
+
+Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 205 passed; debug APK built (not installed). Not run: device.

@@ -43,6 +43,18 @@
     "en": "Tracking number",
     "ar": "رقم التتبع"
   },
+  "details_callRecipient": {
+    "en": "Call recipient",
+    "ar": "الاتصال بالمستلم"
+  },
+  "details_navigate": {
+    "en": "Open in maps",
+    "ar": "فتح في الخرائط"
+  },
+  "details_mapsFailed": {
+    "en": "No maps app is available on this phone.",
+    "ar": "لا يوجد تطبيق خرائط على هذا الهاتف."
+  },
   "details_copyTracking": {
     "en": "Copy tracking number",
     "ar": "نسخ رقم التتبع"

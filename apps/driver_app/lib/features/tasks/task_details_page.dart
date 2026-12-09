@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/localization/copy.dart';
+import '../../core/maps_launcher.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
@@ -337,6 +338,10 @@ class _Details extends ConsumerWidget {
     final task = detail.task;
     final tracking = task.trackingNumber;
     final pin = task.pin;
+    // Call and navigate only while the parcel is still the driver's to
+    // deliver (DRIVER_API_V1 §3.2 statuses); a delivered or closed parcel
+    // shows no contact or route (OD-151).
+    final active = TaskStatus.values.any((s) => s.wire == task.status);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
@@ -358,6 +363,7 @@ class _Details extends ConsumerWidget {
               ),
           ],
         ),
+        if (active) ...[const SizedBox(height: 16), _QuickActions(task: task)],
         _Section(
           title: context.tr('details_recipient'),
           children: [
@@ -369,12 +375,14 @@ class _Details extends ConsumerWidget {
               label: context.tr('details_phone'),
               e164: task.recipientPhone,
               tooltipKey: 'primary',
+              callable: active,
             ),
             if (task.secondaryPhone != null)
               _PhoneField(
                 label: context.tr('details_secondaryPhone'),
                 e164: task.secondaryPhone,
                 tooltipKey: 'secondary',
+                callable: active,
               ),
           ],
         ),
@@ -516,16 +524,83 @@ class _Field extends StatelessWidget {
   }
 }
 
+/// Call recipient and Open in maps (OD-151): each only hands an intent to
+/// the phone; nothing is sent to a server and nothing is written, so a
+/// suspended driver (read-only, OD-118) keeps them.
+class _QuickActions extends ConsumerWidget {
+  const _QuickActions({required this.task});
+  final Task task;
+
+  Future<void> _call(BuildContext context, WidgetRef ref, String e164) async {
+    final opened = await ref.read(phoneLauncherProvider)(e164);
+    if (!opened && context.mounted) {
+      _warn(context, 'details_callFailed');
+    }
+  }
+
+  Future<void> _navigate(BuildContext context, WidgetRef ref) async {
+    final uri = navigationUri(task, apple: useAppleMaps);
+    final opened = await ref.read(mapsLauncherProvider)(uri);
+    if (!opened && context.mounted) {
+      _warn(context, 'details_mapsFailed');
+    }
+  }
+
+  static void _warn(BuildContext context, String key) => showToast(
+    context,
+    message: context.tr(key),
+    dismissLabel: context.tr('close'),
+    tone: StatusTone.warning,
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone = task.recipientPhone;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (phone != null) ...[
+          Expanded(
+            child: FleetoraButton(
+              key: const Key('details.quick.call'),
+              label: context.tr('details_callRecipient'),
+              icon: Icons.call_outlined,
+              variant: FleetoraButtonVariant.outline,
+              expand: true,
+              onPressed: () => unawaited(_call(context, ref, phone)),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: FleetoraButton(
+            key: const Key('details.quick.navigate'),
+            label: context.tr('details_navigate'),
+            icon: Icons.directions_outlined,
+            variant: FleetoraButtonVariant.outline,
+            expand: true,
+            onPressed: () => unawaited(_navigate(context, ref)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// OD-40 phone: national grouped display, always LTR; the call link keeps E.164.
 class _PhoneField extends ConsumerWidget {
   const _PhoneField({
     required this.label,
     required this.e164,
     required this.tooltipKey,
+    required this.callable,
   });
   final String label;
   final String? e164;
   final String tooltipKey;
+
+  /// False for a parcel that is no longer the driver's to deliver.
+  final bool callable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -549,22 +624,23 @@ class _PhoneField extends ConsumerWidget {
               ],
             ),
           ),
-          IconButton(
-            key: Key('details.call.$tooltipKey'),
-            tooltip: context.tr('details_call').replaceAll('PHONE', display),
-            icon: const Icon(Icons.call_outlined),
-            onPressed: () async {
-              final opened = await ref.read(phoneLauncherProvider)(e164);
-              if (!opened && context.mounted) {
-                showToast(
-                  context,
-                  message: context.tr('details_callFailed'),
-                  dismissLabel: context.tr('close'),
-                  tone: StatusTone.warning,
-                );
-              }
-            },
-          ),
+          if (callable)
+            IconButton(
+              key: Key('details.call.$tooltipKey'),
+              tooltip: context.tr('details_call').replaceAll('PHONE', display),
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () async {
+                final opened = await ref.read(phoneLauncherProvider)(e164);
+                if (!opened && context.mounted) {
+                  showToast(
+                    context,
+                    message: context.tr('details_callFailed'),
+                    dismissLabel: context.tr('close'),
+                    tone: StatusTone.warning,
+                  );
+                }
+              },
+            ),
         ],
       ),
     );
