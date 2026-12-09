@@ -16,7 +16,7 @@ import { UsageMeter, usageTone } from "@/components/ui/usage-meter";
 import { CompanySubscription } from "@/features/plans/company-subscription";
 import { PlatformShell } from "@/features/platform/platform-shell";
 import { record } from "@/features/platform/platform-contract";
-import { formatDate, formatRelativeAge } from "@/lib/date-time";
+import { formatDate, formatDateTime, formatRelativeAge } from "@/lib/date-time";
 import { useLocale } from "@/lib/i18n";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { companyActions, type CompanyAction } from "./company-actions";
@@ -24,6 +24,8 @@ import { useCompanyRequest } from "./company-client";
 import { CompanyTimeline } from "./company-timeline";
 import { companyPlanName, isCompany, isCompanyDetails, isCompanyUsage, type CompanyDetails, type CompanyUsage, type UsageItem } from "./company-contract";
 import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
+import { adminInvitationActions, adminInvitationCopy } from "./admin-invitation";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TransitionDialog, transitionCopy, usePlatformIdentity, type CompanyTransition } from "./company-transitions";
 
 type Copy = [string, string];
@@ -84,18 +86,17 @@ export function CompanyDetailsPage({ id }: { id: string }) {
   const [planRequest, setPlanRequest] = useState(0);
   const [confirm, setConfirm] = useState<CompanyTransition | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [toast, setToast] = useState<CompanyTransition | null>(null);
-  const [invitation, setInvitation] = useState<{ url?: string; delivery: string } | null>(null), [copied, setCopied] = useState(false);
+  // Resend and revoke of the administrator invitation: the link is only ever emailed, never shown here.
+  const [invitationNotice, setInvitationNotice] = useState<"resent" | "failed" | "revoked" | null>(null), [revoking, setRevoking] = useState(false);
   const lock = useRef(false);
   const mutate = useCallback(async (operation: Record<string, unknown>) => {
     if (lock.current) return false;
-    lock.current = true; setBusy(true); setError("");
+    lock.current = true; setBusy(true); setError(""); setInvitationNotice(null);
     try {
       const result = await request(operation);
       if (result.status !== "ready" || !record(result.data) || !isCompany(result.data.company)) { setError(String(result.status)); return false; }
-      if (["EMAIL", "MANUAL"].includes(String(result.data.delivery))) {
-        setInvitation({ delivery: String(result.data.delivery), ...(typeof result.data.activationUrl === "string" ? { url: result.data.activationUrl } : {}) });
-        setCopied(false);
-      }
+      if (operation.action === "reissueCompanyAdmin") setInvitationNotice(result.data.delivery === "EMAIL" ? "resent" : "failed");
+      if (operation.action === "revokeCompanyAdminInvitation") setInvitationNotice("revoked");
       setReload((value) => value + 1);
       return true;
     } finally { setBusy(false); lock.current = false; }
@@ -117,6 +118,8 @@ export function CompanyDetailsPage({ id }: { id: string }) {
   const worst = usage?.value?.items.reduce<UsageItem | null>((best, item) => (!best || SEVERITY[item.level] > SEVERITY[best.level] ? item : best), null) ?? null;
   const admin = details?.value ? details.value.admins.find((item) => item.id === details.value?.primaryAdminId) ?? null : null;
   const hq = details?.value?.headquarters ?? null;
+  const invitation = details?.value?.adminInvitation ?? { state: "NONE" as const, expiresAt: null };
+  const invitationActions = admin && company ? adminInvitationActions(invitation.state, company.status, admin) : { resend: false, revoke: false };
 
   return (
     <PlatformShell identity={identity}>
@@ -150,12 +153,7 @@ export function CompanyDetailsPage({ id }: { id: string }) {
           </div>
         </section>
         <div aria-live="polite">{toast && <div className="mb-4"><Toast onDismiss={() => setToast(null)} dismissLabel={c("Dismiss", "إغلاق")}>{pick(transitionCopy[toast].done)}</Toast></div>}</div>
-        {invitation && <section role="status" className="mb-4 space-y-3 rounded-lg border bg-surface p-4">
-          <p>{invitation.delivery === "EMAIL" ? c("Activation invitation sent by email.", "أُرسلت دعوة التفعيل بالبريد الإلكتروني.") : c("Email is unavailable. Share the activation link securely with the primary admin.", "البريد غير متاح. شارك رابط التفعيل بأمان مع المدير الأساسي.")}</p>
-          {invitation.url && <Button variant="outline" onClick={async () => {
-            try { if (invitation.url) await navigator.clipboard.writeText(invitation.url); setCopied(true); } catch { setError("unavailable"); }
-          }}>{copied ? c("Copied", "تم النسخ") : c("Copy activation link", "نسخ رابط التفعيل")}</Button>}
-        </section>}
+        <div aria-live="polite">{invitationNotice && <div className="mb-4"><Toast tone={invitationNotice === "failed" ? "danger" : "success"} onDismiss={() => setInvitationNotice(null)} dismissLabel={c("Dismiss", "إغلاق")}>{pick(adminInvitationCopy[invitationNotice])}</Toast></div>}</div>
         <section aria-label={c("Key facts", "معلومات أساسية")} className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SummaryCard label={c("Status", "الحالة")} value={statusLabel(company.status)}
             detail={history[0] ? <>{c("Since", "منذ")} <bdi>{formatDate(history[0].at, locale)}</bdi></> : undefined} />
@@ -198,8 +196,12 @@ export function CompanyDetailsPage({ id }: { id: string }) {
               {admin ? <>
                 <p className="font-medium">{admin.name}</p>
                 <p className="text-sm"><bdi dir="ltr">{admin.email ?? "—"}</bdi></p>
-                <p className="text-sm text-muted-foreground">{admin.active && admin.verified ? c("Activated", "مفعّل") : c("Awaiting activation", "بانتظار التفعيل")}</p>
-                {company.status === "ACTIVE" && !admin.active && !admin.verified && <Button variant="outline" disabled={busy} onClick={() => void mutate({ action: "reissueCompanyAdmin", id })}>{c("Reissue admin invitation", "إعادة إرسال دعوة المدير")}</Button>}
+                <p className="text-sm text-muted-foreground">{admin.active && admin.verified ? c("Activated", "مفعّل") : (invitation.state === "NONE" ? c("Awaiting activation", "بانتظار التفعيل") : pick(adminInvitationCopy.state[invitation.state]))}
+                  {invitation.expiresAt && <> · {pick(adminInvitationCopy.expires)} <bdi>{formatDateTime(invitation.expiresAt, locale)}</bdi></>}</p>
+                {(invitationActions.resend || invitationActions.revoke) && <div className="flex flex-wrap gap-3">
+                  {invitationActions.resend && <Button variant="outline" disabled={busy} onClick={() => void mutate({ action: "reissueCompanyAdmin", id })}>{pick(adminInvitationCopy.resend)}</Button>}
+                  {invitationActions.revoke && <Button variant="outline" disabled={busy} onClick={() => setRevoking(true)}>{pick(adminInvitationCopy.revoke)}</Button>}
+                </div>}
               </> : <p className="text-sm text-muted-foreground">{c("No primary admin is linked yet.", "لا يوجد مدير أساسي مرتبط بعد.")}</p>}
               {error && !confirm && <p role="alert" className="text-sm text-danger-foreground">{c(...(companyErrors[error] ?? companyErrors.unavailable))}</p>}
             </Card>
@@ -214,6 +216,11 @@ export function CompanyDetailsPage({ id }: { id: string }) {
             <CompanyTimeline companyId={id} statusHistory={history} />
           </TabPanel>
         </Tabs>
+        <ConfirmDialog open={revoking} pending={busy} title={pick(adminInvitationCopy.revokeTitle)} confirmLabel={pick(adminInvitationCopy.revoke)} cancelLabel={c("Cancel", "إلغاء")}
+          onClose={() => { if (!busy) setRevoking(false); }}
+          onConfirm={() => void mutate({ action: "revokeCompanyAdminInvitation", id }).then(() => setRevoking(false))}>
+          {pick(adminInvitationCopy.revokeBody)}
+        </ConfirmDialog>
         <TransitionDialog action={confirm} busy={busy} error={error} revision={company.revision} companyName={company.name} onCancel={() => { if (!busy) setConfirm(null); }} onConfirm={(action, reason) => void transition(action, reason)} />
       </>}
     </PlatformShell>
