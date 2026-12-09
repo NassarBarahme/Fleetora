@@ -62,6 +62,7 @@ export function auditSentence(entry: AuditEntry, ar: boolean): string {
     case "COMPANY_REACTIVATED": return c("Reactivated the company", "إعادة تفعيل الشركة");
     case "COMPANY_CREATED": return c("Created the company", "إنشاء الشركة");
     case "COMPANY_ADMIN_INVITED": return c("Sent a new admin invitation", "إرسال دعوة جديدة لمدير الشركة");
+    case "COMPANY_ADMIN_INVITATION_REVOKED": return c("Revoked the admin invitation", "إلغاء دعوة مدير الشركة");
     case "PLAN_ASSIGNED": return plan ? c(`Changed the plan to ${plan}`, `تغيير الباقة إلى ${plan}`) : c("Changed the plan", "تغيير الباقة");
     case "LIMIT_EXCEPTION_ADDED":
       if (!limit || !d.limit || d.limit.value === undefined) return c("Added a limit exception", "إضافة استثناء لحد");

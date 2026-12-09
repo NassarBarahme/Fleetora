@@ -44,6 +44,7 @@ export const companyEvents: Record<string, [string, string]> = {
     "Admin invitation reissued",
     "إعادة إرسال دعوة المدير",
   ],
+  COMPANY_ADMIN_INVITATION_REVOKED: ["Admin invitation revoked", "إلغاء دعوة المدير"],
   COMPANY_ADMIN_ACTIVATED: ["Primary admin activated", "تفعيل المدير الأساسي"],
 };
 /** OD-99: subscription phase badges; ACTIVE adds no badge next to the company status. */
