@@ -17,3 +17,5 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://127.0.0.1:3000}
       FLEETORA_CLIENT_SOURCE_SECRET: ${FLEETORA_CLIENT_SOURCE_SECRET:?set FLEETORA_CLIENT_SOURCE_SECRET in .env}
       SIGNIN_RATE_LIMIT_KEY: ${SIGNIN_RATE_LIMIT_KEY:-}
+      # OD-147: off outside local development; enabling it is an owner decision (Phase 7 cash controls).
+      DRIVER_COD_DELIVERY_ENABLED: "false"

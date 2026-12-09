@@ -1038,3 +1038,15 @@ Verification: tests written before the code. Driver app `flutter analyze` clean,
 | OD-154 history and day counts deferred | `docs/product/DRIVER_BACKLOG.md` 11–13 | — (not built: API does not provide them) |
 
 Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 223 passed; existing tests adjusted only where the taller header moved cards below the fold or the summary added `pageSize=1` reads. Debug APK built (not installed). Not run: device.
+
+## OD-04 / OD-144..OD-147 - Driver delivery with COD (`feature/driver-cod-delivery`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-144 / OD-145 delivered with `{ amount, currency, idempotencyKey }`: CASH, exact amount, 409 `AMOUNT_MISMATCH` with details, 400 wrong currency (OD-02), 409 `COLLECTION_EXISTS`, 400 amount with nothing to collect | `backend/src/modules/drivers/driver-parcel.service.ts` (`delivered`, `deliverWithCollection`), `driver-parcel.dto.ts`; `parcels/cod-collection.ts` (`recordCodCollection`, from OD-149 PR 1) | `test/driver-cod-delivery.auth-integration.spec.ts` › first test, "money: …" (JOD 5.250 / 5.25 / 5.2501, ILS 12.5, above 2^53), "customer pays … FINAL_INCLUSIVE …", "partial or over …", "currency …", "nothing to collect …", "a recorded collection …" |
+| OD-144 retries: key before revision; replay 200; 409 `IDEMPOTENCY_KEY_REUSED`; new key → `REVISION_CONFLICT` / `INVALID_TRANSITION`; unique-index backstop | `driver-parcel.service.ts` (`act`, `replays`, `payloadHash`); `MonetaryRequest { resultId = collectionId }` | "double submit …", "same key with a different payload …", "parallel …" |
+| One transaction; OD-13 inactive merchant and an injected ledger failure write nothing; scope 404; OD-118 suspended / offboarded | `driver-parcel.service.ts` (`act`) | "rollback: …" (2), "another driver … 404", "OD-118: …" |
+| OD-147 flag, default false; local compose true | `driver-parcel.service.ts` (`codEnabled`), `docker-compose.yml`, `docker-compose.neon.yml`, `backend/.env.example` | "OD-147 flag off …", "old clients and incomplete bodies …"; `driver-actions.auth-integration.spec.ts` › "OD-117 …" (no flag) |
+| OD-145 customer cannot pay → failed + `COD_NOT_AVAILABLE` | existing failed path (reason already in the enum, DRIVER_API_V1 §6) | "OD-145: a customer who cannot pay …" |
+
+Verification: the integration spec was written first (15 of 21 failed before the code, 21/21 after). Not changed: staff `/transition` and `/attempts` (OD-144 staff gap, later PR), the driver app (no UI).
