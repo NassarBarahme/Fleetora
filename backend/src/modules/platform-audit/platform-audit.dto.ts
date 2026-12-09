@@ -30,9 +30,7 @@ class NotBeforeFrom implements ValidatorConstraintInterface {
 }
 
 /** BR-053 / OD-80: read-only platform audit log query; newest first, server-side paging with total. */
-export class AuditPageDto {
-  @Type(() => Number) @IsInt() @Min(1) page = 1;
-  @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize = 25;
+export class AuditFilterDto {
   @IsOptional() @IsUUID() actorId?: string;
   @IsOptional() @IsUUID() companyId?: string;
   @IsOptional() @IsIn(AUDIT_TYPES) type?: (typeof AUDIT_TYPES)[number];
@@ -40,6 +38,14 @@ export class AuditPageDto {
   @IsOptional() @Validate(NotBeforeFrom) to?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;
 }
+
+export class AuditPageDto extends AuditFilterDto {
+  @Type(() => Number) @IsInt() @Min(1) page = 1;
+  @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize = 25;
+}
+
+/** FR-PL-04: the CSV export takes exactly the list filters (no paging); the server caps the rows. */
+export class AuditExportDto extends AuditFilterDto {}
 
 /** UX-01 actor picker: platform team members by name (server-side search), or one id to label a URL filter. */
 export class AuditActorsDto {

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { AuditActorsDto, AuditPageDto } from './platform-audit.dto.js';
+import { AuditActorsDto, AuditExportDto, AuditPageDto } from './platform-audit.dto.js';
 
 const errors = async <T extends object>(dto: new () => T, input: unknown) =>
   (await validate(plainToInstance(dto, input), { whitelist: true, forbidNonWhitelisted: true })).map((e) => e.property).sort();
@@ -25,5 +25,18 @@ describe('BR-053/OD-80 platform audit query', () => {
     expect(await errors(AuditActorsDto, { search: 'رنا' })).toEqual([]);
     expect(await errors(AuditActorsDto, { id })).toEqual([]);
     expect(await errors(AuditActorsDto, { id: 'x', search: 'x'.repeat(101) })).toEqual(['id', 'search']);
+  });
+});
+
+describe('FR-PL-04 platform audit export query', () => {
+  it('takes exactly the list filters', async () => {
+    expect(await errors(AuditExportDto, { actorId: id, companyId: id, type: 'TEAM', from: '2026-12-01', to: '2026-12-31', search: 'قدس' })).toEqual([]);
+    expect(await errors(AuditExportDto, {})).toEqual([]);
+  });
+  it('has no paging, so a client cannot ask for more than the server cap', async () => {
+    expect(await errors(AuditExportDto, { page: '1', pageSize: '100', limit: '999999' })).toEqual(['limit', 'page', 'pageSize']);
+  });
+  it('rejects the same malformed filters as the list', async () => {
+    expect(await errors(AuditExportDto, { actorId: 'x', companyId: '1', type: 'PROFILE', from: '2026-12-31', to: '2026-12-01' })).toEqual(['actorId', 'companyId', 'to', 'type']);
   });
 });
