@@ -19,7 +19,8 @@ import {
 } from './company-policy.js';
 import { decideCompanyAccess, enforceSubscriptionPhase } from './company-access.gate.js';
 import { endsOnBounds } from '../platform-plans/company-attention.js';
-import { readNearLimitCompanies } from '../platform-plans/company-usage.counter.js';
+import { countUsage, readEffectiveLimits, readNearLimitCompanies } from '../platform-plans/company-usage.counter.js';
+import { hebronMonth, usageView } from '../platform-plans/usage-policy.js';
 import { readGraceDays, readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
 import { businessDate } from '../../common/business-time.js';
 import { adminInvitationState, resendLimitReached } from './admin-invitation.js';
@@ -355,6 +356,25 @@ export class CompaniesRepository {
     if (activeOnly && !decideCompanyAccess(company, 'read').allowed)
       throw new ForbiddenException('Company approval required');
     return { company: await this.view(company) };
+  }
+  /**
+   * OD-213: the actor's own company usage against its effective limits. The company comes
+   * from the token; only an approved company's active administrator may read it.
+   */
+  async usage(actor: TokenPayload) {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    const company = await this.prisma.Company.where({ id: actor.orgId }).first();
+    if (!company) throw new UnauthorizedException();
+    await this.owner(actor, company, undefined, true);
+    if (!decideCompanyAccess(company, 'read').allowed)
+      throw new ForbiddenException('Company approval required');
+    const db = this.prisma.db;
+    const month = hebronMonth();
+    const [limits, counts] = await Promise.all([
+      readEffectiveLimits(db, company.id),
+      countUsage(db, db.runtime(), company.id, month),
+    ]);
+    return { companyId: company.id, month, items: usageView(limits, counts) };
   }
   async save(actor: TokenPayload, input: CompanyProfileDto, resubmit: boolean) {
     if (!actor.orgId) throw new ForbiddenException('Company context required');

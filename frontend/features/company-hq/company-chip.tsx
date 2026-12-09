@@ -9,14 +9,9 @@ import { useLocale } from "@/lib/i18n";
 import { useLocalityName } from "@/features/localities/localities.client";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { canAccessWorkspaceRoute } from "@/components/layout/workspace-access";
+import { companyInitials } from "@/components/shared/company-logo";
 import { requestHeadquartersEditor, useCompanyHeadquarters } from "./hq-client";
 
-/** Up to two letters from the first two words; Arabic names keep their first letters. */
-export function companyInitials(name: string): string {
-  const words = name.replace(/^(شركة|مؤسسة)\s+/, "").trim().split(/\s+/).filter(Boolean);
-  const letters = words.slice(0, 2).map(word => Array.from(word.replace(/^ال(?=\S{2,})/, ""))[0] ?? "");
-  return letters.join("").toLocaleUpperCase() || "?";
-}
 
 const statusCopy = {
   ACTIVE: { en: "Active", ar: "نشطة" },

@@ -23,7 +23,7 @@ import { companyActions, type CompanyAction } from "./company-actions";
 import { useCompanyRequest } from "./company-client";
 import { CompanyTimeline } from "./company-timeline";
 import { companyPlanName, isCompany, isCompanyDetails, isCompanyUsage, type CompanyDetails, type CompanyUsage, type UsageItem } from "./company-contract";
-import { companyErrors, companyStatuses, subscriptionPhases } from "./company-copy";
+import { companyErrors, companyStatuses, levelCopy, subscriptionPhases, usageCopy } from "./company-copy";
 import { adminInvitationActions, adminInvitationCopy } from "./admin-invitation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TransitionDialog, transitionCopy, usePlatformIdentity, type CompanyTransition } from "./company-transitions";
@@ -34,13 +34,6 @@ type DetailsTab = (typeof TABS)[number];
 const isTab = (value: unknown): value is DetailsTab => TABS.some((tab) => tab === value);
 const tabCopy: Record<DetailsTab, Copy> = {
   overview: ["Overview", "نظرة عامة"], usage: ["Usage", "الاستخدام"], subscription: ["Subscription", "الاشتراك"], history: ["History", "السجل"],
-};
-const usageCopy: Record<UsageItem["key"], Copy> = {
-  drivers: ["Active drivers", "السائقون النشطون"], staffUsers: ["Staff users", "مستخدمو الفريق"],
-  merchants: ["Merchants", "التجار"], parcelsThisMonth: ["Parcels this month", "طرود هذا الشهر"],
-};
-const levelCopy: Record<UsageItem["level"], Copy> = {
-  OK: ["Within limit", "ضمن الحد"], NEAR: ["Near limit", "قريب من الحد"], AT_LIMIT: ["At or over limit", "وصل إلى الحد أو تجاوزه"], UNLIMITED: ["Unlimited", "بلا حدود"],
 };
 const actionCopy: Record<CompanyAction, Copy> = {
   approve: ["Approve company", "الموافقة على الشركة"], reject: ["Reject company", "رفض الشركة"], suspend: ["Suspend company", "إيقاف الشركة"],

@@ -15,7 +15,7 @@ import {
 } from "@/lib/api/backend.server";
 import { companyRefusalFrom, type CompanyRefusal } from "@/lib/api/company-refusal";
 import { record } from "@/features/platform/platform-contract";
-import { isCompany } from "./company-contract";
+import { isCompany, isCompanyUsage } from "./company-contract";
 export async function handleCompany(request: NextRequest) {
   const envelope = new NextResponse(null, {
       headers: { "Cache-Control": "private, no-store" },
@@ -33,7 +33,7 @@ export async function handleCompany(request: NextRequest) {
     const input: unknown = JSON.parse(text);
     if (
       !record(input) ||
-      !["status", "profile", "save", "resubmit"].includes(
+      !["status", "profile", "usage", "save", "resubmit"].includes(
         String(input.action),
       ) ||
       typeof input.userId !== "string" ||
@@ -88,9 +88,11 @@ export async function handleCompany(request: NextRequest) {
     const endpoint = getBackendEndpoint(
       input.action === "status"
         ? "company/status"
-        : input.action === "resubmit"
-          ? "company/status/resubmit"
-          : "company/profile",
+        : input.action === "usage"
+          ? "company/usage"
+          : input.action === "resubmit"
+            ? "company/status/resubmit"
+            : "company/profile",
     );
     if (!endpoint) return reply("unavailable", 503);
     const response = await requestBackend(endpoint, {
@@ -126,6 +128,11 @@ export async function handleCompany(request: NextRequest) {
         [400, 403].includes(response.status) ? response.status : 503,
       );
     }
+    // OD-213: aggregate usage of the actor's own company only.
+    if (input.action === "usage")
+      return record(body) && body.success === true && isCompanyUsage(body.data) && body.data.companyId === session.user.orgId
+        ? reply("ready", 200, body.data)
+        : reply("unavailable", 503);
     return record(body) &&
       body.success === true &&
       record(body.data) &&

@@ -1,2 +1,2 @@
-import { CompanyProfile } from '@/features/companies/company-profile';
-export default function Page(){return <CompanyProfile/>;}
+import { CompanySettings } from '@/features/company-settings/company-settings';
+export default function Page(){return <CompanySettings/>;}

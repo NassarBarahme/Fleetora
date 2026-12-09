@@ -125,6 +125,12 @@ export class CompanyProfileController {
   ) {
     return this.companies.self(actor, true);
   }
+  /** OD-213: the own company's usage for the Subscription section; COMPANY_ADMIN only. */
+  @Get('usage') @Header('Cache-Control', 'private, no-store') usage(
+    @GetCurrentUser() actor: TokenPayload,
+  ) {
+    return this.companies.usage(actor);
+  }
   @CompanyBody('name', 'phone', 'address', 'revision')
   @Patch('profile')
   save(

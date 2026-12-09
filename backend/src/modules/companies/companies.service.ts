@@ -43,6 +43,9 @@ export class CompaniesService {
   self(actor: TokenPayload, profile = false) {
     return this.repository.self(actor, profile);
   }
+  usage(actor: TokenPayload) {
+    return this.repository.usage(actor);
+  }
   save(actor: TokenPayload, input: CompanyProfileDto, resubmit = false) {
     return this.repository.save(actor, input, resubmit);
   }
