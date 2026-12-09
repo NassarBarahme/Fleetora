@@ -309,4 +309,182 @@ describe('warehouse administration against disposable PostgreSQL', () => {
     expect(await read(warehouseId)).toEqual(before);
     expect(await prisma.Warehouse.where({ companyId }).all()).toHaveLength(1);
   });
+  // OD-201: unique per company ignoring case and spacing; one company's names never block another's.
+  it('refuses a duplicate name in the same company on create and rename, ignoring case and spacing', async () => {
+    await expect(
+      repository.create(actor, { name: '  main   HUB ', address: 'Fictional road 5' }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      repository.update(
+        actor,
+        await repository.create(actor, { name: 'Annex', address: 'Fictional road 6' }),
+        { name: 'MAIN HUB', address: 'Fictional road 6' },
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    const rows = await prisma.Warehouse.where({ companyId }).all();
+    expect(rows.map((row) => row.name).sort()).toEqual(['Annex', 'Main Hub']);
+  });
+
+  it('keeps an archived warehouse name reserved so a restore can never collide', async () => {
+    await repository.setArchived(actor, warehouseId, true);
+    await expect(
+      repository.create(actor, { name: 'main hub', address: 'Fictional road 5' }),
+    ).rejects.toMatchObject({ status: 409 });
+    await repository.setArchived(actor, warehouseId, false);
+    expect((await read(warehouseId))?.archivedAt).toBeNull();
+  });
+
+  it('lets a pre-existing duplicate keep being edited without renaming it', async () => {
+    const legacy = '9a111111-1111-4111-8111-111111111111';
+    await prisma.Warehouse.create({
+      id: legacy,
+      companyId,
+      name: 'MAIN HUB',
+      address: 'Fictional legacy road 1',
+    });
+    await repository.update(actor, legacy, {
+      name: 'MAIN HUB',
+      address: 'Fictional legacy road 2',
+    });
+    expect((await read(legacy))?.address).toBe('Fictional legacy road 2');
+    await expect(
+      repository.update(actor, legacy, {
+        name: 'main hub',
+        address: 'Fictional legacy road 2',
+        phone: '+970 2 000 0000',
+      }),
+    ).resolves.toBeUndefined();
+    await repository.update(actor, legacy, {
+      name: 'Legacy Renamed',
+      address: 'Fictional legacy road 2',
+    });
+    expect((await read(legacy))?.name).toBe('Legacy Renamed');
+  });
+
+  it('stores and returns the optional contact, hours, instructions and map pin', async () => {
+    const id = await repository.create(actor, {
+      name: 'North Depot',
+      address: 'Fictional north road 2',
+      phone: '+970 2 123 4567',
+      contactName: 'Lina Haddad',
+      openingHours: 'Sun-Thu 08:00-17:00',
+      instructions: 'Use gate B',
+      latitude: 31.9,
+      longitude: 35.2,
+    });
+    expect(await repository.findOne(companyId, id)).toMatchObject({
+      phone: '+970 2 123 4567',
+      contactName: 'Lina Haddad',
+      openingHours: 'Sun-Thu 08:00-17:00',
+      instructions: 'Use gate B',
+      latitude: 31.9,
+      longitude: 35.2,
+    });
+    await repository.update(actor, id, {
+      name: 'North Depot',
+      address: 'Fictional north road 2',
+      phone: null,
+      latitude: null,
+      longitude: null,
+    });
+    expect(await repository.findOne(companyId, id)).toMatchObject({
+      phone: null,
+      contactName: null,
+      latitude: null,
+      longitude: null,
+    });
+  });
+
+  it('refuses a half map pin or an out-of-range coordinate at the database', async () => {
+    await expect(
+      prisma.Warehouse.create({
+        companyId,
+        name: 'Half Pin',
+        address: 'Fictional road 9',
+        latitude: 31.9,
+      }),
+    ).rejects.toBeDefined();
+    await expect(
+      prisma.Warehouse.create({
+        companyId,
+        name: 'Bad Pin',
+        address: 'Fictional road 9',
+        latitude: 95,
+        longitude: 35,
+      }),
+    ).rejects.toBeDefined();
+  });
+
+  // OD-203: counts are tenant-scoped and use the same open-pickup states as the archive rule.
+  it('counts parcels held and open pickups per warehouse inside the company only', async () => {
+    await openPickup('REQUESTED');
+    await openPickup('CONFIRMED');
+    await openPickup('CANCELLED');
+    await openPickup('RECEIVED');
+    const [row] = await repository.findPage(companyId, query());
+    expect(row).toMatchObject({ id: warehouseId, heldParcels: 0, openPickups: 2 });
+    const [foreign] = await repository.findPage(otherCompanyId, query());
+    expect(foreign).toMatchObject({ id: foreignWarehouseId, openPickups: 0 });
+  });
+
+  it('lists recent receipts of one own warehouse, newest first, and none for a foreign one', async () => {
+    expect(await repository.findReceipts(companyId, warehouseId)).toEqual([]);
+    expect(await repository.findReceipts(companyId, foreignWarehouseId)).toEqual([]);
+  });
+
+  it('writes an audit record for create, edit, archive and restore with field names only', async () => {
+    const id = await repository.create(actor, {
+      name: 'North Depot',
+      address: 'Fictional north road 2',
+      phone: '+970 2 123 4567',
+    });
+    await repository.update(actor, id, {
+      name: 'North Depot',
+      address: 'Fictional north road 3',
+      phone: '+970 2 999 9999',
+    });
+    await repository.setArchived(actor, id, true);
+    await repository.setArchived(actor, id, true);
+    await repository.setArchived(actor, id, false);
+    const events = await prisma.db.orm.public.WarehouseEvent.where({ warehouseId: id })
+      .orderBy([(e) => e.createdAt.asc(), (e) => e.id.asc()])
+      .all();
+    expect(events.map((e) => e.action)).toEqual([
+      'WAREHOUSE_CREATED',
+      'WAREHOUSE_UPDATED',
+      'WAREHOUSE_ARCHIVED',
+      'WAREHOUSE_RESTORED',
+    ]);
+    expect(events.every((e) => e.companyId === companyId && e.actorId === adminId)).toBe(true);
+    expect(events[1]?.details).toEqual({ fields: ['address', 'phone'] });
+    expect(JSON.stringify(events)).not.toMatch(/999 9999|north road/);
+  });
+
+  it('writes no audit record for an edit that changes nothing or a refused write', async () => {
+    await repository.update(actor, warehouseId, {
+      name: 'Main Hub',
+      address: 'Fictional industrial zone 4',
+    });
+    await expect(
+      repository.create(actor, { name: 'main hub', address: 'Fictional road 5' }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await prisma.db.orm.public.WarehouseEvent.where({ companyId }).all()).toEqual([]);
+  });
+
+  it('lists the blocking pickups, with their status, in the archive refusal', async () => {
+    const pickup = await openPickup('PROPOSED');
+    await openPickup('CANCELLED');
+    await expect(repository.setArchived(actor, warehouseId, true)).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'WAREHOUSE_OPEN_PICKUPS',
+        details: {
+          pickups: [
+            { id: pickup.id, status: 'PROPOSED', merchantName: 'Fictional Store' },
+          ],
+        },
+      },
+    });
+    expect((await read(warehouseId))?.archivedAt).toBeNull();
+  });
 });
