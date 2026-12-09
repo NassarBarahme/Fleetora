@@ -18,6 +18,14 @@ function publicWarehouse(row: WarehouseRow): Warehouse {
     name: row.name,
     address: row.address,
     archived: row.archivedAt !== null,
+    phone: row.phone,
+    contactName: row.contactName,
+    openingHours: row.openingHours,
+    instructions: row.instructions,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    heldParcels: row.heldParcels,
+    openPickups: row.openPickups,
   };
 }
 
@@ -47,7 +55,11 @@ export class WarehousesService {
     const companyId = company(actor, 'viewWarehouses');
     const row = await this.repository.findOne(companyId, id);
     if (!row) throw new NotFoundException('Warehouse not found');
-    return { companyId, warehouse: publicWarehouse(row) };
+    return {
+      companyId,
+      warehouse: publicWarehouse(row),
+      receipts: await this.repository.findReceipts(companyId, id),
+    };
   }
 
   async create(
