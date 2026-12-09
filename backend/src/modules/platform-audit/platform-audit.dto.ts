@@ -1,3 +1,4 @@
+import { BadRequestException, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, Validate, ValidatorConstraint, type ValidationArguments, type ValidatorConstraintInterface } from 'class-validator';
 import { AUDIT_TYPES } from './audit-entry.js';
@@ -51,4 +52,19 @@ export class AuditExportDto extends AuditFilterDto {}
 export class AuditActorsDto {
   @IsOptional() @IsUUID() id?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;
+}
+
+/**
+ * The audit routes take exactly their documented query: an unknown or paging parameter is a 400. A guard
+ * reads the raw query because the global whitelist pipe would already have dropped it silently.
+ */
+export const AUDIT_FILTER_KEYS = ['actorId', 'companyId', 'type', 'from', 'to', 'search'] as const;
+export class AllowedAuditQuery implements CanActivate {
+  constructor(private readonly allowed: readonly string[]) {}
+  canActivate(context: ExecutionContext) {
+    const query = context.switchToHttp().getRequest<{ query?: Record<string, unknown> }>().query ?? {};
+    const unknown = Object.keys(query).filter((key) => !this.allowed.includes(key));
+    if (unknown.length > 0) throw new BadRequestException(`Unsupported query parameter: ${unknown.sort().join(', ')}`);
+    return true;
+  }
 }

@@ -2,8 +2,8 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
-import { AuditActorsDto, AuditExportDto, AuditPageDto, strictAuditQuery } from './platform-audit.dto.js';
+import { BadRequestException, type ExecutionContext } from '@nestjs/common';
+import { AuditActorsDto, AuditExportDto, AuditPageDto, AllowedAuditQuery, AUDIT_FILTER_KEYS } from './platform-audit.dto.js';
 
 const errors = async <T extends object>(dto: new () => T, input: unknown) =>
   (await validate(plainToInstance(dto, input), { whitelist: true, forbidNonWhitelisted: true })).map((e) => e.property).sort();
@@ -43,15 +43,17 @@ describe('FR-PL-04 platform audit export query', () => {
 });
 
 describe('FR-PL-04 the audit routes accept only their documented query parameters', () => {
-  const run = (metatype: new () => object, value: unknown) =>
-    strictAuditQuery().transform(value, { type: 'query', metatype });
-  it('rejects a paging parameter on the export and any unknown parameter on the list', async () => {
-    await expect(run(AuditExportDto, { pageSize: '5' })).rejects.toBeInstanceOf(BadRequestException);
-    await expect(run(AuditExportDto, { page: '2' })).rejects.toBeInstanceOf(BadRequestException);
-    await expect(run(AuditPageDto, { details: '{}' })).rejects.toBeInstanceOf(BadRequestException);
+  const context = (query: Record<string, string>) =>
+    ({ switchToHttp: () => ({ getRequest: () => ({ query }) }) }) as unknown as ExecutionContext;
+  const exportGuard = new AllowedAuditQuery(AUDIT_FILTER_KEYS);
+  it('rejects a paging parameter on the export and any unknown parameter on the list', () => {
+    expect(() => exportGuard.canActivate(context({ pageSize: '5' }))).toThrow(BadRequestException);
+    expect(() => exportGuard.canActivate(context({ page: '2' }))).toThrow(BadRequestException);
+    expect(() => new AllowedAuditQuery([...AUDIT_FILTER_KEYS, 'page', 'pageSize']).canActivate(context({ details: '{}' }))).toThrow(BadRequestException);
   });
-  it('still accepts every documented filter and paging on the list', async () => {
-    await expect(run(AuditExportDto, { type: 'PAYMENTS', companyId: id, from: '2026-12-01' })).resolves.toMatchObject({ type: 'PAYMENTS' });
-    await expect(run(AuditPageDto, { page: '2', pageSize: '10' })).resolves.toMatchObject({ page: 2, pageSize: 10 });
+  it('accepts every documented filter, and paging on the list', () => {
+    expect(exportGuard.canActivate(context({ type: 'PAYMENTS', companyId: id, from: '2026-12-01', search: 'x' }))).toBe(true);
+    expect(new AllowedAuditQuery([...AUDIT_FILTER_KEYS, 'page', 'pageSize']).canActivate(context({ page: '2', pageSize: '10' }))).toBe(true);
+    expect(exportGuard.canActivate(context({}))).toBe(true);
   });
 });
