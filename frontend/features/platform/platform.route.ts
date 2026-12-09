@@ -18,6 +18,7 @@ import {
   isPlatformOverview,
   record,
 } from "./platform-contract";
+import { companiesQuery } from "@/features/companies/company-filters";
 import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
 import { isAttention } from "./platform-attention-contract";
 import { parsePlatformAnalytics } from "./platform-analytics-contract";
@@ -142,7 +143,10 @@ export async function handlePlatform(request: NextRequest) {
           (typeof input.planId !== "string" || !uuid.test(input.planId)))
       )
         return reply("invalid", 400);
-      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}), ...(typeof input.planId === "string" ? { planId: input.planId } : {}) })}`;
+      // Subscription phase, expiry window, near-limit and sort are optional and validated here and by the API.
+      const subscription = companiesQuery(input);
+      if (!subscription) return reply("invalid", 400);
+      path = `platform/companies?${new URLSearchParams({ page: String(page), pageSize: String(size), search: input.search, ...(input.status ? { status: input.status } : {}), ...(typeof input.planId === "string" ? { planId: input.planId } : {}), ...subscription })}`;
       method = "GET";
     } else if (input.action === "companyUsage") {
       // OD-69..OD-73: aggregate usage against effective limits (display only).

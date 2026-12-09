@@ -27,10 +27,13 @@ const isPhase = (value: string | null): value is SubscriptionPhase => SUBSCRIPTI
 const isSort = (value: string | null): value is SortValue => SORT_OPTIONS.some((option) => option.value === value);
 const isWindow = (value: number): value is Window => EXPIRY_WINDOWS.some((days) => days === value);
 
+export const parsePhase = (value: string | null): SubscriptionFilters["phase"] => (isPhase(value) ? value : "");
+export const parseWindow = (value: string | null): SubscriptionFilters["expires"] => (isWindow(Number(value)) ? (Number(value) as Window) : 0);
+export const parseSort = (value: string | null): SortValue => (isSort(value) ? value : "");
+
 /** Invalid URL values are ignored, never sent. */
 export function readFilters(params: { get(name: string): string | null }): SubscriptionFilters {
-  const phase = params.get("phase"), sort = params.get("sort"), expires = Number(params.get("expires"));
-  return { phase: isPhase(phase) ? phase : "", expires: isWindow(expires) ? expires : 0, near: params.get("near") === "1", sort: isSort(sort) ? sort : "" };
+  return { phase: parsePhase(params.get("phase")), expires: parseWindow(params.get("expires")), near: params.get("near") === "1", sort: parseSort(params.get("sort")) };
 }
 
 export function writeFilters(url: URL, filters: SubscriptionFilters) {
