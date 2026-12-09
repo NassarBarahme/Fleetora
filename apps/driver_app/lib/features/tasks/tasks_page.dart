@@ -10,6 +10,7 @@ import '../location/sharing_card.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'tasks_list_controller.dart';
+import 'tracking_number_text.dart';
 
 /// Tasks tab (DESIGN_SYSTEM_MOBILE.md §8.1): a status filter, the server's
 /// order (OD-136, never re-sorted), infinite scroll with a footer loader or
@@ -149,26 +150,61 @@ class _FilterBar extends StatelessWidget {
     return Semantics(
       container: true,
       label: context.tr('tasks_filterLabel'),
-      child: Padding(
+      // One row that scrolls sideways; it never wraps (OD-153).
+      child: SingleChildScrollView(
+        key: const Key('tasks.filters'),
+        scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 0,
+        child: Row(
           children: [
-            for (final (key, status, label) in options)
-              ChoiceChip(
-                key: Key('tasks.filter.$key'),
-                label: Text(label),
+            for (final (index, (key, status, label)) in options.indexed) ...[
+              if (index > 0) const SizedBox(width: 8),
+              _FilterChip(
+                chipKey: Key('tasks.filter.$key'),
+                label: label,
                 selected: selected == status,
-                showCheckmark: false,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (_) => onSelected(status),
+                onSelected: () => onSelected(status),
               ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// Selected: navy with white text and a check mark, so the choice never
+/// depends on color alone. Unselected: surface with a border.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.chipKey,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+  final Key chipKey;
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    key: chipKey,
+    label: Text(label),
+    selected: selected,
+    showCheckmark: true,
+    checkmarkColor: FleetoraColors.surface,
+    selectedColor: FleetoraColors.navy,
+    backgroundColor: FleetoraColors.surface,
+    side: BorderSide(
+      color: selected ? FleetoraColors.navy : FleetoraColors.borderStrong,
+    ),
+    labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+      color: selected ? FleetoraColors.surface : FleetoraColors.navy,
+    ),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    onSelected: (_) => onSelected(),
+  );
 }
 
 class _TaskList extends ConsumerWidget {
@@ -257,8 +293,10 @@ class _FooterRetry extends StatelessWidget {
   );
 }
 
-/// One task in the list: status and priority, recipient, destination and
-/// the amount to collect. The whole card opens the details.
+/// One task in the list, in the order a driver reads it (OD-153): recipient,
+/// destination, status (and priority), the amount to collect, the schedule,
+/// then the tracking number as a tertiary line. The whole card opens the
+/// details.
 class TaskCard extends StatelessWidget {
   const TaskCard({super.key, required this.task, required this.onOpen});
   final Task task;
@@ -281,21 +319,17 @@ class TaskCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (tracking == null)
-                const Text('—')
-              else
-                Semantics(
-                  label:
-                      '${context.tr('tasks_tracking')} '
-                      '${trackingNumberText(tracking)}',
-                  excludeSemantics: true,
-                  child: Text(
-                    trackingNumberText(tracking),
-                    textDirection: TextDirection.ltr,
-                    style: theme.textTheme.titleSmall,
+              if (task.recipientName != null)
+                Text(
+                  task.recipientName!,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: FleetoraColors.navy,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
+              Text(task.destination, style: muted),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -311,28 +345,72 @@ class TaskCard extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
-              if (task.recipientName != null) Text(task.recipientName!),
-              Text(task.destination, style: muted),
-              if (task.hasAmountToCollect || task.scheduledAt != null)
+              if (task.hasAmountToCollect) ...[
                 const SizedBox(height: 8),
-              if (task.hasAmountToCollect)
-                Wrap(
-                  children: [
-                    Text('${context.tr('tasks_cod')}: ', style: muted),
-                    MoneyText(task.amountToCollect, task.currency),
-                  ],
-                ),
-              if (task.scheduledAt != null)
+                _CodLine(task: task),
+              ],
+              if (task.scheduledAt != null) ...[
+                const SizedBox(height: 8),
                 Text(
                   '${context.tr('tasks_scheduled')}: '
                   '${formatIsoDateTime(task.scheduledAt, context.localeName)}',
                   style: muted,
                 ),
+              ],
+              const SizedBox(height: 12),
+              if (tracking == null)
+                Text('—', style: muted)
+              else
+                TrackingNumberText(
+                  tracking,
+                  textKey: const Key('taskCard.tracking'),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "التحصيل: 480 ₪" / "COD: 480 ₪" in high contrast, formatted from the
+/// server's decimal string (OD-123), shown only when there is an amount.
+class _CodLine extends StatelessWidget {
+  const _CodLine({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Wrap(
+      key: const Key('taskCard.cod'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Padding(
+          padding: EdgeInsetsDirectional.only(end: 6),
+          child: Icon(
+            Icons.payments_outlined,
+            size: 20,
+            color: FleetoraColors.navy,
+          ),
+        ),
+        Text(
+          '${context.tr('tasks_cod')}: ',
+          style: text.bodyMedium?.copyWith(
+            color: FleetoraColors.navy,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        MoneyText(
+          task.amountToCollect,
+          task.currency,
+          style: text.titleSmall?.copyWith(
+            color: FleetoraColors.navy,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

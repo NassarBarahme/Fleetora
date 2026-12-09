@@ -72,6 +72,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'sharing_offBody': 'لا يُرسَل موقعك.',
       'sharing_start': 'مشاركة موقعي',
       'sharing_stop': 'إيقاف مشاركة الموقع',
+      'sharing_stopShort': 'إيقاف',
       'sharing_suspendedReason': 'حسابك موقوف، لذا لا يمكنك بدء مشاركة الموقع.',
       'sharing_openSettings': 'فتح الإعدادات',
       'sharing_notificationsOff':
@@ -120,6 +121,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'priority_HIGH': 'عالية',
       'priority_URGENT': 'عاجلة',
       'tasks_tracking': 'رقم التتبع',
+      'details_copyTracking': 'نسخ رقم التتبع',
+      'details_trackingCopied': 'تم نسخ رقم التتبع',
       'tasks_loading': 'جارٍ تحميل مهامك…',
       'tasks_filter_ALL': 'الكل',
       'tasks_filterLabel': 'تصفية المهام حسب الحالة',

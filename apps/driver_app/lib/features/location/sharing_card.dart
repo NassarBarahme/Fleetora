@@ -48,58 +48,62 @@ class SharingCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
+            Row(
               children: [
-                Semantics(
-                  liveRegion: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        on
-                            ? Icons.location_on_outlined
-                            : Icons.location_off_outlined,
-                        size: 20,
-                        color: on
-                            ? FleetoraColors.toneColors(StatusTone.success)
-                                  .foreground
-                            : FleetoraColors.mutedForeground,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          context.tr(stateKey),
-                          key: const Key('sharing.state'),
-                          style: text.bodyMedium,
-                        ),
-                      ),
-                    ],
+                Icon(
+                  on ? Icons.location_on_outlined : Icons.location_off_outlined,
+                  size: 20,
+                  color: on
+                      ? FleetoraColors.toneColors(StatusTone.success).foreground
+                      : FleetoraColors.mutedForeground,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      context.tr(stateKey),
+                      key: const Key('sharing.state'),
+                      style: text.bodyMedium,
+                    ),
                   ),
                 ),
                 if (on)
-                  TextButton(
-                    key: const Key('sharing.stop'),
-                    onPressed: status.busy
-                        ? null
-                        : () => unawaited(controller.stop()),
-                    child: Text(context.tr('sharing_stop')),
+                  // A short label beside the state; the tooltip and the
+                  // accessible name keep the full action.
+                  Flexible(
+                    child: Tooltip(
+                      message: context.tr('sharing_stop'),
+                      child: TextButton.icon(
+                        key: const Key('sharing.stop'),
+                        style: _compactAction,
+                        onPressed: status.busy
+                            ? null
+                            : () => unawaited(controller.stop()),
+                        icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                        label: Text(context.tr('sharing_stopShort')),
+                      ),
+                    ),
                   )
                 else if (unknown)
-                  TextButton(
-                    key: const Key('sharing.check'),
-                    onPressed: () => unawaited(controller.restore()),
-                    child: Text(context.tr('sharing_check')),
+                  Flexible(
+                    child: TextButton(
+                      key: const Key('sharing.check'),
+                      style: _compactAction,
+                      onPressed: () => unawaited(controller.restore()),
+                      child: Text(context.tr('sharing_check')),
+                    ),
                   )
                 else if (!suspended)
-                  TextButton(
-                    key: const Key('sharing.start'),
-                    onPressed: status.busy
-                        ? null
-                        : () => _startWithConsent(context, controller),
-                    child: Text(context.tr('sharing_start')),
+                  Flexible(
+                    child: TextButton(
+                      key: const Key('sharing.start'),
+                      style: _compactAction,
+                      onPressed: status.busy
+                          ? null
+                          : () => _startWithConsent(context, controller),
+                      child: Text(context.tr('sharing_start')),
+                    ),
                   ),
               ],
             ),
@@ -239,6 +243,13 @@ class SharingCard extends ConsumerWidget {
       ),
     );
   }
+
+  /// 48dp tall, tight sides, so the compact row stays one line.
+  static final _compactAction = TextButton.styleFrom(
+    minimumSize: const Size(48, 48),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    visualDensity: VisualDensity.standard,
+  );
 
   static String _message(BuildContext context, String key, int? seconds) {
     final text = context.tr(key);
