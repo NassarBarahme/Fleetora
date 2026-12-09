@@ -1,0 +1,265 @@
+import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/localization/copy.dart';
+import '../../core/errors/failure_message.dart';
+import 'data/task.dart';
+import 'data/tasks_repository.dart';
+
+/// The driver actions of DRIVER_API_V1 §3.3.
+enum DriverAction { startDelivery, delivered, failed }
+
+/// Which actions Task details offers (DESIGN_SYSTEM_MOBILE.md §8.2, §4 of the
+/// contract): one primary per status, Record failed delivery as secondary for
+/// OUT_FOR_DELIVERY. Confirm delivery is disabled when there is an amount to
+/// collect (OD-132). A suspended driver gets none (OD-118): the banner explains.
+class TaskActionPlan {
+  const TaskActionPlan(this.primary, {this.secondary, this.codBlocked = false});
+  final DriverAction primary;
+  final DriverAction? secondary;
+  final bool codBlocked;
+}
+
+TaskActionPlan? actionPlanFor(Task task, {required bool suspended}) {
+  if (suspended) return null;
+  return switch (task.status) {
+    'ASSIGNED' ||
+    'FAILED_DELIVERY' => const TaskActionPlan(DriverAction.startDelivery),
+    'OUT_FOR_DELIVERY' => TaskActionPlan(
+      DriverAction.delivered,
+      secondary: DriverAction.failed,
+      codBlocked: task.hasAmountToCollect,
+    ),
+    _ => null,
+  };
+}
+
+/// What the screen does after a refused or uncertain write.
+class ActionFailure {
+  const ActionFailure({
+    required this.messageKey,
+    this.retryAfterSeconds,
+    this.reload = false,
+    this.refreshIdentity = false,
+    this.refreshList = false,
+  });
+
+  /// Copy key of the error, never the server's message.
+  final String messageKey;
+  final int? retryAfterSeconds;
+
+  /// Reload the parcel and show what changed before any retry.
+  final bool reload;
+
+  /// Re-read `/driver/auth/me` (suspension, offboarding).
+  final bool refreshIdentity;
+  final bool refreshList;
+}
+
+/// Next step for each machine code (DRIVER_API_V1 §5) and failure kind.
+ActionFailure actionFailureOf(Object error) {
+  if (error is! ApiFailure) {
+    // Unknown outcome: compare with the server before offering a retry.
+    return const ActionFailure(
+      messageKey: 'action_unknownOutcome',
+      reload: true,
+    );
+  }
+  return switch (error.code) {
+    'REVISION_CONFLICT' => const ActionFailure(
+      messageKey: 'action_changedReloaded',
+      reload: true,
+      refreshList: true,
+    ),
+    'INVALID_TRANSITION' => const ActionFailure(
+      messageKey: 'error_invalidTransition',
+      reload: true,
+      refreshList: true,
+    ),
+    'COD_REQUIRED' => const ActionFailure(
+      messageKey: 'error_codRequired',
+      reload: true,
+    ),
+    'PARCEL_NOT_FOUND' => const ActionFailure(
+      messageKey: 'error_parcelNotFound',
+      reload: true,
+      refreshList: true,
+    ),
+    'DRIVER_SUSPENDED' => const ActionFailure(
+      messageKey: 'error_driverSuspended',
+      refreshIdentity: true,
+    ),
+    'DRIVER_OFFBOARDED' => const ActionFailure(
+      messageKey: 'error_driverOffboarded',
+      refreshIdentity: true,
+    ),
+    _ => switch (error.kind) {
+      // The request may or may not have reached the server.
+      FailureKind.network ||
+      FailureKind.server ||
+      FailureKind.invalidResponse => const ActionFailure(
+        messageKey: 'action_unknownOutcome',
+        reload: true,
+      ),
+      FailureKind.rateLimited => ActionFailure(
+        messageKey: failureMessageKey(error),
+        retryAfterSeconds: error.retryAfterSeconds,
+      ),
+      FailureKind.conflict => const ActionFailure(
+        messageKey: 'error_conflict',
+        reload: true,
+        refreshList: true,
+      ),
+      _ => ActionFailure(messageKey: failureMessageKey(error)),
+    },
+  };
+}
+
+/// Copy for [failure]; `SECONDS` is filled for a 429 with Retry-After.
+String actionFailureText(ActionFailure failure, String Function(String) tr) {
+  final text = tr(failure.messageKey);
+  final seconds = failure.retryAfterSeconds;
+  return seconds == null ? text : text.replaceAll('SECONDS', '$seconds');
+}
+
+/// The reason sheet of Record failed delivery; it is the action's confirmation
+/// (OD-133). [onSubmit] receives the OD-120 reason and the trimmed note; the
+/// sheet stays open and pending until it completes, then closes.
+Future<void> showFailedDeliverySheet(
+  BuildContext context, {
+  required Future<void> Function(String reason, String? note) onSubmit,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => _FailedDeliverySheet(onSubmit: onSubmit),
+);
+
+class _FailedDeliverySheet extends StatefulWidget {
+  const _FailedDeliverySheet({required this.onSubmit});
+  final Future<void> Function(String reason, String? note) onSubmit;
+  @override
+  State<_FailedDeliverySheet> createState() => _FailedDeliverySheetState();
+}
+
+class _FailedDeliverySheetState extends State<_FailedDeliverySheet> {
+  String? _reason;
+  bool _pending = false;
+  final _note = TextEditingController();
+
+  Future<void> _submit() async {
+    final note = _note.text.trim();
+    setState(() => _pending = true);
+    try {
+      await widget.onSubmit(_reason!, note.isEmpty ? null : note);
+    } finally {
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  bool get _noteRequired => _reason == 'OTHER';
+  bool get _valid =>
+      _reason != null && (!_noteRequired || _note.text.trim().isNotEmpty);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return PopScope(
+      canPop: !_pending,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  context.tr('action_failedTitle'),
+                  style: text.titleMedium,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.tr('action_failedConsequence'),
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              RadioGroup<String>(
+                groupValue: _reason,
+                onChanged: (value) {
+                  if (!_pending) setState(() => _reason = value);
+                },
+                child: Column(
+                  children: [
+                    for (final reason in failureReasons)
+                      RadioListTile<String>(
+                        key: Key('failReason.$reason'),
+                        value: reason,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          context.tr(
+                            reason == 'OTHER'
+                                ? 'action_reasonOtherNoteRequired'
+                                : 'reason_$reason',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('failReason.note'),
+                controller: _note,
+                enabled: !_pending,
+                maxLines: 3,
+                minLines: 1,
+                maxLength: maxActionNoteLength,
+                maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    _noteRequired
+                        ? 'action_noteRequired'
+                        : 'action_noteOptional',
+                  ),
+                  errorText: _noteRequired && _note.text.trim().isEmpty
+                      ? context.tr('action_noteRequiredError')
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FleetoraButton(
+                label: context.tr('cancel'),
+                expand: true,
+                autofocus: true,
+                onPressed: _pending ? null : () => Navigator.of(context).pop(),
+              ),
+              const SizedBox(height: 12),
+              FleetoraButton(
+                key: const Key('failReason.submit'),
+                label: context.tr('action_failed'),
+                variant: FleetoraButtonVariant.primary,
+                expand: true,
+                pending: _pending,
+                onPressed: _valid && !_pending ? _submit : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

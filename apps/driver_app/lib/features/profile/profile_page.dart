@@ -6,6 +6,8 @@ import '../../app/localization/copy.dart';
 import '../../app/localization/locale_state.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
+import '../location/sharing_card.dart';
+import '../location/sharing_controller.dart';
 
 /// Placeholder Profile tab: who is signed in, language and sign-out.
 class ProfilePage extends ConsumerWidget {
@@ -39,6 +41,7 @@ class ProfilePage extends ConsumerWidget {
               ),
             ),
           ),
+          const SharingCard(),
           const Divider(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -54,7 +57,11 @@ class ProfilePage extends ConsumerWidget {
             child: FleetoraButton(
               label: context.tr('signOut'),
               icon: Icons.logout_outlined,
-              onPressed: ref.read(sessionProvider.notifier).logout,
+              // Sharing stops before the session ends (DRIVER_API_V1 §3.4).
+              onPressed: () async {
+                await ref.read(sharingProvider.notifier).stopForSignOut();
+                await ref.read(sessionProvider.notifier).logout();
+              },
             ),
           ),
         ],

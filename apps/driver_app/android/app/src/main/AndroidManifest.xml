@@ -1,5 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Location sharing (DRIVER_API_V1 §3.4): location while in use, kept alive by a
+         foreground service of type location with a visible notification. No
+         ACCESS_BACKGROUND_LOCATION. POST_NOTIFICATIONS is asked at runtime on Android 13+;
+         FOREGROUND_SERVICE_LOCATION is required on Android 14+. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Cleartext HTTP is refused here; only the debug manifest allows it (emulator http://10.0.2.2:3001). -->
     <application
         android:label="Fleetora Driver"

@@ -41,7 +41,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'error_parcelNotFound': 'This parcel is not assigned to you.',
       'error_revisionConflict': 'This parcel changed. Reload it and try again.',
       'error_invalidTransition':
-          'This action is not allowed for the parcel\'\'s current status.',
+          'This action is not allowed for the parcel\'s current status.',
       'error_codRequired': 'This parcel has an amount to collect and cannot be delivered from this app version.',
       'error_validation':
           'Some details are not valid. Check them and try again.',
@@ -52,6 +52,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'error_sessionChanged': 'Your session changed. Try again.',
       'refresh': 'Refresh',
       'close': 'Close',
+      'cancel': 'Cancel',
       'login_title': 'Driver sign in',
       'login_phone': 'Phone number',
       'login_password': 'Password',
@@ -64,10 +65,51 @@ class AppLocalizationsEn extends AppLocalizations {
       'activation_title': 'Activate your account',
       'activation_step1':
           'Your company sends you an invitation link by SMS or WhatsApp.',
-      'activation_step2': 'Open the link in your phone\'\'s browser and choose a password (at least 6 characters with one capital letter).',
+      'activation_step2': 'Open the link in your phone\'s browser and choose a password (at least 6 characters with one capital letter).',
       'activation_step3': 'Come back to this app and sign in with your phone number and the new password.',
       'activation_expiry': 'The link works for 48 hours and only once. If it expired or does not work, ask your company to send a new one.',
       'activation_back': 'Back to sign in',
+      'sharing_on': 'Location sharing: on',
+      'sharing_off': 'Location sharing: off',
+      'sharing_onBody':
+          'Your company admin sees your latest location while sharing is on.',
+      'sharing_offBody': 'Your location is not being sent.',
+      'sharing_start': 'Share my location',
+      'sharing_stop': 'Stop sharing location',
+      'sharing_suspendedReason': 'Your account is suspended, so you cannot start sharing your location.',
+      'sharing_openSettings': 'Open settings',
+      'sharing_notificationsOff': 'Notifications are off, so you won’t see the sharing notification. Sharing still works.',
+      'sharing_access_serviceDisabled':
+          'Location is turned off on this phone. Turn it on and try again.',
+      'sharing_access_denied':
+          'You didn’t allow location access, so sharing didn’t start.',
+      'sharing_access_deniedForever':
+          'Location access is blocked. Allow it in the app settings.',
+      'sharing_endedServer':
+          'Location sharing stopped. Start it again if you want to.',
+      'sharing_endedAccount':
+          'Location sharing stopped because your account status changed.',
+      'sharing_alreadyActive': 'Location sharing is already on.',
+      'sharing_changed': 'Sharing changed and was reloaded.',
+      'sharing_notificationTitle': 'Location sharing is on',
+      'sharing_notificationBody':
+          'Your company admin can see your location. Stop sharing in the app.',
+      'consent_title': 'Share your location',
+      'consent_whatTitle': 'What is collected',
+      'consent_what': 'Your position (latitude and longitude), when it was taken and its accuracy, plus your speed and direction when available. Nothing else is sent from your phone.',
+      'consent_whenTitle': 'When',
+      'consent_when': 'Only while sharing is on: every 10 seconds while moving and every 30 seconds when stopped, also with the app in the background. A notification stays visible the whole time.',
+      'consent_whoTitle': 'Who sees it',
+      'consent_who': 'Your company admin, in Live Tracking. Only your latest location is kept, with no route history.',
+      'consent_stopTitle': 'How to stop',
+      'consent_stop': 'Tap “Stop sharing location” on the Tasks tab or in Profile. It also stops when you log out, your session ends or your account is suspended.',
+      'consent_permissionsTitle': 'Permissions',
+      'consent_permissions': 'Your phone asks for location access while using the app and, on Android 13 and later, for notifications. We never ask for background location access.',
+      'consent_accept': 'Start sharing location',
+      'sharing_unknown': 'Location sharing: status unavailable',
+      'sharing_unknownBody':
+          'We couldn’t check whether sharing is on. Try again.',
+      'sharing_check': 'Check sharing',
       'profile_title': 'Profile',
       'profile_name': 'Name',
       'profile_phone': 'Phone number',
@@ -133,6 +175,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'reason_ATTEMPTS_EXHAUSTED': 'Attempts exhausted',
       'reason_MERCHANT_REQUESTED': 'Merchant requested return',
       'reason_unknown': 'Reason not specified',
+      'status_DELIVERED': 'Delivered',
+      'status_CANCELLED': 'Cancelled',
+      'status_other': 'Another status',
+      'action_start': 'Start delivery',
+      'action_deliver': 'Confirm delivery',
+      'action_failed': 'Record failed delivery',
+      'action_startConsequence':
+          'The parcel moves to Out for delivery and is in your custody.',
+      'action_deliverConsequence': 'The parcel is recorded as delivered to the recipient. This cannot be undone in the app.',
+      'action_failedTitle': 'Record failed delivery',
+      'action_failedConsequence': 'Choose the reason. The parcel stays in your custody as Delivery failed.',
+      'action_reasonOtherNoteRequired': 'Other (note required)',
+      'action_noteOptional': 'Note (optional)',
+      'action_noteRequired': 'Note (required)',
+      'action_noteRequiredError': 'Write a note that explains the reason.',
+      'action_codBlocked':
+          'Collection isn’t available in this version — contact operations',
+      'action_startDone': 'Delivery started.',
+      'action_deliverDone': 'Delivery confirmed.',
+      'action_failedDone': 'Failed delivery recorded.',
+      'action_changedReloaded':
+          'This parcel changed and was reloaded. Check it, then try again.',
+      'action_nowStatus': 'It is now: STATUS.',
+      'action_unknownOutcome': 'We couldn’t confirm the action was saved, so the parcel was reloaded.',
+      'action_notSaved':
+          'The action was not saved. Check your connection and try again.',
       'other': 'Not available',
     });
     return '$_temp0';

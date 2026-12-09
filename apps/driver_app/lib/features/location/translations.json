@@ -1,0 +1,134 @@
+{
+  "sharing_on": {
+    "en": "Location sharing: on",
+    "ar": "مشاركة الموقع: مفعّلة"
+  },
+  "sharing_off": {
+    "en": "Location sharing: off",
+    "ar": "مشاركة الموقع: متوقفة"
+  },
+  "sharing_onBody": {
+    "en": "Your company admin sees your latest location while sharing is on.",
+    "ar": "يرى مدير شركتك آخر موقع لك أثناء المشاركة."
+  },
+  "sharing_offBody": {
+    "en": "Your location is not being sent.",
+    "ar": "لا يُرسَل موقعك."
+  },
+  "sharing_start": {
+    "en": "Share my location",
+    "ar": "مشاركة موقعي"
+  },
+  "sharing_stop": {
+    "en": "Stop sharing location",
+    "ar": "إيقاف مشاركة الموقع"
+  },
+  "sharing_suspendedReason": {
+    "en": "Your account is suspended, so you cannot start sharing your location.",
+    "ar": "حسابك موقوف، لذا لا يمكنك بدء مشاركة الموقع."
+  },
+  "sharing_openSettings": {
+    "en": "Open settings",
+    "ar": "فتح الإعدادات"
+  },
+  "sharing_notificationsOff": {
+    "en": "Notifications are off, so you won’t see the sharing notification. Sharing still works.",
+    "ar": "الإشعارات متوقفة، فلن ترى إشعار المشاركة. المشاركة تعمل رغم ذلك."
+  },
+  "sharing_access_serviceDisabled": {
+    "en": "Location is turned off on this phone. Turn it on and try again.",
+    "ar": "خدمة الموقع متوقفة في الجهاز. فعّلها ثم حاول مرة ثانية."
+  },
+  "sharing_access_denied": {
+    "en": "You didn’t allow location access, so sharing didn’t start.",
+    "ar": "لم تسمح بالوصول إلى الموقع، فلم تبدأ المشاركة."
+  },
+  "sharing_access_deniedForever": {
+    "en": "Location access is blocked. Allow it in the app settings.",
+    "ar": "الوصول إلى الموقع مرفوض. اسمح به من إعدادات التطبيق."
+  },
+  "sharing_endedServer": {
+    "en": "Location sharing stopped. Start it again if you want to.",
+    "ar": "توقفت مشاركة الموقع. ابدأها من جديد إذا أردت."
+  },
+  "sharing_endedAccount": {
+    "en": "Location sharing stopped because your account status changed.",
+    "ar": "توقفت مشاركة الموقع بسبب تغيّر حالة حسابك."
+  },
+  "sharing_alreadyActive": {
+    "en": "Location sharing is already on.",
+    "ar": "مشاركة الموقع مفعّلة من قبل."
+  },
+  "sharing_changed": {
+    "en": "Sharing changed and was reloaded.",
+    "ar": "تغيّرت حالة المشاركة وأُعيد تحميلها."
+  },
+  "sharing_notificationTitle": {
+    "en": "Location sharing is on",
+    "ar": "مشاركة الموقع مفعّلة"
+  },
+  "sharing_notificationBody": {
+    "en": "Your company admin can see your location. Stop sharing in the app.",
+    "ar": "يرى مدير شركتك موقعك. أوقف المشاركة من التطبيق."
+  },
+  "consent_title": {
+    "en": "Share your location",
+    "ar": "مشاركة موقعك"
+  },
+  "consent_whatTitle": {
+    "en": "What is collected",
+    "ar": "ما الذي يُجمع"
+  },
+  "consent_what": {
+    "en": "Your position (latitude and longitude), when it was taken and its accuracy, plus your speed and direction when available. Nothing else is sent from your phone.",
+    "ar": "موقعك (خط العرض وخط الطول) ووقت تحديده ودقته، وسرعتك واتجاهك عند توفرهما. لا يُرسَل أي شيء آخر من هاتفك."
+  },
+  "consent_whenTitle": {
+    "en": "When",
+    "ar": "متى"
+  },
+  "consent_when": {
+    "en": "Only while sharing is on: every 10 seconds while moving and every 30 seconds when stopped, also with the app in the background. A notification stays visible the whole time.",
+    "ar": "فقط أثناء تفعيل المشاركة: كل 10 ثوانٍ أثناء الحركة وكل 30 ثانية عند التوقف، حتى والتطبيق في الخلفية. يبقى إشعار ظاهرًا طوال المشاركة."
+  },
+  "consent_whoTitle": {
+    "en": "Who sees it",
+    "ar": "من يراه"
+  },
+  "consent_who": {
+    "en": "Your company admin, in Live Tracking. Only your latest location is kept, with no route history.",
+    "ar": "مدير شركتك في «التتبع المباشر». يُحفظ آخر موقع فقط، دون سجل للمسارات."
+  },
+  "consent_stopTitle": {
+    "en": "How to stop",
+    "ar": "كيف توقفها"
+  },
+  "consent_stop": {
+    "en": "Tap “Stop sharing location” on the Tasks tab or in Profile. It also stops when you log out, your session ends or your account is suspended.",
+    "ar": "اضغط «إيقاف مشاركة الموقع» في تبويب المهام أو في الملف الشخصي. تتوقف تلقائيًا عند تسجيل الخروج أو انتهاء الجلسة أو إيقاف حسابك."
+  },
+  "consent_permissionsTitle": {
+    "en": "Permissions",
+    "ar": "الأذونات"
+  },
+  "consent_permissions": {
+    "en": "Your phone asks for location access while using the app and, on Android 13 and later, for notifications. We never ask for background location access.",
+    "ar": "سيطلب هاتفك الوصول إلى موقعك أثناء استخدام التطبيق، وعلى Android 13 وما بعده السماح بالإشعارات. لا نطلب الوصول إلى الموقع في الخلفية."
+  },
+  "consent_accept": {
+    "en": "Start sharing location",
+    "ar": "بدء مشاركة الموقع"
+  },
+  "sharing_unknown": {
+    "en": "Location sharing: status unavailable",
+    "ar": "مشاركة الموقع: الحالة غير متاحة"
+  },
+  "sharing_unknownBody": {
+    "en": "We couldn’t check whether sharing is on. Try again.",
+    "ar": "تعذّر التحقق من حالة المشاركة. حاول مرة ثانية."
+  },
+  "sharing_check": {
+    "en": "Check sharing",
+    "ar": "تحقّق من المشاركة"
+  }
+}

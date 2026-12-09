@@ -9,6 +9,7 @@ import '../core/session/driver_session.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/activation_info_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/location/sharing_controller.dart';
 import '../features/profile/profile_page.dart';
 import '../features/tasks/data/tasks_repository.dart';
 import '../features/tasks/task_details_page.dart';
@@ -187,6 +188,11 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _configured) {
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+      // OD-138: restore or re-check sharing after the app was in the background.
+      if (ref.read(tasksSourceProvider) == TasksSource.api &&
+          ref.read(sessionProvider).asData?.value != null) {
+        unawaited(ref.read(sharingProvider.notifier).restore());
+      }
     }
   }
 

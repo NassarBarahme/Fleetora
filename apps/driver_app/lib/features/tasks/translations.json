@@ -234,5 +234,93 @@
   "reason_unknown": {
     "en": "Reason not specified",
     "ar": "سبب غير محدد"
+  },
+  "status_DELIVERED": {
+    "en": "Delivered",
+    "ar": "تم التسليم"
+  },
+  "status_CANCELLED": {
+    "en": "Cancelled",
+    "ar": "ملغى"
+  },
+  "status_other": {
+    "en": "Another status",
+    "ar": "حالة أخرى"
+  },
+  "action_start": {
+    "en": "Start delivery",
+    "ar": "بدء التوصيل"
+  },
+  "action_deliver": {
+    "en": "Confirm delivery",
+    "ar": "تأكيد التسليم"
+  },
+  "action_failed": {
+    "en": "Record failed delivery",
+    "ar": "تسجيل تعذر التسليم"
+  },
+  "action_startConsequence": {
+    "en": "The parcel moves to Out for delivery and is in your custody.",
+    "ar": "سينتقل الطرد إلى «قيد التوصيل» ويصبح في عهدتك."
+  },
+  "action_deliverConsequence": {
+    "en": "The parcel is recorded as delivered to the recipient. This cannot be undone in the app.",
+    "ar": "سيُسجَّل أن الطرد سُلِّم إلى المستلم، ولا يمكن التراجع عن ذلك من التطبيق."
+  },
+  "action_failedTitle": {
+    "en": "Record failed delivery",
+    "ar": "تسجيل تعذر التسليم"
+  },
+  "action_failedConsequence": {
+    "en": "Choose the reason. The parcel stays in your custody as Delivery failed.",
+    "ar": "اختر السبب. يبقى الطرد في عهدتك بحالة «تعذر التسليم»."
+  },
+  "action_reasonOtherNoteRequired": {
+    "en": "Other (note required)",
+    "ar": "سبب آخر (الملاحظة مطلوبة)"
+  },
+  "action_noteOptional": {
+    "en": "Note (optional)",
+    "ar": "ملاحظة (اختيارية)"
+  },
+  "action_noteRequired": {
+    "en": "Note (required)",
+    "ar": "ملاحظة (مطلوبة)"
+  },
+  "action_noteRequiredError": {
+    "en": "Write a note that explains the reason.",
+    "ar": "اكتب ملاحظة توضّح السبب."
+  },
+  "action_codBlocked": {
+    "en": "Collection isn’t available in this version — contact operations",
+    "ar": "التحصيل غير متاح في هذه النسخة، تواصل مع العمليات"
+  },
+  "action_startDone": {
+    "en": "Delivery started.",
+    "ar": "بدأ التوصيل."
+  },
+  "action_deliverDone": {
+    "en": "Delivery confirmed.",
+    "ar": "سُجِّل التسليم."
+  },
+  "action_failedDone": {
+    "en": "Failed delivery recorded.",
+    "ar": "سُجِّل تعذر التسليم."
+  },
+  "action_changedReloaded": {
+    "en": "This parcel changed and was reloaded. Check it, then try again.",
+    "ar": "تغيّر هذا الطرد وأُعيد تحميله. راجعه ثم حاول مرة ثانية."
+  },
+  "action_nowStatus": {
+    "en": "It is now: STATUS.",
+    "ar": "الحالة الآن: STATUS."
+  },
+  "action_unknownOutcome": {
+    "en": "We couldn’t confirm the action was saved, so the parcel was reloaded.",
+    "ar": "تعذّر التأكد من حفظ الإجراء، فأُعيد تحميل الطرد."
+  },
+  "action_notSaved": {
+    "en": "The action was not saved. Check your connection and try again.",
+    "ar": "لم يُحفظ الإجراء. تحقق من الاتصال وحاول مرة ثانية."
   }
 }
