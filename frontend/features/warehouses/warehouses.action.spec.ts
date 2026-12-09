@@ -298,7 +298,7 @@ for (const operation of [
   { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: Number.NaN, longitude: 35 } },
   { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: "31.9", longitude: "35.2" } },
 ])
-  test(`rejects invalid write before contacting the backend: ${JSON.stringify(operation).slice(0, 50)}`, async () => {
+  test(`rejects invalid write before contacting the backend: ${JSON.stringify(operation).slice(0, 150)}`, async () => {
     const result = await writeWarehouseForSession(
       jar,
       scope,
@@ -337,7 +337,7 @@ test("reads the details, counts and pin of each warehouse", async () => {
 });
 
 test("treats a warehouse without its counts or with a malformed pin as unusable", async () => {
-  const { heldParcels: _held, ...withoutCounts } = warehouse;
+  const withoutCounts = { ...warehouse, heldParcels: undefined };
   for (const item of [
     withoutCounts,
     { ...warehouse, openPickups: -1 },
