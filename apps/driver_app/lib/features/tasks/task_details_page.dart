@@ -278,7 +278,7 @@ String statusKey(String status) =>
     ? 'status_$status'
     : 'status_other';
 
-/// The full tracking number, selectable and with a copy button (OD-150);
+/// The full tracking number, selectable and with a copy button (OD-153);
 /// the card shows a shortened form. Copies the value exactly as stored.
 class _TrackingHeader extends StatelessWidget {
   const _TrackingHeader({required this.tracking});

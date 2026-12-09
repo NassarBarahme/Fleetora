@@ -202,7 +202,7 @@ void main() {
         ]),
       );
       await signedIn(tester, backend);
-      // The chips scroll sideways (OD-150): bring this one into view.
+      // The chips scroll sideways (OD-153): bring this one into view.
       await tester.ensureVisible(
         find.byKey(const Key('tasks.filter.OUT_FOR_DELIVERY')),
       );
@@ -232,7 +232,7 @@ void main() {
     ) async {
       backend.on('GET /driver/tasks', serveTasks([taskJson(1)]));
       await signedIn(tester, backend);
-      // The chips scroll sideways (OD-150): bring this one into view.
+      // The chips scroll sideways (OD-153): bring this one into view.
       await tester.ensureVisible(
         find.byKey(const Key('tasks.filter.FAILED_DELIVERY')),
       );

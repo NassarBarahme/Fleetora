@@ -63,7 +63,7 @@ void main() {
           detail('ASSIGNED', tracking: legacy),
         );
         // Details show it whole and selectable; the card shortens it in the
-        // middle (OD-150, task_card_test.dart).
+        // middle (OD-153, task_card_test.dart).
         final header = tester.widget<SelectableText>(
           find.byKey(const Key('details.tracking')),
         );

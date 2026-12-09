@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import contract from './generated/contract.json' with { type: 'json' };
+// The contract this migration ends at. Later migrations have their own guard specs.
+import contract from '../../migrations/snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract.json' with { type: 'json' };
 // The contract after the platform audit indexes, the parent of the platform settings migration.
 import previous from '../../migrations/snapshots/652219ee322b481ccc47fbb4a05bf0bd2a418a0f4a6272478fad7ea7f1713352/contract.json' with { type: 'json' };
 

@@ -40,8 +40,6 @@ export const warehousesEnglish = {
   "Keep warehouse": "Keep warehouse",
   "Archive {name}? It stays in your history but cannot be used for new pickup requests.":
     "Archive {name}? It stays in your history but cannot be used for new pickup requests.",
-  "Check the warehouse name and address, then try again.":
-    "Check the warehouse name and address, then try again.",
   "This warehouse is no longer available. Refresh the list.":
     "This warehouse is no longer available. Refresh the list.",
   "Warehouses could not be saved right now. Please try again.":
@@ -52,6 +50,38 @@ export const warehousesEnglish = {
     "This warehouse was archived. Restore it before editing.",
   "We couldn’t load warehouses. Please try again.":
     "We couldn’t load warehouses. Please try again.",
+  "Check the warehouse details, then try again.": "Check the warehouse details, then try again.",
+  "A warehouse with this name already exists. Choose a different name.": "A warehouse with this name already exists. Choose a different name.",
+  "Parcels held": "Parcels held",
+  "Open pickups": "Open pickups",
+  "View details": "View details",
+  "View details of {name}": "View details of {name}",
+  "Back to warehouses": "Back to warehouses",
+  "Phone": "Phone",
+  "Contact person": "Contact person",
+  "Opening hours": "Opening hours",
+  "Instructions": "Instructions",
+  "Optional. Up to 30 characters.": "Optional. Up to 30 characters.",
+  "Optional. Up to 120 characters.": "Optional. Up to 120 characters.",
+  "Optional. Up to 300 characters.": "Optional. Up to 300 characters.",
+  "Optional. Up to 1000 characters, for example how to find the entrance.": "Optional. Up to 1000 characters, for example how to find the entrance.",
+  "Recent receipts": "Recent receipts",
+  "No parcels have been received here yet.": "No parcels have been received here yet.",
+  "Received at the warehouse": "Received at the warehouse",
+  "Return received at the warehouse": "Return received at the warehouse",
+  "Parcel without a tracking number": "Parcel without a tracking number",
+  "Loading warehouse...": "Loading warehouse...",
+  "We couldn’t load this warehouse. Please try again.": "We couldn’t load this warehouse. Please try again.",
+  "This warehouse is no longer available.": "This warehouse is no longer available.",
+  "Only a company administrator can add or change warehouses.": "Only a company administrator can add or change warehouses.",
+  "Open pickup requests using this warehouse:": "Open pickup requests using this warehouse:",
+  "Pickup requested": "Pickup requested",
+  "Pickup time proposed": "Pickup time proposed",
+  "Pickup scheduled": "Pickup scheduled",
+  "And {count} more.": "And {count} more.",
+  "A merchant": "A merchant",
+  "Contact and hours": "Contact and hours",
+  "Not provided": "Not provided",
 } as const;
 
 export const warehousesArabic: Record<keyof typeof warehousesEnglish, string> = {
@@ -95,8 +125,6 @@ export const warehousesArabic: Record<keyof typeof warehousesEnglish, string> = 
   "Keep warehouse": "الإبقاء على المستودع",
   "Archive {name}? It stays in your history but cannot be used for new pickup requests.":
     "أرشفة {name}؟ سيبقى في السجل لكن لا يمكن استخدامه في طلبات استلام جديدة.",
-  "Check the warehouse name and address, then try again.":
-    "تحقق من اسم المستودع وعنوانه ثم حاول مجددًا.",
   "This warehouse is no longer available. Refresh the list.":
     "لم يعد هذا المستودع متاحًا. حدّث القائمة.",
   "Warehouses could not be saved right now. Please try again.":
@@ -107,4 +135,36 @@ export const warehousesArabic: Record<keyof typeof warehousesEnglish, string> = 
     "تمت أرشفة هذا المستودع. استعده قبل التعديل.",
   "We couldn’t load warehouses. Please try again.":
     "تعذّر تحميل المستودعات. يرجى المحاولة مجددًا.",
+  "Check the warehouse details, then try again.": "تحقق من تفاصيل المستودع ثم حاول مجددًا.",
+  "A warehouse with this name already exists. Choose a different name.": "يوجد مستودع بهذا الاسم بالفعل. اختر اسمًا مختلفًا.",
+  "Parcels held": "الطرود الموجودة",
+  "Open pickups": "طلبات الاستلام المفتوحة",
+  "View details": "عرض التفاصيل",
+  "View details of {name}": "عرض تفاصيل {name}",
+  "Back to warehouses": "العودة إلى المستودعات",
+  "Phone": "الهاتف",
+  "Contact person": "الشخص المسؤول",
+  "Opening hours": "ساعات العمل",
+  "Instructions": "التعليمات",
+  "Optional. Up to 30 characters.": "اختياري. حتى 30 حرفًا.",
+  "Optional. Up to 120 characters.": "اختياري. حتى 120 حرفًا.",
+  "Optional. Up to 300 characters.": "اختياري. حتى 300 حرف.",
+  "Optional. Up to 1000 characters, for example how to find the entrance.": "اختياري. حتى 1000 حرف، مثل كيفية الوصول إلى المدخل.",
+  "Recent receipts": "أحدث عمليات الاستلام",
+  "No parcels have been received here yet.": "لم تُستلم أي طرود هنا بعد.",
+  "Received at the warehouse": "استُلم في المستودع",
+  "Return received at the warehouse": "استُلم مرتجع في المستودع",
+  "Parcel without a tracking number": "طرد بلا رقم تتبع",
+  "Loading warehouse...": "جارٍ تحميل المستودع...",
+  "We couldn’t load this warehouse. Please try again.": "تعذّر تحميل هذا المستودع. يرجى المحاولة مجددًا.",
+  "This warehouse is no longer available.": "لم يعد هذا المستودع متاحًا.",
+  "Only a company administrator can add or change warehouses.": "يمكن لمسؤول الشركة وحده إضافة المستودعات أو تعديلها.",
+  "Open pickup requests using this warehouse:": "طلبات الاستلام المفتوحة التي تستخدم هذا المستودع:",
+  "Pickup requested": "طلب استلام جديد",
+  "Pickup time proposed": "تم اقتراح موعد الاستلام",
+  "Pickup scheduled": "استلام مجدول",
+  "And {count} more.": "و{count} أخرى.",
+  "A merchant": "تاجر",
+  "Contact and hours": "التواصل وساعات العمل",
+  "Not provided": "غير متوفر",
 };

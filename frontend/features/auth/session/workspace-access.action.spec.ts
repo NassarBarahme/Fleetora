@@ -16,7 +16,7 @@ test("URL-only routes outside a role's navigation are denied", () => {
     ["ACCOUNTANT", "/app/settings"], ["ACCOUNTANT", "/app/team"], ["ACCOUNTANT", "/app/drivers"],
     ["ACCOUNTANT", "/app/merchants/accounts"],
     ["OPERATIONS", "/app/settlements/new"], ["OPERATIONS", "/app/settlements"], ["OPERATIONS", "/app/collections"],
-    ["OPERATIONS", "/app/pricing"], ["OPERATIONS", "/app/settings"], ["OPERATIONS", "/app/warehouses"],
+    ["OPERATIONS", "/app/pricing"], ["OPERATIONS", "/app/settings"], ["ACCOUNTANT", "/app/warehouses"], ["ACCOUNTANT", "/app/warehouses/w1"],
     ["OPERATIONS", "/app/merchants/accounts"], ["WAREHOUSE", "/app/merchants"], ["MERCHANT", "/app/parcels"],
   ];
   for (const [role, path] of denied) expect(canAccessWorkspaceRoute(user(role), path), `${role} ${path}`).toBe(false);
@@ -27,6 +27,9 @@ test("navigation routes and their detail pages stay reachable", () => {
     ["ACCOUNTANT", "/app/settlements/new"], ["ACCOUNTANT", "/app/settlements/abc"], ["ACCOUNTANT", "/app/merchants/m1"],
     ["OPERATIONS", "/app/parcels/p1"], ["OPERATIONS", "/app/vehicles"], ["OPERATIONS", "/app/merchants/m1"],
     ["WAREHOUSE", "/app/pickups"], ["MERCHANT", "/app"], ["MERCHANT", "/app/account"],
+    // OD-204: operations and warehouse staff read the warehouses and their detail pages.
+    ["OPERATIONS", "/app/warehouses"], ["OPERATIONS", "/app/warehouses/w1"],
+    ["WAREHOUSE", "/app/warehouses"], ["WAREHOUSE", "/app/warehouses/w1"],
   ];
   for (const [role, path] of allowed) expect(canAccessWorkspaceRoute(user(role), path), `${role} ${path}`).toBe(true);
 });

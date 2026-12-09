@@ -31,8 +31,9 @@ export const workspaceRoutes = [
 
 const roleRoutes: Partial<Record<SessionRole, readonly string[]>> = {
   COMPANY_ADMIN: workspaceRoutes,
-  OPERATIONS: ["/app/operations", "/app/parcels", "/app/drivers", "/app/pickups", "/app/returns", "/app/requests", "/app/merchants", "/app/vehicles"],
-  WAREHOUSE: ["/app/operations", "/app/parcels", "/app/pickups", "/app/returns"],
+  // OD-204: operations and warehouse staff read the warehouses; only the administrator writes.
+  OPERATIONS: ["/app/operations", "/app/parcels", "/app/drivers", "/app/pickups", "/app/returns", "/app/requests", "/app/merchants", "/app/vehicles", "/app/warehouses"],
+  WAREHOUSE: ["/app/operations", "/app/parcels", "/app/pickups", "/app/returns", "/app/warehouses"],
   ACCOUNTANT: ["/app/operations", "/app/parcels", "/app/merchants", "/app/returns", "/app/collections", "/app/settlements", "/app/requests"],
 };
 

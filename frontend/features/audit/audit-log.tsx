@@ -22,7 +22,8 @@ import { BUSINESS_TIME_ZONE, formatDate, formatDateTime } from "@/lib/date-time"
 import { useLocale } from "@/lib/i18n";
 import { useDebouncedSearch } from "@/lib/use-debounced-search";
 import { cn } from "@/lib/utils";
-import { AUDIT_TYPES, isAuditActors, isAuditPage, type AuditEntry, type AuditPage, type AuditType } from "./audit-contract";
+import { AUDIT_TYPES, isAuditActors, isAuditExport, isAuditPage, type AuditEntry, type AuditPage, type AuditType } from "./audit-contract";
+import { downloadCsv } from "./audit-export";
 import { AUDIT_TYPE_LABELS, auditSentence, limitLabel, limitValue, planChange, planLabel, statusChange, SYSTEM_ACTOR, type Copy } from "./audit-copy";
 
 const PAGE_SIZE = 25;
@@ -74,6 +75,22 @@ export function AuditLog() {
     return () => { active = false; };
   }, [ready, request, readKey, current, search, filters.actor, filters.type, filters.company, filters.from, filters.to]);
   const loaded = list?.key === readKey ? list : null;
+  // FR-PL-04: the export uses the filters currently applied, exactly as the list does.
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<{ key: string; kind: "done" | "truncated" | "error"; count: number; total: number } | null>(null);
+  const exportCsv = async () => {
+    if (exporting) return;
+    setExporting(true); setExported(null);
+    try {
+      const result = await request({
+        action: "auditExport", search,
+        ...Object.fromEntries(Object.entries({ actorId: filters.actor, type: filters.type, companyId: filters.company, from: filters.from, to: filters.to }).filter(([, value]) => value)),
+      });
+      if (result.status !== "ready" || !isAuditExport(result.data)) { setExported({ key: filterKey, kind: "error", count: 0, total: 0 }); return; }
+      downloadCsv(result.data.filename, result.data.csv);
+      setExported({ key: filterKey, kind: result.data.truncated ? "truncated" : "done", count: result.data.rowCount, total: result.data.total });
+    } finally { setExporting(false); }
+  };
 
   const setUrl = (next: Partial<Filters>) => {
     const url = new URL(window.location.href);
@@ -143,8 +160,14 @@ export function AuditLog() {
     <PlatformShell identity={identity}>
       <PageHeader as="h1" title={c("Audit log", "سجل التدقيق")}
         hint={c("Every platform team action, newest first. The log is read-only.", "كل إجراءات فريق المنصة، الأحدث أولًا. السجل للقراءة فقط.")}>
+        {ready && <Button variant="outline" disabled={exporting} aria-busy={exporting} onClick={() => void exportCsv()}>{exporting ? c("Exporting…", "جارٍ التصدير…") : c("Export CSV", "تصدير CSV")}</Button>}
         {ready && <Button variant="outline" onClick={() => setReload((value) => value + 1)}>{c("Refresh", "تحديث")}</Button>}
       </PageHeader>
+      <div aria-live="polite">
+        {exported?.key === filterKey && exported.kind === "done" && <p role="status" className="mb-4 text-sm">{c(`Exported ${exported.count.toLocaleString("en")} events to CSV.`, `تم تصدير ${exported.count.toLocaleString("en")} حدثًا إلى ملف CSV.`)}</p>}
+        {exported?.key === filterKey && exported.kind === "truncated" && <p role="status" className="mb-4 text-sm">{c(`Exported the newest ${exported.count.toLocaleString("en")} of ${exported.total.toLocaleString("en")} events. Narrow the filters to export the rest.`, `تم تصدير أحدث ${exported.count.toLocaleString("en")} من أصل ${exported.total.toLocaleString("en")} حدثًا. ضيّق الفلاتر لتصدير الباقي.`)}</p>}
+        {exported?.key === filterKey && exported.kind === "error" && <p role="alert" className="mb-4 text-sm text-danger-foreground">{c("The export could not be created. Try again.", "تعذّر إنشاء ملف التصدير. حاول مرة أخرى.")}</p>}
+      </div>
       {identityError && <ErrorState title={c(...(companyErrors[identityError] ?? companyErrors.unavailable))} />}
       {ready && (
         <section aria-label={c("Filters", "الفلاتر")} className="mb-4 grid min-w-0 gap-4 rounded-lg border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
