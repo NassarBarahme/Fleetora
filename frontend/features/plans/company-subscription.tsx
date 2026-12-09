@@ -16,6 +16,8 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CompanyDialog } from "@/features/companies/company-dialog";
+import { nameConfirmed } from "@/features/companies/typed-confirmation";
+import { TypedNameField } from "@/features/companies/typed-name-field";
 import { useCompanyRequest } from "@/features/companies/company-client";
 import { formatDate } from "@/lib/date-time";
 import { useLocale } from "@/lib/i18n";
@@ -64,7 +66,7 @@ type Payment = Subscription["payments"][number];
 
 /** OD-62..OD-68: a company's platform subscription, SUPER_ADMIN only (OD-55). */
 /** `planRequest`: incremented by the page header (OD-74) to open the plan dialog. */
-export function CompanySubscription({ companyId, planRequest = 0 }: { companyId: string; planRequest?: number }) {
+export function CompanySubscription({ companyId, companyName, planRequest = 0 }: { companyId: string; companyName: string; planRequest?: number }) {
   const { locale } = useLocale(),
     ar = locale === "ar",
     c = (en: string, arabic: string) => (ar ? arabic : en),
@@ -76,6 +78,7 @@ export function CompanySubscription({ companyId, planRequest = 0 }: { companyId:
     [dialog, setDialog] = useState<Dialog>(null),
     [removing, setRemoving] = useState<Exception | null>(null),
     [voiding, setVoiding] = useState<Payment | null>(null),
+    [typedName, setTypedName] = useState(""),
     [busy, setBusy] = useState(false),
     [formError, setFormError] = useState(""),
     [pageError, setPageError] = useState(""),
@@ -149,7 +152,7 @@ export function CompanySubscription({ companyId, planRequest = 0 }: { companyId:
   const removeMenu = (exception: Exception) => <RowMenu label={c(`Actions for ${limitCopy[exception.limitKey][0]}`, `إجراءات ${limitCopy[exception.limitKey][1]}`)} disabled={busy}
     items={[{ label: c("Remove exception", "إزالة الاستثناء"), onSelect: () => { setNotice(null); setPageError(""); setRemoving(exception); } }]} />;
   const voidMenu = (payment: Payment) => <RowMenu label={c(`Actions for payment ${period(payment)}`, `إجراءات الدفعة ${period(payment)}`)} disabled={busy}
-    items={[{ label: c("Void payment", "إلغاء الدفعة"), onSelect: () => { setFormError(""); setNotice(null); setVoiding(payment); } }]} />;
+    items={[{ label: c("Void payment", "إلغاء الدفعة"), onSelect: () => { setFormError(""); setNotice(null); setTypedName(""); setVoiding(payment); } }]} />;
   const exceptionText = (exception: Exception | null) => exception ? <>
     <bdi className="tabular-nums font-medium">{limitValue(exception.value)}</bdi>
     {exception.endsOn && <> · {c("until", "حتى")} <bdi>{date(exception.endsOn)}</bdi></>}
@@ -299,13 +302,15 @@ export function CompanySubscription({ companyId, planRequest = 0 }: { companyId:
           <form noValidate key={voiding.id} className="space-y-4" onSubmit={async (event: FormEvent<HTMLFormElement>) => {
             event.preventDefault();
             setFormError("");
+            if (!nameConfirmed(typedName, companyName)) return;
             const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
             if (await mutate({ action: "voidPayment", id: voiding.id, revision: voiding.revision, reason }, "payment-voided", setFormError)) setVoiding(null);
           }}>
             <p className="text-sm"><bdi dir="ltr">{voiding.amount} {voiding.currency}</bdi> · <bdi>{period(voiding)}</bdi></p>
             <fieldset disabled={busy} className="space-y-4">
               <ReasonField id="void-reason" />
-              <Button type="submit" variant="danger">{busy ? c("Voiding…", "جارٍ الإلغاء…") : c("Void the payment", "إلغاء الدفعة نهائيًا")}</Button>
+              <TypedNameField name={companyName} value={typedName} onChange={setTypedName} />
+              <Button type="submit" variant="danger" disabled={!nameConfirmed(typedName, companyName)}>{busy ? c("Voiding…", "جارٍ الإلغاء…") : c("Void the payment", "إلغاء الدفعة نهائيًا")}</Button>
             </fieldset>
             {formError && <p role="alert" className="text-sm text-danger-foreground">{pick(errors[formError] ?? errors.unavailable)}</p>}
           </form>

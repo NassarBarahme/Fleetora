@@ -208,13 +208,13 @@ export function CompanyDetailsPage({ id }: { id: string }) {
             <UsagePanel usage={usage?.value ?? null} error={usage?.error ?? ""} loading={!usage} retry={() => setReload((value) => value + 1)} />
           </TabPanel>
           <TabPanel value="subscription">
-            <CompanySubscription companyId={id} planRequest={planRequest} />
+            <CompanySubscription companyId={id} companyName={company.name} planRequest={planRequest} />
           </TabPanel>
           <TabPanel value="history">
             <CompanyTimeline companyId={id} statusHistory={history} />
           </TabPanel>
         </Tabs>
-        <TransitionDialog action={confirm} busy={busy} error={error} revision={company.revision} onCancel={() => { if (!busy) setConfirm(null); }} onConfirm={(action, reason) => void transition(action, reason)} />
+        <TransitionDialog action={confirm} busy={busy} error={error} revision={company.revision} companyName={company.name} onCancel={() => { if (!busy) setConfirm(null); }} onConfirm={(action, reason) => void transition(action, reason)} />
       </>}
     </PlatformShell>
   );
