@@ -951,3 +951,17 @@ Verification: tests written first (8 of the 9 new ones failed before the change;
 Also fixed: the app's ICU apostrophes showed doubled ("parcel''s"); `drv/l10n.yaml` now sets `use-escaping: true` (SHARED_PACKAGE.md note). Existing tests adjusted only to scroll a card or Log out into view (the list header and Profile grew) and to replace "no write actions in this release".
 
 Verification: the tests were written alongside the code, not strictly before it. Driver app: `flutter analyze` clean, `flutter test` 172 passed. Core: `flutter analyze` clean, `flutter test` 150 passed, l10n generator tests passed. Generated copy regenerated (`generate-localizations.cjs` + `flutter gen-l10n`). Not run (by instruction): emulator, device, live backend.
+
+## OD-144, OD-148, OD-149 - COD collection PR 1: one collection-write helper (2026-12-09)
+
+No behavior change. `be/` = `backend/src/modules/`, `it/` = `backend/test/cod-collection.auth-integration.spec.ts`. No migration, no API or frontend change.
+
+| Rule | Implementation | Code | Tests |
+| --- | --- | --- | --- |
+| OD-149 PR 1 | `recordCodCollection(store, tx, companyId, parcel, actor, input, assertParcel?)` is the one collection write: merchant exists and is ACTIVE → caller's state rule → exact `collectionTotal()` → no existing collection → `CodCollection` (driver = `parcel.workerId`, OD-144) → `GOODS` ledger entry when goods > 0 → `COD_COLLECTED` history. Runs in the caller's locked, idempotent transaction (`ParcelStore.monetary`). `assertMerchantActive` is shared with the finance repository | `be/parcels/cod-collection.ts`, `be/parcels/parcel-finance.repository.ts` (`collect`, `activeMerchant`) | it (10) |
+| OD-148 | `collect()` keeps its rule "only DELIVERED parcels" as the helper's state rule; same messages, statuses and order | `parcel-finance.repository.ts` (`collect`) | it › "error order: parcel, merchant, merchant active, delivered, amount, existing collection" |
+| Identical results | Rows, response, idempotent replay / key reuse, rollback on a ledger failure, cross-tenant 404, parallel same key / different keys, exactness (JOD "5.250" = "5.25", "5.2501" refused; ILS "12.5"; 2^53 + 7 minor units), customer-paid LEGACY fees, FINAL_INCLUSIVE and merchant-paid | — | it › 9 characterization tests, green on the code before the extraction and unchanged after it; › "recordCodCollection() alone writes the same rows …" |
+
+Test order, honestly: the 9 characterization tests were written first and passed on the unchanged code (they needed two fixture corrections for database constraints: FINAL_INCLUSIVE needs its pricing snapshot and is merchant-paid only, a PENDING merchant is not a legacy activation). The extraction followed and they passed unchanged. The direct helper test was written after the extraction.
+
+Verification: isolated runner, every `*.auth-integration.spec.ts`: 44 files, 535 passed, 1 skipped (pre-existing Flutter-gated test); `cod-collection` 10/10; runner migrate + strict verify passed (no migration). Backend unit 1689/1689; typecheck, typecheck:test, lint clean; frontend tsc, lint, 779 action tests; both production builds pass. Docker compose build not run.
