@@ -39,6 +39,30 @@
     "en": "Urgent",
     "ar": "عاجلة"
   },
+  "tasks_searchLabel": {
+    "en": "Search tasks",
+    "ar": "البحث في المهام"
+  },
+  "tasks_searchHint": {
+    "en": "Tracking number, name, phone or address",
+    "ar": "رقم التتبع أو الاسم أو الهاتف أو العنوان"
+  },
+  "tasks_searchClear": {
+    "en": "Clear search",
+    "ar": "مسح البحث"
+  },
+  "tasks_searchEmpty": {
+    "en": "No tasks match your search.",
+    "ar": "لا توجد مهام تطابق البحث."
+  },
+  "tasks_searchPartial": {
+    "en": "Search covers loaded tasks only.",
+    "ar": "البحث يشمل المهام المحمّلة فقط."
+  },
+  "tasks_summaryTitle": {
+    "en": "Open tasks",
+    "ar": "المهام المفتوحة"
+  },
   "tasks_tracking": {
     "en": "Tracking number",
     "ar": "رقم التتبع"

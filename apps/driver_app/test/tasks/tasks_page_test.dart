@@ -66,9 +66,11 @@ Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
   }
 }
 
+/// The list's reads; the summary's `pageSize=1` total reads (OD-154) are
+/// checked in task_summary_test.dart.
 List<Call> taskCalls(FakeBackend backend) => [
   for (final c in backend.calls)
-    if (c.path == '/driver/tasks') c,
+    if (c.path == '/driver/tasks' && c.query['pageSize'] != '1') c,
 ];
 
 void main() {
@@ -79,7 +81,13 @@ void main() {
     'shows the Loading state while the first page loads, never Empty',
     (tester) async {
       final pending = Completer<ResponseBody>();
-      backend.on('GET /driver/tasks', (_) => pending.future);
+      // The list read waits; the summary's 1-item reads (OD-154) answer.
+      backend.on(
+        'GET /driver/tasks',
+        (call) => call.query['pageSize'] == '1'
+            ? pageResponse(const <Map<String, Object?>>[], 1, 1)
+            : pending.future,
+      );
       await signedIn(tester, backend, settle: false);
       await pumpUntil(tester, find.text('Loading your tasks…'));
       expect(
@@ -117,6 +125,10 @@ void main() {
   testWidgets(
     'a card shows status, priority, recipient, destination and money',
     (tester) async {
+      // A tall phone: the summary and search sit above the cards (OD-154).
+      tester.view.physicalSize = const Size(1080, 4800);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
       backend.on(
         'GET /driver/tasks',
         serveTasks([
@@ -381,11 +393,7 @@ void main() {
       await signedIn(tester, backend);
       clock.first = DateTime.utc(2026, 12, 8, 10, 5);
       addTearDown(() => clock.first = DateTime.utc(2026, 12, 8, 10));
-      await tester.fling(
-        taskList,
-        const Offset(0, 400),
-        1000,
-      );
+      await tester.fling(taskList, const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
       expect(
         taskCalls(backend).where((c) => c.query['page'] == '1'),
@@ -451,6 +459,12 @@ void main() {
       await signedIn(tester, backend, locale: Locale(code));
       expect(tester.takeException(), isNull);
       expect(find.text(label), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('1,250.75 ₪'),
+        200,
+        scrollable: taskList,
+      );
+      expect(tester.takeException(), isNull);
       expect(
         tester.widget<Text>(find.text('1,250.75 ₪')).textDirection,
         TextDirection.ltr,

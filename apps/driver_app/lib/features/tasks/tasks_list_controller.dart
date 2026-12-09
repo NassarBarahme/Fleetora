@@ -164,12 +164,14 @@ class TasksListController extends AsyncNotifier<TasksListState> {
   /// only) when the shown list is older than [maxAge]. Nothing to do while
   /// loading, after a failed first read (its Error state has the retry), or
   /// while a refresh is already running.
-  Future<void> refreshIfStale(Duration maxAge) async {
+  /// True when it reloaded.
+  Future<bool> refreshIfStale(Duration maxAge) async {
     final current = state.value;
-    if (current == null || state.isLoading || _refreshing != null) return;
+    if (current == null || state.isLoading || _refreshing != null) return false;
     final age = ref.read(clockProvider)().difference(current.updatedAt);
-    if (age <= maxAge) return;
+    if (age <= maxAge) return false;
     await refresh();
+    return true;
   }
 
   /// Reloads page 1. Concurrent calls share one request. With tasks already

@@ -1028,3 +1028,13 @@ Verification: tests written before the code. Driver app `flutter analyze` clean,
 | Rule | Implementation | Tests |
 | --- | --- | --- |
 | OD-152 / OD-76 history sorted by instant, not by text | `backend/src/modules/companies/company-history.ts` | `company-history.spec.ts` › "orders by instant, not by text …"; `company-details.auth-integration.spec.ts` › "OD-76 …" (events pinned 1 ms and 1 s apart) |
+
+## OD-154 - Driver task search and open-task summary (2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-154 search over loaded tasks (digits, Arabic folding, partial words, phones) | `apps/driver_app/lib/features/tasks/task_search.dart`, `tasks_page.dart` (`_SearchField`, `_TaskList.searching`) | `task_search_test.dart` (normalize, match, screen: no request, note, no page fetched, empty + Clear in AR/EN, clear button, error state, refresh keeps query) |
+| OD-154 open-task summary from server totals | `apps/driver_app/lib/features/tasks/task_summary.dart` | `task_summary_test.dart` (server totals not loaded counts, three `pageSize=1` reads, Refresh updates, failure hides, AR/EN 130%) |
+| OD-154 history and day counts deferred | `docs/product/DRIVER_BACKLOG.md` 11–13 | — (not built: API does not provide them) |
+
+Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 223 passed; existing tests adjusted only where the taller header moved cards below the fold or the summary added `pageSize=1` reads. Debug APK built (not installed). Not run: device.
