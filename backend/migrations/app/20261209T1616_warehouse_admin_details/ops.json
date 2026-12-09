@@ -449,8 +449,8 @@
     ],
     "postcheck": [
       {
-        "description": "ensure no two warehouses of a company share a name key",
-        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" WHERE \"nameKey\" IS NOT NULL GROUP BY \"companyId\", \"nameKey\" HAVING count(*) > 1) AS \"result\"",
+        "description": "ensure no key is shared and every warehouse without a key is a later duplicate of one that holds it",
+        "sql": "SELECT (NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" WHERE \"nameKey\" IS NOT NULL GROUP BY \"companyId\", \"nameKey\" HAVING count(*) > 1) AND NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" AS w WHERE w.\"nameKey\" IS NULL AND NOT EXISTS (SELECT 1 FROM \"public\".\"warehouses\" AS o WHERE o.\"companyId\" = w.\"companyId\" AND o.\"nameKey\" = lower(btrim(regexp_replace(w.\"name\", '\\s+', ' ', 'g')))))) AS \"result\"",
         "params": []
       }
     ]
