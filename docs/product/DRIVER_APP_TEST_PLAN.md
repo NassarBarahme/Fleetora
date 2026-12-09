@@ -341,3 +341,17 @@ Phone or emulator with the app built from this branch against the local backend.
 7. **Pull-to-refresh:** on Tasks pull down. Expected: "Last updated" changes; loaded pages and the footer retry behave as before; backend log shows only `GET /driver/tasks?page=1`, never a POST.
 8. **Foreground refresh:** press Home, return within a minute. Expected: no reload ("Last updated" unchanged). Change a task in the web admin, wait more than 60 s, return. Expected: one `GET /driver/tasks?page=1` and the change shows; no POST.
 9. **Arabic, English and large text:** at font size 130% and at maximum on a 360dp phone, both buttons fit side by side or wrap their labels without clipping; in Arabic Call is on the right.
+
+
+## Driver task search and open-task summary (`feature/driver-task-search-and-summary`, OD-154)
+
+Phone with the app built from this branch against the local backend; a seed driver with more than 25 open tasks across the three statuses, one with an Arabic recipient name.
+
+1. **Summary:** Tasks shows a card with "Assigned to driver", "Out for delivery" and "Delivery failed" badges and a number each. Expected: the numbers equal the web admin's counts for this driver (not 25 when there are more). Change one task in the web admin and tap Refresh: the number changes.
+2. **Search by number:** type the last four digits of a tracking number, then the grouped form ("100 000 0001"), then Arabic-Indic digits. Expected: the same card each time, digits left-to-right.
+3. **Search by phone:** type "059 912", then "+97059912…". Expected: that recipient's card.
+4. **Search by name:** type an Arabic name without hamza or with taa marbuta written as haa ("احمد", "فاطمه"). Expected: the card with "أحمد" / "فاطمة". Partial words and any word order also match.
+5. **Loaded tasks only:** with more than 25 tasks, search for a task that is on page 2 without scrolling first. Expected: "Search covers loaded tasks only." and no request for page 2 (backend log). Clear the search, scroll to load page 2, search again: it is found.
+6. **No match:** type "zzz". Expected: "No tasks match your search." with "Clear search"; tapping it brings all cards back and the keyboard does not jump.
+7. **Offline:** turn on airplane mode and pull to refresh. Expected: the loaded tasks stay with the error toast; search still works on them; nothing is queued.
+8. **Arabic, English and large text:** at 130% and maximum font size on a 360dp phone, the summary wraps without clipping, the search field and its clear button are full size, right-to-left in Arabic.

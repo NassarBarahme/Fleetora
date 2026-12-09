@@ -57,7 +57,13 @@ Future<void> openDetails(
   );
   // At 200% text the list header (filters, sharing line) can push the card
   // below the fold.
-  await tester.ensureVisible(find.byKey(const ValueKey('task.p-0007')));
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('task.p-0007')),
+    200,
+    scrollable: find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('task.p-0007')));
   await tester.pumpAndSettle();

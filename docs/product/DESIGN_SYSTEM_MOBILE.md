@@ -119,6 +119,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 1. **App bar:** "مهامي" / "My tasks" and one Refresh icon button with a tooltip.
 2. **Banners**, when they apply: connection, suspended, sample data (mock source only).
 3. **States:** `LoadingState` → `ErrorState` with "Try again" → `EmptyState` (no action; the app bar holds Refresh).
+   - **Summary and search (OD-154):** under the sharing line, a compact card with one `StatusBadge` and the server total per open status; under the filter chips, a search field (label, hint, clear button) over the loaded tasks, with "Search covers loaded tasks only." when more pages exist. No match: `EmptyState` "No tasks match your search." with one action, Clear search.
 4. **Task card** (Card, radius 10, inset 16), one per task, in this order:
    - Tracking number (3–3–4, LTR), titleSmall, announced as "رقم التتبع …" / "Tracking number …". "—" when there is none.
    - `StatusBadge` for the status, then for the priority unless it is NORMAL.
