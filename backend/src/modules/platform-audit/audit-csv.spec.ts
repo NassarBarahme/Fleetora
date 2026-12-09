@@ -53,7 +53,7 @@ describe('BR-053 audit CSV', () => {
     const csv = auditCsv([entry({ reason: '=cmd|\' /C calc\'!A0', company: { id: 'c1', name: '@evil' } })]);
     const row = lines(csv)[1]!;
     expect(row).toContain("'@evil");
-    expect(row).toContain("\"'=cmd|' /C calc'!A0\"".replace("\"'=cmd|' /C calc'!A0\"", "'=cmd|' /C calc'!A0"));
+    expect(row).toContain("'=cmd|' /C calc'!A0");
   });
   it('leaves harmless text starting with a letter or Arabic untouched', () => {
     expect(csvCell('شركة القدس')).toBe('شركة القدس');
