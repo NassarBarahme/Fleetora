@@ -139,6 +139,26 @@ test("OD-25 the #headquarters link and the header chip still open the headquarte
   await expect(page.getByRole("dialog", { name: "Company headquarters" })).toBeVisible();
 });
 
+test("OD-218 the headquarters map is large and fills the card, with the address and coordinates beneath it", async ({ page }) => {
+  for (const [width, minHeight] of [[1440, 256], [390, 208]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(width < 768 ? "/app/settings#subscription" : "/app/settings");
+    if (width < 768) await page.getByRole("tab", { name: "Headquarters" }).click();
+    const card = page.getByRole("region", { name: "Headquarters", exact: true });
+    const map = card.getByTestId("hq-map");
+    await expect(map).toBeVisible();
+    const [cardBox, mapBox] = [await card.boundingBox(), await map.boundingBox()];
+    expect(mapBox!.height, `map height at ${width}`).toBeGreaterThanOrEqual(minHeight);
+    expect(mapBox!.width, `map width at ${width}`).toBeGreaterThanOrEqual(cardBox!.width * 0.85);
+    await expect(card.getByText("Ramallah, Al-Irsal Street, Opposite the municipality")).toBeVisible();
+    await expect(card.getByText("31.903800, 35.203400")).toBeVisible();
+    const below = await card.getByText("31.903800, 35.203400").boundingBox();
+    expect(below!.y).toBeGreaterThan(mapBox!.y + mapBox!.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (width === 1440) await shot(page, "settings-hq-en-1440");
+  }
+});
+
 test("OD-211 editing shows the sticky save bar; Discard restores the saved values and hides it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/app/settings");

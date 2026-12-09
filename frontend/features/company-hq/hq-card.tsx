@@ -43,7 +43,7 @@ export function HeadquartersCard({ user }: { user: SessionUser }) {
 
   const town = useLocalityName(user.orgId ? { userId: user.id, companyId: user.orgId } : null, headquarters?.locality, locale);
   const address = headquarters ? headquartersAddressLine(headquarters, locale, town) : "";
-  return <section ref={section} id="headquarters" aria-labelledby="headquarters-heading" className="space-y-4 rounded-xl border border-border bg-surface p-5">
+  return <section ref={section} id="headquarters" aria-labelledby="headquarters-heading" className="scroll-mt-20 space-y-4 rounded-xl border border-border bg-surface p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 id="headquarters-heading" className="flex items-center gap-2 text-base font-semibold text-brand-navy"><Building2 aria-hidden="true" className="size-5" strokeWidth={1.7} />{c("Headquarters", "المقر")}</h2>
@@ -59,9 +59,10 @@ export function HeadquartersCard({ user }: { user: SessionUser }) {
       {state.reason === "unavailable" && <Button variant="outline" size="sm" onClick={reload}>{c("Try again", "حاول مرة أخرى")}</Button>}
     </div>}
     {state.status === "ready" && !headquarters && <p className="text-sm text-muted-foreground">{c("Headquarters isn't set yet. Until it is, maps open on Palestine.", "لم يُحدَّد المقر بعد. إلى أن يُحدَّد، تفتح الخرائط على فلسطين.")}</p>}
-    {headquarters && <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr]">
-      <HeadquartersMap key={headquarters.revision} initial={{ latitude: headquarters.latitude, longitude: headquarters.longitude }} interactive={false} label={c("Headquarters location preview", "معاينة موقع المقر")} className="h-36" />
-      <dl className="space-y-2 text-sm">
+    {headquarters && <div className="space-y-4">
+      {/* OD-218: a large preview of the saved point; the editor moves the pin (pan the map under it). */}
+      <HeadquartersMap key={headquarters.revision} initial={{ latitude: headquarters.latitude, longitude: headquarters.longitude }} interactive={false} label={c("Headquarters location preview", "معاينة موقع المقر")} className="h-56 sm:h-72" />
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[1fr_auto]">
         <div><dt className="sr-only">{c("Address", "العنوان")}</dt><dd className="font-medium">{address || c("No address details yet", "لا توجد تفاصيل عنوان بعد")}</dd></div>
         <div><dt className="text-xs text-muted-foreground">{c("Coordinates", "الإحداثيات")}</dt><dd><bdi dir="ltr" className="tabular-nums">{formatCoordinate(headquarters.latitude)}, {formatCoordinate(headquarters.longitude)}</bdi></dd></div>
       </dl>
