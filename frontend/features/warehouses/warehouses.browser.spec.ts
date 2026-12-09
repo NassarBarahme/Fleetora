@@ -288,10 +288,11 @@ test("refuses a half map pin and an out-of-range coordinate before sending", asy
   await dialog.getByLabel("Address").fill("Fictional north road 2");
   await dialog.getByLabel("Latitude").fill("32.2");
   await dialog.getByRole("button", { name: "Add warehouse" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Enter both coordinates or leave both empty.");
+  await expect(dialog.getByText("Enter both coordinates or leave both empty.")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("Check the warehouse details and map pin, then try again.");
   await dialog.getByLabel("Longitude").fill("500");
   await dialog.getByRole("button", { name: "Add warehouse" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Check the warehouse details and map pin, then try again.");
+  await expect(dialog.getByText("Use a value from -180 to 180.")).toBeVisible();
   expect(writes).toEqual([]);
 });
 

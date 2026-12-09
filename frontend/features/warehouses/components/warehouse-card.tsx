@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { Archive, ArchiveRestore, MapPin, Pencil, Warehouse as WarehouseIcon } from "lucide-react";
+import { Archive, ArchiveRestore, Clock, MapPin, Pencil, Phone, User, Warehouse as WarehouseIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { withSessionLock } from "@/lib/auth/session-lock";
 import { useLocale } from "@/lib/i18n";
@@ -12,16 +13,20 @@ import type {
   WarehouseScope,
   WarehouseWriteResult,
 } from "../warehouses.types";
+import { BlockingPickupsList } from "./blocking-pickups";
 import { warehouseWriteMessage } from "./warehouse-editor";
 
 export function WarehouseCard({
   warehouse,
   scope,
+  canWrite,
   onEdit,
   onChanged,
 }: {
   warehouse: Warehouse;
   scope: WarehouseScope;
+  /** OD-204: only the company administrator sees the write actions. */
+  canWrite: boolean;
   onEdit: () => void;
   onChanged: () => void;
 }) {
@@ -92,6 +97,40 @@ export function WarehouseCard({
               <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               <bdi>{warehouse.address}</bdi>
             </p>
+            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+              {warehouse.contactName && (
+                <li className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
+                  <User aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <bdi>{warehouse.contactName}</bdi>
+                </li>
+              )}
+              {warehouse.phone && (
+                <li className="flex items-start gap-1.5">
+                  <Phone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <bdi dir="ltr">{warehouse.phone}</bdi>
+                </li>
+              )}
+              {warehouse.openingHours && (
+                <li className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
+                  <Clock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <bdi>{warehouse.openingHours}</bdi>
+                </li>
+              )}
+            </ul>
+            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("Parcels held")}</dt>
+                <dd className="text-base font-semibold tabular-nums">
+                  {warehouse.heldParcels.toLocaleString(locale)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("Open pickups")}</dt>
+                <dd className="text-base font-semibold tabular-nums">
+                  {warehouse.openPickups.toLocaleString(locale)}
+                </dd>
+              </div>
+            </dl>
             {warehouse.archived && (
               <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 <Archive aria-hidden="true" className="size-3.5" />
@@ -139,17 +178,28 @@ export function WarehouseCard({
           </div>
         )}
         {result && result.status !== "saved" && (
-          <p
+          <div
             role="alert"
             className="mx-3 mb-3 rounded-md border border-danger/25 bg-danger-subtle p-3 text-sm text-foreground"
           >
-            {result.refusal
-              ? refusalMessage(result.refusal, locale, t)
-              : t(warehouseWriteMessage(result.status, "archive"))}
-          </p>
+            <p>
+              {result.refusal
+                ? refusalMessage(result.refusal, locale, t)
+                : t(warehouseWriteMessage(result.status, "archive"))}
+            </p>
+            {result.blocking && <BlockingPickupsList blocking={result.blocking} />}
+          </div>
         )}
         <div className="flex flex-wrap gap-2 border-t border-border px-3 py-2">
-          {warehouse.archived ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link
+              href={`/app/warehouses/${warehouse.id}`}
+              aria-label={t("View details of {name}", { name: warehouse.name })}
+            >
+              {t("View details")}
+            </Link>
+          </Button>
+          {!canWrite ? null : warehouse.archived ? (
             <Button
               type="button"
               variant="ghost"
