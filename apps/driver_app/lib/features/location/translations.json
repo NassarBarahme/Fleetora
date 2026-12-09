@@ -23,6 +23,10 @@
     "en": "Stop sharing location",
     "ar": "إيقاف مشاركة الموقع"
   },
+  "sharing_stopShort": {
+    "en": "Stop",
+    "ar": "إيقاف"
+  },
   "sharing_suspendedReason": {
     "en": "Your account is suspended, so you cannot start sharing your location.",
     "ar": "حسابك موقوف، لذا لا يمكنك بدء مشاركة الموقع."
