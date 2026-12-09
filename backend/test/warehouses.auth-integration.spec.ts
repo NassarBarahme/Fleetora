@@ -366,7 +366,7 @@ describe('warehouse administration against disposable PostgreSQL', () => {
     expect((await read(legacy))?.name).toBe('Legacy Renamed');
   });
 
-  it('stores and returns the optional contact, hours, instructions and map pin', async () => {
+  it('stores and returns the optional contact, hours, instructions', async () => {
     const id = await repository.create(actor, {
       name: 'North Depot',
       address: 'Fictional north road 2',
@@ -374,50 +374,22 @@ describe('warehouse administration against disposable PostgreSQL', () => {
       contactName: 'Lina Haddad',
       openingHours: 'Sun-Thu 08:00-17:00',
       instructions: 'Use gate B',
-      latitude: 31.9,
-      longitude: 35.2,
     });
     expect(await repository.findOne(companyId, id)).toMatchObject({
       phone: '+970 2 123 4567',
       contactName: 'Lina Haddad',
       openingHours: 'Sun-Thu 08:00-17:00',
       instructions: 'Use gate B',
-      latitude: 31.9,
-      longitude: 35.2,
     });
     await repository.update(actor, id, {
       name: 'North Depot',
       address: 'Fictional north road 2',
       phone: null,
-      latitude: null,
-      longitude: null,
     });
     expect(await repository.findOne(companyId, id)).toMatchObject({
       phone: null,
       contactName: null,
-      latitude: null,
-      longitude: null,
     });
-  });
-
-  it('refuses a half map pin or an out-of-range coordinate at the database', async () => {
-    await expect(
-      prisma.Warehouse.create({
-        companyId,
-        name: 'Half Pin',
-        address: 'Fictional road 9',
-        latitude: 31.9,
-      }),
-    ).rejects.toBeDefined();
-    await expect(
-      prisma.Warehouse.create({
-        companyId,
-        name: 'Bad Pin',
-        address: 'Fictional road 9',
-        latitude: 95,
-        longitude: 35,
-      }),
-    ).rejects.toBeDefined();
   });
 
   // OD-203: counts are tenant-scoped and use the same open-pickup states as the archive rule.

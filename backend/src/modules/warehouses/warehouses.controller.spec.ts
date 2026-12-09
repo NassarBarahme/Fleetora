@@ -36,8 +36,6 @@ const empty = {
   contactName: null,
   openingHours: null,
   instructions: null,
-  latitude: null,
-  longitude: null,
   heldParcels: 0,
   openPickups: 0,
 };
@@ -52,8 +50,6 @@ const rows = [
     contactName: 'Lina Haddad',
     openingHours: 'Sun-Thu 08:00-17:00',
     instructions: 'Use gate B',
-    latitude: 31.9,
-    longitude: 35.2,
     heldParcels: 3,
     openPickups: 1,
     createdAt: 'fixture-private',
@@ -218,8 +214,6 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
           contactName: 'Lina Haddad',
           openingHours: 'Sun-Thu 08:00-17:00',
           instructions: 'Use gate B',
-          latitude: 31.9,
-          longitude: 35.2,
           heldParcels: 3,
           openPickups: 1,
         },
@@ -281,8 +275,6 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
       contactName: null,
       openingHours: null,
       instructions: null,
-      latitude: null,
-      longitude: null,
     });
     expect(response.body.data).toMatchObject({
       companyId: companyA,
@@ -290,15 +282,13 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
     });
   });
 
-  it('accepts the optional contact, hours, instructions and map pin, trimmed, with blanks cleared', async () => {
+  it('accepts the optional contact, hours and instructions, trimmed, with blanks cleared', async () => {
     await write('post', '/warehouses', {
       ...valid,
       phone: '  +970  2 123 4567 ',
       contactName: ' Lina   Haddad ',
       openingHours: ' Sun-Thu 08:00-17:00 ',
       instructions: '   ',
-      latitude: 31.9,
-      longitude: 35.2,
     }).expect(201);
     expect({ ...create.mock.calls[0][1] }).toEqual({
       ...valid,
@@ -306,9 +296,18 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
       contactName: 'Lina Haddad',
       openingHours: 'Sun-Thu 08:00-17:00',
       instructions: null,
+    });
+  });
+
+  it('ignores a map pin sent by an older client instead of storing or rejecting it', async () => {
+    await write('post', '/warehouses', {
+      ...valid,
       latitude: 31.9,
       longitude: 35.2,
-    });
+    }).expect(201);
+    const input = { ...create.mock.calls[0][1] };
+    expect('latitude' in input).toBe(false);
+    expect('longitude' in input).toBe(false);
   });
 
   for (const extra of [
@@ -316,14 +315,6 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
     { contactName: 'x'.repeat(121) },
     { openingHours: 'x'.repeat(301) },
     { instructions: 'x'.repeat(1001) },
-    { latitude: 91, longitude: 35 },
-    { latitude: -90.5, longitude: 35 },
-    { latitude: 31, longitude: 180.5 },
-    { latitude: 31, longitude: -181 },
-    { latitude: 31.9 },
-    { longitude: 35.2 },
-    { latitude: '31.9', longitude: '35.2' },
-    { latitude: Number.NaN, longitude: 35 },
     { phone: 12345 },
   ])
     it(`rejects invalid optional warehouse data ${JSON.stringify(extra).slice(0, 40)}`, async () => {

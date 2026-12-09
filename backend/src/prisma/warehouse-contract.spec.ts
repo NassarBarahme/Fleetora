@@ -26,8 +26,6 @@ describe('OD-200..OD-203 warehouse administration persistence', () => {
     expect(added.sort()).toEqual([
       'contactName',
       'instructions',
-      'latitude',
-      'longitude',
       'nameKey',
       'openingHours',
       'phone',

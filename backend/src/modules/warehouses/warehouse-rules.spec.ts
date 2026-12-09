@@ -12,8 +12,6 @@ const base: WarehouseEditable = {
   contactName: null,
   openingHours: null,
   instructions: null,
-  latitude: null,
-  longitude: null,
 };
 
 // OD-201: names are unique per company ignoring letter case and spacing.
@@ -44,10 +42,8 @@ describe('warehouse changed fields', () => {
         ...base,
         phone: '+970 2 123 4567',
         name: 'Main Hub North',
-        latitude: 31.9,
-        longitude: 35.2,
       }),
-    ).toEqual(['name', 'phone', 'latitude', 'longitude']);
+    ).toEqual(['name', 'phone']);
   });
 
   it('treats clearing an optional field as a change', () => {
