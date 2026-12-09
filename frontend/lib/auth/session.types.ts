@@ -48,6 +48,8 @@ export type SessionCompany = {
   currency: CompanyCurrency;
   approvalStatus?: "PENDING" | "ACTIVE" | "REJECTED";
   subscription?: SessionSubscription;
+  /** OD-216: the version of the company logo, null when there is none; only company staff receive it. */
+  logoVersion?: number | null;
 };
 export type SessionUser = {
   id: string;
@@ -98,6 +100,7 @@ export function isSessionUser(value: unknown): value is SessionUser {
     (COMPANY_CURRENCIES as readonly string[]).includes(company.currency) &&
     (company.approvalStatus === undefined || ["PENDING","ACTIVE","REJECTED"].includes(String(company.approvalStatus))) &&
     (company.subscription === undefined || isSessionSubscription(company.subscription)) &&
+    (company.logoVersion === undefined || company.logoVersion === null || (typeof company.logoVersion === "number" && Number.isInteger(company.logoVersion) && company.logoVersion > 0)) &&
     company.id === user.orgId
   );
 }

@@ -114,7 +114,7 @@ function Settings() {
     </main>;
 
   const items = [
-    { id: "branding", label: c("Branding", "الهوية"), content: <BrandingSection company={company} /> },
+    { id: "branding", label: c("Branding", "الهوية"), content: <BrandingSection company={company} readOnly={readOnly} /> },
     { id: "profile", label: c("Profile", "بيانات الشركة"), content: <ProfileSection company={company} values={draft} onChange={setDraft} onSubmit={() => void save()} disabled={busy || readOnly}
       notice={readOnly ? c("The company is read-only, so its details cannot be changed.", "الشركة للقراءة فقط، لذلك لا يمكن تعديل بياناتها.") : notice} /> },
     { id: "headquarters", label: c("Headquarters", "المقر"), content: <HeadquartersCard user={user} /> },

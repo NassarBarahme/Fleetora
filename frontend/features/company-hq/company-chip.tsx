@@ -9,7 +9,8 @@ import { useLocale } from "@/lib/i18n";
 import { useLocalityName } from "@/features/localities/localities.client";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { canAccessWorkspaceRoute } from "@/components/layout/workspace-access";
-import { companyInitials } from "@/components/shared/company-logo";
+import { CompanyLogo } from "@/components/shared/company-logo";
+import { useCompanyLogoVersion } from "@/features/companies/company-logo-store";
 import { requestHeadquartersEditor, useCompanyHeadquarters } from "./hq-client";
 
 
@@ -32,11 +33,11 @@ export function CompanyChip({ user }: { user: SessionUser }) {
   const { state } = useCompanyHeadquarters(user);
   const city = useLocalityName(user.orgId ? { userId: user.id, companyId: user.orgId } : null, state.status === "ready" ? state.headquarters?.locality : null, locale);
   const company = user.company;
+  const logoVersion = useCompanyLogoVersion(company);
   if (!company) return null;
   const status = company.approvalStatus ?? "ACTIVE";
-  const initials = companyInitials(company.name);
 
-  const avatar = <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{initials}</span>;
+  const avatar = <CompanyLogo name={company.name} size={36} shape="circle" companyId={company.id} version={logoVersion} />;
   const subline = <span className="flex min-w-0 items-center gap-1.5 text-xs text-sidebar-muted">
     {city && <><span data-testid="company-chip-city" className="min-w-0 truncate sm:whitespace-normal">{city}</span><span aria-hidden="true">·</span></>}
     <StatusBadge value={status} className="px-2 py-0">{statusCopy[status][locale]}</StatusBadge>
@@ -58,7 +59,7 @@ export function CompanyChip({ user }: { user: SessionUser }) {
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-var(--space-6))]">
       <div className="flex items-start gap-3 border-b border-border px-3 pb-3 pt-2">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{initials}</span>
+        {avatar}
         <div className="min-w-0 space-y-1">
           <p className="break-words text-sm font-semibold leading-5 text-foreground">{company.name}</p>
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{city && <><span>{city}</span><span aria-hidden="true">·</span></>}<StatusBadge value={status} className="px-2 py-0.5">{statusCopy[status][locale]}</StatusBadge></p>
