@@ -15,6 +15,8 @@ export type Company = {
   revision: number;
   /** OD-95/OD-99: the subscription phase (platform list and details). */
   subscriptionPhase?: SubscriptionPhase;
+  /** OD-62: last ACTIVE day of the current plan assignment (list items); null = no end date. */
+  subscriptionEndsOn?: string | null;
   /** OD-75: headquarters city (OD-25 locality), list items only. */
   city?: string | null;
   createdAt?: string;
@@ -73,6 +75,7 @@ export function isCompany(value: unknown): value is Company {
       typeof value.rejectionReason === "string") &&
     typeof value.currency === "string" &&
     (value.platformPlan === null || isCompanyPlatformPlan(value.platformPlan)) &&
+    (value.subscriptionEndsOn === undefined || value.subscriptionEndsOn === null || (typeof value.subscriptionEndsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.subscriptionEndsOn))) &&
     (value.subscriptionPhase === undefined || SUBSCRIPTION_PHASES.some((phase) => phase === value.subscriptionPhase)) &&
     Number.isInteger(value.revision)
   );
