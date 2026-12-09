@@ -21,8 +21,6 @@ const hub: Warehouse = {
   contactName: "Lina Haddad",
   openingHours: "Sun-Thu 08:00-17:00",
   instructions: "Use gate B",
-  latitude: 31.9,
-  longitude: 35.2,
   heldParcels: 3,
   openPickups: 1,
 };
@@ -105,8 +103,6 @@ test.beforeAll(async () => {
         contactName: (body.contactName as string | null) ?? null,
         openingHours: (body.openingHours as string | null) ?? null,
         instructions: (body.instructions as string | null) ?? null,
-        latitude: (body.latitude as number | null) ?? null,
-        longitude: (body.longitude as number | null) ?? null,
         heldParcels: 0,
         openPickups: 0,
       };
@@ -189,7 +185,7 @@ test("adds a warehouse with validation feedback and the company context", async 
   await dialog.getByLabel("Address").fill("Fictional north road 2");
   await dialog.getByRole("button", { name: "Add warehouse" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "Check the warehouse details and map pin, then try again.",
+    "Check the warehouse details, then try again.",
   );
   expect(writes).toEqual([]);
   await dialog.getByLabel("Warehouse name").fill("  North   Depot ");
@@ -252,7 +248,7 @@ test("shows the counts and contact details on each card and links to the details
   );
 });
 
-test("adds a warehouse with contact details, hours, instructions and a map pin", async ({ page }) => {
+test("adds a warehouse with contact details, hours and instructions", async ({ page }) => {
   await directory(page);
   await page.getByRole("button", { name: "Add warehouse" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add warehouse" });
@@ -262,8 +258,6 @@ test("adds a warehouse with contact details, hours, instructions and a map pin",
   await dialog.getByLabel("Contact person").fill("Omar Saleh");
   await dialog.getByLabel("Opening hours").fill("Daily 09:00-18:00");
   await dialog.getByLabel("Instructions").fill("Ring the bell");
-  await dialog.getByLabel("Latitude").fill("32.2211");
-  await dialog.getByLabel("Longitude").fill("35.2544");
   await dialog.getByRole("button", { name: "Add warehouse" }).click();
   await expect(page.getByRole("status")).toHaveText("Warehouse changes saved.");
   expect(writes[0]).toMatchObject({
@@ -274,26 +268,17 @@ test("adds a warehouse with contact details, hours, instructions and a map pin",
       contactName: "Omar Saleh",
       openingHours: "Daily 09:00-18:00",
       instructions: "Ring the bell",
-      latitude: 32.2211,
-      longitude: 35.2544,
     },
   });
 });
 
-test("refuses a half map pin and an out-of-range coordinate before sending", async ({ page }) => {
+test("offers no map pin fields", async ({ page }) => {
   await directory(page);
   await page.getByRole("button", { name: "Add warehouse" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add warehouse" });
-  await dialog.getByLabel("Warehouse name").fill("North Depot");
-  await dialog.getByLabel("Address").fill("Fictional north road 2");
-  await dialog.getByLabel("Latitude").fill("32.2");
-  await dialog.getByRole("button", { name: "Add warehouse" }).click();
-  await expect(dialog.getByText("Enter both coordinates or leave both empty.")).toBeVisible();
-  await expect(dialog.getByRole("alert")).toContainText("Check the warehouse details and map pin, then try again.");
-  await dialog.getByLabel("Longitude").fill("500");
-  await dialog.getByRole("button", { name: "Add warehouse" }).click();
-  await expect(dialog.getByText("Use a value from -180 to 180.")).toBeVisible();
-  expect(writes).toEqual([]);
+  await expect(dialog.getByLabel("Latitude")).toHaveCount(0);
+  await expect(dialog.getByLabel("Longitude")).toHaveCount(0);
+  await expect(dialog.getByText("Map pin")).toHaveCount(0);
 });
 
 test("tells the administrator a warehouse name is already taken", async ({ page }) => {

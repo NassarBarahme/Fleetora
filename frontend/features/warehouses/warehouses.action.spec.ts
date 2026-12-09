@@ -42,8 +42,6 @@ const warehouse = {
   contactName: "Lina Haddad",
   openingHours: "Sun-Thu 08:00-17:00",
   instructions: "Use gate B",
-  latitude: 31.9,
-  longitude: 35.2,
   heldParcels: 3,
   openPickups: 1,
 };
@@ -58,8 +56,6 @@ const blank = {
   contactName: null,
   openingHours: null,
   instructions: null,
-  latitude: null,
-  longitude: null,
 };
 const saved = (data: Record<string, unknown> = {}) => ({
   success: true,
@@ -209,7 +205,7 @@ test("creates with normalized allowlisted fields and the session company context
   });
 });
 
-test("creates with the optional details trimmed, blanks cleared and the map pin as numbers", async () => {
+test("creates with the optional details trimmed, blanks cleared", async () => {
   replies.push({ method: "POST", path: "/warehouses", status: 201, body: saved() });
   await writeWarehouseForSession(jar, scope, {
     kind: "create",
@@ -220,8 +216,6 @@ test("creates with the optional details trimmed, blanks cleared and the map pin 
       contactName: " Lina   Haddad ",
       openingHours: "Sun-Thu 08:00-17:00",
       instructions: "   ",
-      latitude: 31.9,
-      longitude: 35.2,
     },
   });
   expect(seen[1].body).toEqual({
@@ -231,8 +225,6 @@ test("creates with the optional details trimmed, blanks cleared and the map pin 
     contactName: "Lina Haddad",
     openingHours: "Sun-Thu 08:00-17:00",
     instructions: null,
-    latitude: 31.9,
-    longitude: 35.2,
   });
 });
 
@@ -291,12 +283,6 @@ for (const operation of [
   { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", contactName: "x".repeat(121) } },
   { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", openingHours: "x".repeat(301) } },
   { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", instructions: "x".repeat(1001) } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: 31.9, longitude: null } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: null, longitude: 35.2 } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: 91, longitude: 35 } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: 31, longitude: -181 } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: Number.NaN, longitude: 35 } },
-  { kind: "create", input: { name: "Valid Name", address: "Fictional road 1", latitude: "31.9", longitude: "35.2" } },
 ])
   test(`rejects invalid write before contacting the backend: ${JSON.stringify(operation).slice(0, 150)}`, async () => {
     const result = await writeWarehouseForSession(
@@ -323,7 +309,7 @@ test("refuses a stale scope or non company-admin session without dispatching", a
   expect(seen.map((item) => item.path)).toEqual(["/auth/session", "/auth/session"]);
 });
 
-test("reads the details, counts and pin of each warehouse", async () => {
+test("reads the details and counts of each warehouse", async () => {
   replies.push({
     method: "GET",
     path: "/warehouses",
@@ -336,14 +322,12 @@ test("reads the details, counts and pin of each warehouse", async () => {
   expect(result).toMatchObject({ status: "list", data: { items: [warehouse] } });
 });
 
-test("treats a warehouse without its counts or with a malformed pin as unusable", async () => {
+test("treats a warehouse without its counts as unusable", async () => {
   const withoutCounts = { ...warehouse, heldParcels: undefined };
   for (const item of [
     withoutCounts,
     { ...warehouse, openPickups: -1 },
     { ...warehouse, heldParcels: 1.5 },
-    { ...warehouse, latitude: 31.9, longitude: null },
-    { ...warehouse, latitude: 120, longitude: 35 },
     { ...warehouse, phone: 5 },
   ]) {
     replies = [
