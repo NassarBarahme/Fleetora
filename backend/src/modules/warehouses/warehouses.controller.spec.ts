@@ -489,11 +489,15 @@ describe('Company Admin warehouses API (isolated fixtures)', () => {
 
   it('refuses a duplicate warehouse name with a conflict', async () => {
     create.mockRejectedValue(
-      new ConflictException('A warehouse with this name already exists'),
+      new ConflictException({
+        message: 'A warehouse with this name already exists',
+        code: 'WAREHOUSE_NAME_TAKEN',
+      }),
     );
     const conflict = await write('post', '/warehouses', valid).expect(409);
     expect(conflict.body.message).toBe(
       'A warehouse with this name already exists',
     );
+    expect(conflict.body.code).toBe('WAREHOUSE_NAME_TAKEN');
   });
 });

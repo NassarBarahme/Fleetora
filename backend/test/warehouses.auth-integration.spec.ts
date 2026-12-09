@@ -313,7 +313,10 @@ describe('warehouse administration against disposable PostgreSQL', () => {
   it('refuses a duplicate name in the same company on create and rename, ignoring case and spacing', async () => {
     await expect(
       repository.create(actor, { name: '  main   HUB ', address: 'Fictional road 5' }),
-    ).rejects.toMatchObject({ status: 409 });
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WAREHOUSE_NAME_TAKEN' },
+    });
     await expect(
       repository.update(
         actor,

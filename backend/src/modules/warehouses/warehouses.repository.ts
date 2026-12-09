@@ -262,7 +262,10 @@ export class WarehousesRepository {
       .select('id', 'name')
       .all();
     if (existing.some((row) => row.id !== exceptId && nameKey(row.name) === key))
-      throw new ConflictException('A warehouse with this name already exists');
+      throw new ConflictException({
+        message: 'A warehouse with this name already exists',
+        code: 'WAREHOUSE_NAME_TAKEN',
+      });
   }
 
   // OD-202: the refusal names the pickups that block the archive so the admin can act on them.
