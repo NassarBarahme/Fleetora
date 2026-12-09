@@ -42,6 +42,8 @@ describe('warehouse administration against disposable PostgreSQL', () => {
     for (const id of [companyId, otherCompanyId]) {
       await prisma.db.orm.public.PickupRequest.where({ companyId: id }).delete();
       await prisma.db.orm.public.Merchant.where({ companyId: id }).delete();
+      // Audit rows RESTRICT warehouse and company deletion (fixtures only; the product never deletes them).
+      await prisma.db.orm.public.WarehouseEvent.where({ companyId: id }).deleteAll();
       await prisma.Warehouse.where({ companyId: id }).delete();
       await prisma.User.where({ companyId: id }).delete();
       await deleteCompanySubscriptionRows(prisma, { id });
