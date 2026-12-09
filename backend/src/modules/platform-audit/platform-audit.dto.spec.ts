@@ -2,7 +2,8 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { AuditActorsDto, AuditExportDto, AuditPageDto } from './platform-audit.dto.js';
+import { BadRequestException } from '@nestjs/common';
+import { AuditActorsDto, AuditExportDto, AuditPageDto, strictAuditQuery } from './platform-audit.dto.js';
 
 const errors = async <T extends object>(dto: new () => T, input: unknown) =>
   (await validate(plainToInstance(dto, input), { whitelist: true, forbidNonWhitelisted: true })).map((e) => e.property).sort();
@@ -38,5 +39,19 @@ describe('FR-PL-04 platform audit export query', () => {
   });
   it('rejects the same malformed filters as the list', async () => {
     expect(await errors(AuditExportDto, { actorId: 'x', companyId: '1', type: 'PROFILE', from: '2026-12-31', to: '2026-12-01' })).toEqual(['actorId', 'companyId', 'to', 'type']);
+  });
+});
+
+describe('FR-PL-04 the audit routes accept only their documented query parameters', () => {
+  const run = (metatype: new () => object, value: unknown) =>
+    strictAuditQuery().transform(value, { type: 'query', metatype });
+  it('rejects a paging parameter on the export and any unknown parameter on the list', async () => {
+    await expect(run(AuditExportDto, { pageSize: '5' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(run(AuditExportDto, { page: '2' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(run(AuditPageDto, { details: '{}' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it('still accepts every documented filter and paging on the list', async () => {
+    await expect(run(AuditExportDto, { type: 'PAYMENTS', companyId: id, from: '2026-12-01' })).resolves.toMatchObject({ type: 'PAYMENTS' });
+    await expect(run(AuditPageDto, { page: '2', pageSize: '10' })).resolves.toMatchObject({ page: 2, pageSize: 10 });
   });
 });
