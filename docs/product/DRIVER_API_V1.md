@@ -2,7 +2,7 @@
 
 - **Status:** owner-approved 2026-12-07 (OD-115..OD-122). Audience: the Flutter driver app team.
 - **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 merged to `main` (PR #81, `feature/driver-api-actions`), PR-4 on `feature/driver-api-location` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
-- **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection, custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
+- **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection (except the cash collection on delivery behind `DRIVER_COD_DELIVERY_ENABLED`, §3.3, OD-147), custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
 
 ## 1. Conventions
@@ -86,8 +86,10 @@ Logout ends the access token immediately as well as the refresh token.
 | Method | Path | Body | 200 `data` | Errors |
 | --- | --- | --- | --- | --- |
 | POST | `/driver/parcels/:id/start-delivery` | `{ revision }` | `ParcelDetail` | 403 `DRIVER_SUSPENDED` / `DRIVER_OFFBOARDED`; 404 `PARCEL_NOT_FOUND`; 409 `REVISION_CONFLICT` / `INVALID_TRANSITION` |
-| POST | `/driver/parcels/:id/delivered` | `{ revision, note?: string ≤1000 }` | `ParcelDetail` | as above + 409 `COD_REQUIRED` when `amountToCollect` > 0 (OD-117) |
+| POST | `/driver/parcels/:id/delivered` | `{ revision, note?: string ≤1000, amount?: decimal string, currency?: ILS\|USD\|EUR\|JOD, idempotencyKey?: [A-Za-z0-9_-]{16,100} }` | `ParcelDetail` | as above + 409 `COD_REQUIRED` when `amountToCollect` > 0 and COD delivery is off or `amount`, `currency` or `idempotencyKey` is missing (OD-117, OD-147); see COD delivery below |
 | POST | `/driver/parcels/:id/failed` | `{ revision, reason: FailureReason, note?: string ≤1000 }` | `ParcelDetail` | as above + 400 when `reason` is unknown or `OTHER` has no note |
+
+**COD delivery (OD-04, OD-144..OD-149), behind `DRIVER_COD_DELIVERY_ENABLED` (default false; OD-147).** With the flag on and `amountToCollect` > 0, `amount`, `currency` and `idempotencyKey` are all required (any missing: 409 `COD_REQUIRED`, so v1 apps keep working). The method is always CASH (OD-145). `amount` must equal `amountToCollect` exactly (`"5.25"` and `"5.250"` are the same JOD amount; more decimals than the currency has is 400); otherwise 409 `AMOUNT_MISMATCH` with `details: { amountToCollect, currency }`. `currency` must be the parcel's and the company's (OD-02), else 400. The merchant must be ACTIVE (OD-13), else 409. A parcel that already has a collection: 409 `COLLECTION_EXISTS`. With nothing to collect, sending `amount` is 400. Checks run in this order under the company lock: active driver, idempotency key, parcel of this driver (404), `revision`, `OUT_FOR_DELIVERY`, merchant, amount, collection. The delivery (attempt, `DELIVERED`, custody `CUSTOMER`, history, existing `DELIVERY_FEE`) and the collection (`CodCollection` with the parcel's driver, recorded by the driver user; `GOODS` ledger entry when goods > 0; `COD_COLLECTED` history) are one transaction: any failure writes nothing. **Retries:** the same `idempotencyKey` with the same body returns 200 with the current `ParcelDetail` and writes nothing; the same key with a different body is 409 `IDEMPOTENCY_KEY_REUSED`; a new key after success gets 409 `REVISION_CONFLICT` or `INVALID_TRANSITION`. A customer who cannot pay is recorded with `failed` and `COD_NOT_AVAILABLE` (OD-145).
 
 ### 3.4 Location sharing — Available (PR-4)
 
@@ -112,7 +114,7 @@ Logout ends the access token immediately as well as the refresh token.
 | Action | Allowed from | Result status | Custody | Ledger / side effects |
 | --- | --- | --- | --- | --- |
 | start-delivery | `ASSIGNED`, `FAILED_DELIVERY` | `OUT_FOR_DELIVERY` | `DRIVER` (OD-116 interim: the driver's tap is the receipt confirmation) | History entry with the driver as actor |
-| delivered | `OUT_FOR_DELIVERY`, only when `amountToCollect` = 0 | `DELIVERED` | `CUSTOMER` | Existing `DELIVERY_FEE` merchant-ledger charge; attempt recorded |
+| delivered | `OUT_FOR_DELIVERY`, when `amountToCollect` = 0, or with the exact CASH amount when COD delivery is on (OD-147) | `DELIVERED` | `CUSTOMER` | Existing `DELIVERY_FEE` merchant-ledger charge; attempt recorded; with an amount: `CodCollection`, `GOODS` entry and `COD_COLLECTED` in the same write |
 | failed | `OUT_FOR_DELIVERY` | `FAILED_DELIVERY` | unchanged | Attempt recorded with reason; no fee (OD-113); no automatic return (BR-022) |
 
 Every other transition stays with company staff. Only the assigned driver may act. Account states:
@@ -139,7 +141,10 @@ Every other transition stays with company staff. Only the assigned driver may ac
 | `DRIVER_SUSPENDED` | 403 | The driver is suspended; read-only | Available (PR-3) |
 | `REVISION_CONFLICT` | 409 | Stale `revision` (PR-3) or `expectedRevision` (PR-4) | Available (PR-3) |
 | `INVALID_TRANSITION` | 409 | The action is not allowed from the current status | Available (PR-3) |
-| `COD_REQUIRED` | 409 | The parcel has an amount to collect; v1 cannot deliver it | Available (PR-3) |
+| `COD_REQUIRED` | 409 | The parcel has an amount to collect and COD delivery is off, or `amount` / `currency` / `idempotencyKey` is missing | Available (PR-3; OD-147) |
+| `AMOUNT_MISMATCH` | 409 | `amount` is not exactly `amountToCollect`; `details: { amountToCollect, currency }` | Available behind `DRIVER_COD_DELIVERY_ENABLED` (OD-145) |
+| `COLLECTION_EXISTS` | 409 | The parcel already has a recorded collection | Available behind `DRIVER_COD_DELIVERY_ENABLED` |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | The `idempotencyKey` was used for a different request | Available behind `DRIVER_COD_DELIVERY_ENABLED` |
 | `SHARING_ALREADY_ACTIVE` | 409 | Location sharing is already on; stop it with its `sessionId` first | Available (PR-4) |
 | `SHARING_NOT_ACTIVE` | 400 | The `sessionId` is not this driver's active (for stop: current) sharing session | Available (PR-4) |
 | `LOCATION_OUT_OF_ORDER` | 409 | Duplicate or older `sequence` / `capturedAt`; drop the point | Available (PR-4) |

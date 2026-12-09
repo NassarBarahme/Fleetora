@@ -355,3 +355,24 @@ Phone with the app built from this branch against the local backend; a seed driv
 6. **No match:** type "zzz". Expected: "No tasks match your search." with "Clear search"; tapping it brings all cards back and the keyboard does not jump.
 7. **Offline:** turn on airplane mode and pull to refresh. Expected: the loaded tasks stay with the error toast; search still works on them; nothing is queued.
 8. **Arabic, English and large text:** at 130% and maximum font size on a 360dp phone, the summary wraps without clipping, the search field and its clear button are full size, right-to-left in Arabic.
+
+
+## Driver delivery with COD (`feature/driver-cod-delivery`, OD-144..OD-147)
+
+Backend only, no app change. Local Docker stack rebuilt from this branch (only if you own it); `docker-compose.yml` sets `DRIVER_COD_DELIVERY_ENABLED=true`. Reuse `$api`, `$headers`, `Invoke-DriverAction` and `Get-DriverParcel` from the PR-3 section (signed in as the seed driver محمود دويكات, +970599100201). Use a seed parcel with COD that is `OUT_FOR_DELIVERY` (start delivery first if needed).
+
+1. **Collect with the flag on:**
+
+   ```powershell
+   $cod = Get-DriverParcel '<parcelId>'
+   $key = 'qa_' + [guid]::NewGuid().ToString('N')
+   $body = @{ revision = $cod.revision; amount = $cod.amountToCollect; currency = $cod.currency; idempotencyKey = $key }
+   $r = Invoke-DriverAction $cod.parcelId 'delivered' $body
+   $r | Select-Object parcelId, status, amountToCollect, revision
+   ```
+
+   Expected: `status` `DELIVERED`. In the web admin: one COD collection for the parcel with method Cash and the driver's name, a goods ledger entry, and the history shows "COD collected" by the driver.
+2. **Retry the same request:** run `Invoke-DriverAction $cod.parcelId 'delivered' $body` again. Expected: 200, the same parcel, still one collection (web admin). Change only `note` and send with the same `$key`: 409 `IDEMPOTENCY_KEY_REUSED`. Send with a new key: 409 `REVISION_CONFLICT`.
+3. **Wrong amount:** on another COD parcel send `amount = '1.00'` with a new key. Expected: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`; the parcel is still `OUT_FOR_DELIVERY` and has no collection.
+4. **Old app body:** send only `@{ revision = $cod2.revision }`. Expected: 409 `COD_REQUIRED`.
+5. **Flag off:** set `DRIVER_COD_DELIVERY_ENABLED: "false"` in `docker-compose.yml` locally (do not commit), restart the backend (only if you own the stack), and repeat step 1 on another COD parcel. Expected: 409 `COD_REQUIRED`; nothing changes. Restore the file afterwards.

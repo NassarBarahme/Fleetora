@@ -63,6 +63,8 @@ services:
       SIGNIN_RATE_LIMIT_KEY: ${SIGNIN_RATE_LIMIT_KEY:-}
       # Select unauthenticated mailpit:1025 only outside production.
       FLEETORA_MAILPIT: "true"
+      # OD-147: driver COD delivery is on for local development and tests only.
+      DRIVER_COD_DELIVERY_ENABLED: "true"
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USER: ${MAIL_USER:-}
