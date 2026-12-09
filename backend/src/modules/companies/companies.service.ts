@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
@@ -9,6 +9,8 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import { FleetEvents } from '../fleet/fleet-events.js';
 import { MailService } from '../mail/mail.service.js';
 import { CompaniesRepository } from './companies.repository.js';
+import { CompanyLogoLimiter } from './company-logo.limiter.js';
+import { LogoRejected, processLogo, type LogoRejection } from './company-logo.policy.js';
 import type {
   AcceptCompanyAdminDto,
   CreateCompanyDto,
@@ -16,6 +18,14 @@ import type {
   CompanyProfileDto,
   CompanyTransitionDto,
 } from './companies.dto.js';
+const LOGO_REFUSALS: Record<LogoRejection, [HttpStatus, string]> = {
+  LOGO_EMPTY: [HttpStatus.BAD_REQUEST, 'Choose a logo image to upload'],
+  LOGO_TOO_LARGE: [HttpStatus.PAYLOAD_TOO_LARGE, 'The logo must be 1 MB or smaller'],
+  LOGO_SVG: [HttpStatus.UNSUPPORTED_MEDIA_TYPE, 'SVG logos are not accepted; use a PNG, JPEG or WebP image'],
+  LOGO_TYPE: [HttpStatus.UNSUPPORTED_MEDIA_TYPE, 'The logo must be a PNG, JPEG or WebP image'],
+  LOGO_INVALID: [HttpStatus.BAD_REQUEST, 'The logo file is damaged or contains extra data'],
+  LOGO_DIMENSIONS: [HttpStatus.BAD_REQUEST, 'The logo must be between 128 and 2048 pixels on each side'],
+};
 export const companyInvitationHash = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 @Injectable()
@@ -28,6 +38,7 @@ export class CompaniesService {
     @Inject(ConfigService) config: ConfigService,
     @Inject(MailService) private readonly mail: MailService,
     @Inject(FleetEvents) private readonly events: FleetEvents,
+    @Inject(CompanyLogoLimiter) private readonly logoLimiter: CompanyLogoLimiter,
   ) {
     this.origin = trustedActivationOrigin(config);
     this.rounds = Number(config.get('SALT_ROUNDS') ?? 10);
@@ -45,6 +56,29 @@ export class CompaniesService {
   }
   usage(actor: TokenPayload) {
     return this.repository.usage(actor);
+  }
+  /** OD-215: authorise, then rate-limit, then decode; the image is never touched before the first two. */
+  async setLogo(actor: TokenPayload, bytes: Buffer | undefined) {
+    const companyId = await this.repository.authorizeLogoChange(actor);
+    const limit = this.logoLimiter.consume(companyId);
+    if (!limit.allowed)
+      throw new HttpException(
+        { message: 'Too many logo changes. Try again later', retryAfterSeconds: limit.retryAfterSeconds },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    try {
+      return await this.repository.saveLogo(actor, await processLogo(bytes ?? Buffer.alloc(0)));
+    } catch (error) {
+      if (!(error instanceof LogoRejected)) throw error;
+      const [status, message] = LOGO_REFUSALS[error.code];
+      throw new HttpException({ message, code: error.code }, status);
+    }
+  }
+  removeLogo(actor: TokenPayload) {
+    return this.repository.removeLogo(actor);
+  }
+  readLogo(actor: TokenPayload) {
+    return this.repository.readLogo(actor);
   }
   save(actor: TokenPayload, input: CompanyProfileDto, resubmit = false) {
     return this.repository.save(actor, input, resubmit);

@@ -28,6 +28,8 @@ import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
 import { changedProfileFields, nextProfile, type StoredProfile } from './company-profile-changes.js';
+import { LOGO_CONTENT_TYPE, type ProcessedLogo } from './company-logo.policy.js';
+import { isStaffRole } from '../staff/staff.types.js';
 import {
   legacyPlanVersionId,
   recordPlanLink,
@@ -379,6 +381,74 @@ export class CompaniesRepository {
       countUsage(db, db.runtime(), company.id, month),
     ]);
     return { companyId: company.id, month, items: usageView(limits, counts) };
+  }
+  private async ownCompany(actor: TokenPayload) {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    const company = await this.prisma.Company.where({ id: actor.orgId }).first();
+    if (!company) throw new UnauthorizedException();
+    return company;
+  }
+  /** The checks every logo change makes, in the caller's transaction. */
+  private async checkBranding(actor: TokenPayload, company: Company, tx: Transaction) {
+    await this.owner(actor, company, tx, true);
+    if (!decideCompanyAccess(company, 'company.branding').allowed)
+      throw new ConflictException('Company transition is not allowed');
+    // OD-97: a READ_ONLY company cannot change its logo.
+    await enforceSubscriptionPhase(tx, company.id, 'company.branding', 'company');
+  }
+  /** OD-215: refuses an unauthorised change before any image is decoded or rate-limited. */
+  async authorizeLogoChange(actor: TokenPayload): Promise<string> {
+    const company = await this.ownCompany(actor);
+    await this.transaction((tx) => this.checkBranding(actor, company, tx));
+    return company.id;
+  }
+  /** OD-214/OD-215: stores the processed logo for the actor's own company and audits the change. */
+  async saveLogo(actor: TokenPayload, logo: ProcessedLogo): Promise<{ version: number }> {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    return this.transaction(async (tx) => {
+      const company = await this.lockCompany(tx, actor.orgId);
+      await this.lockUser(tx, actor.sub);
+      await this.checkBranding(actor, company, tx);
+      const previous = await tx.orm.public.CompanyLogo.where({ companyId: company.id }).first();
+      const version = (previous?.version ?? 0) + 1;
+      const row = {
+        bytes: logo.data,
+        contentType: LOGO_CONTENT_TYPE,
+        byteSize: logo.byteSize,
+        version,
+        updatedAt: Temporal.Instant.fromEpochMilliseconds(Date.now()),
+      };
+      if (previous) await tx.orm.public.CompanyLogo.where({ companyId: company.id }).update(row);
+      else await tx.orm.public.CompanyLogo.create({ companyId: company.id, ...row });
+      // Never the image, its name or its client-claimed type.
+      await this.audit(tx, actor.sub, company.id, 'COMPANY_LOGO_CHANGED', { version, byteSize: logo.byteSize });
+      return { version };
+    });
+  }
+  /** Removing a logo that does not exist is a quiet no-op: nothing changed, so nothing is audited. */
+  async removeLogo(actor: TokenPayload): Promise<{ version: null }> {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    return this.transaction(async (tx) => {
+      const company = await this.lockCompany(tx, actor.orgId);
+      await this.lockUser(tx, actor.sub);
+      await this.checkBranding(actor, company, tx);
+      const previous = await tx.orm.public.CompanyLogo.where({ companyId: company.id }).first();
+      if (previous) {
+        await tx.orm.public.CompanyLogo.where({ companyId: company.id }).delete();
+        await this.audit(tx, actor.sub, company.id, 'COMPANY_LOGO_REMOVED', { version: previous.version });
+      }
+      return { version: null };
+    });
+  }
+  /** OD-215: the own company's logo for company staff; the company always comes from the token. */
+  async readLogo(actor: TokenPayload): Promise<{ bytes: Buffer; version: number }> {
+    const company = await this.ownCompany(actor);
+    await this.owner(actor, company);
+    if (!isStaffRole(actor.role) || !decideCompanyAccess(company, 'read').allowed)
+      throw new ForbiddenException('Company staff permission required');
+    const row = await this.prisma.db.orm.public.CompanyLogo.where({ companyId: company.id }).first();
+    if (!row) throw new NotFoundException('The company has no logo');
+    return { bytes: Buffer.from(row.bytes), version: row.version };
   }
   async save(actor: TokenPayload, input: CompanyProfileDto, resubmit: boolean) {
     if (!actor.orgId) throw new ForbiddenException('Company context required');

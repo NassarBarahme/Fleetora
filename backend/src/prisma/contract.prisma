@@ -395,6 +395,7 @@ model Company {
   shipments  Shipment[] @relation("ShipmentCompany")
   memberships CompanyMembership[]
   headquarters CompanyHeadquarters?
+  logo CompanyLogo?
   trackingStates DriverTrackingState[]
   businessMerchants Merchant[] @relation("MerchantCompany")
   parcelAttempts ParcelAttempt[]
@@ -852,6 +853,23 @@ model CompanyHeadquarters {
   @@check(expression: "\"latitude\" >= -90 AND \"latitude\" <= 90 AND \"longitude\" >= -180 AND \"longitude\" <= 180", name: "company_headquarters_coordinates")
   @@check(expression: "\"revision\" > 0", name: "company_headquarters_revision")
   @@map("company_headquarters")
+}
+
+// OD-214: one processed logo per company (a 512x512 WebP produced by the server). Removing a
+// company removes its logo; the bytes never leave this table except through GET /company/logo.
+model CompanyLogo {
+  companyId String @id
+  bytes Bytes
+  contentType String
+  byteSize Int
+  version Int @default(1)
+  updatedAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@check(expression: "\"contentType\" = 'image/webp'", name: "company_logos_content_type")
+  @@check(expression: "\"byteSize\" > 0 AND \"byteSize\" <= 1048576 AND octet_length(\"bytes\") = \"byteSize\"", name: "company_logos_size")
+  @@check(expression: "\"version\" > 0", name: "company_logos_version")
+  @@map("company_logos")
 }
 
 model DriverTrackingState {

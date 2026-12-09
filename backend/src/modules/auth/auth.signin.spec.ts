@@ -31,6 +31,7 @@ describe('AuthService signin', () => {
     findUserById: vi.fn(),
     findSessionContextById: vi.fn(),
     subscriptionStatus: vi.fn(),
+    logoVersion: vi.fn(),
     withRefreshTokenLock: vi.fn(),
     replacePasswordAndSession: vi.fn().mockResolvedValue(true),
   };
@@ -47,6 +48,7 @@ describe('AuthService signin', () => {
     repository.findUserByEmail.mockResolvedValue({ ...user });
     repository.isCompanyActiveForUser.mockResolvedValue(true);
     repository.subscriptionStatus.mockResolvedValue(grace);
+    repository.logoVersion.mockResolvedValue(3);
     repository.findUserById.mockResolvedValue({ ...user, refreshToken: currentRefreshVerifier });
     repository.findSessionContextById.mockResolvedValue({
       ...user,
@@ -207,7 +209,7 @@ describe('AuthService signin', () => {
       email: user.email,
       role: user.role,
       orgId: user.companyId,
-      company: { id: 'company-1', name: 'Amina Logistics', currency: 'JOD', subscription: grace },
+      company: { id: 'company-1', name: 'Amina Logistics', currency: 'JOD', subscription: grace, logoVersion: 3 },
     });
     expect(repository.findSessionContextById).toHaveBeenCalledWith(user.id);
   });
@@ -223,9 +225,11 @@ describe('AuthService signin', () => {
         role,
         orgId: 'company-1',
         // OD-91/OD-98: merchant users get the phase only, never the plan dates.
-        company: { id: 'company-1', name: 'Amina Logistics', subscription: role === 'MERCHANT' ? { phase: 'GRACE' } : grace },
+        // OD-216: only company staff are told the company has a logo (they alone can read it).
+        company: { id: 'company-1', name: 'Amina Logistics', subscription: role === 'MERCHANT' ? { phase: 'GRACE' } : grace, logoVersion: role === 'MERCHANT' ? null : 3 },
       });
     }
+    expect(repository.logoVersion).toHaveBeenCalledTimes(1);
   });
 
   it('returns a null company for a company-less platform admin', async () => {

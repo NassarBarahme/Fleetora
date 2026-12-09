@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { businessDate } from '../src/common/business-time.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
@@ -240,6 +241,196 @@ describe('OD-211..OD-218 company settings on disposable PostgreSQL', () => {
       expect(object(refused.body).code).toBe('SUBSCRIPTION_READ_ONLY');
       expect(await prisma.Company.where({ id: own.id }).first()).toMatchObject({ name: 'Settings fixture company', revision: 1, email: null });
       expect(await events(own.id)).toHaveLength(0);
+    });
+  });
+  describe('OD-214/OD-215 company logo', () => {
+    const png = (width = 300, height = 200, background = '#f5a524') => sharp({ create: { width, height, channels: 4, background } }).png().toBuffer();
+    const upload = (token: string, bytes: Buffer, name = 'logo.png', type = 'image/png', field = 'logo') =>
+      as('put', '/company/logo', token).attach(field, bytes, { filename: name, contentType: type });
+    const events = async (companyId: string, action: string) =>
+      (await orm().CompanyAccessEvent.where({ companyId, action }).all());
+    const stored = (companyId: string) => orm().CompanyLogo.where({ companyId }).first();
+    const sessionLogoVersion = async (token: string) => {
+      const company = object(data(await api().get('/auth/session').set('Authorization', `Bearer ${token}`).expect(200)).company);
+      return company.logoVersion;
+    };
+
+    it('stores a re-encoded 512 by 512 WebP, serves it to the own company with safe headers, and audits the change without content', async () => {
+      const own = await company();
+      expect(await sessionLogoVersion(own.token)).toBeNull();
+      await as('get', '/company/logo', own.token).expect(404);
+
+      const original = await png();
+      const saved = await upload(own.token, original, '../../evil.svg', 'text/html').expect(200);
+      expect(data(saved)).toEqual({ version: 1 });
+      expect(saved.headers['cache-control']).toBe('private, no-store');
+      expect(await sessionLogoVersion(own.token)).toBe(1);
+
+      const row = await stored(own.id);
+      expect(row).toMatchObject({ contentType: 'image/webp', version: 1 });
+      expect(row!.byteSize).toBe(Buffer.from(row!.bytes).length);
+      expect(Buffer.from(row!.bytes).equals(original)).toBe(false);
+
+      const served = await as('get', '/company/logo', own.token).buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      }).expect(200);
+      expect(served.headers['content-type']).toBe('image/webp');
+      expect(served.headers['x-content-type-options']).toBe('nosniff');
+      expect(served.headers['cache-control']).toBe('private, no-cache');
+      expect(served.headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+      expect(served.headers['content-disposition']).toBeUndefined();
+      expect(Buffer.from(served.body as Buffer).equals(Buffer.from(row!.bytes))).toBe(true);
+      expect(await sharp(served.body as Buffer).metadata()).toMatchObject({ format: 'webp', width: 512, height: 512 });
+
+      const etag = String(served.headers.etag);
+      expect(etag).toMatch(/^"[A-Za-z0-9_-]+"$/);
+      await as('get', '/company/logo', own.token).set('If-None-Match', etag).expect(304);
+
+      const [event] = await events(own.id, 'COMPANY_LOGO_CHANGED');
+      expect(event.actorId).toBe(own.userId);
+      expect(event.details).toEqual({ version: 1, byteSize: row!.byteSize });
+      expect(JSON.stringify(event.details)).not.toMatch(/evil|svg|html/);
+
+      await upload(own.token, await png(400, 400, '#2563eb')).expect(200).expect((r) => expect(data(r)).toEqual({ version: 2 }));
+      const next = await as('get', '/company/logo', own.token).expect(200);
+      expect(next.headers.etag).not.toBe(etag);
+      await as('get', '/company/logo', own.token).set('If-None-Match', etag).expect(200);
+      expect(await events(own.id, 'COMPANY_LOGO_CHANGED')).toHaveLength(2);
+    });
+
+    it('refuses anything that is not a clean PNG, JPEG or WebP and stores and audits nothing', async () => {
+      const own = await company();
+      const clean = await png();
+      const cases: [string, Buffer, number, string?][] = [
+        ['svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 415],
+        ['svg labelled png', Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>'), 415],
+        ['gif', Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1'), 415],
+        ['html', Buffer.from('<html><script>alert(1)</script></html>'), 415],
+        ['polyglot png + script', Buffer.concat([clean, Buffer.from('<script>alert(document.cookie)</script>')]), 400],
+        ['truncated png', clean.subarray(0, clean.length >> 1), 400],
+        ['too small', await png(100, 100), 400],
+        ['too big a picture', await png(3000, 3000), 400],
+        ['over 1 MB', Buffer.concat([clean, Buffer.alloc(1_100_000)]), 413],
+        ['empty', Buffer.alloc(0), 400],
+      ];
+      for (const [label, bytes, status] of cases) {
+        const response = await upload(own.token, bytes);
+        expect(response.status, label).toBe(status);
+      }
+      expect(await stored(own.id)).toBeNull();
+      expect(await events(own.id, 'COMPANY_LOGO_CHANGED')).toHaveLength(0);
+      expect(object((await upload(own.token, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).body).code).toBe('LOGO_SVG');
+    });
+
+    it('accepts only one file in the logo field and nothing else in the request', async () => {
+      const own = await company();
+      const bytes = await png();
+      await upload(own.token, bytes, 'logo.png', 'image/png', 'file').expect(400);
+      await as('put', '/company/logo', own.token).attach('logo', bytes, 'a.png').attach('logo', bytes, 'b.png').expect(400);
+      await as('put', '/company/logo', own.token).field('companyId', randomUUID()).attach('logo', bytes, 'a.png').expect(400);
+      await as('put', '/company/logo', own.token).send({ logo: 'x' }).expect(400);
+      await as('put', '/company/logo', own.token).expect(400);
+      expect(await stored(own.id)).toBeNull();
+    });
+
+    it('lets only the company administrator change or remove the logo; other staff may read it', async () => {
+      const own = await company();
+      await upload(own.token, await png()).expect(200);
+      for (const role of ['ACCOUNTANT', 'OPERATIONS'] as const) {
+        const token = await member(own.id, role);
+        await upload(token, await png(256, 256)).expect(403);
+        await as('delete', '/company/logo', token).expect(403);
+        await as('get', '/company/logo', token).expect(200);
+      }
+      await api().get('/company/logo').expect(401);
+      await api().put('/company/logo').attach('logo', await png(), 'a.png').expect(401);
+      await api().delete('/company/logo').expect(401);
+      expect((await stored(own.id))?.version).toBe(1);
+      expect(await events(own.id, 'COMPANY_LOGO_CHANGED')).toHaveLength(1);
+    });
+
+    it('never reads or writes another company: the company comes from the token, not from the request', async () => {
+      const a = await company('COMPANY_ADMIN', 'Logo company A');
+      const b = await company('COMPANY_ADMIN', 'Logo company B');
+      await upload(b.token, await png(300, 300)).expect(200);
+      const bBytes = Buffer.from((await stored(b.id))!.bytes);
+
+      await as('get', '/company/logo', a.token).expect(404);
+      const sneaky = await api().get('/company/logo?companyId=' + b.id).set('Authorization', `Bearer ${a.token}`).set('x-fleetora-company-context', b.id);
+      expect(sneaky.status).toBe(404);
+      await api().get(`/company/${b.id}/logo`).set('Authorization', `Bearer ${a.token}`).expect(404);
+
+      await api().put('/company/logo').set('Authorization', `Bearer ${a.token}`).set('x-fleetora-company-context', b.id)
+        .attach('logo', await png(256, 256), 'a.png').expect((r) => expect(r.status).toBeGreaterThanOrEqual(400));
+      await api().delete('/company/logo').set('Authorization', `Bearer ${a.token}`).set('x-fleetora-company-context', b.id)
+        .expect((r) => expect(r.status).toBeGreaterThanOrEqual(400));
+      expect(await stored(a.id)).toBeNull();
+      expect(Buffer.from((await stored(b.id))!.bytes).equals(bBytes)).toBe(true);
+      expect(await events(b.id, 'COMPANY_LOGO_REMOVED')).toHaveLength(0);
+      expect(await sessionLogoVersion(a.token)).toBeNull();
+    });
+
+    it('removes the logo, audits it once, and is a quiet no-op when there is none', async () => {
+      const own = await company();
+      await as('delete', '/company/logo', own.token).expect(200).expect((r) => expect(data(r)).toEqual({ version: null }));
+      expect(await events(own.id, 'COMPANY_LOGO_REMOVED')).toHaveLength(0);
+      await upload(own.token, await png()).expect(200);
+      await as('delete', '/company/logo', own.token).expect(200).expect((r) => expect(data(r)).toEqual({ version: null }));
+      expect(await stored(own.id)).toBeNull();
+      expect(await sessionLogoVersion(own.token)).toBeNull();
+      await as('get', '/company/logo', own.token).expect(404);
+      const [event] = await events(own.id, 'COMPANY_LOGO_REMOVED');
+      expect(event.details).toEqual({ version: 1 });
+      expect(await events(own.id, 'COMPANY_LOGO_REMOVED')).toHaveLength(1);
+    });
+
+    it('OD-97: a READ_ONLY company keeps showing its logo but cannot change or remove it', async () => {
+      const own = await company();
+      await upload(own.token, await png()).expect(200);
+      await readOnly(own.id, await limitTo(own.id, {}));
+      const refused = await upload(own.token, await png(256, 256)).expect(409);
+      expect(object(refused.body).code).toBe('SUBSCRIPTION_READ_ONLY');
+      expect(object((await as('delete', '/company/logo', own.token).expect(409)).body).code).toBe('SUBSCRIPTION_READ_ONLY');
+      await as('get', '/company/logo', own.token).expect(200);
+      expect((await stored(own.id))?.version).toBe(1);
+      expect(await events(own.id, 'COMPANY_LOGO_CHANGED')).toHaveLength(1);
+      expect(await events(own.id, 'COMPANY_LOGO_REMOVED')).toHaveLength(0);
+    });
+
+    it('serialises concurrent changes: both succeed, versions are consecutive and each is audited', async () => {
+      const own = await company();
+      const [first, second] = await Promise.all([upload(own.token, await png(300, 300)), upload(own.token, await png(400, 400, '#2563eb'))]);
+      expect([first.status, second.status]).toEqual([200, 200]);
+      expect([data(first).version, data(second).version].sort()).toEqual([1, 2]);
+      expect((await stored(own.id))?.version).toBe(2);
+      expect(await events(own.id, 'COMPANY_LOGO_CHANGED')).toHaveLength(2);
+    });
+
+    it('limits changes per company with a retry delay, counting refused files and never counting other roles', async () => {
+      const own = await company();
+      const other = await company();
+      const accountant = await member(own.id, 'ACCOUNTANT');
+      for (let attempt = 0; attempt < 12; attempt += 1) await upload(accountant, await png()).expect(403);
+      for (let attempt = 0; attempt < 10; attempt += 1) await upload(own.token, Buffer.from('GIF89a', 'latin1')).expect(415);
+      const limited = await upload(own.token, await png()).expect(429);
+      expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+      expect(Number(object(limited.body).retryAfterSeconds)).toBeGreaterThan(0);
+      await upload(other.token, await png()).expect(200);
+      expect(await stored(own.id)).toBeNull();
+    });
+
+    it('is removed together with its company', async () => {
+      const own = await company();
+      await upload(own.token, await png()).expect(200);
+      await orm().CompanyAccessEvent.where({ companyId: own.id }).deleteAll();
+      await prisma.Worker.where({ companyId: own.id }).deleteAll();
+      await prisma.User.where({ companyId: own.id }).deleteAll();
+      await deleteCompanySubscriptionRows(prisma, { id: own.id });
+      await prisma.Company.where({ id: own.id }).delete();
+      companies.splice(companies.indexOf(own.id), 1);
+      expect(await stored(own.id)).toBeNull();
     });
   });
 });

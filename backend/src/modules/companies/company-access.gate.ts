@@ -56,6 +56,7 @@ export const COMPANY_OPERATIONS = [
   'warehouse.edit',
   'company.profile',
   'company.headquarters',
+  'company.branding',
   // Any other company write; denied in READ_ONLY until classified (OD-97).
   'write.other',
   // Company-scoped reads.
@@ -115,6 +116,8 @@ export const READ_ONLY_POLICY = {
   'warehouse.edit': 'deny',
   'company.profile': 'deny',
   'company.headquarters': 'deny',
+  // OD-215: changing the company logo is a company edit, so a READ_ONLY company cannot.
+  'company.branding': 'deny',
   'write.other': 'deny',
   // Reads and sessions: a READ_ONLY company keeps working and is never signed out.
   read: 'allow',
