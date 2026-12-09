@@ -253,6 +253,8 @@ test("OD-18/OD-63/OD-67 records a payment from the Payments card and voids one f
   await page.getByRole("menuitem", { name: "Void payment" }).click();
   const voiding = dialog(page, "Void payment");
   await voiding.getByLabel("Reason").fill("Duplicate entry");
+  await expect(voiding.getByRole("button", { name: "Void the payment" })).toBeDisabled();
+  await voiding.getByLabel("Type the company name to confirm").fill("Subscription Company");
   await voiding.getByRole("button", { name: "Void the payment" }).click();
   await expect(voiding).toBeHidden();
   expect(writes[1]).toEqual({ path: `/payments/${paymentId}/void`, body: { revision: 1, reason: "Duplicate entry" } });

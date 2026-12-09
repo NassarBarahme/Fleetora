@@ -408,9 +408,12 @@ test("suspension requires a reason and records the selected revision", async ({
   await page.getByRole("menuitem", { name: "Suspend company", exact: true }).click();
   expect(writes).toHaveLength(0);
   await page.getByLabel("Reason", { exact: true }).fill("Security review");
-  await page
-    .getByRole("button", { name: "Confirm suspend", exact: true })
-    .click();
+  // Suspending needs the exact company name typed before the button enables.
+  const confirmSuspend = page.getByRole("button", { name: "Confirm suspend", exact: true });
+  await expect(confirmSuspend).toBeDisabled();
+  await page.getByLabel("Type the company name to confirm").fill(`  ${company.name} `);
+  await expect(confirmSuspend).toBeEnabled();
+  await confirmSuspend.click();
   await expect(
     page.getByText("Suspended", { exact: true }).first(),
   ).toBeVisible();

@@ -9,7 +9,10 @@ import {
 } from "@/features/drivers/drivers.server";
 import { fleetForSession } from "@/features/vehicles/vehicles.server";
 import { readMerchantsForSession } from "@/features/merchants/merchants.server";
-import { readWarehousesForSession } from "@/features/warehouses/warehouses.server";
+import {
+  readWarehouseDetailForSession,
+  readWarehousesForSession,
+} from "@/features/warehouses/warehouses.server";
 import { pricingForSession } from "@/features/merchant-pricing/pricing.server";
 import { pickupsForSession } from "@/features/pickups/pickups.server";
 import { driverAccessForSession } from "@/features/drivers/driver-access.server";
@@ -48,7 +51,9 @@ export async function handleRead(request: NextRequest) {
             ? await readMerchantsForSession(jar, scope, input.operation)
             : input.area === "warehouses"
               ? await readWarehousesForSession(jar, scope, input.operation)
-              : input.area === "pricing"
+              : input.area === "warehouseDetail"
+                ? await readWarehouseDetailForSession(jar, scope, input.operation)
+                : input.area === "pricing"
                 ? await pricingForSession(jar, scope, input.operation)
                 : input.area === "operationalPricing"
                   ? await pricingForSession(jar, scope, input.operation, true)

@@ -1,5 +1,6 @@
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/core/clock.dart';
+import 'package:fleetora_driver/core/maps_launcher.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,15 @@ import '../support/fakes.dart';
 import '../support/task_fixtures.dart';
 
 final dialed = <String>[];
+
+/// Map intents handed to the device; [mapsAvailable] false = no maps app.
+final mapped = <Uri>[];
+var mapsAvailable = true;
 List<Override> get overrides => [
+  mapsLauncherProvider.overrideWithValue((uri) async {
+    mapped.add(uri);
+    return mapsAvailable;
+  }),
   clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 10)),
   phoneLauncherProvider.overrideWithValue((e164) async {
     dialed.add(e164);
@@ -68,6 +77,7 @@ void main() {
   setUp(() {
     backend = FakeBackend();
     dialed.clear();
+    mapped.clear();
   });
 
   testWidgets('opens the details from the list and shows every section', (

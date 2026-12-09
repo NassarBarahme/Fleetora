@@ -332,6 +332,22 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     expect(JSON.stringify(bare.headquarters ?? {})).not.toMatch(/latitude|longitude/);
   });
 
+  it('OD-76 keeps the written order of status events that share one timestamp', async () => {
+    const company = await approved();
+    await orm().CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
+    const actorId = jwt.verify<TokenPayload>(owner).sub;
+    const sameInstant = Temporal.Instant.from('2026-12-01T10:00:00.123456Z');
+    const written = [
+      'COMPANY_REGISTRATION_REQUESTED', 'COMPANY_APPROVED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED',
+      'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED',
+    ];
+    for (const action of written)
+      await orm().CompanyAccessEvent.create({ companyId: company.id, actorId, action, details: {}, createdAt: sameInstant });
+    const details = (await call('get', `/platform/companies/${company.id}`).expect(200)).body.data;
+    // Newest written first, in every run: a shared timestamp must never leave the order to chance.
+    expect(details.statusHistory.map((entry: { action: string }) => entry.action)).toEqual([...written].reverse());
+  });
+
   it('OD-75 lists companies with a server total, per-status tab counts, a plan filter and the HQ city', async () => {
     const pending = await signup('Directory pending');
     const active = await approved();

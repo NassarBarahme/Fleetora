@@ -254,7 +254,7 @@ export class DemoSeeder {
     if (company.approvalStatus !== 'ACTIVE' || company.suspended)
       throw new Error('DEMO-Company is not active');
     if (!admin.isActive) {
-      const reissued = await companies.reissue(platform, company.id);
+      const reissued = await companies.reissueWithActivationUrl(platform, company.id);
       await this.acceptCompanyAdmin(reissued.activationUrl, password);
     }
     return company.id;

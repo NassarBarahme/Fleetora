@@ -16,9 +16,12 @@ import {
   type WarehouseWriteResult,
 } from "../warehouses.types";
 
+const textareaClass =
+  "w-full rounded-md border border-[var(--control-border)] bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
+
 type Failure = Exclude<WarehouseWriteResult["status"], "saved">;
 const shared = {
-  invalid: "Check the warehouse name and address, then try again.",
+  invalid: "Check the warehouse details, then try again.",
   unavailable: "Warehouses could not be saved right now. Please try again.",
   unauthenticated: "Sign in again to continue.",
   forbidden: "Company administrator access is required.",
@@ -32,8 +35,11 @@ const shared = {
 export function warehouseWriteMessage(
   status: Failure,
   kind: "save" | "archive",
+  duplicateName = false,
 ): TranslationKey {
   if (status !== "conflict") return shared[status];
+  if (duplicateName)
+    return "A warehouse with this name already exists. Choose a different name.";
   return kind === "archive"
     ? "This warehouse has open pickup requests. Complete or cancel them before archiving."
     : "This warehouse was archived. Restore it before editing.";
@@ -70,9 +76,14 @@ export function WarehouseEditor({
   async function submit(form: HTMLFormElement) {
     if (busy.current || result?.status === "uncertain") return;
     const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "");
     const input = normalizeWarehouseInput({
-      name: String(data.get("name") ?? ""),
-      address: String(data.get("address") ?? ""),
+      name: text("name"),
+      address: text("address"),
+      phone: text("phone"),
+      contactName: text("contactName"),
+      openingHours: text("openingHours"),
+      instructions: text("instructions"),
     });
     if (!isValidWarehouseInput(input)) {
       setResult({ status: "invalid" });
@@ -185,6 +196,65 @@ export function WarehouseEditor({
               {t("Use 5 to 300 characters.")}
             </p>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="warehouse-phone">{t("Phone")}</Label>
+            <Input
+              id="warehouse-phone"
+              name="phone"
+              type="tel"
+              dir="ltr"
+              maxLength={30}
+              autoComplete="off"
+              defaultValue={warehouse?.phone ?? ""}
+              aria-describedby="warehouse-phone-hint"
+            />
+            <p id="warehouse-phone-hint" className="text-xs text-muted-foreground">
+              {t("Optional. Up to 30 characters.")}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="warehouse-contact">{t("Contact person")}</Label>
+            <Input
+              id="warehouse-contact"
+              name="contactName"
+              maxLength={120}
+              autoComplete="off"
+              defaultValue={warehouse?.contactName ?? ""}
+              aria-describedby="warehouse-contact-hint"
+            />
+            <p id="warehouse-contact-hint" className="text-xs text-muted-foreground">
+              {t("Optional. Up to 120 characters.")}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="warehouse-hours">{t("Opening hours")}</Label>
+            <Input
+              id="warehouse-hours"
+              name="openingHours"
+              maxLength={300}
+              autoComplete="off"
+              defaultValue={warehouse?.openingHours ?? ""}
+              aria-describedby="warehouse-hours-hint"
+            />
+            <p id="warehouse-hours-hint" className="text-xs text-muted-foreground">
+              {t("Optional. Up to 300 characters.")}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="warehouse-instructions">{t("Instructions")}</Label>
+            <textarea
+              id="warehouse-instructions"
+              name="instructions"
+              rows={3}
+              maxLength={1000}
+              defaultValue={warehouse?.instructions ?? ""}
+              aria-describedby="warehouse-instructions-hint"
+              className={textareaClass}
+            />
+            <p id="warehouse-instructions-hint" className="text-xs text-muted-foreground">
+              {t("Optional. Up to 1000 characters, for example how to find the entrance.")}
+            </p>
+          </div>
         </fieldset>
         {result && result.status !== "saved" && (
           <p
@@ -193,7 +263,13 @@ export function WarehouseEditor({
           >
             {result.refusal
               ? refusalMessage(result.refusal, locale, t)
-              : t(warehouseWriteMessage(result.status, "save"))}
+              : t(
+                  warehouseWriteMessage(
+                    result.status,
+                    "save",
+                    result.status === "conflict" && result.duplicateName === true,
+                  ),
+                )}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">

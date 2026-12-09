@@ -88,8 +88,8 @@ export class CompanySubscriptionRepository {
     const today = subscriptionToday();
     const [assignments, exceptions, payments] = await Promise.all([
       orm.CompanyPlanAssignment.where({ companyId }).orderBy((a) => a.sequence.desc()).limit(HISTORY_LIMIT).all(),
-      orm.CompanyLimitException.where({ companyId }).orderBy((e) => e.createdAt.desc()).limit(HISTORY_LIMIT).all(),
-      orm.CompanyPayment.where({ companyId }).orderBy((p) => p.createdAt.desc()).limit(HISTORY_LIMIT).all(),
+      orm.CompanyLimitException.where({ companyId }).orderBy([(e) => e.createdAt.desc(), (e) => e.sequence.desc()]).limit(HISTORY_LIMIT).all(),
+      orm.CompanyPayment.where({ companyId }).orderBy([(p) => p.createdAt.desc(), (p) => p.sequence.desc()]).limit(HISTORY_LIMIT).all(),
     ]);
     const versionIds = [
       ...new Set([

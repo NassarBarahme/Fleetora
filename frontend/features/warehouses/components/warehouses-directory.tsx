@@ -30,14 +30,18 @@ function location(status: WarehouseStatus, search: string, page = 1) {
   return `/app/warehouses${params.size ? `?${params}` : ""}`;
 }
 
+const WAREHOUSE_READERS: readonly string[] = ["COMPANY_ADMIN", "OPERATIONS", "WAREHOUSE"];
+
 export function WarehousesDirectory({ query }: { query: WarehouseQuery }) {
   const { user } = useProtectedSession();
-  if (user.role !== "COMPANY_ADMIN" || !user.company || !user.orgId)
+  // OD-204: operations and warehouse staff read the directory; only the administrator writes.
+  if (!WAREHOUSE_READERS.includes(user.role) || !user.company || !user.orgId)
     return <DriverAccessDenied />;
   return (
     <WarehouseList
       key={JSON.stringify([user.id, user.orgId, query])}
       scope={{ userId: user.id, companyId: user.orgId }}
+      canWrite={user.role === "COMPANY_ADMIN"}
       query={query}
     />
   );
@@ -45,9 +49,11 @@ export function WarehousesDirectory({ query }: { query: WarehouseQuery }) {
 
 function WarehouseList({
   scope,
+  canWrite,
   query: initialQuery,
 }: {
   scope: WarehouseScope;
+  canWrite: boolean;
   query: WarehouseQuery;
 }) {
   const { locale, t } = useLocale();
@@ -74,12 +80,19 @@ function WarehouseList({
             <RefreshCw aria-hidden="true" />
             {t("Refresh")}
           </Button>
-          <Button variant="primary" type="button" onClick={() => setEditing("new")}>
-            <Plus aria-hidden="true" />
-            {t("Add warehouse")}
-          </Button>
+          {canWrite && (
+            <Button variant="primary" type="button" onClick={() => setEditing("new")}>
+              <Plus aria-hidden="true" />
+              {t("Add warehouse")}
+            </Button>
+          )}
         </div>
       </div>
+      {!canWrite && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          {t("Only a company administrator can add or change warehouses.")}
+        </p>
+      )}
 
       {saved && (
         <p
@@ -160,9 +173,11 @@ function WarehouseList({
                     ? t("There are no warehouses to display on this page.")
                     : archived
                       ? t("Archived warehouses appear here and can be restored at any time.")
-                      : t("Add your first warehouse to start receiving parcels at your locations.")}
+                      : canWrite
+                        ? t("Add your first warehouse to start receiving parcels at your locations.")
+                        : t("Only a company administrator can add or change warehouses.")}
                </>} action={<div className="flex flex-wrap gap-3">
-              {!query.search && query.page === 1 && !archived && (
+              {canWrite && !query.search && query.page === 1 && !archived && (
                 <Button
                   type="button"
                   className="mt-4"
@@ -190,6 +205,7 @@ function WarehouseList({
                   key={warehouse.id}
                   warehouse={warehouse}
                   scope={scope}
+                  canWrite={canWrite}
                   onEdit={() => setEditing(warehouse)}
                   onChanged={() => {
                     setSaved(true);
@@ -233,7 +249,7 @@ function WarehouseList({
           </nav>
         </>
       )}
-      {editing && (
+      {canWrite && editing && (
         <WarehouseEditor
           warehouse={editing === "new" ? null : editing}
           scope={scope}
@@ -281,8 +297,14 @@ function WarehouseReadError({
         </Button>
       )}
       {status === "changed" && (
-        <Button asChild variant="outline" className="mt-4">
-          <a href="/app/warehouses">{t("Reload directory")}</a>
+        // A full reload on purpose: the session changed under this page.
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          onClick={() => window.location.reload()}
+        >
+          {t("Reload directory")}
         </Button>
       )}
       {status === "invalid" && (

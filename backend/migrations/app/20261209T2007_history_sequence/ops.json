@@ -1,0 +1,569 @@
+[
+  {
+    "id": "column.public.company_access_events.sequence",
+    "label": "Add column \"sequence\" to \"company_access_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "company_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_access_events",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"company_access_events\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_access_events",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.company_limit_exceptions.sequence",
+    "label": "Add column \"sequence\" to \"company_limit_exceptions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "company_limit_exceptions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_limit_exceptions",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"company_limit_exceptions\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_limit_exceptions",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.company_payments.sequence",
+    "label": "Add column \"sequence\" to \"company_payments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "company_payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_payments",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"company_payments\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "company_payments",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.merchant_access_events.sequence",
+    "label": "Add column \"sequence\" to \"merchant_access_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "merchant_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_access_events",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_access_events\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "merchant_access_events",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.platform_access_events.sequence",
+    "label": "Add column \"sequence\" to \"platform_access_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "platform_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "platform_access_events",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"platform_access_events\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "platform_access_events",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.platform_plan_events.sequence",
+    "label": "Add column \"sequence\" to \"platform_plan_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "platform_plan_events",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"platform_plan_events\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "platform_plan_events",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipment_history.sequence",
+    "label": "Add column \"sequence\" to \"shipment_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sequence",
+        "table": "shipment_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sequence\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipment_history",
+          "sequence"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sequence\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_history\" ADD COLUMN \"sequence\" BIGSERIAL NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sequence\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipment_history",
+          "sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.company_access_events.sequence_in_creation_order",
+    "label": "Number existing \"company_access_events\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "company_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'company_access_events' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"company_access_events\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"company_access_events\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"company_access_events\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"company_access_events\"), 1), (SELECT count(*) > 0 FROM \"public\".\"company_access_events\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"company_access_events\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.company_limit_exceptions.sequence_in_creation_order",
+    "label": "Number existing \"company_limit_exceptions\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "company_limit_exceptions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'company_limit_exceptions' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"company_limit_exceptions\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"company_limit_exceptions\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"company_limit_exceptions\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"company_limit_exceptions\"), 1), (SELECT count(*) > 0 FROM \"public\".\"company_limit_exceptions\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"company_limit_exceptions\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.company_payments.sequence_in_creation_order",
+    "label": "Number existing \"company_payments\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "company_payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'company_payments' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"company_payments\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"company_payments\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"company_payments\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"company_payments\"), 1), (SELECT count(*) > 0 FROM \"public\".\"company_payments\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"company_payments\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.merchant_access_events.sequence_in_creation_order",
+    "label": "Number existing \"merchant_access_events\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "merchant_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'merchant_access_events' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"merchant_access_events\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"merchant_access_events\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"merchant_access_events\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"merchant_access_events\"), 1), (SELECT count(*) > 0 FROM \"public\".\"merchant_access_events\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"merchant_access_events\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.platform_access_events.sequence_in_creation_order",
+    "label": "Number existing \"platform_access_events\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_access_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'platform_access_events' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"platform_access_events\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"platform_access_events\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"platform_access_events\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"platform_access_events\"), 1), (SELECT count(*) > 0 FROM \"public\".\"platform_access_events\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"platform_access_events\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.platform_plan_events.sequence_in_creation_order",
+    "label": "Number existing \"platform_plan_events\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "platform_plan_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'platform_plan_events' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"platform_plan_events\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"createdAt\", \"sequence\") AS \"n\" FROM \"public\".\"platform_plan_events\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"platform_plan_events\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"platform_plan_events\"), 1), (SELECT count(*) > 0 FROM \"public\".\"platform_plan_events\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"createdAt\", \"sequence\") AS \"prev\" FROM \"public\".\"platform_plan_events\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data.shipment_history.sequence_in_creation_order",
+    "label": "Number existing \"shipment_history\" rows in creation order",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "shipment_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure the \"sequence\" column exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'shipment_history' AND column_name = 'sequence') AS \"result\"",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "renumber the rows by their time, then by their first number",
+        "sql": "UPDATE \"public\".\"shipment_history\" AS t SET \"sequence\" = r.\"n\" FROM (SELECT \"id\", row_number() OVER (ORDER BY \"occurredAt\", \"sequence\") AS \"n\" FROM \"public\".\"shipment_history\") AS r WHERE r.\"id\" = t.\"id\"",
+        "params": []
+      },
+      {
+        "description": "continue the sequence after the highest number",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"shipment_history\"', 'sequence'), greatest((SELECT max(\"sequence\") FROM \"public\".\"shipment_history\"), 1), (SELECT count(*) > 0 FROM \"public\".\"shipment_history\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "ensure the numbers never decrease along the timestamps",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM (SELECT \"sequence\", lag(\"sequence\") OVER (ORDER BY \"occurredAt\", \"sequence\") AS \"prev\" FROM \"public\".\"shipment_history\") AS x WHERE x.\"prev\" > x.\"sequence\") AS \"result\"",
+        "params": []
+      }
+    ]
+  }
+]

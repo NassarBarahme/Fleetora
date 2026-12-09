@@ -47,6 +47,7 @@ describe('BR-053/OD-80 platform audit entries are human-readable and typed', () 
     const created = auditEntry(row('company', 'COMPANY_CREATED', { primaryAdminId: ids.member }), lookups);
     expect(created).toMatchObject({ type: 'COMPANY_SETUP', details: { status: { from: null, to: 'ACTIVE' } } });
     expect(auditEntry(row('company', 'COMPANY_ADMIN_INVITED', {}), lookups)).toMatchObject({ type: 'COMPANY_SETUP', details: {} });
+    expect(auditEntry(row('company', 'COMPANY_ADMIN_INVITATION_REVOKED', {}), lookups)).toMatchObject({ type: 'COMPANY_SETUP', action: 'COMPANY_ADMIN_INVITATION_REVOKED', details: {}, reason: null });
   });
   it('maps a plan assignment to plan names, period and the assignment reason', () => {
     const entry = auditEntry(row('company', 'PLAN_ASSIGNED', { sequence: 2, fromVersionId: ids.legacy, toVersionId: ids.basic, startsOn: '2026-12-01', endsOn: '2027-11-30' }), lookups);
@@ -115,7 +116,7 @@ describe('BR-053/OD-80 platform audit entries are human-readable and typed', () 
     const all = AUDIT_TYPES.flatMap((type) => auditActions(type));
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual([
-      'COMPANY_ADMIN_INVITED', 'COMPANY_APPROVED', 'COMPANY_CREATED', 'COMPANY_REACTIVATED', 'COMPANY_REJECTED', 'COMPANY_SUSPENDED',
+      'COMPANY_ADMIN_INVITATION_REVOKED', 'COMPANY_ADMIN_INVITED', 'COMPANY_APPROVED', 'COMPANY_CREATED', 'COMPANY_REACTIVATED', 'COMPANY_REJECTED', 'COMPANY_SUSPENDED',
       'GRACE_DAYS_CHANGED',
       'LIMIT_EXCEPTION_ADDED', 'LIMIT_EXCEPTION_REMOVED', 'PAYMENT_RECORDED', 'PAYMENT_VOIDED',
       'PLAN_ARCHIVED', 'PLAN_ASSIGNED', 'PLAN_CREATED', 'PLAN_VERSIONED',

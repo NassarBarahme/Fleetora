@@ -134,11 +134,16 @@ describe('parcel persistence compatibility and invariants', () => {
     expect(tables.shipments.foreignKeys).toContainEqual(requester);
     const oldWarehouses =
       previous.storage.namespaces.public.entries.table.warehouses;
+    const { checks: warehouseChecks, ...currentWarehouses } = tables.warehouses;
     expect({
-      ...tables.warehouses,
+      ...currentWarehouses,
       columns: oldWarehouses.columns,
       uniques: oldWarehouses.uniques,
     }).toEqual(oldWarehouses);
+    // OD-200: the only warehouse checks are the optional-detail ones, which accept every existing row.
+    expect(warehouseChecks.map((check) => check.prefix).sort()).toEqual([
+      'warehouse_detail_lengths',
+    ]);
     for (const [name, column] of Object.entries(oldWarehouses.columns))
       expect(tables.warehouses.columns).toHaveProperty(name, column);
     // Later additions (archivedAt) must stay nullable so existing rows remain valid.

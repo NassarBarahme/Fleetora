@@ -14,7 +14,7 @@ export function usageLevel(used: number, limit: number | null): UsageLevel {
 
 /** OD-69..OD-72: aggregate counts only (BR-049). */
 export type UsageCounts = { drivers: number; staffUsers: number; merchants: number; parcelsThisMonth: number };
-const USAGE_LIMITS: [keyof UsageCounts, LimitKey][] = [
+export const USAGE_OF_LIMIT_ORDER: [keyof UsageCounts, LimitKey][] = [
   ['drivers', 'maxDrivers'],
   ['staffUsers', 'maxStaffUsers'],
   ['merchants', 'maxMerchants'],
@@ -22,7 +22,7 @@ const USAGE_LIMITS: [keyof UsageCounts, LimitKey][] = [
 ];
 
 export function usageView(limits: Limits, counts: UsageCounts) {
-  return USAGE_LIMITS.map(([key, limitKey]) => ({
+  return USAGE_OF_LIMIT_ORDER.map(([key, limitKey]) => ({
     key,
     limitKey,
     used: counts[key],

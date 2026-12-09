@@ -1,5 +1,8 @@
 import { Transform, Type } from 'class-transformer';
+import { EXPIRY_WINDOWS, type ExpiryWindow } from '../platform-plans/company-attention.js';
+import { SUBSCRIPTION_PHASES, type SubscriptionPhase } from '../platform-plans/subscription-phase.js';
 import {
+  IsBoolean,
   IsUUID,
   IsEmail,
   IsIn,
@@ -41,6 +44,9 @@ export class CompanyTransitionDto {
   @IsInt() @Min(1) revision!: number;
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
+export const COMPANY_SORTS = ['name', 'createdAt', 'expiresAt'] as const;
+export type CompanySort = (typeof COMPANY_SORTS)[number];
+
 export class CompanyPageDto {
   @Type(() => Number) @IsInt() @Min(1) page = 1;
   @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize = 25;
@@ -50,4 +56,15 @@ export class CompanyPageDto {
   status?: string;
   /** OD-75: filter by platform plan (any version of it). */
   @IsOptional() @IsUUID() planId?: string;
+  /** OD-95: subscription phase, computed at request time with the same rule as the phase badge. */
+  @IsOptional() @IsIn(SUBSCRIPTION_PHASES) phase?: SubscriptionPhase;
+  /** Still ACTIVE and ending within this many days. */
+  @IsOptional() @Type(() => Number) @IsIn(EXPIRY_WINDOWS) expiresWithinDays?: ExpiryWindow;
+  /** At or above 90% of any effective plan limit. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  nearLimit?: boolean;
+  @IsOptional() @IsIn(COMPANY_SORTS) sort?: CompanySort;
+  @IsOptional() @IsIn(['asc', 'desc']) direction?: 'asc' | 'desc';
 }
