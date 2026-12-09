@@ -12018,20 +12018,6 @@
                   "kind": "scalar"
                 }
               },
-              "latitude": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/float8@1",
-                  "kind": "scalar"
-                }
-              },
-              "longitude": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/float8@1",
-                  "kind": "scalar"
-                }
-              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -12174,12 +12160,6 @@
                 },
                 "instructions": {
                   "column": "instructions"
-                },
-                "latitude": {
-                  "column": "latitude"
-                },
-                "longitude": {
-                  "column": "longitude"
                 },
                 "name": {
                   "column": "name"
@@ -22080,11 +22060,6 @@
             "warehouses": {
               "checks": [
                 {
-                  "expression": "(\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" IS NOT NULL AND \"longitude\" IS NOT NULL AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)",
-                  "name": "warehouse_coordinates_6e73a6d3",
-                  "prefix": "warehouse_coordinates"
-                },
-                {
                   "expression": "(\"phone\" IS NULL OR length(\"phone\") <= 30) AND (\"contactName\" IS NULL OR length(\"contactName\") <= 120) AND (\"openingHours\" IS NULL OR length(\"openingHours\") <= 300) AND (\"instructions\" IS NULL OR length(\"instructions\") <= 1000)",
                   "name": "warehouse_detail_lengths_9f0daf97",
                   "prefix": "warehouse_detail_lengths"
@@ -22128,16 +22103,6 @@
                 "instructions": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
-                  "nullable": true
-                },
-                "latitude": {
-                  "codecId": "pg/float8@1",
-                  "nativeType": "float8",
-                  "nullable": true
-                },
-                "longitude": {
-                  "codecId": "pg/float8@1",
-                  "nativeType": "float8",
                   "nullable": true
                 },
                 "name": {
@@ -22569,7 +22534,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fb013c6a95a9724a45178137cf189408b4e974fee5baed20b72dd87806af0363"
+    "storageHash": "d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",

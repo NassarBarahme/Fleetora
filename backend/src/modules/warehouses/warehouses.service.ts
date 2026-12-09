@@ -22,8 +22,6 @@ function publicWarehouse(row: WarehouseRow): Warehouse {
     contactName: row.contactName,
     openingHours: row.openingHours,
     instructions: row.instructions,
-    latitude: row.latitude,
-    longitude: row.longitude,
     heldParcels: row.heldParcels,
     openPickups: row.openPickups,
   };

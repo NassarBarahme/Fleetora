@@ -123,90 +123,6 @@
     ]
   },
   {
-    "id": "column.public.warehouses.latitude",
-    "label": "Add column \"latitude\" to \"warehouses\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "column",
-        "name": "latitude",
-        "table": "warehouses"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure column \"latitude\" is missing",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
-        "params": [
-          "public",
-          "warehouses",
-          "latitude"
-        ]
-      }
-    ],
-    "execute": [
-      {
-        "description": "add column \"latitude\"",
-        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"latitude\" float8"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify column \"latitude\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
-        "params": [
-          "public",
-          "warehouses",
-          "latitude"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "column.public.warehouses.longitude",
-    "label": "Add column \"longitude\" to \"warehouses\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "column",
-        "name": "longitude",
-        "table": "warehouses"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure column \"longitude\" is missing",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
-        "params": [
-          "public",
-          "warehouses",
-          "longitude"
-        ]
-      }
-    ],
-    "execute": [
-      {
-        "description": "add column \"longitude\"",
-        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD COLUMN \"longitude\" float8"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify column \"longitude\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
-        "params": [
-          "public",
-          "warehouses",
-          "longitude"
-        ]
-      }
-    ]
-  },
-  {
     "id": "column.public.warehouses.nameKey",
     "label": "Add column \"nameKey\" to \"warehouses\"",
     "operationClass": "additive",
@@ -328,48 +244,6 @@
           "public",
           "warehouses",
           "phone"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "checkConstraint.warehouses.warehouse_coordinates_6e73a6d3",
-    "label": "Add check constraint \"warehouse_coordinates_6e73a6d3\" on \"warehouses\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "checkConstraint",
-        "name": "warehouse_coordinates_6e73a6d3",
-        "table": "warehouses"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure constraint \"warehouse_coordinates_6e73a6d3\" does not exist",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
-        "params": [
-          "warehouse_coordinates_6e73a6d3",
-          "public",
-          "\"public\".\"warehouses\""
-        ]
-      }
-    ],
-    "execute": [
-      {
-        "description": "add check constraint \"warehouse_coordinates_6e73a6d3\"",
-        "sql": "ALTER TABLE \"public\".\"warehouses\" ADD CONSTRAINT \"warehouse_coordinates_6e73a6d3\" CHECK ((\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" IS NOT NULL AND \"longitude\" IS NOT NULL AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180))"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify constraint \"warehouse_coordinates_6e73a6d3\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
-        "params": [
-          "warehouse_coordinates_6e73a6d3",
-          "public",
-          "\"public\".\"warehouses\""
         ]
       }
     ]

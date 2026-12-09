@@ -142,7 +142,6 @@ describe('parcel persistence compatibility and invariants', () => {
     }).toEqual(oldWarehouses);
     // OD-200: the only warehouse checks are the optional-detail ones, which accept every existing row.
     expect(warehouseChecks.map((check) => check.prefix).sort()).toEqual([
-      'warehouse_coordinates',
       'warehouse_detail_lengths',
     ]);
     for (const [name, column] of Object.entries(oldWarehouses.columns))

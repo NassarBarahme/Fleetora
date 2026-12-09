@@ -10,8 +10,6 @@ export type WarehouseRow = Pick<
   | 'contactName'
   | 'openingHours'
   | 'instructions'
-  | 'latitude'
-  | 'longitude'
 > & {
   /** Parcels currently AT_WAREHOUSE in this warehouse. */
   heldParcels: number;
@@ -27,8 +25,6 @@ export type Warehouse = {
   contactName: string | null;
   openingHours: string | null;
   instructions: string | null;
-  latitude: number | null;
-  longitude: number | null;
   heldParcels: number;
   openPickups: number;
 };

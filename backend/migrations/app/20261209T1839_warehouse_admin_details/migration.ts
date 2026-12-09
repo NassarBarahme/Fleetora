@@ -1,23 +1,10 @@
 #!/usr/bin/env -S node
 import type { Contract as Start } from '../../snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract';
 import startContract from '../../snapshots/6b1ed899762fe76f11fed05a480a6c72176215c56510dc76c000106ae85000d1/contract.json' with { type: 'json' };
-import type { Contract as End } from '../../snapshots/fb013c6a95a9724a45178137cf189408b4e974fee5baed20b72dd87806af0363/contract';
-import endContract from '../../snapshots/fb013c6a95a9724a45178137cf189408b4e974fee5baed20b72dd87806af0363/contract.json' with { type: 'json' };
-import {
-  Migration,
-  MigrationCLI,
-  col,
-  fn,
-  primaryKey,
-  rawSql,
-} from '@prisma/orm-postgres/migration';
+import type { Contract as End } from '../../snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract';
+import endContract from '../../snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract.json' with { type: 'json' };
+import { Migration, MigrationCLI, col, fn, primaryKey, rawSql } from '@prisma/orm-postgres/migration';
 
-// OD-200..OD-203: additive only. Nullable detail columns, one audit table, one per-company unique
-// name key. Existing data is never renamed, merged or deleted: the key is filled for every warehouse
-// except later duplicates of the same case-insensitive name in a company (active ones win, then the
-// oldest), which keep a NULL key (NULLs never collide). Find those afterwards with:
-//   SELECT w."companyId", w.id, w.name, w."archivedAt" FROM warehouses w
-//   WHERE w."nameKey" IS NULL ORDER BY w."companyId", lower(btrim(w.name));
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;
@@ -55,16 +42,6 @@ export default class M extends Migration<Start, End> {
       this.addColumn({
         schema: 'public',
         table: 'warehouses',
-        column: col('latitude', 'float8', { codecRef: { codecId: 'pg/float8@1' } }),
-      }),
-      this.addColumn({
-        schema: 'public',
-        table: 'warehouses',
-        column: col('longitude', 'float8', { codecRef: { codecId: 'pg/float8@1' } }),
-      }),
-      this.addColumn({
-        schema: 'public',
-        table: 'warehouses',
         column: col('nameKey', 'text', { codecRef: { codecId: 'pg/text@1' } }),
       }),
       this.addColumn({
@@ -76,13 +53,6 @@ export default class M extends Migration<Start, End> {
         schema: 'public',
         table: 'warehouses',
         column: col('phone', 'text', { codecRef: { codecId: 'pg/text@1' } }),
-      }),
-      this.addCheckConstraint({
-        schema: 'public',
-        table: 'warehouses',
-        constraint: 'warehouse_coordinates_6e73a6d3',
-        expression:
-          '("latitude" IS NULL AND "longitude" IS NULL) OR ("latitude" IS NOT NULL AND "longitude" IS NOT NULL AND "latitude" BETWEEN -90 AND 90 AND "longitude" BETWEEN -180 AND 180)',
       }),
       this.addCheckConstraint({
         schema: 'public',

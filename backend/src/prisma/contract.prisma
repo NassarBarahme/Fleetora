@@ -624,8 +624,6 @@ model Warehouse {
   contactName String?
   openingHours String?
   instructions String?
-  latitude Float?
-  longitude Float?
   // OD-201: lower-cased, space-collapsed name; unique per company (archived names stay reserved).
   // NULL only for names that already collided when this was added: they stay editable, never renamed to a taken name.
   nameKey String?
@@ -640,7 +638,6 @@ model Warehouse {
   @@unique([id, companyId])
   @@unique([companyId, nameKey])
   @@index([companyId])
-  @@check(expression: "(\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" IS NOT NULL AND \"longitude\" IS NOT NULL AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)", name: "warehouse_coordinates")
   @@check(expression: "(\"phone\" IS NULL OR length(\"phone\") <= 30) AND (\"contactName\" IS NULL OR length(\"contactName\") <= 120) AND (\"openingHours\" IS NULL OR length(\"openingHours\") <= 300) AND (\"instructions\" IS NULL OR length(\"instructions\") <= 1000)", name: "warehouse_detail_lengths")
   @@map("warehouses")
 }

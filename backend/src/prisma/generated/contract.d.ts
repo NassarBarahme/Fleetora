@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'fb013c6a95a9724a45178137cf189408b4e974fee5baed20b72dd87806af0363'>;
+  StorageHashBase<'d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -1052,8 +1052,6 @@ export type FieldOutputTypes = {
       readonly contactName: CodecTypes['pg/text@1']['output'] | null;
       readonly openingHours: CodecTypes['pg/text@1']['output'] | null;
       readonly instructions: CodecTypes['pg/text@1']['output'] | null;
-      readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
-      readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly nameKey: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -1899,8 +1897,6 @@ export type FieldInputTypes = {
       readonly contactName: CodecTypes['pg/text@1']['input'] | null;
       readonly openingHours: CodecTypes['pg/text@1']['input'] | null;
       readonly instructions: CodecTypes['pg/text@1']['input'] | null;
-      readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
-      readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly nameKey: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -2753,8 +2749,6 @@ export type StorageColumnTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly instructions: CodecTypes['pg/text@1']['output'] | null;
-      readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
-      readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly nameKey: CodecTypes['pg/text@1']['output'] | null;
       readonly openingHours: CodecTypes['pg/text@1']['output'] | null;
@@ -3600,8 +3594,6 @@ export type StorageColumnInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly instructions: CodecTypes['pg/text@1']['input'] | null;
-      readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
-      readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly nameKey: CodecTypes['pg/text@1']['input'] | null;
       readonly openingHours: CodecTypes['pg/text@1']['input'] | null;
@@ -4101,8 +4093,6 @@ export namespace Models {
     contactName: CodecTypes['pg/text@1']['output'] | null;
     openingHours: CodecTypes['pg/text@1']['output'] | null;
     instructions: CodecTypes['pg/text@1']['output'] | null;
-    latitude: CodecTypes['pg/float8@1']['output'] | null;
-    longitude: CodecTypes['pg/float8@1']['output'] | null;
     nameKey: CodecTypes['pg/text@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -11964,16 +11954,6 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                 };
-                readonly latitude: {
-                  readonly nativeType: 'float8';
-                  readonly codecId: 'pg/float8@1';
-                  readonly nullable: true;
-                };
-                readonly longitude: {
-                  readonly nativeType: 'float8';
-                  readonly codecId: 'pg/float8@1';
-                  readonly nullable: true;
-                };
                 readonly nameKey: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -19660,14 +19640,6 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly latitude: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
-              };
-              readonly longitude: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
-              };
               readonly nameKey: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -19755,8 +19727,6 @@ type ContractBase = Omit<
                 readonly contactName: { readonly column: 'contactName' };
                 readonly openingHours: { readonly column: 'openingHours' };
                 readonly instructions: { readonly column: 'instructions' };
-                readonly latitude: { readonly column: 'latitude' };
-                readonly longitude: { readonly column: 'longitude' };
                 readonly nameKey: { readonly column: 'nameKey' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };

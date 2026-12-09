@@ -44,8 +44,6 @@ const STORED_FIELDS = [
   'contactName',
   'openingHours',
   'instructions',
-  'latitude',
-  'longitude',
 ] as const;
 
 /**

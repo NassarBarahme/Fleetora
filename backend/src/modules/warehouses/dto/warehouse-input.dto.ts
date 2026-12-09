@@ -1,14 +1,10 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsNumber,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -25,11 +21,6 @@ const optionalText = ({ value }: { value: unknown }) => {
   const text = value.trim();
   return text === '' ? null : text;
 };
-
-// The map pin is both coordinates or neither: validation of either one switches on
-// as soon as the other is present.
-const hasPin = (input: WarehouseInputDto) =>
-  input.latitude != null || input.longitude != null;
 
 export class WarehouseInputDto {
   @Transform(trim)
@@ -68,17 +59,6 @@ export class WarehouseInputDto {
   @MaxLength(1000)
   instructions: string | null = null;
 
-  @ValidateIf(hasPin)
-  @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(-90)
-  @Max(90)
-  latitude: number | null = null;
-
-  @ValidateIf(hasPin)
-  @IsNumber({ allowNaN: false, allowInfinity: false })
-  @Min(-180)
-  @Max(180)
-  longitude: number | null = null;
 }
 
 export class WarehouseArchiveDto {

@@ -6,8 +6,6 @@ export const EDITABLE_FIELDS = [
   'contactName',
   'openingHours',
   'instructions',
-  'latitude',
-  'longitude',
 ] as const;
 
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
@@ -19,8 +17,6 @@ export type WarehouseEditable = {
   contactName: string | null;
   openingHours: string | null;
   instructions: string | null;
-  latitude: number | null;
-  longitude: number | null;
 };
 
 /** OD-201: names are unique per company ignoring letter case and repeated spaces. */
@@ -40,8 +36,6 @@ export function editable(
     contactName: input.contactName ?? null,
     openingHours: input.openingHours ?? null,
     instructions: input.instructions ?? null,
-    latitude: input.latitude ?? null,
-    longitude: input.longitude ?? null,
   };
 }
 
