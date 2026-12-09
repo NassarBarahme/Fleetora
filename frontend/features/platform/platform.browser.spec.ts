@@ -10,6 +10,7 @@ let overviewCompanyMode: "ready" | "empty" | "malformed" | "pending-error" | "po
 let overviewAccessEvent: boolean;
 let platformName: string;
 let auditGate: Promise<void> | undefined, failAuditReads: boolean;
+let attentionMode: "clear" | "rows" | "error";
 let analyticsReads: number, registrationsUnavailable: boolean;
 let analyticsGate: Promise<void> | undefined;
 test.beforeAll(async () => {
@@ -64,6 +65,16 @@ test.beforeAll(async () => {
           },
         }),
       );
+    if (path === "/platform/attention") {
+      if (attentionMode === "error") return res.writeHead(503).end("{}");
+      const zero = { READ_ONLY: 0, GRACE: 0, PENDING_APPROVAL: 0, EXPIRING_SOON: 0, NEAR_LIMIT: 0 };
+      return res.end(JSON.stringify({ success: true, data: attentionMode === "rows"
+        ? { asOf: "2026-12-09T10:00:00.000Z", expiryDays: 14, total: 2, counts: { ...zero, GRACE: 1, NEAR_LIMIT: 1 }, items: [
+          { companyId: second, name: "Grace company", status: "ACTIVE", endsOn: "2026-12-05", reasons: ["GRACE"], nearLimit: [] },
+          { companyId: id, name: "Near limit company", status: "ACTIVE", endsOn: null, reasons: ["NEAR_LIMIT"], nearLimit: ["drivers"] },
+        ] }
+        : { asOf: "2026-12-09T10:00:00.000Z", expiryDays: 14, total: 0, counts: zero, items: [] } }));
+    }
     if (path === "/platform/companies") {
       const query = new URL(req.url ?? "/", "http://fixture.invalid").searchParams;
       const status = query.get("status") ?? "";
@@ -201,6 +212,7 @@ test.beforeEach(async ({ context }) => {
   overviewAccessEvent = false;
   platformName = "Platform fixture";
   auditGate = undefined; failAuditReads = false;
+  attentionMode = "clear";
   analyticsReads = 0; registrationsUnavailable = false; analyticsGate = undefined;
   await context.addCookies([
     {
@@ -438,6 +450,29 @@ test("D2 overview shows registration counts and review links without operational
   await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "User menu", exact: true })).toBeFocused();
+});
+
+test("needs-attention inbox lists subscription and limit reasons and links each row to the company", async ({ page }) => {
+  attentionMode = "rows";
+  await page.goto("/platform");
+  const card = page.getByRole("region", { name: "Subscriptions and limits (2)", exact: true });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Grace company")).toBeVisible();
+  await expect(card.getByText("In grace period")).toBeVisible();
+  await expect(card.getByText("Near a plan limit")).toBeVisible();
+  await expect(card.getByText("Drivers")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Open Grace company" })).toHaveAttribute("href", `/platform/companies/${second}?tab=subscription`);
+  await expect(card.getByRole("link", { name: "Open Near limit company" })).toHaveAttribute("href", `/platform/companies/${id}?tab=usage`);
+  expect(writes).toBe(0);
+});
+
+test("needs-attention inbox shows a clear state and a separate error without hiding the rest of the overview", async ({ page }) => {
+  await page.goto("/platform");
+  await expect(page.getByText("No company is near its subscription end or plan limits.")).toBeVisible();
+  attentionMode = "error";
+  await page.getByRole("button", { name: "Refresh overview", exact: true }).click();
+  await expect(page.getByText("Subscriptions and limits could not be loaded")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Total companies", exact: true })).toContainText("42");
 });
 
 test("D2 failed overview is a retryable error rather than zero company counts", async ({ page }) => {

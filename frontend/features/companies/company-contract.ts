@@ -1,5 +1,6 @@
 import { record } from "@/features/platform/platform-contract";
 import { SUBSCRIPTION_PHASES, type SubscriptionPhase } from "@/lib/auth/session.types";
+import { isInvitationState, type InvitationState } from "./admin-invitation";
 export type Company = {
   id: string;
   name: string;
@@ -15,6 +16,8 @@ export type Company = {
   revision: number;
   /** OD-95/OD-99: the subscription phase (platform list and details). */
   subscriptionPhase?: SubscriptionPhase;
+  /** OD-62: last ACTIVE day of the current plan assignment (list items); null = no end date. */
+  subscriptionEndsOn?: string | null;
   /** OD-75: headquarters city (OD-25 locality), list items only. */
   city?: string | null;
   createdAt?: string;
@@ -47,6 +50,8 @@ export type CompanyDetails = {
   headquarters?: { locality: string | null; street: string | null; landmark: string | null } | null;
   /** OD-76: newest first. */
   statusHistory?: StatusHistoryEntry[];
+  /** Latest administrator invitation: its state and, while pending, its expiry. Never a token. */
+  adminInvitation?: { state: InvitationState; expiresAt: string | null };
 };
 export const COMPANY_STATUSES = ["PENDING", "ACTIVE", "SUSPENDED", "REJECTED"] as const;
 export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
@@ -73,6 +78,7 @@ export function isCompany(value: unknown): value is Company {
       typeof value.rejectionReason === "string") &&
     typeof value.currency === "string" &&
     (value.platformPlan === null || isCompanyPlatformPlan(value.platformPlan)) &&
+    (value.subscriptionEndsOn === undefined || value.subscriptionEndsOn === null || (typeof value.subscriptionEndsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.subscriptionEndsOn))) &&
     (value.subscriptionPhase === undefined || SUBSCRIPTION_PHASES.some((phase) => phase === value.subscriptionPhase)) &&
     Number.isInteger(value.revision)
   );
@@ -101,6 +107,8 @@ export function isCompanyDetails(value: unknown): value is CompanyDetails {
         typeof e.action === "string" &&
         typeof e.createdAt === "string",
     ) &&
+    (value.adminInvitation === undefined || (record(value.adminInvitation) && Object.keys(value.adminInvitation).sort().join() === "expiresAt,state" &&
+      isInvitationState(value.adminInvitation.state) && (value.adminInvitation.expiresAt === null || typeof value.adminInvitation.expiresAt === "string"))) &&
     (value.statusHistory === undefined || (Array.isArray(value.statusHistory) && value.statusHistory.every(isHistoryEntry))) &&
     (value.headquarters === undefined || value.headquarters === null ||
       (record(value.headquarters) && optionalText(value.headquarters.locality) && optionalText(value.headquarters.street) && optionalText(value.headquarters.landmark)))

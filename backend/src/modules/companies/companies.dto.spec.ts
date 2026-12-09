@@ -16,3 +16,24 @@ describe('OD-75 platform companies list query', () => {
     expect((await errors({ planId: 'basic', status: 'GRACE' })).sort()).toEqual(['planId', 'status']);
   });
 });
+
+describe('platform companies list subscription filters and sorting', () => {
+  it('accepts a phase, an expiry window of 7, 30 or 60 days, near-limit and a sort', async () => {
+    expect(await errors({ phase: 'GRACE', expiresWithinDays: '30', nearLimit: 'true', sort: 'expiresAt', direction: 'desc' })).toEqual([]);
+    expect(await errors({ phase: 'READ_ONLY' })).toEqual([]);
+    expect(await errors({ phase: 'ACTIVE', expiresWithinDays: '7', sort: 'name', direction: 'asc' })).toEqual([]);
+    expect(await errors({ nearLimit: 'false', sort: 'createdAt' })).toEqual([]);
+  });
+  it('rejects an unknown phase, window, sort or direction', async () => {
+    expect((await errors({ phase: 'EXPIRED', expiresWithinDays: '14', sort: 'plan', direction: 'up' })).sort()).toEqual(['direction', 'expiresWithinDays', 'phase', 'sort']);
+  });
+  it('rejects a non-boolean near-limit flag', async () => {
+    expect(await errors({ nearLimit: 'maybe' })).toEqual(['nearLimit']);
+  });
+  it('parses the near-limit flag and window into typed values', () => {
+    const dto = plainToInstance(CompanyPageDto, { nearLimit: 'true', expiresWithinDays: '60' });
+    expect(dto.nearLimit).toBe(true);
+    expect(dto.expiresWithinDays).toBe(60);
+    expect(plainToInstance(CompanyPageDto, { nearLimit: 'false' }).nearLimit).toBe(false);
+  });
+});

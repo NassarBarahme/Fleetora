@@ -173,6 +173,11 @@ test("OD-74 suspend from the menu requires a reason, confirms, shows a toast and
   await page.getByRole("button", { name: "More actions for Al-Quds Express" }).click();
   await page.getByRole("menuitem", { name: "Suspend company" }).click();
   const dialog = page.getByRole("dialog", { name: "Suspend company" });
+  // The button stays disabled until the exact company name is typed (trimmed, case-sensitive).
+  await expect(dialog.getByRole("button", { name: "Confirm suspend" })).toBeDisabled();
+  await dialog.getByLabel("Type the company name to confirm").fill("al-quds express");
+  await expect(dialog.getByRole("button", { name: "Confirm suspend" })).toBeDisabled();
+  await dialog.getByLabel("Type the company name to confirm").fill(" Al-Quds Express ");
   await dialog.getByRole("button", { name: "Confirm suspend" }).click();
   expect(writes).toEqual([]);
   await dialog.getByLabel("Reason").fill("Security review");
