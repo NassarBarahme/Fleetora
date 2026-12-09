@@ -1023,3 +1023,8 @@ Verification: tests were written before the code. Driver app `flutter analyze` c
 | AR/EN, RTL/LTR, 130% text | as above | `quick_actions_test.dart` › "en/ar at 360dp and 130% text …" |
 
 Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 205 passed; debug APK built (not installed). Not run: device.
+## OD-152 - Company status history ordering (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-152 / OD-76 history sorted by instant, not by text | `backend/src/modules/companies/company-history.ts` | `company-history.spec.ts` › "orders by instant, not by text …"; `company-details.auth-integration.spec.ts` › "OD-76 …" (events pinned 1 ms and 1 s apart) |

@@ -46,4 +46,14 @@ describe('OD-76 company status history', () => {
     ], names, '2026-01-16T08:00:00Z');
     expect(entry.from).toBeNull();
   });
+  it('orders by instant, not by text: whole seconds and short fractions are not "later"', () => {
+    // As text, "…00Z" > "…00.003Z" and "….1Z" > "….101Z"; as instants they are earlier.
+    const history = companyStatusHistory([
+      event('1', 'COMPANY_REGISTRATION_REQUESTED', '2026-12-01T10:00:00Z', {}),
+      event('2', 'COMPANY_APPROVED', '2026-12-01T10:00:00.001Z', {}),
+      event('3', 'COMPANY_SUSPENDED', '2026-12-01T10:00:00.1Z', {}),
+      event('4', 'COMPANY_REACTIVATED', '2026-12-01T10:00:00.101Z', {}),
+    ], names, '2026-12-01T10:00:00Z');
+    expect(history.map((entry) => entry.id)).toEqual(['4', '3', '2', '1']);
+  });
 });
