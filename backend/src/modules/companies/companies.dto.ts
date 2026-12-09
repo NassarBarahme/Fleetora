@@ -9,12 +9,19 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
+  IsUrl,
+  ValidateIf,
 } from 'class-validator';
 import { normalizeEmailInput } from '../../common/utils/email.js';
+
+const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+/** An empty string clears an optional OD-212 field; every other value must pass its validators. */
+const filled = (_object: unknown, value: unknown) => value !== '';
 export { AcceptStaffInvitationDto as AcceptCompanyAdminDto } from '../staff/staff.dto.js';
 export class CompanyFieldsDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -37,6 +44,17 @@ export class CreateCompanyDto extends CompanyFieldsDto {
 }
 export class CompanyProfileDto extends CompanyFieldsDto {
   @IsInt() @Min(1) revision!: number;
+  /** OD-212: optional contact email of the company (not a login identity). */
+  @IsOptional() @Transform(normalizeEmailInput) @ValidateIf(filled) @IsEmail() @MaxLength(254) email?: string;
+  /** OD-212: http or https addresses only, no embedded credentials. */
+  @IsOptional() @Transform(trimmed) @ValidateIf(filled)
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, require_tld: true, disallow_auth: true })
+  @MaxLength(2048)
+  website?: string;
+  /** OD-212: free text, no per-country validation; letters, digits, spaces and - . / _ only. */
+  @IsOptional() @Transform(trimmed) @ValidateIf(filled) @MaxLength(40)
+  @Matches(/^[\p{L}\p{N}][\p{L}\p{N} ./_-]*$/u, { message: 'taxNumber may contain letters, digits, spaces and - . / _ only' })
+  taxNumber?: string;
 }
 export class CompanyTransitionDto {
   @IsIn(['approve', 'reject', 'suspend', 'reactivate']) action!:

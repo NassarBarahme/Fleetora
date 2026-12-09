@@ -46,6 +46,8 @@ export async function handleCompany(request: NextRequest) {
         "userId",
         "companyId",
         ...(write ? ["name", "phone", "address", "revision"] : []),
+        // OD-212: the status page resubmission takes only the original three fields.
+        ...(input.action === "save" ? ["email", "website", "taxNumber"] : []),
       ];
     if (
       Object.keys(input).some((key) => !fields.includes(key)) ||
@@ -55,7 +57,8 @@ export async function handleCompany(request: NextRequest) {
           input.name.length > 160 ||
           !Number.isInteger(input.revision) ||
           (typeof input.phone !== "string" && input.phone !== undefined) ||
-          (typeof input.address !== "string" && input.address !== undefined)))
+          (typeof input.address !== "string" && input.address !== undefined) ||
+          ![[input.email, 254], [input.website, 2048], [input.taxNumber, 40]].every(([text, max]) => text === undefined || (typeof text === "string" && text.length <= Number(max)))))
     )
       return reply("invalid", 400);
     const jar = {
@@ -103,6 +106,9 @@ export async function handleCompany(request: NextRequest) {
               name: input.name,
               phone: input.phone,
               address: input.address,
+              email: input.email,
+              website: input.website,
+              taxNumber: input.taxNumber,
               revision: input.revision,
             },
           }

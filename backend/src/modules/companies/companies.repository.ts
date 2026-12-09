@@ -27,6 +27,7 @@ import { adminInvitationState, resendLimitReached } from './admin-invitation.js'
 import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
+import { changedProfileFields, nextProfile, type StoredProfile } from './company-profile-changes.js';
 import {
   legacyPlanVersionId,
   recordPlanLink,
@@ -52,6 +53,9 @@ function profile(company: Company, platformPlan: LinkedPlan | null) {
     name: company.name,
     phone: company.phone,
     address: company.address,
+    email: company.email,
+    website: company.website,
+    taxNumber: company.taxNumber,
     approvalStatus: company.approvalStatus,
     suspended: company.suspended,
     status: company.suspended ? 'SUSPENDED' : company.approvalStatus,
@@ -394,12 +398,12 @@ export class CompaniesRepository {
         throw new ConflictException('Company transition is not allowed');
       // OD-97: a READ_ONLY company cannot edit its profile; resubmission happens before approval.
       if (!resubmit) await enforceSubscriptionPhase(tx, company.id, 'company.profile', 'company');
+      const before: StoredProfile = { name: company.name, phone: company.phone, address: company.address, email: company.email, website: company.website, taxNumber: company.taxNumber };
+      const next = nextProfile(before, input);
       const updated = await tx.orm.public.Company.where({
         id: company.id,
       }).update({
-        name: input.name.trim(),
-        phone: input.phone?.trim() || null,
-        address: input.address?.trim() || null,
+        ...next,
         revision: company.revision + 1,
         ...(resubmit
           ? { approvalStatus: 'PENDING', rejectionReason: null }
@@ -414,7 +418,8 @@ export class CompaniesRepository {
         actor.sub,
         company.id,
         resubmit ? 'COMPANY_RESUBMITTED' : 'COMPANY_PROFILE_CHANGED',
-        { revision: updated.revision },
+        // OD-212: the names of the changed fields only, never their values.
+        { revision: updated.revision, changed: changedProfileFields(before, input).join(',') },
       );
       return { company: await this.view(updated, tx) };
     });

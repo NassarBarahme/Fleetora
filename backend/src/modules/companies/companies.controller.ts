@@ -131,7 +131,7 @@ export class CompanyProfileController {
   ) {
     return this.companies.usage(actor);
   }
-  @CompanyBody('name', 'phone', 'address', 'revision')
+  @CompanyBody('name', 'phone', 'address', 'email', 'website', 'taxNumber', 'revision')
   @Patch('profile')
   save(
     @GetCurrentUser() actor: TokenPayload,

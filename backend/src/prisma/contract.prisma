@@ -339,11 +339,16 @@ model Company {
   rejectionReason String?
   phone String?
   address String?
+  // OD-212: optional contact details, written only through the company profile.
+  email String?
+  website String?
+  taxNumber String?
   revision Int @default(1)
   accessVersion Int @default(0)
   primaryAdminId String?
   primaryAdmin User? @relation("CompanyPrimaryAdmin", fields: [primaryAdminId,id], references: [id,companyId], onDelete: Restrict)
   @@check(expression: "\"revision\" > 0 AND \"accessVersion\" >= 0", name: "company_access_revision")
+  @@check(expression: "(\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254) AND (\"website\" IS NULL OR (length(\"website\") <= 2048 AND \"website\" ~* '^https?://')) AND (\"taxNumber\" IS NULL OR length(\"taxNumber\") BETWEEN 1 AND 40)", name: "company_profile_contact")
   @@check(expression: "\"approvalStatus\" <> 'REJECTED' OR (\"rejectionReason\" IS NOT NULL AND length(btrim(\"rejectionReason\")) BETWEEN 1 AND 500)", name: "company_rejection_reason")
   merchantParcelRequests MerchantParcelRequest[]
   merchantAccessEvents MerchantAccessEvent[]

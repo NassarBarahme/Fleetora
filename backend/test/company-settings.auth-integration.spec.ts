@@ -175,4 +175,71 @@ describe('OD-211..OD-218 company settings on disposable PostgreSQL', () => {
       await as('get', '/company/usage', own.token).expect(200);
     });
   });
+
+  describe('OD-212 profile fields', () => {
+    const save = (token: string, body: Record<string, unknown>) => as('patch', '/company/profile', token).send(body);
+    const events = (id: string) => orm().CompanyAccessEvent.where({ companyId: id, action: 'COMPANY_PROFILE_CHANGED' }).orderBy((e) => e.createdAt.asc()).all();
+
+    it('stores email, website and tax number, keeps them when a save omits them and clears them with empty strings', async () => {
+      const own = await company();
+      const first = data(await as('get', '/company/profile', own.token).expect(200)).company as Body;
+      expect(first).toMatchObject({ email: null, website: null, taxNumber: null, revision: 1 });
+      const saved = data(await save(own.token, { name: 'Fixture Logistics', phone: '0591234567', address: 'Street', email: ' Info@Fixture.EXAMPLE ', website: 'https://fixture.example/about', taxNumber: 'IL 514-123/7', revision: 1 }).expect(200)).company as Body;
+      expect(saved).toMatchObject({ email: 'info@fixture.example', website: 'https://fixture.example/about', taxNumber: 'IL 514-123/7', revision: 2 });
+      const omitted = data(await save(own.token, { name: 'Renamed Logistics', phone: '0591234567', address: 'Street', revision: 2 }).expect(200)).company as Body;
+      expect(omitted).toMatchObject({ name: 'Renamed Logistics', email: 'info@fixture.example', website: 'https://fixture.example/about', taxNumber: 'IL 514-123/7', revision: 3 });
+      const cleared = data(await save(own.token, { name: 'Renamed Logistics', email: '', website: '', taxNumber: '', revision: 3 }).expect(200)).company as Body;
+      expect(cleared).toMatchObject({ phone: null, address: null, email: null, website: null, taxNumber: null, revision: 4 });
+      expect(await prisma.Company.where({ id: own.id }).first()).toMatchObject({ email: null, website: null, taxNumber: null });
+    });
+
+    it('audits the names of the changed fields only, never their values', async () => {
+      const own = await company();
+      await save(own.token, { name: 'Audit Logistics', phone: '0591234567', address: 'Street', email: 'private@fixture.example', taxNumber: 'SECRET-TAX-1', revision: 1 }).expect(200);
+      await save(own.token, { name: 'Audit Logistics', phone: '0591234567', address: 'Street', website: 'https://fixture.example', revision: 2 }).expect(200);
+      const [first, second] = await events(own.id);
+      expect(first.details).toEqual({ revision: 2, changed: 'name,phone,address,email,taxNumber' });
+      expect(second.details).toEqual({ revision: 3, changed: 'website' });
+      expect(JSON.stringify([first, second])).not.toMatch(/private@fixture|SECRET-TAX|Audit Logistics|0591234567|fixture\.example/);
+    });
+
+    it.each([
+      { email: 'not-an-email' }, { website: 'javascript:alert(1)' }, { website: 'ftp://fixture.example' }, { website: 'fixture.example' },
+      { website: 'https://user:secret@fixture.example' }, { taxNumber: '<script>' }, { taxNumber: 'x'.repeat(41) },
+    ])('refuses invalid input %j and stores nothing', async (bad) => {
+      const own = await company();
+      await save(own.token, { name: 'Valid name', revision: 1, ...bad }).expect(400);
+      expect(await prisma.Company.where({ id: own.id }).first()).toMatchObject({ name: 'Settings fixture company', revision: 1, email: null, website: null, taxNumber: null });
+      expect(await events(own.id)).toHaveLength(0);
+    });
+
+    it('refuses a stale revision and protected fields, and two saves of the same revision cannot both win', async () => {
+      const own = await company();
+      await save(own.token, { name: 'Stale', revision: 5 }).expect(409);
+      for (const field of ['currency', 'approvalStatus', 'companyId', 'id', 'platformPlanVersionId', 'suspended'])
+        await save(own.token, { name: 'Injected', revision: 1, [field]: 'x' }).expect(400);
+      const results = await Promise.all([1, 2, 3].map((n) => save(own.token, { name: `Race ${n}`, revision: 1, email: `r${n}@fixture.example` })));
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+      expect((await prisma.Company.where({ id: own.id }).first())?.revision).toBe(2);
+    });
+
+    it('lets only the company administrator write, and only the own company', async () => {
+      const first = await company(), second = await company();
+      for (const role of ['ACCOUNTANT', 'OPERATIONS'] as const)
+        await save(await member(first.id, role), { name: 'Staff attempt', revision: 1 }).expect(403);
+      await save(first.token, { name: 'First renamed', revision: 1, email: 'first@fixture.example' }).expect(200);
+      expect(await prisma.Company.where({ id: second.id }).first()).toMatchObject({ name: 'Settings fixture company', revision: 1, email: null });
+      await api().patch('/company/profile').send({ name: 'Anonymous', revision: 1 }).expect(401);
+    });
+
+    it('OD-97: a READ_ONLY company cannot change its profile and nothing is stored or audited', async () => {
+      const own = await company();
+      await readOnly(own.id, await limitTo(own.id, { maxDrivers: 2 }));
+      const refused = await save(own.token, { name: 'Read only attempt', revision: 1, email: 'ro@fixture.example' });
+      expect(refused.status).toBe(409);
+      expect(object(refused.body).code).toBe('SUBSCRIPTION_READ_ONLY');
+      expect(await prisma.Company.where({ id: own.id }).first()).toMatchObject({ name: 'Settings fixture company', revision: 1, email: null });
+      expect(await events(own.id)).toHaveLength(0);
+    });
+  });
 });

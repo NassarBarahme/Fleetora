@@ -23,8 +23,22 @@ export function ProfileSection({ company, values, onChange, onSubmit, disabled, 
           <Input id="company-name" name="name" value={values.name} onChange={event => onChange({ ...values, name: event.target.value })} required minLength={2} maxLength={160} />
         </div>
         <div className="space-y-2">
+          <Label htmlFor="company-email">{c("Company email", "البريد الإلكتروني للشركة")}</Label>
+          <Input id="company-email" name="email" type="email" dir="ltr" autoComplete="off" value={values.email} onChange={event => onChange({ ...values, email: event.target.value })} maxLength={254} />
+        </div>
+        <div className="space-y-2">
           <Label htmlFor="company-phone">{c("Company phone", "هاتف الشركة")}</Label>
           <Input id="company-phone" name="phone" type="tel" dir="ltr" value={values.phone} onChange={event => onChange({ ...values, phone: event.target.value })} maxLength={40} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="company-website">{c("Website", "الموقع الإلكتروني")}</Label>
+          <Input id="company-website" name="website" type="url" dir="ltr" inputMode="url" placeholder="https://" value={values.website} onChange={event => onChange({ ...values, website: event.target.value })} maxLength={2048}
+            pattern="https?:\/\/.+" title={c("Enter a web address that starts with http:// or https://.", "أدخل عنوان ويب يبدأ بـ http:// أو https://.")} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="company-tax-number">{c("Tax number", "الرقم الضريبي")}</Label>
+          <Input id="company-tax-number" name="taxNumber" dir="ltr" autoComplete="off" value={values.taxNumber} onChange={event => onChange({ ...values, taxNumber: event.target.value })} maxLength={40}
+            pattern="[\p{L}\p{N}][\p{L}\p{N} .\/_\-]*" title={c("Use letters, digits, spaces and - . / _ only.", "استخدم أحرفًا وأرقامًا ومسافات و - . / _ فقط.")} />
         </div>
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="company-address">{c("Company address", "عنوان الشركة")}</Label>

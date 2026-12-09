@@ -16,19 +16,26 @@ test("the URL hash selects a section; unknown or empty hashes fall back to the f
   expect(sectionFromHash("#notifications")).toBe("branding");
 });
 
-const company = { name: "Fixture Logistics", phone: "0591234567", address: "Al-Irsal Street" };
+const none = { phone: null, address: null, email: null, website: null, taxNumber: null };
 
 test("a profile is clean until a value really changes; surrounding spaces and null fields do not count", () => {
-  const saved = profileValuesOf({ ...company, phone: null, address: null });
-  expect(saved).toEqual({ name: "Fixture Logistics", phone: "", address: "" });
+  const saved = profileValuesOf({ name: "Fixture Logistics", ...none });
+  expect(saved).toEqual({ name: "Fixture Logistics", phone: "", address: "", email: "", website: "", taxNumber: "" });
   expect(isProfileDirty(saved, { ...saved })).toBe(false);
   expect(isProfileDirty(saved, { ...saved, name: "  Fixture Logistics  " })).toBe(false);
-  expect(isProfileDirty(saved, { ...saved, phone: "0591" })).toBe(true);
-  expect(isProfileDirty(saved, { ...saved, name: "Fixture Logistics 2" })).toBe(true);
+  expect(isProfileDirty(saved, { ...saved, email: "   " })).toBe(false);
+  for (const field of ["name", "phone", "address", "email", "website", "taxNumber"] as const)
+    expect(isProfileDirty(saved, { ...saved, [field]: "changed" }), field).toBe(true);
+});
+
+test("OD-212 the stored email, website and tax number fill the form", () => {
+  expect(profileValuesOf({ name: "A", phone: "1", address: "B", email: "info@fixture.example", website: "https://fixture.example", taxNumber: "IL 123" }))
+    .toEqual({ name: "A", phone: "1", address: "B", email: "info@fixture.example", website: "https://fixture.example", taxNumber: "IL 123" });
 });
 
 test("the payload trims every field and sends exactly the writable fields", () => {
-  expect(profilePayload({ name: "  Acme  ", phone: " 0591 ", address: "  " })).toEqual({ name: "Acme", phone: "0591", address: "" });
+  expect(profilePayload({ name: "  Acme  ", phone: " 0591 ", address: "  ", email: " a@b.example ", website: " https://b.example ", taxNumber: " 12 " }))
+    .toEqual({ name: "Acme", phone: "0591", address: "", email: "a@b.example", website: "https://b.example", taxNumber: "12" });
 });
 
 const here = new URL("https://app.example.test/app/settings#profile");

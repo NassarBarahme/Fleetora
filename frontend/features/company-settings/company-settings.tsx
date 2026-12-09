@@ -33,7 +33,7 @@ function Settings() {
   const { user } = useProtectedSession(), { locale, t } = useLocale(), c = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const request = useCompanyRequest();
   const [company, setCompany] = useState<Company | null>(null);
-  const [draft, setDraft] = useState<ProfileValues>({ name: "", phone: "", address: "" });
+  const [draft, setDraft] = useState<ProfileValues>({ name: "", phone: "", address: "", email: "", website: "", taxNumber: "" });
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");

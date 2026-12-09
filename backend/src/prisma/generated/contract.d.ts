@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655'>;
+  StorageHashBase<'a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -286,6 +286,9 @@ export type FieldOutputTypes = {
       readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
       readonly address: CodecTypes['pg/text@1']['output'] | null;
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
+      readonly website: CodecTypes['pg/text@1']['output'] | null;
+      readonly taxNumber: CodecTypes['pg/text@1']['output'] | null;
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly accessVersion: CodecTypes['pg/int4@1']['output'];
       readonly primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
@@ -1131,6 +1134,9 @@ export type FieldInputTypes = {
       readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
       readonly address: CodecTypes['pg/text@1']['input'] | null;
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
+      readonly website: CodecTypes['pg/text@1']['input'] | null;
+      readonly taxNumber: CodecTypes['pg/text@1']['input'] | null;
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly accessVersion: CodecTypes['pg/int4@1']['input'];
       readonly primaryAdminId: CodecTypes['pg/text@1']['input'] | null;
@@ -1977,6 +1983,7 @@ export type StorageColumnTypes = {
       readonly approvalStatus: 'PENDING' | 'ACTIVE' | 'REJECTED';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly currency: CodecTypes['pg/text@1']['output'];
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly phone: CodecTypes['pg/text@1']['output'] | null;
@@ -1986,7 +1993,9 @@ export type StorageColumnTypes = {
       readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly suspended: CodecTypes['pg/bool@1']['output'];
+      readonly taxNumber: CodecTypes['pg/text@1']['output'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly website: CodecTypes['pg/text@1']['output'] | null;
     };
     readonly company_access_events: {
       readonly action: CodecTypes['pg/text@1']['output'];
@@ -2822,6 +2831,7 @@ export type StorageColumnInputTypes = {
       readonly approvalStatus: 'PENDING' | 'ACTIVE' | 'REJECTED';
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly currency: CodecTypes['pg/text@1']['input'];
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly phone: CodecTypes['pg/text@1']['input'] | null;
@@ -2831,7 +2841,9 @@ export type StorageColumnInputTypes = {
       readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly suspended: CodecTypes['pg/bool@1']['input'];
+      readonly taxNumber: CodecTypes['pg/text@1']['input'] | null;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly website: CodecTypes['pg/text@1']['input'] | null;
     };
     readonly company_access_events: {
       readonly action: CodecTypes['pg/text@1']['input'];
@@ -3785,6 +3797,9 @@ export namespace Models {
     rejectionReason: CodecTypes['pg/text@1']['output'] | null;
     phone: CodecTypes['pg/text@1']['output'] | null;
     address: CodecTypes['pg/text@1']['output'] | null;
+    email: CodecTypes['pg/text@1']['output'] | null;
+    website: CodecTypes['pg/text@1']['output'] | null;
+    taxNumber: CodecTypes['pg/text@1']['output'] | null;
     revision: CodecTypes['pg/int4@1']['output'];
     accessVersion: CodecTypes['pg/int4@1']['output'];
     primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
@@ -5393,6 +5408,21 @@ type ContractBase = Omit<
                   readonly nullable: true;
                 };
                 readonly address: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly email: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly website: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly taxNumber: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -12837,6 +12867,18 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly website: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly taxNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly revision: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -13511,6 +13553,9 @@ type ContractBase = Omit<
                 readonly rejectionReason: { readonly column: 'rejectionReason' };
                 readonly phone: { readonly column: 'phone' };
                 readonly address: { readonly column: 'address' };
+                readonly email: { readonly column: 'email' };
+                readonly website: { readonly column: 'website' };
+                readonly taxNumber: { readonly column: 'taxNumber' };
                 readonly revision: { readonly column: 'revision' };
                 readonly accessVersion: { readonly column: 'accessVersion' };
                 readonly primaryAdminId: { readonly column: 'primaryAdminId' };

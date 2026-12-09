@@ -1186,6 +1186,13 @@
                   "kind": "scalar"
                 }
               },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -1255,10 +1262,24 @@
                   "kind": "scalar"
                 }
               },
+              "taxNumber": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "website": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               }
@@ -2147,6 +2168,9 @@
                 "currency": {
                   "column": "currency"
                 },
+                "email": {
+                  "column": "email"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -2174,8 +2198,14 @@
                 "suspended": {
                   "column": "suspended"
                 },
+                "taxNumber": {
+                  "column": "taxNumber"
+                },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "website": {
+                  "column": "website"
                 }
               },
               "namespaceId": "public",
@@ -13190,6 +13220,11 @@
                   "prefix": "company_currency"
                 },
                 {
+                  "expression": "(\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254) AND (\"website\" IS NULL OR (length(\"website\") <= 2048 AND \"website\" ~* '^https?://')) AND (\"taxNumber\" IS NULL OR length(\"taxNumber\") BETWEEN 1 AND 40)",
+                  "name": "company_profile_contact_acddecde",
+                  "prefix": "company_profile_contact"
+                },
+                {
                   "expression": "\"approvalStatus\" <> 'REJECTED' OR (\"rejectionReason\" IS NOT NULL AND length(btrim(\"rejectionReason\")) BETWEEN 1 AND 500)",
                   "name": "company_rejection_reason_d624501c",
                   "prefix": "company_rejection_reason"
@@ -13242,6 +13277,11 @@
                   },
                   "nativeType": "text",
                   "nullable": false
+                },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/text@1",
@@ -13306,10 +13346,20 @@
                   "nativeType": "bool",
                   "nullable": false
                 },
+                "taxNumber": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "website": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -22534,7 +22584,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655"
+    "storageHash": "a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",

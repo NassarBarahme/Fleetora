@@ -24,7 +24,7 @@ let usageReads = 0;
 let hqReads = 0;
 const baseCompany = () => ({
   id: companyId, name: "Fixture Logistics", phone: "0591234567", address: "Al-Irsal Street, Ramallah", approvalStatus: "ACTIVE", suspended: false, status: "ACTIVE",
-  rejectionReason: null, currency: "ILS", platformPlan: { nameAr: "النمو", nameEn: "Growth", version: 2 }, revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z",
+  rejectionReason: null, email: null, website: null, taxNumber: null, currency: "ILS", platformPlan: { nameAr: "النمو", nameEn: "Growth", version: 2 }, revision: 1, createdAt: "2026-11-27T00:00:00Z", updatedAt: "2026-11-27T00:00:00Z",
 });
 const usage = () => ({
   companyId, month: { month: "2026-12", from: "2026-11-30T22:00:00Z", to: "2026-12-31T22:00:00Z" },
@@ -59,7 +59,7 @@ test.beforeAll(async () => {
         return;
       }
       const body = JSON.parse(raw) as Record<string, unknown>;
-      profile = { ...profile, ...body, phone: body.phone || null, address: body.address || null, revision: Number(profile.revision) + 1 };
+      profile = { ...profile, ...body, phone: body.phone || null, address: body.address || null, email: body.email || null, website: body.website || null, taxNumber: body.taxNumber || null, revision: Number(profile.revision) + 1 };
       return respond({ company: profile });
     }
     if (url.pathname === "/company/usage") {
@@ -162,9 +162,40 @@ test("OD-211 saving sends the trimmed fields with the revision, then hides the b
   await bar(page).getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Company profile saved.")).toBeVisible();
   await expect(bar(page)).toHaveCount(0);
-  expect(patches).toEqual([{ name: "Renamed Logistics", phone: "", address: "Al-Irsal Street, Ramallah", revision: 1 }]);
+  expect(patches).toEqual([{ name: "Renamed Logistics", phone: "", address: "Al-Irsal Street, Ramallah", email: "", website: "", taxNumber: "", revision: 1 }]);
   await expect(page.getByLabel("Company name")).toHaveValue("Renamed Logistics");
   await expect(page.getByTestId("settings-header").getByRole("heading", { level: 2 })).toHaveText("Renamed Logistics");
+});
+
+test("OD-212 email, website and tax number are saved with the profile and shown after saving", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/settings");
+  await expect(page.getByLabel("Company email")).toHaveValue("");
+  await page.getByLabel("Company email").fill(" Info@Fixture.example ");
+  await page.getByLabel("Website").fill("https://fixture.example/about");
+  await page.getByLabel("Tax number").fill("IL 514-123/7");
+  await bar(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Company profile saved.")).toBeVisible();
+  expect(patches).toEqual([{ name: "Fixture Logistics", phone: "0591234567", address: "Al-Irsal Street, Ramallah", email: "Info@Fixture.example", website: "https://fixture.example/about", taxNumber: "IL 514-123/7", revision: 1 }]);
+  await expect(page.getByLabel("Website")).toHaveValue("https://fixture.example/about");
+  await expect(page.getByLabel("Tax number")).toHaveAttribute("dir", "ltr");
+  await expect(page.getByLabel("Website")).toHaveAttribute("dir", "ltr");
+  await expect(page.getByLabel("Company email")).toHaveAttribute("dir", "ltr");
+  await expect(bar(page)).toHaveCount(0);
+});
+
+test("OD-212 a malformed email, a non-http website and a tax number with symbols are explained and nothing is sent", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/settings");
+  await page.getByLabel("Company email").fill("not-an-email");
+  await page.getByLabel("Website").fill("ftp://fixture.example");
+  await page.getByLabel("Tax number").fill("<script>");
+  await bar(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Enter a valid email address, like name@company.com.")).toBeVisible();
+  await expect(page.getByText("Enter a web address that starts with http:// or https://.")).toBeVisible();
+  await expect(page.getByText("Use letters, digits, spaces and - . / _ only.")).toBeVisible();
+  for (const label of ["Company email", "Website", "Tax number"]) await expect(page.getByLabel(label)).toHaveAttribute("aria-invalid", "true");
+  expect(patches).toEqual([]);
 });
 
 test("an invalid name is explained next to the field and nothing is sent", async ({ page }) => {
