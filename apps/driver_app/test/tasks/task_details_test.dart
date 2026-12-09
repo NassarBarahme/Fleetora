@@ -46,6 +46,10 @@ Future<void> openDetails(
     locale: locale,
     overrides: overrides,
   );
+  // At 200% text the list header (filters, sharing line) can push the card
+  // below the fold.
+  await tester.ensureVisible(find.byKey(const ValueKey('task.p-0007')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('task.p-0007')));
   await tester.pumpAndSettle();
 }
@@ -149,23 +153,6 @@ void main() {
       await reveal(tester, find.text('No delivery attempts yet.'));
     },
   );
-
-  testWidgets('no write actions in this release', (tester) async {
-    await openDetails(
-      tester,
-      backend,
-      parcelJson(7, status: 'OUT_FOR_DELIVERY'),
-    );
-    for (final label in [
-      'Start delivery',
-      'Confirm delivery',
-      'Record failed delivery',
-    ]) {
-      expect(find.text(label), findsNothing);
-    }
-    expect(find.byType(ActionBar), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-  });
 
   testWidgets(
     'a parcel no longer assigned is an Error state with mapped copy',

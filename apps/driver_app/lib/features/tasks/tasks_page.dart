@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/localization/copy.dart';
 import '../../core/errors/failure_message.dart';
 import '../../core/widgets/feedback.dart';
+import '../location/sharing_card.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'tasks_list_controller.dart';
@@ -112,6 +113,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
           tone: StatusTone.warning,
         ),
       ),
+    // Sharing on/off and its control, reachable from the Tasks tab.
+    if (!sample) const SharingCard(compact: true),
     _FilterBar(
       selected: _filter,
       onSelected: (filter) => setState(() => _filter = filter),

@@ -83,7 +83,7 @@ final client = ApiClient(
 );
 ```
 
-The package bundles the Inter and Noto Sans Arabic fonts that `FleetoraTheme.light(languageCode:)` selects (OD-126); apps declare no fonts. Localized copy is generated per app with `node packages/fleetora_core/tool/generate-localizations.cjs --app apps/<app>`, followed by `flutter gen-l10n` in the app.
+The package bundles the Inter and Noto Sans Arabic fonts that `FleetoraTheme.light(languageCode:)` selects (OD-126); apps declare no fonts. Localized copy is generated per app with `node packages/fleetora_core/tool/generate-localizations.cjs --app apps/<app>`, followed by `flutter gen-l10n` in the app. The generator writes ICU-escaped text (an apostrophe becomes `''`), so the app's `l10n.yaml` needs `use-escaping: true`; without it the app shows the doubled apostrophe (fixed in the driver app on 2026-12-09).
 
 **To add an item:**
 

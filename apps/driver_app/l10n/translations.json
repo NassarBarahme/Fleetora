@@ -134,5 +134,9 @@
   "close": {
     "en": "Close",
     "ar": "إغلاق"
+  },
+  "cancel": {
+    "en": "Cancel",
+    "ar": "إلغاء"
   }
 }

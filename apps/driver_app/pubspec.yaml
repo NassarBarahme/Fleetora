@@ -18,6 +18,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   intl: ^0.20.3
   url_launcher: ^6.3.3
+  geolocator: ^14.2.0
+  permission_handler: ^13.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

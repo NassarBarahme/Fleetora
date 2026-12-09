@@ -268,6 +268,8 @@ void main() {
       await pumpApp(tester, backend, store);
       await tester.tap(find.text('Profile').last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Log out'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(backend.calls.last.path, '/driver/auth/logout');

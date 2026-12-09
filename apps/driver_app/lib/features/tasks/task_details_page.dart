@@ -10,6 +10,8 @@ import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
+import 'task_actions.dart';
+import 'tasks_list_controller.dart';
 
 /// Builds the read-only map for a pin. The default is the core MapLibre
 /// [PinPreview]; tests replace it because the map view needs a device.
@@ -49,18 +51,129 @@ final parcelDetailProvider = FutureProvider.autoDispose
       }
     }, retry: _retryParcelRead);
 
-/// Read-only Task details (DESIGN_SYSTEM_MOBILE.md §8.2). Actions arrive with
-/// the Driver API PR-3 screens; this page has none.
-class TaskDetailsPage extends ConsumerWidget {
+/// Task details with the driver actions (DESIGN_SYSTEM_MOBILE.md §8.2,
+/// DRIVER_API_V1 §3.3, §4; OD-118, OD-132, OD-133).
+class TaskDetailsPage extends ConsumerStatefulWidget {
   const TaskDetailsPage({super.key, required this.id});
   final String id;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = parcelDetailProvider(id);
+  ConsumerState<TaskDetailsPage> createState() => _TaskDetailsPageState();
+}
+
+class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
+  /// The last refused or uncertain write, shown above the actions until the
+  /// next attempt (never only a toast, OD-129).
+  String? _notice;
+
+  void _refreshList() => ref.invalidate(tasksListProvider);
+
+  /// Sends one write with the revision on screen, then refreshes; a failure
+  /// is explained on the page and never replayed. Runs inside the
+  /// ConfirmDialog or the reason sheet, which stay pending (and the ActionBar
+  /// disabled) until it completes, so a write is never sent twice. Never throws.
+  Future<void> _write(
+    ParcelDetail detail,
+    DriverAction action, {
+    String? reason,
+    String? note,
+  }) async {
+    final task = detail.task;
+    final repository = ref.read(tasksRepositoryProvider);
+    setState(() => _notice = null);
+    try {
+      await switch (action) {
+        DriverAction.startDelivery => repository.startDelivery(
+          task.parcelId,
+          revision: task.revision,
+        ),
+        DriverAction.delivered => repository.delivered(
+          task.parcelId,
+          revision: task.revision,
+        ),
+        DriverAction.failed => repository.failed(
+          task.parcelId,
+          revision: task.revision,
+          reason: reason!,
+          note: note,
+        ),
+      };
+    } on Object catch (error) {
+      if (mounted) await _explain(actionFailureOf(error), task);
+      return;
+    }
+    if (!mounted) return;
+    _refreshList();
+    ref.invalidate(parcelDetailProvider(widget.id));
+    showToast(
+      context,
+      message: context.tr(switch (action) {
+        DriverAction.startDelivery => 'action_startDone',
+        DriverAction.delivered => 'action_deliverDone',
+        DriverAction.failed => 'action_failedDone',
+      }),
+      dismissLabel: context.tr('close'),
+      tone: StatusTone.success,
+    );
+  }
+
+  /// Takes the failure's next step and says what changed on the server.
+  Future<void> _explain(ActionFailure failure, Task before) async {
+    final tr = context.tr;
+    var text = actionFailureText(failure, tr);
+    if (failure.refreshIdentity) {
+      unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+    }
+    if (failure.refreshList) _refreshList();
+    if (failure.reload) {
+      try {
+        final fresh = await ref.refresh(parcelDetailProvider(widget.id).future);
+        final status = fresh.task.status;
+        if (status != before.status) {
+          text =
+              '$text ${tr('action_nowStatus').replaceAll('STATUS', tr(statusKey(status)))}';
+        } else if (failure.messageKey == 'action_unknownOutcome') {
+          text = tr('action_notSaved');
+        }
+      } on Object {
+        // The reload shows its own error state; keep the write's message.
+      }
+    }
+    if (mounted) setState(() => _notice = text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = parcelDetailProvider(widget.id);
     final detail = ref.watch(provider);
+    final suspended = ref.watch(
+      sessionProvider.select((s) => s.asData?.value?.suspended ?? false),
+    );
+    final value = detail.asData?.value;
+    final plan = value == null
+        ? null
+        : actionPlanFor(value.task, suspended: suspended);
+    final notice = _notice;
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('details_title'))),
+      bottomNavigationBar: value == null || (plan == null && notice == null)
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (notice != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: NoticeBox(
+                      key: const Key('details.actionNotice'),
+                      message: notice,
+                      tone: StatusTone.warning,
+                      icon: Icons.error_outlined,
+                    ),
+                  ),
+                if (plan != null) _actionBar(value, plan),
+              ],
+            ),
       body: switch (detail) {
         AsyncData(:final value) => RefreshIndicator(
           onRefresh: () => ref.refresh(provider.future),
@@ -76,7 +189,81 @@ class TaskDetailsPage extends ConsumerWidget {
       },
     );
   }
+
+  /// OD-133: Start and Confirm ask through ConfirmDialog, which runs the
+  /// write; Record failed delivery opens its reason sheet, which is its
+  /// confirmation and runs the write.
+  ActionSpec _spec(ParcelDetail detail, DriverAction action, {String? reason}) {
+    final label = context.tr(switch (action) {
+      DriverAction.startDelivery => 'action_start',
+      DriverAction.delivered => 'action_deliver',
+      DriverAction.failed => 'action_failed',
+    });
+    final icon = switch (action) {
+      DriverAction.startDelivery => Icons.local_shipping_outlined,
+      DriverAction.delivered => Icons.check_circle_outlined,
+      DriverAction.failed => Icons.report_outlined,
+    };
+    if (action == DriverAction.failed) {
+      return ActionSpec(
+        label: label,
+        icon: icon,
+        disabledReason: reason,
+        // The modal sheet covers the bar while it is open.
+        onPressed: () async => unawaited(
+          showFailedDeliverySheet(
+            context,
+            onSubmit: (choice, note) =>
+                _write(detail, action, reason: choice, note: note),
+          ),
+        ),
+      );
+    }
+    final start = action == DriverAction.startDelivery;
+    return ActionSpec(
+      label: label,
+      icon: icon,
+      disabledReason: reason,
+      onPressed: () => _write(detail, action),
+      confirmation: ConfirmationSpec(
+        title: label,
+        consequence: context.tr(
+          start ? 'action_startConsequence' : 'action_deliverConsequence',
+        ),
+        confirmLabel: label,
+        cancelLabel: context.tr('cancel'),
+        // _write explains its own failures on the page and never throws.
+        errorText: (_) => context.tr('error_server'),
+      ),
+    );
+  }
+
+  Widget _actionBar(ParcelDetail detail, TaskActionPlan plan) {
+    final secondary = plan.secondary;
+    return ActionBar(
+      // A new revision is a new bar: no state survives a reload.
+      key: ValueKey('actions.${detail.task.revision}'),
+      primary: _spec(
+        detail,
+        plan.primary,
+        reason: plan.codBlocked ? context.tr('action_codBlocked') : null,
+      ),
+      secondary: secondary == null ? null : _spec(detail, secondary),
+    );
+  }
 }
+
+/// Copy key for any shipment status the server may return after a change.
+String statusKey(String status) =>
+    const {
+      'ASSIGNED',
+      'OUT_FOR_DELIVERY',
+      'FAILED_DELIVERY',
+      'DELIVERED',
+      'CANCELLED',
+    }.contains(status)
+    ? 'status_$status'
+    : 'status_other';
 
 class _Details extends ConsumerWidget {
   const _Details({required this.detail});
