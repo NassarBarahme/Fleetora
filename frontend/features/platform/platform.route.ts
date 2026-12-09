@@ -20,7 +20,7 @@ import {
 } from "./platform-contract";
 import { isCompanyPage, isCompanyUsage } from "@/features/companies/company-contract";
 import { parsePlatformAnalytics } from "./platform-analytics-contract";
-import { auditQuery, isAuditActors, isAuditPage } from "@/features/audit/audit-contract";
+import { auditExportQuery, auditQuery, isAuditActors, isAuditExport, isAuditPage } from "@/features/audit/audit-contract";
 import {
   isPlanAction,
   planConflicts,
@@ -71,6 +71,12 @@ export async function handlePlatform(request: NextRequest) {
       const query = auditQuery(input);
       if (!query) return reply("invalid", 400);
       path = `platform/audit?${query}`;
+      method = "GET";
+    } else if (input.action === "auditExport") {
+      // FR-PL-04: the CSV of the filtered audit log; same filters as the list, no paging (the API caps the rows).
+      const query = auditExportQuery(input);
+      if (query === null) return reply("invalid", 400);
+      path = `platform/audit/export${query ? `?${query}` : ""}`;
       method = "GET";
     } else if (input.action === "auditActors") {
       if (Object.keys(input).some((key) => !["action", "userId", "search", "id"].includes(key)) ||
@@ -307,6 +313,7 @@ export async function handlePlatform(request: NextRequest) {
       (input.action === "companyUsage" && !isCompanyUsage(result.data)) ||
       (input.action === "companies" && !isCompanyPage(result.data)) ||
       (input.action === "audit" && !isAuditPage(result.data)) ||
+      (input.action === "auditExport" && !isAuditExport(result.data)) ||
       (input.action === "auditActors" && !isAuditActors(result.data))
     )
       return reply("unavailable", 503);
