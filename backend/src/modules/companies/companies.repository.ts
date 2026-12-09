@@ -16,7 +16,10 @@ import {
   companyTransition,
 } from './company-policy.js';
 import { decideCompanyAccess, enforceSubscriptionPhase } from './company-access.gate.js';
-import { readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
+import { endsOnBounds } from '../platform-plans/company-attention.js';
+import { readNearLimitCompanies } from '../platform-plans/company-usage.counter.js';
+import { readGraceDays, readSubscriptionStatus, readSubscriptionStatuses } from '../platform-plans/subscription-phase.js';
+import { businessDate } from '../../common/business-time.js';
 import { revokePendingInvitations } from './invitation-revocation.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
 import { STATUS_EVENT_ACTIONS, companyStatusHistory } from './company-history.js';
@@ -166,32 +169,64 @@ export class CompaniesRepository {
       : [];
     return new Map(rows.map((row) => [row.companyId, row]));
   }
+  /** Companies at >= 90% of any effective limit (the shared rule of the inbox, BR-049). */
+  private async nearLimitIds(today: string) {
+    const db = this.prisma.db;
+    const linked = await db.runtime().query(
+      db.raw.sql`SELECT id FROM companies WHERE "platformPlanVersionId" IS NOT NULL`.returnsRow({ id: 'pg/text@1' }).build(),
+    );
+    return [...(await readNearLimitCompanies(db, linked.map((row) => row.id), today)).keys()];
+  }
   async list(actor: TokenPayload, query: CompanyPageDto) {
     await this.authorize(actor);
     const term = normalizeLookupSearch(query.search ?? ''),
       status = query.status ?? '',
       planId = query.planId ?? '';
-    const raw = this.prisma.db.raw;
-    const runtime = this.prisma.db.runtime();
+    const db = this.prisma.db;
+    const raw = db.raw;
+    const runtime = db.runtime();
+    // One instant drives the filters and the phase shown in each row, so they cannot disagree (OD-95).
+    const now = Temporal.Now.instant();
+    const today = businessDate(now);
+    const graceDays = await readGraceDays(db.orm.public);
+    const bounds = endsOnBounds({ phase: query.phase, expiresWithinDays: query.expiresWithinDays }, graceDays, today);
+    const bound = { none: bounds.includeNone ? 'yes' : 'no', min: bounds.min ?? '', max: bounds.max ?? '' };
+    // Near-limit uses the usage tab's effective limits; the matching ids join the same query.
+    const nearIds = query.nearLimit ? await this.nearLimitIds(today) : null;
+    const nearList = (nearIds ?? []).join(',');
+    const asc = (query.direction ?? 'desc') === 'asc' ? 'asc' : 'desc';
+    const sort = query.sort ?? '';
     const [ids, grouped] = await Promise.all([
       runtime.query(
         raw.sql`
       SELECT c.id FROM companies c
+      LEFT JOIN LATERAL (SELECT a."endsOn" FROM company_plan_assignments a WHERE a."companyId"=c.id ORDER BY a.sequence DESC LIMIT 1) cur ON true
       WHERE (${status}='' OR (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END)=${status})
-      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      AND strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
-      ORDER BY c."createdAt" DESC,c.id LIMIT ${query.pageSize + 1} OFFSET ${(query.page - 1) * query.pageSize}
+      AND (CASE WHEN cur."endsOn" IS NULL THEN ${bound.none}='yes' ELSE (${bound.min}='' OR cur."endsOn">=${bound.min}) AND (${bound.max}='' OR cur."endsOn"<=${bound.max}) END)
+      AND (${nearIds === null ? 'all' : 'near'}='all' OR c.id = ANY(string_to_array(${nearList}, ',')))
+      ORDER BY
+        (CASE WHEN ${sort}='name' AND ${asc}='asc' THEN lower(c.name) END) ASC,
+        (CASE WHEN ${sort}='name' AND ${asc}='desc' THEN lower(c.name) END) DESC,
+        (CASE WHEN ${sort}='expiresAt' AND ${asc}='asc' THEN cur."endsOn" END) ASC NULLS LAST,
+        (CASE WHEN ${sort}='expiresAt' AND ${asc}='desc' THEN cur."endsOn" END) DESC NULLS LAST,
+        (CASE WHEN ${sort}='createdAt' AND ${asc}='asc' THEN c."createdAt" END) ASC,
+        c."createdAt" DESC,c.id LIMIT ${query.pageSize + 1} OFFSET ${(query.page - 1) * query.pageSize}
     `
           .returnsRow({ id: 'pg/text@1' })
           .build(),
       ),
-      // OD-75: tab counts use the same search and plan filters, ignoring the status tab.
+      // OD-75: tab counts use the same search, plan and subscription filters, ignoring the status tab.
       runtime.query(
         raw.sql`
       SELECT (CASE WHEN c.suspended THEN 'SUSPENDED' ELSE c."approvalStatus"::text END) AS status, count(*)::int AS count
       FROM companies c
-      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
+      LEFT JOIN LATERAL (SELECT a."endsOn" FROM company_plan_assignments a WHERE a."companyId"=c.id ORDER BY a.sequence DESC LIMIT 1) cur ON true
+      WHERE strpos(lower(translate(regexp_replace(c.name || ' ' || coalesce(c.phone,''), '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
       AND (${planId}='' OR c."platformPlanVersionId" IN (SELECT v.id FROM platform_plan_versions v WHERE v."planId"=${planId}))
+      AND (CASE WHEN cur."endsOn" IS NULL THEN ${bound.none}='yes' ELSE (${bound.min}='' OR cur."endsOn">=${bound.min}) AND (${bound.max}='' OR cur."endsOn"<=${bound.max}) END)
+      AND (${nearIds === null ? 'all' : 'near'}='all' OR c.id = ANY(string_to_array(${nearList}, ',')))
       GROUP BY 1
     `
           .returnsRow({ status: 'pg/text@1', count: 'pg/int4@1' })
@@ -210,7 +245,7 @@ export class CompaniesRepository {
     const [plans, cities, phases] = await Promise.all([
       this.linkedPlans(rows),
       this.cities(page),
-      readSubscriptionStatuses(this.prisma.db.orm.public, page),
+      readSubscriptionStatuses(this.prisma.db.orm.public, page, now),
     ]);
     const byId = new Map(
       rows.map((row) => [
@@ -220,6 +255,7 @@ export class CompaniesRepository {
           city: cities.get(row.id)?.locality ?? null,
           // OD-99: subscription phase badge (OD-95).
           subscriptionPhase: phases.get(row.id)?.phase ?? 'ACTIVE',
+          subscriptionEndsOn: phases.get(row.id)?.endsOn ?? null,
         },
       ]),
     );
