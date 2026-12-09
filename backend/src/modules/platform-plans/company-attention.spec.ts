@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { addBusinessDays } from '../../common/business-time.js';
 import {
   ATTENTION_EXPIRY_DAYS,
+  attentionReasons,
+  sortAttention,
   EXPIRY_WINDOWS,
   endsOnBounds,
   expiryBounds,
@@ -108,5 +110,43 @@ describe('near plan limit (>= 90% of any effective limit)', () => {
   });
   it('treats a limit of 0 as reached (OD-73)', () => {
     expect(nearLimitKeys({ ...unlimited, maxMerchants: 0 }, none)).toEqual(['merchants']);
+  });
+});
+
+describe('attention reasons for the platform dashboard inbox', () => {
+  const today = '2026-12-09';
+  const base = { graceDays: 7, today, nearLimit: [] as never[] };
+  it('lists a PENDING company for approval and nothing else', () => {
+    expect(attentionReasons({ ...base, status: 'PENDING', endsOn: null })).toEqual(['PENDING_APPROVAL']);
+  });
+  it('lists GRACE and READ_ONLY companies', () => {
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-12-05' })).toEqual(['GRACE']);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-11-01' })).toEqual(['READ_ONLY']);
+  });
+  it('lists companies ending within 14 days, today and day 14 included, and not day 15', () => {
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-12-09' })).toEqual(['EXPIRING_SOON']);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-12-23' })).toEqual(['EXPIRING_SOON']);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-12-24' })).toEqual([]);
+  });
+  it('lists near-limit companies and combines reasons', () => {
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: null, nearLimit: ['drivers'] })).toEqual(['NEAR_LIMIT']);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2026-12-05', nearLimit: ['drivers'] })).toEqual(['GRACE', 'NEAR_LIMIT']);
+  });
+  it('ignores suspended and rejected companies and healthy ones', () => {
+    expect(attentionReasons({ ...base, status: 'SUSPENDED', endsOn: '2026-11-01', nearLimit: ['drivers'] })).toEqual([]);
+    expect(attentionReasons({ ...base, status: 'REJECTED', endsOn: null })).toEqual([]);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: null })).toEqual([]);
+    expect(attentionReasons({ ...base, status: 'ACTIVE', endsOn: '2027-06-01' })).toEqual([]);
+  });
+  it('orders rows by severity, then name', () => {
+    const rows = [
+      { name: 'B', reasons: ['NEAR_LIMIT'] },
+      { name: 'A', reasons: ['PENDING_APPROVAL'] },
+      { name: 'C', reasons: ['READ_ONLY'] },
+      { name: 'D', reasons: ['GRACE', 'NEAR_LIMIT'] },
+      { name: 'E', reasons: ['EXPIRING_SOON'] },
+      { name: 'A2', reasons: ['READ_ONLY'] },
+    ] as const;
+    expect(sortAttention([...rows]).map((row) => row.name)).toEqual(['A2', 'C', 'D', 'A', 'E', 'B']);
   });
 });
