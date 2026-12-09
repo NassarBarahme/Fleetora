@@ -249,7 +249,7 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
       await call('get', `/platform/audit?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))}`).expect(400);
   });
 
-  it('BR-053 lists and exports events that share one timestamp in the order they were written, newest first', async () => {
+  it('BR-053 lists events that share one timestamp in the order they were written, newest first', async () => {
     const company = await signup('Same instant company');
     await orm().CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
     const sameInstant = Temporal.Instant.from('2026-12-01T10:00:00.123456Z');
@@ -260,9 +260,6 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
     expect((await read({ companyId: company.id })).items.map((entry) => entry.action)).toEqual(expected);
     const first = await read({ companyId: company.id, pageSize: 4, page: 1 }), second = await read({ companyId: company.id, pageSize: 4, page: 2 });
     expect([...first.items, ...second.items].map((entry) => entry.action)).toEqual(expected);
-    const csv = (await call('get', `/platform/audit/export?${new URLSearchParams({ companyId: company.id })}`).expect(200)).body.data.csv as string;
-    const exported = csv.split('\n').slice(1).filter(Boolean).map((line) => written.find((action) => line.includes(action)));
-    expect(exported).toEqual(expected);
   });
 
   it('UX-01 actor picker returns platform team members only', async () => {

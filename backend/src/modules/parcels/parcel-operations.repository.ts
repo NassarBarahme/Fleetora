@@ -440,7 +440,7 @@ export class ParcelOperationsRepository {
         }).first(),
         this.store.orm.ShipmentHistory.where({ shipmentId: id })
           .where((h) => h.shipment.some((s) => s.companyId.eq(companyId)))
-          .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
+          .orderBy([(e) => e.occurredAt.desc(), (e) => e.sequence.desc(), (e) => e.id.desc()])
           .limit(100)
           .all(),
         this.store.orm.ParcelAttempt.where({ companyId, shipmentId: id })
@@ -496,7 +496,7 @@ export class ParcelOperationsRepository {
         companyId,
         await this.store.orm.ShipmentHistory.where({ shipmentId: id })
           .where((h) => h.shipment.some((s) => s.companyId.eq(companyId)))
-          .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
+          .orderBy([(e) => e.occurredAt.desc(), (e) => e.sequence.desc(), (e) => e.id.desc()])
           .offset((q.page - 1) * q.pageSize)
           .limit(q.pageSize + 1)
           .all(),

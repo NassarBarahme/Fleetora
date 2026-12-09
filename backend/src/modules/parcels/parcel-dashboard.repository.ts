@@ -62,7 +62,7 @@ export class ParcelDashboardRepository {
                 )
               : e.id.isNotNull(),
           )
-          .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
+          .orderBy([(e) => e.occurredAt.desc(), (e) => e.sequence.desc(), (e) => e.id.desc()])
           .limit(q.importantOnly ? 100 : 20)
           .all(),
         this.store.orm.Shipment.where(filter)

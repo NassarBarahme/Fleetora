@@ -44,13 +44,13 @@ export class PlatformAuditRepository {
     const rows = await this.prisma.db.runtime().query(
       this.prisma.db.raw.sql`
         WITH e AS (
-          SELECT 'platform'::text AS source, p.id, p."createdAt" AS at, p."actorId", p.action, NULL::text AS "companyId", NULL::text AS "planId", p."subjectId", p.details::jsonb AS details
+          SELECT 'platform'::text AS source, p.id, p.sequence, p."createdAt" AS at, p."actorId", p.action, NULL::text AS "companyId", NULL::text AS "planId", p."subjectId", p.details::jsonb AS details
           FROM platform_access_events p WHERE p.action = ANY(string_to_array(${sourceActions('platform').join(',')}, ','))
           UNION ALL
-          SELECT 'company', c.id, c."createdAt", c."actorId", c.action, c."companyId", NULL, NULL, c.details::jsonb
+          SELECT 'company', c.id, c.sequence, c."createdAt", c."actorId", c.action, c."companyId", NULL, NULL, c.details::jsonb
           FROM company_access_events c WHERE c.action = ANY(string_to_array(${sourceActions('company').join(',')}, ','))
           UNION ALL
-          SELECT 'plan', l.id, l."createdAt", l."actorId", l.action, NULL, l."planId", NULL, l.details::jsonb
+          SELECT 'plan', l.id, l.sequence, l."createdAt", l."actorId", l.action, NULL, l."planId", NULL, l.details::jsonb
           FROM platform_plan_events l WHERE l.action = ANY(string_to_array(${sourceActions('plan').join(',')}, ','))
         ), f AS (
           SELECT e.* FROM e
@@ -71,8 +71,8 @@ export class PlatformAuditRepository {
           AND (${term} = '' OR strpos(lower(translate(regexp_replace(concat_ws(' ', u."fullName", co.name, inv.email, su."fullName", e.details->>'reason', a.reason, x.reason, pv."nameEn", pv."nameAr", tv."nameEn", tv."nameAr"), ${DIACRITICS}, '', 'g'), ${FOLD_FROM}, ${FOLD_TO})), ${term}) > 0)
         ), t AS (SELECT count(*)::int AS total FROM f)
         SELECT t.total, p.source, p.id, to_char(p.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at, p."actorId", p.action, p."companyId", p."planId", p."subjectId", p.details::text AS details
-        FROM t LEFT JOIN LATERAL (SELECT * FROM f ORDER BY f.at DESC, f.source, f.id DESC LIMIT ${query.pageSize} OFFSET ${offset}) p ON true
-        ORDER BY p.at DESC NULLS LAST, p.source, p.id DESC
+        FROM t LEFT JOIN LATERAL (SELECT * FROM f ORDER BY f.at DESC, f.source, f.sequence DESC, f.id DESC LIMIT ${query.pageSize} OFFSET ${offset}) p ON true
+        ORDER BY p.at DESC NULLS LAST, p.source, p.sequence DESC, p.id DESC
       `
         .returnsRow({
           total: 'pg/int4@1', source: 'pg/text@1', id: 'pg/text@1', at: 'pg/text@1', actorId: 'pg/text@1', action: 'pg/text@1',
