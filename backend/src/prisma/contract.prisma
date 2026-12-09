@@ -365,6 +365,7 @@ model Company {
   driverAccounts DriverAccount[]
   driverInvitations DriverInvitation[]
   driverAccessEvents DriverAccessEvent[]
+  warehouseEvents WarehouseEvent[]
 
   id        String   @id @default(uuid())
   name      String
@@ -618,16 +619,47 @@ model Warehouse {
   address   String
   // Archived warehouses keep their history but accept no new pickup links.
   archivedAt DateTime?
+  // OD-200: optional administrator-entered details; all nullable so existing rows are untouched.
+  phone String?
+  contactName String?
+  openingHours String?
+  instructions String?
+  latitude Float?
+  longitude Float?
+  // OD-201: lower-cased, space-collapsed name; unique per company (archived names stay reserved).
+  // NULL only for names that already collided when this was added: they stay editable, never renamed to a taken name.
+  nameKey String?
   createdAt DateTime @default(now())
   updatedAt temporal.updatedAt()
 
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   zones     Zone[]
   shipments Shipment[]
+  events    WarehouseEvent[]
 
   @@unique([id, companyId])
+  @@unique([companyId, nameKey])
   @@index([companyId])
+  @@check(expression: "(\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" IS NOT NULL AND \"longitude\" IS NOT NULL AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)", name: "warehouse_coordinates")
+  @@check(expression: "(\"phone\" IS NULL OR length(\"phone\") <= 30) AND (\"contactName\" IS NULL OR length(\"contactName\") <= 120) AND (\"openingHours\" IS NULL OR length(\"openingHours\") <= 300) AND (\"instructions\" IS NULL OR length(\"instructions\") <= 1000)", name: "warehouse_detail_lengths")
   @@map("warehouses")
+}
+
+// OD-203: append-only audit of warehouse create, edit, archive and restore. details holds changed
+// field names only, never values. RESTRICT: history is never deleted with a company or warehouse.
+model WarehouseEvent {
+  id String @id @default(uuid())
+  companyId String
+  warehouseId String
+  actorId String
+  action String
+  details Json
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@index([warehouseId, createdAt])
+  @@index([companyId, createdAt])
+  @@map("warehouse_events")
 }
 
 model Zone {
