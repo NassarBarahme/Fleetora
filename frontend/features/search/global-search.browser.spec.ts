@@ -164,6 +164,7 @@ test("the count refreshes every 60 seconds without a reload", async ({ page }) =
 for (const locale of ["en", "ar"] as const) for (const width of [1440, 1024]) {
   test(`the search sits between the title and the end controls without overlap (${locale}, ${width}px)`, async ({ page }) => {
     await open(page, locale, width);
+    await expect(badge(page, locale)).toBeVisible();
     const title = await rect(page.locator("header h1"));
     const search = await rect(field(page, locale));
     const ends = await rect(badge(page, locale));
