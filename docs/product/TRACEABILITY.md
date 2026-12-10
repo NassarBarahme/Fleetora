@@ -1073,3 +1073,15 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | OD-156 messages for AMOUNT_MISMATCH, COLLECTION_EXISTS, IDEMPOTENCY_KEY_REUSED, COD_REQUIRED | `operations.server.ts` (409 code after the company refusal), `operations-contract.ts` (`deliveryConflictCode`), `parcel-actions.ts` (`DELIVERY_CONFLICT_MESSAGES`), `operations-copy.ts` | `operations.action.spec.ts` "OD-156 a … conflict keeps its code" (4), "OD-156 unknown conflict codes …"; `parcel-details.action.spec.ts` "OD-156 every delivery conflict code …" |
 | OD-158 Operations: hint "يتطلب التسليم تسجيل التحصيل من مدير الشركة"; no plain DELIVERED; the attempt dialog offers a failed attempt only | `parcel-detail.tsx`, `parcel-actions.ts` (`parcelMenuActions`), `operation-forms.ts` (`attemptFields`) | `parcel-details.action.spec.ts` "OD-156 Operations is never offered …" |
 | Read model | `operations-contract.ts` (`parseData`: `deliveryRequiresCollection === true`, absent means false) | `parcel-details.action.spec.ts` "OD-156 parcel details read …" |
+
+## OD-160 - Driver app COD delivery (`feature/driver-app-cod`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-160 / OD-04: Confirm delivery enabled for COD parcels (replaces OD-132); dialog "Collect AMOUNT in cash" from the server strings via core `formatMoney` (OD-123) | `apps/driver_app/lib/features/tasks/task_details_page.dart` (`_confirmCod`), `task_actions.dart` (`actionPlanFor`), `translations.json` | `test/tasks/cod_delivery_test.dart`: JOD "5.250", ILS "12.5", above 2^53; Arabic wording; `task_actions_test.dart` "OD-160: Confirm delivery is enabled …" |
+| OD-160 request: exact `amount` / `currency` strings and `idempotencyKey` made when the dialog opens, reused for retries after an unknown outcome, new per dialog; nothing stored (BR-123) | `data/tasks_repository.dart` (`CodCollection`, `delivered`), `data/idempotency_key.dart`, `task_details_page.dart` | "a network failure keeps the dialog and the key …", "double tap on Confirm sends once", "keys match the contract …" |
+| OD-160 errors: AMOUNT_MISMATCH (reload + new amount), COLLECTION_EXISTS, IDEMPOTENCY_KEY_REUSED (reload), REVISION_CONFLICT, COD_REQUIRED (not enabled, no retry, OD-147), DRIVER_SUSPENDED | `task_actions.dart` (`actionFailureOf`, `isUncertainOutcome`), `core/errors/failure_message.dart` | `cod_delivery_test.dart` (one test per code), `task_actions_test.dart` "error mapping", `failure_message_test.dart` |
+| OD-145: customer cannot pay = failed `COD_NOT_AVAILABLE` (already in the reason sheet) | `task_actions.dart` (`failureReasons`) | "Customer can't pay is a failed-delivery reason …" |
+| OD-118: suspended driver has no action | `actionPlanFor` | "OD-118: a suspended driver has no COD action" |
+| Mock follows the exact-string contract (no `double.parse`) and simulates each error | `data/tasks_repository.dart` (`MockTasksRepository.delivered`, `_exact`) | `cod_delivery_test.dart` "mock source …" (4) |
+| Text scale 1.3, AR/EN, 48dp | existing `showConfirmDialog`, `FleetoraButton` | "en/ar at 360dp and 130% text …" |

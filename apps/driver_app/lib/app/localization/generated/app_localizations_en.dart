@@ -42,7 +42,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'error_revisionConflict': 'This parcel changed. Reload it and try again.',
       'error_invalidTransition':
           'This action is not allowed for the parcel\'s current status.',
-      'error_codRequired': 'This parcel has an amount to collect and cannot be delivered from this app version.',
+      'error_codNotEnabled': 'Cash delivery isn’t enabled for your company yet. Contact your company.',
       'error_validation':
           'Some details are not valid. Check them and try again.',
       'error_forbidden': 'You do not have access to this.',
@@ -202,8 +202,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'action_noteOptional': 'Note (optional)',
       'action_noteRequired': 'Note (required)',
       'action_noteRequiredError': 'Write a note that explains the reason.',
-      'action_codBlocked':
-          'Collection isn’t available in this version — contact operations',
+      'action_deliverCodConsequence': 'Collect AMOUNT in cash from the recipient. The parcel is recorded as delivered with this collection. This cannot be undone in the app.',
+      'action_codRetry': 'We couldn’t confirm the delivery was saved. Tap Confirm delivery to try again; it will not be recorded twice.',
+      'action_amountChanged': 'The amount to collect changed, so the parcel was reloaded. Check it, then confirm delivery again.',
+      'action_nowAmount': 'Amount to collect: AMOUNT.',
+      'action_collectionExists': 'A collection is already recorded for this parcel, so it was reloaded.',
+      'action_requestReused': 'This delivery request was already used with different details, so the parcel was reloaded. Check it, then try again.',
       'action_startDone': 'Delivery started.',
       'action_deliverDone': 'Delivery confirmed.',
       'action_failedDone': 'Failed delivery recorded.',

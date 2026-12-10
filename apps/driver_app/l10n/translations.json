@@ -99,9 +99,9 @@
     "en": "This action is not allowed for the parcel's current status.",
     "ar": "هذا الإجراء غير مسموح في حالة الطرد الحالية."
   },
-  "error_codRequired": {
-    "en": "This parcel has an amount to collect and cannot be delivered from this app version.",
-    "ar": "على هذا الطرد مبلغ للتحصيل ولا يمكن تسليمه من هذا الإصدار من التطبيق."
+  "error_codNotEnabled": {
+    "en": "Cash delivery isn’t enabled for your company yet. Contact your company.",
+    "ar": "التسليم مع تحصيل المبلغ غير مفعّل لشركتك بعد. تواصل مع شركتك."
   },
   "error_validation": {
     "en": "Some details are not valid. Check them and try again.",

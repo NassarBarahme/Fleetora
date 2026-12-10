@@ -335,9 +335,29 @@
     "en": "Write a note that explains the reason.",
     "ar": "اكتب ملاحظة توضّح السبب."
   },
-  "action_codBlocked": {
-    "en": "Collection isn’t available in this version — contact operations",
-    "ar": "التحصيل غير متاح في هذه النسخة، تواصل مع العمليات"
+  "action_deliverCodConsequence": {
+    "en": "Collect AMOUNT in cash from the recipient. The parcel is recorded as delivered with this collection. This cannot be undone in the app.",
+    "ar": "حصّل AMOUNT نقدًا من المستلم. سيُسجَّل الطرد مُسلَّمًا مع هذا التحصيل، ولا يمكن التراجع عن ذلك من التطبيق."
+  },
+  "action_codRetry": {
+    "en": "We couldn’t confirm the delivery was saved. Tap Confirm delivery to try again; it will not be recorded twice.",
+    "ar": "تعذّر التأكد من حفظ التسليم. اضغط «تأكيد التسليم» للمحاولة مرة ثانية؛ لن يُسجَّل مرتين."
+  },
+  "action_amountChanged": {
+    "en": "The amount to collect changed, so the parcel was reloaded. Check it, then confirm delivery again.",
+    "ar": "تغيّر المبلغ المطلوب تحصيله، فأُعيد تحميل الطرد. راجعه ثم أكّد التسليم مرة ثانية."
+  },
+  "action_nowAmount": {
+    "en": "Amount to collect: AMOUNT.",
+    "ar": "المبلغ المطلوب تحصيله: AMOUNT."
+  },
+  "action_collectionExists": {
+    "en": "A collection is already recorded for this parcel, so it was reloaded.",
+    "ar": "سُجّل تحصيل لهذا الطرد من قبل، فأُعيد تحميله."
+  },
+  "action_requestReused": {
+    "en": "This delivery request was already used with different details, so the parcel was reloaded. Check it, then try again.",
+    "ar": "استُخدم طلب التسليم هذا من قبل ببيانات مختلفة، فأُعيد تحميل الطرد. راجعه ثم حاول مرة ثانية."
   },
   "action_startDone": {
     "en": "Delivery started.",
