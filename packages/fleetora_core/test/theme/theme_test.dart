@@ -59,11 +59,10 @@ void main() {
             20.0,
             24.0,
           ], contains(style.fontSize));
+          // 0.7.0: two weights only, regular and semibold.
           expect([
             FontWeight.w400,
-            FontWeight.w500,
             FontWeight.w600,
-            FontWeight.w700,
           ], contains(style.fontWeight));
           expect(style.height, greaterThanOrEqualTo(1.4));
         }
@@ -92,7 +91,16 @@ void main() {
       expect(text.bodyMedium!.fontSize, 14);
       expect(text.labelLarge!.fontSize, 14);
       expect(text.bodySmall!.fontSize, 12);
-      expect(text.labelMedium!.fontWeight, FontWeight.w500);
+      expect(text.labelMedium!.fontWeight, FontWeight.w600);
+    });
+
+    test('cards: radius 12 (rounded-xl), a 1px token border and no shadow', () {
+      final card = FleetoraTheme.light().cardTheme;
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(FleetoraRadius.card));
+      expect(FleetoraRadius.card, 12);
+      expect(shape.side, const BorderSide(color: FleetoraColors.border));
+      expect(card.elevation, 0);
     });
 
     test('both families are declared with four weights and their OFL licenses '
@@ -112,14 +120,6 @@ void main() {
   });
 
   group('OD-127 geometry and controls', () {
-    test('cards: radius 10 with a subtle border and no elevation', () {
-      final card = FleetoraTheme.light().cardTheme;
-      final shape = card.shape! as RoundedRectangleBorder;
-      expect(shape.borderRadius, BorderRadius.circular(10));
-      expect(shape.side.color, FleetoraColors.border);
-      expect(card.elevation, 0);
-    });
-
     test('every themed button keeps a 48dp touch target and a visible 2px '
         '#3273B5 focus ring', () {
       final theme = FleetoraTheme.light();

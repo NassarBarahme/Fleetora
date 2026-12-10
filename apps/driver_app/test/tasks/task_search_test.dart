@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import 'parcel_number_test.dart' show legacy;
 import 'tasks_page_test.dart' show card, signedIn, taskCalls;
@@ -15,6 +16,8 @@ Task task(Map<String, Object?> json) => Task.fromJson(json);
 const search = Key('tasks.search');
 
 Future<void> type(WidgetTester tester, String text) async {
+  // The field is behind the app bar's Search (OD-166).
+  await openSearch(tester);
   await tester.enterText(find.byKey(search), text);
   await tester.pumpAndSettle();
 }
@@ -97,6 +100,48 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
     }
+
+    testWidgets('OD-166: the field is hidden until Search opens it; a closed '
+        'search keeps its query as a removable chip', (tester) async {
+      tall(tester);
+      backend.on(
+        'GET /driver/tasks',
+        serveTasks([
+          taskJson(1, recipientName: 'Rana Odeh'),
+          taskJson(2, recipientName: 'Sami Khalil'),
+        ]),
+      );
+      await signedIn(tester, backend);
+      expect(find.byKey(search), findsNothing);
+      final toggle = find.byKey(const Key('tasks.searchToggle'));
+      expect(tester.widget<IconButton>(toggle).tooltip, 'Search tasks');
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byKey(search), findsOneWidget);
+      // Opened with the keyboard: the field has focus.
+      expect(tester.widget<TextField>(find.byKey(search)).autofocus, isTrue);
+      expect(
+        tester.getSize(find.byKey(search)).height,
+        greaterThanOrEqualTo(44),
+      );
+      await tester.enterText(find.byKey(search), 'Rana');
+      await tester.pumpAndSettle();
+      expect(card('p-0002'), findsNothing);
+      // Close: the query stays applied and shows as a chip.
+      expect(tester.widget<IconButton>(toggle).tooltip, 'Close search');
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byKey(search), findsNothing);
+      expect(find.text('Search: Rana'), findsOneWidget);
+      expect(card('p-0002'), findsNothing);
+      expect(find.text('Results: 1'), findsOneWidget);
+      // Removing the chip clears the query.
+      await tester.tap(find.byTooltip('Remove search'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tasks.search.chip')), findsNothing);
+      expect(card('p-0002'), findsOneWidget);
+      expect(find.byKey(const Key('tasks.results')), findsNothing);
+    });
 
     testWidgets('filters loaded cards as you type and sends no request', (
       tester,

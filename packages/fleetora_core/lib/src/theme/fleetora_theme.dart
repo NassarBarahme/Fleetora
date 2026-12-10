@@ -92,7 +92,7 @@ abstract final class FleetoraTheme {
         color: FleetoraColors.surface,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(FleetoraRadius.card),
           side: const BorderSide(color: FleetoraColors.border),
         ),
       ),

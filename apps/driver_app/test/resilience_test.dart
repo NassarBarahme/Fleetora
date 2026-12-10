@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
+import 'support/ui.dart';
 import 'support/task_fixtures.dart';
 import 'tasks/task_actions_test.dart' show confirmDialog, detail;
 import 'tasks/task_details_test.dart' show openDetails, overrides;
@@ -341,7 +342,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'Secret123');
       await tester.tap(find.widgetWithText(FleetoraButton, 'Sign in'));
       await tester.pumpAndSettle();
-      expect(find.text('Task details'), findsOneWidget);
+      expect(find.text('Parcel details'), findsOneWidget);
       expect(find.text('Start delivery'), findsOneWidget);
       // Never replayed after the new sign-in either.
       expect(_count(backend, 'POST $_parcel/start-delivery'), 1);
@@ -352,19 +353,13 @@ void main() {
       backend
         ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}))
         ..on('POST /driver/auth/signin', (_) => ok(tokenPair('2')));
-      await tester.tap(find.text('Profile').hitTestable());
-      await tester.pumpAndSettle();
-      final logOut = find.widgetWithText(FleetoraButton, 'Log out');
-      await tester.scrollUntilVisible(logOut, 200, scrollable: find.byType(Scrollable).last);
-      await tester.pumpAndSettle();
-      await tester.tap(logOut.hitTestable());
-      await tester.pumpAndSettle();
+      await signOutFromProfile(tester);
       expect(find.text('Your session ended, please sign in again'), findsNothing);
       await tester.enterText(find.widgetWithText(TextField, 'Phone number'), '0599100202');
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'Secret123');
       await tester.tap(find.widgetWithText(FleetoraButton, 'Sign in'));
       await tester.pumpAndSettle();
-      expect(find.text('Task details'), findsNothing);
+      expect(find.text('Parcel details'), findsNothing);
       expect(find.text('My tasks'), findsOneWidget);
     });
   });

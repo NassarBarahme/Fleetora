@@ -72,7 +72,15 @@ Future<void> openDetails(
 /// Drags the details down until [finder] has been built (lazy list).
 Future<void> reveal(WidgetTester tester, Finder finder) async {
   for (var i = 0; i < 30 && finder.evaluate().isEmpty; i++) {
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -150));
+    // The details list (the tracking number in the app bar scrolls too).
+    await tester.drag(
+      find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last,
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
   }
   expect(finder, findsWidgets);
@@ -91,7 +99,7 @@ void main() {
   ) async {
     await openDetails(tester, backend, parcelJson(7));
     expect(backend.paths, contains('GET /driver/parcels/p-0007'));
-    expect(find.text('Task details'), findsOneWidget);
+    expect(find.text('Parcel details'), findsOneWidget);
     for (final text in [
       'Delivery failed',
       'Recipient 7',
@@ -193,6 +201,105 @@ void main() {
       expect(find.textContaining('Server message'), findsNothing);
     },
   );
+
+  testWidgets('OD-166: title, tracking number under it with Copy, a header '
+      'block, and one card per section', (tester) async {
+    await openDetails(tester, backend, {
+      ...parcelJson(7, status: 'OUT_FOR_DELIVERY'),
+      'priority': 'URGENT',
+    });
+    expect(find.text('Parcel details'), findsOneWidget);
+    final appBar = find.byType(AppBar);
+    expect(
+      find.descendant(
+        of: appBar,
+        matching: find.byKey(const Key('details.tracking')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: appBar,
+        matching: find.byKey(const Key('details.copyTracking')),
+      ),
+      findsOneWidget,
+    );
+    final badges = tester
+        .widgetList<StatusBadge>(find.byType(StatusBadge))
+        .map((b) => b.status)
+        .take(2);
+    expect(badges, ['OUT_FOR_DELIVERY', 'URGENT']);
+    expect(find.text('Last updated: 12:00 PM'), findsOneWidget);
+    // COD: amount and the cash method.
+    await reveal(tester, find.text('Collection method'));
+    expect(find.text('Cash'), findsOneWidget);
+    // Notes only with instructions or customer notes.
+    await reveal(tester, find.text('Notes'));
+    expect(find.text('Ring twice'), findsOneWidget);
+  });
+
+  testWidgets(
+    'nothing to collect and no notes: "No collection", no Notes card',
+    (tester) async {
+      await openDetails(tester, backend, {
+        ...parcelJson(7, status: 'OUT_FOR_DELIVERY'),
+        'amountToCollect': '0.00',
+        'instructions': null,
+        'customerNotes': null,
+      });
+      await reveal(tester, find.byKey(const Key('details.noCod')));
+      await reveal(tester, find.text('Delivery attempts'));
+      expect(find.text('Notes'), findsNothing);
+      expect(find.text('Collection method'), findsNothing);
+    },
+  );
+
+  testWidgets('the landmark is highlighted in the Address card', (
+    tester,
+  ) async {
+    await openDetails(
+      tester,
+      backend,
+      parcelJson(7, status: 'OUT_FOR_DELIVERY'),
+    );
+    await reveal(tester, find.byKey(const Key('details.landmark')));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('details.landmark')),
+        matching: find.text('Near the mosque'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sticky action bar: one full-width primary, the failed action '
+      'as a text action', (tester) async {
+    await openDetails(tester, backend, {
+      ...parcelJson(7, status: 'OUT_FOR_DELIVERY'),
+      'amountToCollect': '0.00',
+    });
+    final bar = find.byType(ActionBar);
+    expect(bar, findsOneWidget);
+    final primary = tester.widget<FleetoraButton>(
+      find.descendant(
+        of: bar,
+        matching: find.widgetWithText(FleetoraButton, 'Confirm delivery'),
+      ),
+    );
+    expect(primary.variant, FleetoraButtonVariant.primary);
+    expect(primary.expand, isTrue);
+    final secondary = tester.widget<FleetoraButton>(
+      find.descendant(
+        of: bar,
+        matching: find.widgetWithText(FleetoraButton, 'Record failed delivery'),
+      ),
+    );
+    expect(secondary.variant, FleetoraButtonVariant.ghost);
+    // Docked: it stays put while the details scroll.
+    final top = tester.getTopLeft(bar).dy;
+    await reveal(tester, find.text('Delivery attempts'));
+    expect(tester.getTopLeft(bar).dy, top);
+  });
 
   for (final (code, heading) in [('en', 'Recipient'), ('ar', 'المستلم')]) {
     testWidgets(

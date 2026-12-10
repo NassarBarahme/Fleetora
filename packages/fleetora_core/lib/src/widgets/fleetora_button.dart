@@ -4,7 +4,18 @@ import '../theme/fleetora_colors.dart';
 
 /// Button hierarchy of DESIGN_SYSTEM.md (web `Button`): one amber primary per
 /// screen, secondary by default.
-enum FleetoraButtonVariant { primary, secondary, outline, ghost, danger }
+/// 0.7.0: `navy` (filled navy, white text) for a strong action that is not the
+/// screen's amber primary, and `dangerOutline` (danger text and border on the
+/// surface) for a destructive action that is not a confirmation.
+enum FleetoraButtonVariant {
+  primary,
+  secondary,
+  outline,
+  ghost,
+  danger,
+  navy,
+  dangerOutline,
+}
 
 class FleetoraButton extends StatelessWidget {
   const FleetoraButton({
@@ -63,6 +74,18 @@ class FleetoraButton extends StatelessWidget {
         FleetoraColors.surface,
         FleetoraColors.dangerHover,
         BorderSide.none,
+      ),
+      FleetoraButtonVariant.navy => (
+        FleetoraColors.navy,
+        FleetoraColors.surface,
+        FleetoraColors.navyHover,
+        BorderSide.none,
+      ),
+      FleetoraButtonVariant.dangerOutline => (
+        FleetoraColors.surface,
+        FleetoraColors.danger,
+        FleetoraColors.dangerTone.background,
+        const BorderSide(color: FleetoraColors.danger),
       ),
     };
     final primary = variant == FleetoraButtonVariant.primary;

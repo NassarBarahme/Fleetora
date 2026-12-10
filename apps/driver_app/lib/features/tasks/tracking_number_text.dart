@@ -19,8 +19,20 @@ String middleEllipsis(String value, int keep) {
 /// middle, never its prefix or tail. The full number is what is announced,
 /// and Task details shows it whole and copyable.
 class TrackingNumberText extends StatelessWidget {
-  const TrackingNumberText(this.trackingNumber, {super.key, this.textKey});
+  const TrackingNumberText(
+    this.trackingNumber, {
+    super.key,
+    this.textKey,
+    this.alignment = AlignmentDirectional.centerStart,
+    this.shrinkWrap = false,
+  });
   final String trackingNumber;
+
+  /// Where the line sits in its space (the card puts it at the end).
+  final AlignmentGeometry alignment;
+
+  /// As wide as the number (for a Wrap), instead of the whole line.
+  final bool shrinkWrap;
 
   /// Key of the inner [Text], for tests.
   final Key? textKey;
@@ -67,7 +79,8 @@ class TrackingNumberText extends StatelessWidget {
             shown = middleEllipsis(full, low);
           }
           return Align(
-            alignment: AlignmentDirectional.centerStart,
+            alignment: alignment,
+            widthFactor: shrinkWrap ? 1 : null,
             child: Text(
               shown,
               key: textKey,

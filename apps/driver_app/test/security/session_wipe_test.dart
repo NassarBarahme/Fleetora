@@ -1,7 +1,6 @@
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/core/session/driver_session.dart';
 import 'package:fleetora_driver/features/location/sharing_controller.dart';
-import 'package:fleetora_driver/features/profile/profile_page.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
 import 'package:fleetora_driver/features/tasks/task_summary.dart';
 import 'package:fleetora_driver/features/tasks/tasks_list_controller.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../location/location_fakes.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import '../tasks/task_actions_test.dart' show detail;
 
@@ -68,18 +68,7 @@ void main() {
   testWidgets('sign-out wipes tokens, tasks, parcel and sharing', (tester) async {
     final container = await signedInSharingOnDetails(tester);
     final stops = backend.paths.where((p) => p.startsWith('DELETE /driver/location/sharing')).length;
-    await tester.tap(find.text('Profile').hitTestable());
-    await tester.pumpAndSettle();
-    final logOut = find.widgetWithText(FleetoraButton, 'Log out');
-    await tester.scrollUntilVisible(
-      logOut,
-      200,
-      scrollable: find.descendant(of: find.byType(ProfilePage), matching: find.byType(Scrollable)).first,
-    );
-    await tester.ensureVisible(logOut);
-    await tester.pumpAndSettle();
-    await tester.tap(logOut.hitTestable());
-    await tester.pumpAndSettle();
+    await signOutFromProfile(tester);
     expectWiped(tester, container);
     // Sharing was stopped on the server before the session ended.
     expect(backend.paths.where((p) => p.startsWith('DELETE /driver/location/sharing')).length, stops + 1);

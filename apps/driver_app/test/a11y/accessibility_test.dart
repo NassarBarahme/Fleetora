@@ -6,6 +6,7 @@ import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/features/tasks/tasks_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,15 @@ Future<void> _expectAccessible(
       if (_interactive(data) && _name(data).trim().isEmpty) data.toString(),
   ];
   expect(unnamed, isEmpty, reason: '$screen: interactive nodes without a name');
+  // A button TalkBack cannot activate (its tap hidden by a wrapper).
+  final inert = [
+    for (final data in walk)
+      if (data.flagsCollection.isButton &&
+          data.flagsCollection.isEnabled != Tristate.isFalse &&
+          !data.hasAction(SemanticsAction.tap))
+        _name(data),
+  ];
+  expect(inert, isEmpty, reason: '$screen: buttons without a tap action');
   // A screen has a header; a dialog names its route instead (Android reads
   // the dialog's name when it opens).
   final namedRoute = find.semantics.byPredicate((node) {
@@ -344,7 +354,7 @@ void main() {
     }
   });
 
-  testWidgets('reduced motion: loading shows a static icon, no spinner', (
+  testWidgets('reduced motion: loading shows static skeletons, no spinner', (
     tester,
   ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -370,7 +380,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.byType(LoadingState), findsOneWidget);
+    // OD-166: static skeleton cards, never a spinner.
+    expect(find.byKey(const Key('tasks.skeletons')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     pending.complete(pageResponse(const [], 1, 25));
     await tester.pumpAndSettle();

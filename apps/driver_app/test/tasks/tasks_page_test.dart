@@ -48,6 +48,7 @@ Future<void> signedIn(
   Locale locale = const Locale('en'),
   Map<String, Object?>? identity,
   bool settle = true,
+  List<Override> overrides = const [],
 }) async {
   backend.on('GET /driver/auth/me', (_) => ok(identity ?? me()));
   await pumpApp(
@@ -55,7 +56,7 @@ Future<void> signedIn(
     backend,
     MemoryTokens(Tokens.fromJson(tokenPair('1'))),
     locale: locale,
-    overrides: fixedClock,
+    overrides: [...fixedClock, ...overrides],
     settle: settle,
   );
 }
@@ -78,7 +79,8 @@ void main() {
   setUp(() => backend = FakeBackend());
 
   testWidgets(
-    'shows the Loading state while the first page loads, never Empty',
+    'shows three skeleton cards while the first page loads, announced as '
+        'loading, never Empty',
     (tester) async {
       final pending = Completer<ResponseBody>();
       // The list read waits; the summary's 1-item reads (OD-154) answer.
@@ -89,11 +91,21 @@ void main() {
             : pending.future,
       );
       await signedIn(tester, backend, settle: false);
-      await pumpUntil(tester, find.text('Loading your tasks…'));
+      final skeletons = find.byKey(const Key('tasks.skeletons'));
+      await pumpUntil(tester, skeletons);
+      expect(skeletons, findsOneWidget);
       expect(
-        find.widgetWithText(LoadingState, 'Loading your tasks…'),
-        findsOneWidget,
+        find.descendant(of: skeletons, matching: find.byType(Card)),
+        findsNWidgets(3),
       );
+      // Static placeholders: no spinner (reduced motion is respected).
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(skeletons),
+        isSemantics(label: 'Loading your tasks…', isLiveRegion: true),
+      );
+      semantics.dispose();
       expect(find.byType(EmptyState), findsNothing);
       pending.complete(pageResponse([], 1, 25));
       await tester.pumpAndSettle();
@@ -149,11 +161,12 @@ void main() {
         'Out for delivery',
         'Urgent',
         'Rana Odeh',
+        // Address parts keep their own direction (isolates, OD-166).
         'Nablus, Rafidia Street 3',
         '117.50 ₪',
       ]) {
         expect(
-          find.descendant(of: first, matching: find.text(text)),
+          find.descendant(of: first, matching: find.textContaining(text)),
           findsOneWidget,
           reason: text,
         );

@@ -116,8 +116,8 @@
     "ar": "جارٍ تحميل مهام أخرى…"
   },
   "details_title": {
-    "en": "Task details",
-    "ar": "تفاصيل المهمة"
+    "en": "Parcel details",
+    "ar": "تفاصيل الطرد"
   },
   "details_loading": {
     "en": "Loading the task…",
@@ -414,5 +414,69 @@
   "currency_EUR": {
     "en": "euros",
     "ar": "يورو"
+  },
+  "tasks_searchOpen": {
+    "en": "Search tasks",
+    "ar": "البحث في المهام"
+  },
+  "tasks_searchClose": {
+    "en": "Close search",
+    "ar": "إغلاق البحث"
+  },
+  "tasks_searchChip": {
+    "en": "Search: QUERY",
+    "ar": "بحث: QUERY"
+  },
+  "tasks_searchChipClear": {
+    "en": "Remove search",
+    "ar": "إزالة البحث"
+  },
+  "tab_ALL": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "tab_ASSIGNED": {
+    "en": "Assigned",
+    "ar": "مسند"
+  },
+  "tab_OUT_FOR_DELIVERY": {
+    "en": "Out for delivery",
+    "ar": "قيد التوصيل"
+  },
+  "tab_FAILED_DELIVERY": {
+    "en": "Failed",
+    "ar": "تعذّر"
+  },
+  "tasks_results": {
+    "en": "Results: COUNT",
+    "ar": "النتائج: COUNT"
+  },
+  "tasks_emptyHint": {
+    "en": "Tasks appear here when your company assigns them to you.",
+    "ar": "تظهر المهام هنا عندما تُسندها إليك شركتك."
+  },
+  "tasks_noCod": {
+    "en": "No collection",
+    "ar": "بدون تحصيل"
+  },
+  "details_notes": {
+    "en": "Notes",
+    "ar": "ملاحظات"
+  },
+  "details_codMethod": {
+    "en": "Collection method",
+    "ar": "طريقة التحصيل"
+  },
+  "details_cash": {
+    "en": "Cash",
+    "ar": "نقداً"
+  },
+  "a11y_account": {
+    "en": "Account status: VALUE",
+    "ar": "حالة الحساب: VALUE"
+  },
+  "a11y_sharing": {
+    "en": "Location sharing: VALUE",
+    "ar": "مشاركة الموقع: VALUE"
   }
 }
