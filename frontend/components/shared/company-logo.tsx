@@ -9,7 +9,7 @@ export function companyInitials(name: string): string {
   return letters.join("").toLocaleUpperCase() || "?";
 }
 
-const sizes = { 32: "size-8 text-xs", 36: "size-9 text-sm", 40: "size-10 text-sm", 72: "size-[4.5rem] text-2xl", 96: "size-24 text-3xl" } as const;
+const sizes = { 32: "size-8 text-xs", 36: "size-9 text-sm", 40: "size-10 text-sm", 48: "size-12 text-base", 72: "size-[4.5rem] text-2xl", 96: "size-24 text-3xl" } as const;
 export type CompanyLogoSize = keyof typeof sizes;
 
 type Props = {
@@ -18,6 +18,8 @@ type Props = {
   className?: string;
   /** "circle" is the header chip; everywhere else the logo is a rounded tile. */
   shape?: "tile" | "circle";
+  /** "contain" (the sidebar frame, OD-220) shows the whole logo on a light, padded background; it is never cropped. */
+  fit?: "cover" | "contain";
   /** With the version of the company's logo (from the session), the logo image is shown. */
   companyId?: string;
   version?: number | null;
@@ -34,7 +36,7 @@ export function CompanyLogo({ companyId, version, ...rest }: Props) {
   return <LogoTile key={`${companyId}:${version}`} src={companyId && version ? `/api/company/logo?c=${encodeURIComponent(companyId)}&v=${version}` : null} {...rest} />;
 }
 
-function LogoTile({ name, size = 40, className, shape = "tile", src }: Omit<Props, "companyId" | "version"> & { src: string | null }) {
+function LogoTile({ name, size = 40, className, shape = "tile", fit = "cover", src }: Omit<Props, "companyId" | "version"> & { src: string | null }) {
   const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
   const image = useRef<HTMLImageElement>(null);
   // An image that finished loading before hydration never reports it again.
@@ -48,6 +50,6 @@ function LogoTile({ name, size = 40, className, shape = "tile", src }: Omit<Prop
     {/* eslint-disable-next-line @next/next/no-img-element -- a private, cookie-authenticated image that the Next image optimizer must not fetch */}
     {src && state !== "failed" && <img ref={image} src={src} alt="" draggable={false} decoding="async"
       onLoad={() => setState("loaded")} onError={() => setState("failed")}
-      className={cn("absolute inset-0 size-full object-cover", state === "loaded" ? "opacity-100" : "opacity-0")} />}
+      className={cn("absolute inset-0 size-full", fit === "contain" ? "bg-surface object-contain p-1" : "object-cover", state === "loaded" ? "opacity-100" : "opacity-0")} />}
   </span>;
 }

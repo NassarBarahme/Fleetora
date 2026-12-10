@@ -48,6 +48,8 @@ const english = {
   "Delivery pricing": "Delivery pricing",
   "Final customer payable": "Final customer payable",
   "Account & security": "Account & security",
+  "Account menu": "Account menu",
+  "Powered by Fleetora": "Powered by Fleetora",
   "Company settings": "Company settings",
   "Team": "Team",
   "Primary navigation": "Primary navigation",
@@ -544,6 +546,8 @@ const arabic: Record<TranslationKey, string> = {
 
   "Vehicles": "المركبات",
   "Account & security": "الحساب والأمان",
+  "Account menu": "قائمة الحساب",
+  "Powered by Fleetora": "بدعم من Fleetora",
   "Company settings": "إعدادات الشركة",
   "Team": "الفريق",
   "Primary navigation": "التنقل الرئيسي",
