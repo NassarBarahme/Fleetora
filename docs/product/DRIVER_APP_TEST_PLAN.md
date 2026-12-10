@@ -387,3 +387,24 @@ Local stack rebuilt from this branch (only if you own it); `docker-compose.yml` 
 3. **Admin delivers with the collection:** same call with `$adminHeaders` and the body `@{ revision = $p.revision; outcome = 'DELIVERED'; amount = '<amount to collect>'; currency = 'ILS'; method = 'BANK_TRANSFER'; idempotencyKey = ('qa_' + [guid]::NewGuid().ToString('N')) }`. Expected: 200, status Delivered; the parcel shows the collection with method Bank transfer recorded by the admin, a goods ledger entry and "COD collected" in history. Repeat the same body: 200 and still one collection. A wrong amount on another parcel: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`.
 4. **Nothing to collect:** an OUT_FOR_DELIVERY parcel without COD delivers for the operations user without a collection, as before.
 5. **Flag off:** set `STAFF_COD_DELIVERY_ENFORCED: "false"` locally (do not commit), restart the backend (only if you own the stack), repeat step 2. Expected: 200 as today, no collection; collect afterwards with "Record COD collection" (OD-148). Restore the file.
+
+## Driver app COD delivery (`feature/driver-app-cod`, OD-160)
+
+Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or the phone's LAN address), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
+
+### Flag on (`DRIVER_COD_DELIVERY_ENABLED: "true"`, the local Docker default)
+
+1. **Dialog:** open a COD parcel. Expected: "Confirm delivery" ("تأكيد التسليم") is enabled, no "Collection isn't available" line. Tap it: Cancel first, and the text starts "Collect 12.50 ₪ in cash" (Arabic "حصّل 12.50 ₪ نقدًا"), the amount exactly as on the card. Cancel: nothing changes.
+2. **Deliver:** tap again and confirm. Expected: toast "Delivery confirmed.", status Delivered, the task leaves the list. Web admin: one COD collection, method Cash, the driver's name, the same amount; history "COD collected".
+3. **No connection:** on another COD parcel turn on airplane mode and confirm. Expected: the dialog stays open with "We couldn't confirm the delivery was saved. Tap Confirm delivery to try again; it will not be recorded twice." Turn airplane mode off and tap Confirm delivery again. Expected: delivered, and in the web admin exactly one collection (the retry reused the same request key).
+4. **Closed after no connection:** repeat step 3 but tap Cancel instead of retrying. Expected: the parcel reloads and the notice says it was not saved (or shows the new status); nothing is sent later, also after closing and reopening the app.
+5. **Amount changed:** open a COD parcel on the phone, change its amount to collect from the web admin (or use a parcel whose amount you edited before it was out for delivery), then confirm on the phone. Expected: the dialog closes; the notice "The amount to collect changed, so the parcel was reloaded. … Amount to collect: <new amount>."; the next dialog shows the new amount.
+6. **Customer can't pay:** "Record failed delivery", choose "Customer cannot pay the amount" ("المبلغ غير متوفر لدى العميل"). Expected: status Delivery failed with that reason in Attempts; no collection.
+7. **Double tap:** tap Confirm delivery twice quickly in the dialog. Expected: one delivery and one collection.
+8. **Suspended:** suspend the driver in the web admin, pull to refresh. Expected: no action bar on the COD parcel.
+9. **Size and language:** Android font size largest (about 130%), Arabic then English. Expected: the dialog text and buttons fit without overflow, the amount reads left-to-right inside the Arabic sentence.
+
+### Flag off (`DRIVER_COD_DELIVERY_ENABLED: "false"` locally, not committed; restart the backend only if you own the stack)
+
+10. **Not enabled:** confirm delivery on a COD parcel. Expected: the dialog closes; the notice "Cash delivery isn't enabled for your company yet. Contact your company." ("التسليم مع تحصيل المبلغ غير مفعّل لشركتك بعد. تواصل مع شركتك."); "Confirm delivery" is now disabled with that line under it; "Record failed delivery" still works. Web admin: no collection, the parcel stays Out for delivery.
+11. **Nothing to collect:** a parcel with nothing to collect still delivers as before (plain confirm dialog). Set the flag back to `"true"` afterwards.

@@ -11,6 +11,7 @@ import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
 import 'parcel_number.dart';
+import 'data/idempotency_key.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'task_actions.dart';
@@ -69,17 +70,25 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
   /// next attempt (never only a toast, OD-129).
   String? _notice;
 
+  /// 409 `COD_REQUIRED` with the full body (OD-147): COD delivery is off for
+  /// the company, so Confirm delivery stays disabled on this screen.
+  bool _codNotEnabled = false;
+
   void _refreshList() => ref.invalidate(tasksListProvider);
 
   /// Sends one write with the revision on screen, then refreshes; a failure
   /// is explained on the page and never replayed. Runs inside the
   /// ConfirmDialog or the reason sheet, which stay pending (and the ActionBar
-  /// disabled) until it completes, so a write is never sent twice. Never throws.
+  /// disabled) until it completes, so a write is never sent twice. Never
+  /// throws, except an unknown outcome when [rethrowUncertain] is set: the COD
+  /// dialog then stays open to retry with the same key (OD-160).
   Future<void> _write(
     ParcelDetail detail,
     DriverAction action, {
     String? reason,
     String? note,
+    CodCollection? collection,
+    bool rethrowUncertain = false,
   }) async {
     final task = detail.task;
     final repository = ref.read(tasksRepositoryProvider);
@@ -93,6 +102,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         DriverAction.delivered => repository.delivered(
           task.parcelId,
           revision: task.revision,
+          collection: collection,
         ),
         DriverAction.failed => repository.failed(
           task.parcelId,
@@ -102,6 +112,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         ),
       };
     } on Object catch (error) {
+      if (rethrowUncertain && isUncertainOutcome(error)) rethrow;
       if (mounted) await _explain(actionFailureOf(error), task);
       return;
     }
@@ -132,11 +143,18 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
     }
     if (failure.refreshList) _refreshList();
+    if (failure.codNotEnabled) setState(() => _codNotEnabled = true);
     if (failure.reload) {
       try {
         final fresh = await ref.refresh(parcelDetailProvider(widget.id).future);
         final status = fresh.task.status;
-        if (status != before.status) {
+        if (failure.messageKey == 'action_amountChanged') {
+          // OD-160: the server's new amount, formatted, never computed here.
+          final amount = ltrIsolate(
+            formatMoney(fresh.task.amountToCollect, fresh.task.currency),
+          );
+          text = '$text ${tr('action_nowAmount').replaceAll('AMOUNT', amount)}';
+        } else if (status != before.status) {
           text =
               '$text ${tr('action_nowStatus').replaceAll('STATUS', tr(statusKey(status)))}';
         } else if (failure.messageKey == 'action_unknownOutcome') {
@@ -199,9 +217,69 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     );
   }
 
+  /// OD-160: Confirm delivery of a parcel with an amount to collect. The
+  /// dialog names the server's amount and currency (OD-123) and needs an
+  /// explicit confirm. Its idempotency key is made when it opens and reused
+  /// for every retry inside it until a final answer (success or a refusal);
+  /// a new dialog is a new attempt with a new key. Nothing is kept or
+  /// replayed after the dialog closes (BR-123).
+  Future<void> _confirmCod(ParcelDetail detail) async {
+    final task = detail.task;
+    final tr = context.tr;
+    final collection = CodCollection(
+      amount: task.amountToCollect,
+      currency: task.currency,
+      idempotencyKey: ref.read(idempotencyKeyProvider)(),
+    );
+    Future<void>? inFlight;
+    Object? uncertain;
+    Future<void> send() async {
+      try {
+        await _write(
+          detail,
+          DriverAction.delivered,
+          collection: collection,
+          rethrowUncertain: true,
+        );
+        uncertain = null;
+      } on Object catch (error) {
+        uncertain = error;
+        rethrow;
+      } finally {
+        inFlight = null;
+      }
+    }
+
+    final label = tr('action_deliver');
+    final amount = ltrIsolate(formatMoney(task.amountToCollect, task.currency));
+    final confirmed = await showConfirmDialog(
+      context,
+      title: label,
+      consequence: withParcelNumber(
+        tr('action_deliverCodConsequence').replaceAll('AMOUNT', amount),
+        task.trackingNumber,
+        tr,
+      ),
+      confirmLabel: label,
+      cancelLabel: tr('cancel'),
+      // A second tap in the same frame, before the dialog shows its pending
+      // state, must not send again: it waits forever and the first one closes
+      // the dialog.
+      onConfirm: () => inFlight == null
+          ? inFlight = send()
+          : Completer<void>().future,
+      errorText: (_) => tr('action_codRetry'),
+    );
+    // Closed after an unknown outcome: compare with the server first.
+    final unknown = uncertain;
+    if (!confirmed && unknown != null && mounted) {
+      await _explain(actionFailureOf(unknown), task);
+    }
+  }
+
   /// OD-133: Start and Confirm ask through ConfirmDialog, which runs the
   /// write; Record failed delivery opens its reason sheet, which is its
-  /// confirmation and runs the write.
+  /// confirmation and runs the write. A COD delivery has its own dialog.
   ActionSpec _spec(ParcelDetail detail, DriverAction action, {String? reason}) {
     final label = context.tr(switch (action) {
       DriverAction.startDelivery => 'action_start',
@@ -227,6 +305,17 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
                 _write(detail, action, reason: choice, note: note),
           ),
         ),
+      );
+    }
+    if (action == DriverAction.delivered && detail.task.hasAmountToCollect) {
+      return ActionSpec(
+        label: label,
+        icon: icon,
+        disabledReason: _codNotEnabled
+            ? context.tr('error_codNotEnabled')
+            : reason,
+        // Like the reason sheet: the modal dialog covers the bar while open.
+        onPressed: () async => unawaited(_confirmCod(detail)),
       );
     }
     final start = action == DriverAction.startDelivery;
@@ -257,11 +346,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     return ActionBar(
       // A new revision is a new bar: no state survives a reload.
       key: ValueKey('actions.${detail.task.revision}'),
-      primary: _spec(
-        detail,
-        plan.primary,
-        reason: plan.codBlocked ? context.tr('action_codBlocked') : null,
-      ),
+      primary: _spec(detail, plan.primary),
       secondary: secondary == null ? null : _spec(detail, secondary),
     );
   }

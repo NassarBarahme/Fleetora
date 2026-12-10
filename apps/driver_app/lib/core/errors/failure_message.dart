@@ -14,7 +14,10 @@ String failureMessageKey(ApiFailure failure) {
     'PARCEL_NOT_FOUND' => 'error_parcelNotFound',
     'REVISION_CONFLICT' => 'error_revisionConflict',
     'INVALID_TRANSITION' => 'error_invalidTransition',
-    'COD_REQUIRED' => 'error_codRequired',
+    'COD_REQUIRED' => 'error_codNotEnabled',
+    'AMOUNT_MISMATCH' => 'action_amountChanged',
+    'COLLECTION_EXISTS' => 'action_collectionExists',
+    'IDEMPOTENCY_KEY_REUSED' => 'action_requestReused',
     _ => null,
   };
   if (byCode != null) return byCode;

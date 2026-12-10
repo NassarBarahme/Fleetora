@@ -17,7 +17,11 @@ void main() {
       'PARCEL_NOT_FOUND': 'error_parcelNotFound',
       'REVISION_CONFLICT': 'error_revisionConflict',
       'INVALID_TRANSITION': 'error_invalidTransition',
-      'COD_REQUIRED': 'error_codRequired',
+      // OD-160: with the full body this means COD delivery is off for the company.
+      'COD_REQUIRED': 'error_codNotEnabled',
+      'AMOUNT_MISMATCH': 'action_amountChanged',
+      'COLLECTION_EXISTS': 'action_collectionExists',
+      'IDEMPOTENCY_KEY_REUSED': 'action_requestReused',
     };
     expected.forEach((code, copy) {
       expect(
