@@ -1115,3 +1115,14 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | Location on a weak network: point dropped, calm "connection lost, still sharing", backoff 15/30/60/120 s, no stop | `lib/features/location/sharing_controller.dart` (`backoffAfter`), `sharing_card.dart` | `test/location/sharing_controller_test.dart` "OD-161 weak network …" |
 | Error states: 5xx short message + Retry, never the server text; a 5xx is not offline | existing `ErrorView` | "Tasks: a 5xx …", "Task details: a 5xx …" |
 | Core 0.6.0: confirm runs once even for two taps in one frame; driver local guard removed | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`; `task_details_page.dart` | core `confirm_dialog_test.dart` "a second confirm tap …"; `cod_delivery_test.dart` "double tap on Confirm sends once" |
+
+## OD-219 - Company-first header (`platform/company-first-header`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-219 sidebar and drawer show the Fleetora mark without the word "Fleetora" (accessible name kept); no company identity there (OD-216) | `fe/components/layout/app-shell.tsx#FleetoraBrand` | `company-header.browser.spec.ts` (sidebar, drawer; en, ar); `dashboard.browser.spec.ts` (sidebar brand) |
+| OD-219 header starts with the company mark and one-line name, then the page title; the end holds only the language control; the navigation button leads below 1024px; the name text is hidden below 640px; 40px targets | `app-shell.tsx#AppShell`, `fe/features/company-hq/company-chip.tsx` | `company-header.browser.spec.ts` (order at 1440, 1024; 390px; name truncation; en, ar); `dashboard.browser.spec.ts` shared header; `company-hq.browser.spec.ts` chip |
+| OD-219 city and status only in the company menu (administrators); no header badge | `company-chip.tsx` | `company-hq.browser.spec.ts` (chip, HQ save); `company-header.browser.spec.ts` |
+| OD-219 tab title is `Page \| Company name` for a company user, `Page \| Fleetora` on sign-in and in the platform console | `app-shell.tsx` (`document.title`); `app/layout.tsx` template unchanged | `company-header.browser.spec.ts` (tab title, sign-in, platform) |
+
+Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two sign-in and platform title guards already passed). After it: isolated Playwright run of dashboard, company-hq, company-logo and fleet browser specs, 166 tests, 164 passed; the 2 failures (`fleet.browser.spec.ts` headquarters dialog and panning, the city option never listed) fail identically on the base branch before this change and are not caused by it. `tsc`, `tsc -p tests/tsconfig.server.json` and ESLint clean. Not run: backend (no backend change), a live backend.
