@@ -38,6 +38,6 @@ import { LookupRepository } from './lookup.repository.js';
     ParcelDashboardRepository,
     OverviewRepository,
   ],
-  exports: [ParcelOperationsRepository, ParcelFinanceRepository],
+  exports: [ParcelOperationsRepository, ParcelFinanceRepository, ParcelStore],
 })
 export class ParcelsModule {}

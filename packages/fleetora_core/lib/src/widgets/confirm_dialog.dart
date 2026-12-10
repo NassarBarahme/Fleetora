@@ -63,6 +63,9 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
   String? _error;
 
   Future<void> _confirm() async {
+    // A second tap in the same frame still reaches this handler before the
+    // pending button is rebuilt: only the first one runs the write.
+    if (_pending) return;
     final onConfirm = widget.onConfirm;
     if (onConfirm == null) {
       Navigator.of(context).pop(true);
@@ -125,7 +128,7 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
                 ? FleetoraButtonVariant.danger
                 : FleetoraButtonVariant.primary,
             pending: _pending,
-            onPressed: _confirm,
+            onPressed: _pending ? null : _confirm,
           ),
         ],
       ),

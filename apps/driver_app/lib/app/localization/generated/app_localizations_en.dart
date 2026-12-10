@@ -27,6 +27,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'offboardedBody': 'Your company has ended your work as a driver, so the app is closed for this account. Contact your company if you think this is a mistake.',
       'error_network':
           'Cannot reach the server. Check your connection and try again.',
+      'connection_offline': 'No connection. Showing what was loaded last; actions need the connection.',
+      'connection_syncing': 'Reconnecting…',
       'error_invalidCredentials': 'The phone number or password is incorrect.',
       'error_invalidPhone':
           'Enter a valid phone number, for example 059 123 4567.',
@@ -42,7 +44,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'error_revisionConflict': 'This parcel changed. Reload it and try again.',
       'error_invalidTransition':
           'This action is not allowed for the parcel\'s current status.',
-      'error_codRequired': 'This parcel has an amount to collect and cannot be delivered from this app version.',
+      'error_codNotEnabled': 'Cash delivery isn’t enabled for your company yet. Contact your company.',
       'error_validation':
           'Some details are not valid. Check them and try again.',
       'error_forbidden': 'You do not have access to this.',
@@ -88,6 +90,7 @@ class AppLocalizationsEn extends AppLocalizations {
           'Location access is blocked. Allow it in the app settings.',
       'sharing_endedServer':
           'Location sharing stopped. Start it again if you want to.',
+      'sharing_connectionLost': 'Connection lost. Sharing stays on; your location is sent again when the connection is back.',
       'sharing_endedAccount':
           'Location sharing stopped because your account status changed.',
       'sharing_alreadyActive': 'Location sharing is already on.',
@@ -127,7 +130,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'status_FAILED_DELIVERY': 'Delivery failed',
       'priority_HIGH': 'High',
       'priority_URGENT': 'Urgent',
+      'tasks_searchLabel': 'Search tasks',
+      'tasks_searchHint': 'Tracking number, name, phone or address',
+      'tasks_searchClear': 'Clear search',
+      'tasks_searchEmpty': 'No tasks match your search.',
+      'tasks_searchPartial': 'Search covers loaded tasks only.',
+      'tasks_summaryTitle': 'Open tasks',
       'tasks_tracking': 'Tracking number',
+      'details_callRecipient': 'Call recipient',
+      'details_navigate': 'Open in maps',
+      'details_mapsFailed': 'No maps app is available on this phone.',
       'details_copyTracking': 'Copy tracking number',
       'details_trackingCopied': 'Tracking number copied',
       'tasks_loading': 'Loading your tasks…',
@@ -193,8 +205,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'action_noteOptional': 'Note (optional)',
       'action_noteRequired': 'Note (required)',
       'action_noteRequiredError': 'Write a note that explains the reason.',
-      'action_codBlocked':
-          'Collection isn’t available in this version — contact operations',
+      'action_deliverCodConsequence': 'Collect AMOUNT in cash from the recipient. The parcel is recorded as delivered with this collection. This cannot be undone in the app.',
+      'action_codRetry': 'We couldn’t confirm the delivery was saved. Tap Confirm delivery to try again; it will not be recorded twice.',
+      'action_amountChanged': 'The amount to collect changed, so the parcel was reloaded. Check it, then confirm delivery again.',
+      'action_nowAmount': 'Amount to collect: AMOUNT.',
+      'action_collectionExists': 'A collection is already recorded for this parcel, so it was reloaded.',
+      'action_requestReused': 'This delivery request was already used with different details, so the parcel was reloaded. Check it, then try again.',
       'action_startDone': 'Delivery started.',
       'action_deliverDone': 'Delivery confirmed.',
       'action_failedDone': 'Failed delivery recorded.',

@@ -16,6 +16,7 @@ let validationMessages: string[] | null = null;
 let disconnect: boolean;
 let sessionStatus: number;
 let lookupSelected: Record<string, unknown> | null;
+let errorBody: unknown = null;
 let requests: {
   path: string;
   search?: string;
@@ -69,6 +70,7 @@ test.beforeAll(async () => {
       req.socket.destroy();
       return;
     }
+    if (errorBody) return res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(errorBody));
     if (validationMessages) return res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ message: validationMessages }));
     return res.writeHead(status, { "Content-Type": "application/json" }).end(
       JSON.stringify({
@@ -108,6 +110,7 @@ test.beforeEach(() => {
   disconnect = false;
   requests = [];
   lookupSelected = null;
+  errorBody = null;
 });
 test("parcel backend 400 returns safe field errors for recognized validation messages", async () => {
   validationMessages = ["recipientPhone private diagnostic", "secondaryPhone must be a phone", "pricingVersion must be longer", "companyId private diagnostic"];
@@ -320,4 +323,56 @@ test("shared combobox refuses foreign selected records and changed sessions", as
   requests = [];
   expect(await operationsForSession(jar, scope, { resource: "lookups", query: { kind: "merchants" } })).toEqual({ status: "changed" });
   expect(requests).toHaveLength(1);
+});
+
+test("OD-156 staff COD delivery forwards the collection with the transition and nothing else", async () => {
+  await operationsForSession(jar, scope, {
+    resource: "parcels",
+    id: parcelId,
+    action: "transition",
+    input: {
+      revision: 3,
+      status: "DELIVERED",
+      amount: "100.00",
+      currency: "ILS",
+      method: "BANK_TRANSFER",
+      note: "Paid at the door",
+      idempotencyKey: "fixture-delivery-key-0001",
+      companyId: "foreign",
+      collectedBy: "foreign",
+    },
+  });
+  expect(requests[1]).toMatchObject({ path: `/parcels/${parcelId}/transition`, method: "POST", context: company });
+  expect(requests[1].body).toEqual({
+    revision: 3,
+    status: "DELIVERED",
+    amount: "100.00",
+    currency: "ILS",
+    method: "BANK_TRANSFER",
+    note: "Paid at the door",
+    idempotencyKey: "fixture-delivery-key-0001",
+  });
+});
+for (const code of ["AMOUNT_MISMATCH", "COLLECTION_EXISTS", "IDEMPOTENCY_KEY_REUSED", "COD_REQUIRED"] as const)
+  test(`OD-156 a ${code} conflict keeps its code for the delivery dialog`, async () => {
+    status = 409;
+    errorBody = { success: false, statusCode: 409, code, message: "fixture", details: { amountToCollect: "100.00", currency: "ILS" } };
+    expect(
+      await operationsForSession(jar, scope, {
+        resource: "parcels",
+        id: parcelId,
+        action: "transition",
+        input: { revision: 3, status: "DELIVERED" },
+      }),
+    ).toEqual({ status: "conflict", code });
+  });
+test("OD-156 unknown conflict codes and company refusals are never read as delivery codes", async () => {
+  status = 409;
+  errorBody = { success: false, statusCode: 409, code: "SOMETHING_ELSE", message: "fixture" };
+  const transition: Operation = { resource: "parcels", id: parcelId, action: "transition", input: { revision: 3, status: "DELIVERED" } };
+  expect(await operationsForSession(jar, scope, transition)).toEqual({ status: "conflict" });
+  errorBody = { success: false, statusCode: 409, code: "SUBSCRIPTION_READ_ONLY", message: "fixture" };
+  expect(await operationsForSession(jar, scope, transition)).not.toHaveProperty("code");
+  errorBody = { success: false, statusCode: 409, code: "COD_REQUIRED", message: "fixture" };
+  expect(await operationsForSession(jar, scope, { resource: "collections", action: "create", input: { parcelId } })).toEqual({ status: "conflict" });
 });

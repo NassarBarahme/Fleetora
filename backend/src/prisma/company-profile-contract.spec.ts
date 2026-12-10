@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // The contract this migration ends at. Later migrations have their own guard specs.
-import contract from '../../migrations/snapshots/a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83/contract.json' with { type: 'json' };
-// The contract after the warehouse admin details, the parent of this migration.
-import previous from '../../migrations/snapshots/d1c80ce67e11ee8391fad4bfa2550b7c8f457b2dc6cb79324fd1b59126dcf655/contract.json' with { type: 'json' };
+import contract from '../../migrations/snapshots/b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d/contract.json' with { type: 'json' };
+// The contract after the history sequence migration, the parent of this migration (it also adds company_logos, see company-logo-contract.spec.ts).
+import previous from '../../migrations/snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract.json' with { type: 'json' };
 
 type Table = {
   columns: Record<string, { nullable: boolean; nativeType?: string }>;
@@ -14,7 +14,7 @@ describe('OD-212 company profile contact storage (additive)', () => {
   const before = previous.storage.namespaces.public.entries.table as unknown as Record<string, Table>;
 
   it('adds only the email, website and taxNumber columns to companies and no other table', () => {
-    expect(Object.keys(tables).sort()).toEqual(Object.keys(before).sort());
+    expect(Object.keys(tables).filter((name) => name !== 'company_logos').sort()).toEqual(Object.keys(before).sort());
     for (const [name, table] of Object.entries(before)) {
       if (name === 'companies') continue;
       expect(tables[name], name).toEqual(table);

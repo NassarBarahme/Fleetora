@@ -980,6 +980,14 @@ Test order, honestly: the 9 characterization tests were written first and passed
 
 Verification: isolated runner, every `*.auth-integration.spec.ts`: 44 files, 535 passed, 1 skipped (pre-existing Flutter-gated test); `cod-collection` 10/10; runner migrate + strict verify passed (no migration). Backend unit 1689/1689; typecheck, typecheck:test, lint clean; frontend tsc, lint, 779 action tests; both production builds pass. Docker compose build not run.
 
+## History order (`fix/status-history-order`, owner 2026-12-09)
+
+| Rule | Status | Code | Tests |
+| --- | --- | --- | --- |
+| OD-210 / OD-76 / OD-80 deterministic order of history lists | done | `contract.prisma` (`sequence BigInt @default(autoincrement())` on 7 history models); migration `20261209T1930_history_sequence` (additive, renumbers existing rows by time then physical order, postcheck cannot be skipped on data that needs it); ordered by `(time, sequence)` in `companies.repository.ts` (status history, activity), `platform-audit.repository.ts` (union, per source), `merchant-access.service.ts`, `parcel-operations.repository.ts`, `parcel-dashboard.repository.ts`, `merchant-parcels.repository.ts`, `company-subscription.repository.ts` | `be/prisma/event-order-contract.spec.ts`; `it/company-details.auth-integration.spec.ts` › "keeps the written order of status events that share one timestamp"; `it/platform-audit.auth-integration.spec.ts` › "lists events that share one timestamp…"; `it/history-sequence.migration-data.auth-integration.spec.ts` (rows inserted out of time order, equal timestamps, continuation of the sequence; fixture `10-history-sequence-order.sql`) |
+
+Verification, honestly (2026-12-09): backend unit 1691/1691, `tsc --noEmit`, `tsc -p tsconfig.tests.json` and oxlint clean, `prisma migration check` passed. Every `*.auth-integration.spec.ts` on the isolated runner: 46 migration-data tests and 493 passed, 1 skipped, 0 failed. The ordering specs were written first and failed. The migration-data spec fails when the backfill is skipped (postchecks forced true). Known limit: the audit CSV export is on `platform/owner-experience` and not on main; it reads the same repository query, so it follows this ordering once merged. Applying the migration to a database that already has `20261209T1839_warehouse_admin_details` needs the two migrations to be sequenced (both start from `6b1ed899`).
+
 ## Warehouse administration (`warehouses/admin-enhancements`, owner 2026-12-09)
 
 Admin side only (OD-200..OD-204). Not done here: anything merchant-facing, the Flutter app, `Zone`.
@@ -1010,9 +1018,9 @@ Verification: tests were written before the code. Driver app `flutter analyze` c
 | Rule | Implementation | Tests |
 | --- | --- | --- |
 | OD-211 sections, section nav (tabs at 390px), sticky save bar, leave guard, 409 reuse | `fe/features/company-settings/*`, `fe/components/ui/section-nav.tsx`, `sticky-save-bar.tsx` | `company-settings.browser.spec.ts` (16); `settings-model.action.spec.ts` |
-| OD-212 email, website, tax number; field-name audit | `be/companies/companies.dto.ts`, `company-profile-changes.ts`, `companies.repository.ts#save`; migration `company_profile_contact` (3 nullable columns, 1 CHECK) | `company-profile.dto.spec.ts`, `company-profile-changes.spec.ts`, `company-profile-contract.spec.ts`; integration `company-settings` › OD-212 |
+| OD-212 email, website, tax number; field-name audit | `be/companies/companies.dto.ts`, `company-profile-changes.ts`, `companies.repository.ts#save`; migration `company_profile_contact_and_logos` (3 nullable columns, 1 CHECK) | `company-profile.dto.spec.ts`, `company-profile-changes.spec.ts`, `company-profile-contract.spec.ts`; integration `company-settings` › OD-212 |
 | OD-213 `GET /company/usage` (COMPANY_ADMIN, from the token) | `companies.repository.ts#usage`, `companies.controller.ts` | integration `company-settings` › OD-213; `company-usage.action.spec.ts` |
-| OD-214 logo in PostgreSQL | `contract.prisma#CompanyLogo` (`company_logos`, cascade, size and type CHECKs); migration `company_logos` | `company-logo-contract.spec.ts`; integration `company-settings` › logo |
+| OD-214 logo in PostgreSQL | `contract.prisma#CompanyLogo` (`company_logos`, cascade, size and type CHECKs); migration `company_profile_contact_and_logos` | `company-logo-contract.spec.ts`; integration `company-settings` › logo |
 | OD-215 upload security: magic bytes, SVG and polyglot refused, 128-2048 px, 1 MB, 512x512 WebP, metadata dropped, nosniff, sandbox CSP, private no-cache, ETag, rate limit, `company.branding` denied in READ_ONLY, audit without content | `be/companies/company-logo.policy.ts`, `company-logo.upload.ts`, `company-logo.limiter.ts`, `companies.repository.ts#saveLogo, #removeLogo, #readLogo`, `company-access.gate.ts`; `fe/features/companies/company-logo.route.ts` | `company-logo.policy.spec.ts` (21), `company-logo.limiter.spec.ts` (4), `subscription-read-only.spec.ts`; integration logo (9 tests: roles, cross-company, READ_ONLY, audit, concurrency, rate limit); `company-logo.action.spec.ts` (10); `logo-model.action.spec.ts` |
 | OD-216 logo shown in the settings header, Branding card and header chip; initials fallback; sign-in page not branded; session carries `logoVersion` to staff only | `fe/components/shared/company-logo.tsx`, `company-logo-store.ts`, `branding-section.tsx`, `logo-crop-dialog.tsx`; `be/auth/auth.service.ts#getSessionUser` | `company-logo.browser.spec.ts` (11); `session.action.spec.ts` (OD-216); `auth.signin.spec.ts` |
 | OD-217 `sharp` accepted | `backend/package.json` (0.35.6, exact) | Loads and encodes a WebP on Windows and in the production `node:24-alpine` image (built and run once) |
@@ -1021,3 +1029,89 @@ Verification: tests were written before the code. Driver app `flutter analyze` c
 Verification, honestly (2026-12-10): backend unit 1834/1834 (126 files); backend `tsc`, `tsc -p tsconfig.tests.json` and oxlint clean; `prisma migration check` passed. Disposable-PostgreSQL run of `company-settings.auth-integration.spec.ts`: 26/26 with migration and strict verification. Frontend: action suite 851 passed and 1 failed (a `-0` in my new crop helper, fixed; that spec re-run 8/8 and the session specs 99/99); `tsc` and ESLint clean; `build:isolated` succeeded. Browser: `company-logo.browser.spec.ts` 11/11. Migrations applied to the local `fleetora` database only (2 migrations, 6 additive operations).
 
 **Re-run after the logo UI landed (2026-12-10):** full backend integration set on the disposable PostgreSQL: 47/47 migration-data tests and 534 passed, 1 skipped (535) across 37 files; exit 0. Browser, one worker: settings, headquarters and fleet specs, 108 of 110 passed. The 2 failures are in `fleet.browser.spec.ts` (the headquarters dialog city combobox shows no option; "headquarters dialog saves, reloads and cancels against the company fixture" and "panning the dialog map under the pin saves a point shown in the headquarters popup"). Both fail identically on untouched `origin/main`, so they are not caused by this branch and are not fixed here. Not run: browser specs outside those three paths, and after-screenshots. The platform audit does not render profile or logo events (unchanged for profile events).
+
+## OD-151 - Driver quick actions (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-151 Call recipient (`tel:` E.164, hidden without a phone or on a final status) | `apps/driver_app/lib/core/phone_launcher.dart` (`telUri`), `task_details_page.dart` (`_QuickActions`, `_PhoneField.callable`) | `quick_actions_test.dart` › "tel: keeps …", "Call recipient opens …", "no phone …", "a final (delivered) parcel …" |
+| OD-151 Open in maps (pin, else text address; no app → message) | `apps/driver_app/lib/core/maps_launcher.dart`, `task_details_page.dart`; Android `<queries>` VIEW `geo` | `quick_actions_test.dart` › "URIs handed to the phone" group, "Open in maps …", "en/ar: no maps app …" |
+| OD-151 / OD-134 pull-to-refresh and 60 s foreground refresh, reads only | `tasks_list_controller.dart` (`refreshIfStale`), `tasks_page.dart` (`AppLifecycleListener`) | `tasks_refresh_test.dart` (3); `tasks_page_test.dart` › "pull-to-refresh …", "OD-134 infinite scroll" |
+| AR/EN, RTL/LTR, 130% text | as above | `quick_actions_test.dart` › "en/ar at 360dp and 130% text …" |
+
+Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 205 passed; debug APK built (not installed). Not run: device.
+## OD-152 - Company status history ordering (2026-12-09)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-152 / OD-76 history sorted by instant, not by text | `backend/src/modules/companies/company-history.ts` | `company-history.spec.ts` › "orders by instant, not by text …"; `company-details.auth-integration.spec.ts` › "OD-76 …" (events pinned 1 ms and 1 s apart) |
+
+## OD-154 - Driver task search and open-task summary (2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-154 search over loaded tasks (digits, Arabic folding, partial words, phones) | `apps/driver_app/lib/features/tasks/task_search.dart`, `tasks_page.dart` (`_SearchField`, `_TaskList.searching`) | `task_search_test.dart` (normalize, match, screen: no request, note, no page fetched, empty + Clear in AR/EN, clear button, error state, refresh keeps query) |
+| OD-154 open-task summary from server totals | `apps/driver_app/lib/features/tasks/task_summary.dart` | `task_summary_test.dart` (server totals not loaded counts, three `pageSize=1` reads, Refresh updates, failure hides, AR/EN 130%) |
+| OD-154 history and day counts deferred | `docs/product/DRIVER_BACKLOG.md` 11–13 | — (not built: API does not provide them) |
+
+Verification: tests written before the code. Driver app `flutter analyze` clean, `flutter test` 223 passed; existing tests adjusted only where the taller header moved cards below the fold or the summary added `pageSize=1` reads. Debug APK built (not installed). Not run: device.
+
+## OD-04 / OD-144..OD-147 - Driver delivery with COD (`feature/driver-cod-delivery`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-144 / OD-145 delivered with `{ amount, currency, idempotencyKey }`: CASH, exact amount, 409 `AMOUNT_MISMATCH` with details, 400 wrong currency (OD-02), 409 `COLLECTION_EXISTS`, 400 amount with nothing to collect | `backend/src/modules/drivers/driver-parcel.service.ts` (`delivered`, `deliverWithCollection`), `driver-parcel.dto.ts`; `parcels/cod-collection.ts` (`recordCodCollection`, from OD-149 PR 1) | `test/driver-cod-delivery.auth-integration.spec.ts` › first test, "money: …" (JOD 5.250 / 5.25 / 5.2501, ILS 12.5, above 2^53), "customer pays … FINAL_INCLUSIVE …", "partial or over …", "currency …", "nothing to collect …", "a recorded collection …" |
+| OD-144 retries: key before revision; replay 200; 409 `IDEMPOTENCY_KEY_REUSED`; new key → `REVISION_CONFLICT` / `INVALID_TRANSITION`; unique-index backstop | `driver-parcel.service.ts` (`act`, `replays`, `payloadHash`); `MonetaryRequest { resultId = collectionId }` | "double submit …", "same key with a different payload …", "parallel …" |
+| One transaction; OD-13 inactive merchant and an injected ledger failure write nothing; scope 404; OD-118 suspended / offboarded | `driver-parcel.service.ts` (`act`) | "rollback: …" (2), "another driver … 404", "OD-118: …" |
+| OD-147 flag, default false; local compose true | `driver-parcel.service.ts` (`codEnabled`), `docker-compose.yml`, `docker-compose.neon.yml`, `backend/.env.example` | "OD-147 flag off …", "old clients and incomplete bodies …"; `driver-actions.auth-integration.spec.ts` › "OD-117 …" (no flag) |
+| OD-145 customer cannot pay → failed + `COD_NOT_AVAILABLE` | existing failed path (reason already in the enum, DRIVER_API_V1 §6) | "OD-145: a customer who cannot pay …" |
+
+Verification: the integration spec was written first (15 of 21 failed before the code, 21/21 after). Not changed: staff `/transition` and `/attempts` (OD-144 staff gap, later PR), the driver app (no UI).
+
+## OD-144 / OD-148 / OD-155..OD-159 - Staff COD delivery, backend (`feature/staff-cod-delivery-backend`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-156 flag; `/transition` and `/attempts` DELIVERED with total > 0 need COMPANY_ADMIN and the collection, else 409 `COD_REQUIRED`; one transaction with the driver endpoint's checks | `backend/src/modules/parcels/parcel-operations.repository.ts` (`deliverWithCollection`, `deliveryRequiresCollection`), `parcel.dto.ts` (`DeliveryCollectionDto`), shared `parcels/cod-delivery.ts` (also used by the driver path) | `test/staff-cod-delivery.auth-integration.spec.ts` (17): both paths, role matrix, missing fields, money (JOD 5.250 / 5.25 / 5.2501, ILS 12.5, above 2^53), partial/over + currency, double submit, parallel, cross-tenant, rollbacks, COLLECTION_EXISTS, read model, flag off |
+| OD-155 methods CASH, BANK_TRANSFER, CARD | `DeliveryCollectionDto.method` | "COMPANY_ADMIN via …" (BANK_TRANSFER) |
+| OD-156 read model: `deliveryRequiresCollection`; DELIVERED hidden from non-admins | `details()`, `parcels()` rows, `parcel-stages.ts` (`rowActions`) | "read model: …" |
+| OD-158 role matrix | `deliverWithCollection` (COMPANY_ADMIN only); capability `manageParcels` unchanged | "role matrix: …" |
+| OD-159 dev seed | `backend/src/dev-seed/demo-seeder.ts` (`demoDelivery`) | `src/dev-seed/demo-delivery.spec.ts` (3); seed not run end to end with the flag on |
+| Flag off = today | existing specs build the repository without configuration | parcel-operations, parcel-http, phase-a-correctness, merchant-portal, dev-seed specs unchanged and passing |
+
+Verification: the staff integration spec was written first (16 of 17 failed before the code, 17/17 after); the driver COD spec still passes (21/21) after moving its checks to `cod-delivery.ts`. The seed helper tests were written after the code.
+
+## OD-156 / OD-158 - Staff COD delivery, web (`feature/staff-cod-delivery-ui`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-156 dialog "Confirm delivery and record collection" / "تأكيد التسليم وتحصيل المبلغ", shown when `deliveryRequiresCollection` is true and the server offers DELIVERED (COMPANY_ADMIN only) | `frontend/features/operations/parcel-actions.ts` (`deliverWithCollection`), `components/parcel-detail.tsx`, `components/operation-forms.ts` (`deliveryCollectionFields`) | `parcel-details.action.spec.ts` "OD-156 Company Admin confirms …", "OD-156 flag off …"; `operations.browser.spec.ts` "OD-156 staff COD delivery" (written, not run) |
+| OD-156 amount read-only from the server's `expectedCustomerTotal`; method CASH / BANK_TRANSFER / CARD (OD-155); optional note; one idempotency key per dialog, reused on retry | `parcel-detail.tsx` (`deliverWithCollection` dialog), `components/operations-ui.tsx` (`retryUncertain`), `operations-contract.ts` (`writeFields` for `parcels:transition`) | `operations.action.spec.ts` "OD-156 staff COD delivery forwards …" |
+| OD-156 messages for AMOUNT_MISMATCH, COLLECTION_EXISTS, IDEMPOTENCY_KEY_REUSED, COD_REQUIRED | `operations.server.ts` (409 code after the company refusal), `operations-contract.ts` (`deliveryConflictCode`), `parcel-actions.ts` (`DELIVERY_CONFLICT_MESSAGES`), `operations-copy.ts` | `operations.action.spec.ts` "OD-156 a … conflict keeps its code" (4), "OD-156 unknown conflict codes …"; `parcel-details.action.spec.ts` "OD-156 every delivery conflict code …" |
+| OD-158 Operations: hint "يتطلب التسليم تسجيل التحصيل من مدير الشركة"; no plain DELIVERED; the attempt dialog offers a failed attempt only | `parcel-detail.tsx`, `parcel-actions.ts` (`parcelMenuActions`), `operation-forms.ts` (`attemptFields`) | `parcel-details.action.spec.ts` "OD-156 Operations is never offered …" |
+| Read model | `operations-contract.ts` (`parseData`: `deliveryRequiresCollection === true`, absent means false) | `parcel-details.action.spec.ts` "OD-156 parcel details read …" |
+
+## OD-160 - Driver app COD delivery (`feature/driver-app-cod`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-160 / OD-04: Confirm delivery enabled for COD parcels (replaces OD-132); dialog "Collect AMOUNT in cash" from the server strings via core `formatMoney` (OD-123) | `apps/driver_app/lib/features/tasks/task_details_page.dart` (`_confirmCod`), `task_actions.dart` (`actionPlanFor`), `translations.json` | `test/tasks/cod_delivery_test.dart`: JOD "5.250", ILS "12.5", above 2^53; Arabic wording; `task_actions_test.dart` "OD-160: Confirm delivery is enabled …" |
+| OD-160 request: exact `amount` / `currency` strings and `idempotencyKey` made when the dialog opens, reused for retries after an unknown outcome, new per dialog; nothing stored (BR-123) | `data/tasks_repository.dart` (`CodCollection`, `delivered`), `data/idempotency_key.dart`, `task_details_page.dart` | "a network failure keeps the dialog and the key …", "double tap on Confirm sends once", "keys match the contract …" |
+| OD-160 errors: AMOUNT_MISMATCH (reload + new amount), COLLECTION_EXISTS, IDEMPOTENCY_KEY_REUSED (reload), REVISION_CONFLICT, COD_REQUIRED (not enabled, no retry, OD-147), DRIVER_SUSPENDED | `task_actions.dart` (`actionFailureOf`, `isUncertainOutcome`), `core/errors/failure_message.dart` | `cod_delivery_test.dart` (one test per code), `task_actions_test.dart` "error mapping", `failure_message_test.dart` |
+| OD-145: customer cannot pay = failed `COD_NOT_AVAILABLE` (already in the reason sheet) | `task_actions.dart` (`failureReasons`) | "Customer can't pay is a failed-delivery reason …" |
+| OD-118: suspended driver has no action | `actionPlanFor` | "OD-118: a suspended driver has no COD action" |
+| Mock follows the exact-string contract (no `double.parse`) and simulates each error | `data/tasks_repository.dart` (`MockTasksRepository.delivered`, `_exact`) | `cod_delivery_test.dart` "mock source …" (4) |
+| Text scale 1.3, AR/EN, 48dp | existing `showConfirmDialog`, `FleetoraButton` | "en/ar at 360dp and 130% text …" |
+
+## OD-161 - Driver app resilience (`feature/driver-app-resilience`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Offline from real requests (no package), debounced 2 s, cleared by any answer; banner at the top of the shell with Retry (reads only), AR/EN, live region | `apps/driver_app/lib/core/networking/resilience.dart` (`ConnectivityController`, `ResilienceInterceptor`), `lib/app/driver_shell.dart`; core `ConnectionBanner` `onRetry` (0.6.0) | `test/resilience_test.dart` "debounced …", "connection errors and timeouts …", "offline then recovery …", "en/ar at 360dp and 130% …"; core `connection_banner_test.dart` "retry action" (6) |
+| Timeouts 10/20/20 s; GET retried at most twice with backoff + jitter; 429 honors Retry-After (≤ 10 s); 4xx never; provider retries off | `resilience.dart` (`backoffFor`, `noProviderRetry`), `main.dart`, `tasks_list_controller.dart`, `task_details_page.dart` | "backoff is 0.5 s then 1 s …", three GET failure kinds, "5xx is retried …", "429 waits …", "429 with a long Retry-After …", "4xx answers …", "timeouts …" |
+| Writes never retried automatically: start-delivery, delivered, failed, location start/stop/points × connection error, timeout, 503, 429 | `ResilienceInterceptor` (GET only) | "… is never retried after a …" (24) |
+| Lifecycle: back from the background the open parcel is re-read; nothing stored or replayed (BR-123) | `lib/app/app.dart` (`didChangeAppLifecycleState`) | "back from the background the open parcel is reloaded …" |
+| 401 during a write: not replayed, session ended (OD-61), the same driver returns to the page left; sign-out starts on Tasks | `lib/core/session/return_place.dart`, `app.dart` (router redirect), `driver_session.dart` (`logout`) | "401 during an action …", "after a sign-out …" |
+| Location on a weak network: point dropped, calm "connection lost, still sharing", backoff 15/30/60/120 s, no stop | `lib/features/location/sharing_controller.dart` (`backoffAfter`), `sharing_card.dart` | `test/location/sharing_controller_test.dart` "OD-161 weak network …" |
+| Error states: 5xx short message + Retry, never the server text; a 5xx is not offline | existing `ErrorView` | "Tasks: a 5xx …", "Task details: a 5xx …" |
+| Core 0.6.0: confirm runs once even for two taps in one frame; driver local guard removed | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`; `task_details_page.dart` | core `confirm_dialog_test.dart` "a second confirm tap …"; `cod_delivery_test.dart` "double tap on Confirm sends once" |

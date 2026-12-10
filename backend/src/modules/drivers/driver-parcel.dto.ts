@@ -3,6 +3,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   ValidateBy,
   ValidateIf,
@@ -30,9 +31,19 @@ const trim = ({ value }: { value: unknown }) =>
 /** `POST /driver/parcels/:id/start-delivery` (DRIVER_API_V1 §3.3). */
 export class DriverStartDeliveryDto extends RevisionDto {}
 
-/** `POST /driver/parcels/:id/delivered` (DRIVER_API_V1 §3.3). */
+/**
+ * `POST /driver/parcels/:id/delivered` (DRIVER_API_V1 §3.3). With an amount to
+ * collect and DRIVER_COD_DELIVERY_ENABLED (OD-147), `amount`, `currency` and
+ * `idempotencyKey` are all required (OD-144, OD-145); the method is always CASH.
+ */
 export class DriverDeliveredDto extends RevisionDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;
+  @IsOptional() @IsString() @MaxLength(20) amount?: string;
+  @IsOptional() @IsIn(['ILS', 'USD', 'EUR', 'JOD']) currency?: string;
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z0-9_-]{16,100}$/)
+  idempotencyKey?: string;
 }
 
 /** `POST /driver/parcels/:id/failed`: an OD-120 reason; OTHER needs a note. */
@@ -55,7 +66,8 @@ function NoteRequiredForOther() {
     validator: {
       validate: (note: unknown, args?: ValidationArguments) => {
         const target = args?.object;
-        const other = !!target && 'reason' in target && target.reason === 'OTHER';
+        const other =
+          !!target && 'reason' in target && target.reason === 'OTHER';
         return !other || (typeof note === 'string' && note.length > 0);
       },
       defaultMessage: () => 'note is required when reason is OTHER',

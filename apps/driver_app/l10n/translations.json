@@ -55,6 +55,14 @@
     "en": "Cannot reach the server. Check your connection and try again.",
     "ar": "تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة ثانية."
   },
+  "connection_offline": {
+    "en": "No connection. Showing what was loaded last; actions need the connection.",
+    "ar": "لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال."
+  },
+  "connection_syncing": {
+    "en": "Reconnecting…",
+    "ar": "جارٍ إعادة الاتصال…"
+  },
   "error_invalidCredentials": {
     "en": "The phone number or password is incorrect.",
     "ar": "رقم الهاتف أو كلمة المرور غير صحيحة."
@@ -99,9 +107,9 @@
     "en": "This action is not allowed for the parcel's current status.",
     "ar": "هذا الإجراء غير مسموح في حالة الطرد الحالية."
   },
-  "error_codRequired": {
-    "en": "This parcel has an amount to collect and cannot be delivered from this app version.",
-    "ar": "على هذا الطرد مبلغ للتحصيل ولا يمكن تسليمه من هذا الإصدار من التطبيق."
+  "error_codNotEnabled": {
+    "en": "Cash delivery isn’t enabled for your company yet. Contact your company.",
+    "ar": "التسليم مع تحصيل المبلغ غير مفعّل لشركتك بعد. تواصل مع شركتك."
   },
   "error_validation": {
     "en": "Some details are not valid. Check them and try again.",

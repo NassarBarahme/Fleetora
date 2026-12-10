@@ -296,13 +296,13 @@ export class CompaniesRepository {
     const orm = this.prisma.db.orm.public;
     const [events, statusEvents, headquarters] = await Promise.all([
       orm.CompanyAccessEvent.where({ companyId: id })
-        .orderBy((e) => e.createdAt.desc())
+        .orderBy([(e) => e.createdAt.desc(), (e) => e.sequence.desc()])
         .limit(50)
         .all(),
       // OD-76: status history from the company's own audit events, newest first.
       orm.CompanyAccessEvent.where({ companyId: id })
         .where((e) => e.action.in([...STATUS_EVENT_ACTIONS]))
-        .orderBy((e) => e.createdAt.desc())
+        .orderBy([(e) => e.createdAt.desc(), (e) => e.sequence.desc()])
         .limit(100)
         .all(),
       orm.CompanyHeadquarters.where({ companyId: id }).first(),

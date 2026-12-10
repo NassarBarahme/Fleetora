@@ -173,7 +173,7 @@ export class MerchantParcelsRepository {
             'locationLabel',
             'occurredAt',
           )
-          .orderBy([(e) => e.occurredAt.desc(), (e) => e.id.desc()])
+          .orderBy([(e) => e.occurredAt.desc(), (e) => e.sequence.desc(), (e) => e.id.desc()])
           .limit(100)
           .all()
       : [];

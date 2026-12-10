@@ -9,24 +9,66 @@ import '../../core/widgets/feedback.dart';
 import '../location/sharing_card.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
+import 'task_search.dart';
+import 'task_summary.dart';
 import 'tasks_list_controller.dart';
 import 'tracking_number_text.dart';
 
 /// Tasks tab (DESIGN_SYSTEM_MOBILE.md §8.1): a status filter, the server's
 /// order (OD-136, never re-sorted), infinite scroll with a footer loader or
 /// retry row (OD-134), pull-to-refresh and one Refresh in the app bar.
+/// OD-154: the open-task summary (server totals) and a search over the
+/// loaded tasks (the API has no search parameter).
 class TasksPage extends ConsumerStatefulWidget {
   const TasksPage({super.key});
   @override
   ConsumerState<TasksPage> createState() => _TasksPageState();
 }
 
+/// OD-151: back in the foreground, a list older than this reloads page 1.
+const foregroundRefreshAge = Duration(seconds: 60);
+
 class _TasksPageState extends ConsumerState<TasksPage> {
   TaskStatus? _filter;
+  late final AppLifecycleListener _lifecycle;
+  final _search = TextEditingController();
 
-  Future<void> _refresh() async {
+  /// Keeps the field (text, focus, keyboard) when the body switches between
+  /// the list and the no-match state.
+  final _searchKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() {}));
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _report(() async {
+        final reloaded = await ref
+            .read(tasksListProvider(_filter).notifier)
+            .refreshIfStale(foregroundRefreshAge);
+        if (reloaded) ref.invalidate(taskSummaryProvider);
+      }()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Pull-to-refresh and the app bar Refresh: page 1 and the summary totals
+  /// again (reads only).
+  Future<void> _refresh() {
+    ref.invalidate(taskSummaryProvider);
+    return _report(ref.read(tasksListProvider(_filter).notifier).refresh());
+  }
+
+  /// A failed reload keeps the loaded tasks and says why in a toast.
+  Future<void> _report(Future<void> reload) async {
     try {
-      await ref.read(tasksListProvider(_filter).notifier).refresh();
+      await reload;
     } on ApiFailure catch (failure) {
       // An ended session already shows the OD-61 notice on sign-in.
       if (!mounted ||
@@ -49,6 +91,17 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     final tasks = ref.watch(provider);
     final sample = ref.watch(tasksSourceProvider) == TasksSource.mock;
     final updatedAt = tasks.value?.updatedAt;
+    final query = _search.text;
+    final searching = query.trim().isNotEmpty;
+    final loaded = tasks.value;
+    final visible = loaded == null
+        ? const <Task>[]
+        : [
+            for (final task in loaded.items)
+              if (matchesTask(task, query)) task,
+          ];
+    final partial = searching && (loaded?.hasMore ?? false);
+    final header = _header(context, sample, updatedAt, partial: partial);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('tasks_title')),
@@ -66,16 +119,27 @@ class _TasksPageState extends ConsumerState<TasksPage> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: switch (tasks) {
-          AsyncData(:final value) when value.items.isNotEmpty => _TaskList(
+          AsyncData(:final value) when visible.isNotEmpty => _TaskList(
             state: value,
+            items: visible,
+            searching: searching,
             filter: _filter,
-            header: _header(context, sample, updatedAt),
+            header: header,
           ),
           _ => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              ..._header(context, sample, updatedAt),
+              ...header,
               switch (tasks) {
+                AsyncData(:final value)
+                    when searching && value.items.isNotEmpty =>
+                  EmptyState(
+                    title: context.tr('tasks_searchEmpty'),
+                    action: StateAction(
+                      label: context.tr('tasks_searchClear'),
+                      onPressed: _search.clear,
+                    ),
+                  ),
                 AsyncData() => EmptyState(
                   title: context.tr(
                     _filter == null ? 'tasks_empty' : 'tasks_emptyFiltered',
@@ -104,8 +168,9 @@ class _TasksPageState extends ConsumerState<TasksPage> {
   List<Widget> _header(
     BuildContext context,
     bool sample,
-    DateTime? updatedAt,
-  ) => [
+    DateTime? updatedAt, {
+    required bool partial,
+  }) => [
     if (sample)
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -116,10 +181,25 @@ class _TasksPageState extends ConsumerState<TasksPage> {
       ),
     // Sharing on/off and its control, reachable from the Tasks tab.
     if (!sample) const SharingCard(compact: true),
+    const TaskSummaryCard(),
     _FilterBar(
       selected: _filter,
       onSelected: (filter) => setState(() => _filter = filter),
     ),
+    KeyedSubtree(
+      key: _searchKey,
+      child: _SearchField(controller: _search),
+    ),
+    if (partial)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Text(
+          context.tr('tasks_searchPartial'),
+          key: const Key('tasks.search.partial'),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: FleetoraColors.mutedForeground),
+        ),
+      ),
     if (updatedAt != null)
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -133,6 +213,35 @@ class _TasksPageState extends ConsumerState<TasksPage> {
         ),
       ),
   ];
+}
+
+/// Search over the loaded tasks: tracking number, recipient, phone, address.
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller});
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: TextField(
+      key: const Key('tasks.search'),
+      controller: controller,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        labelText: context.tr('tasks_searchLabel'),
+        hintText: context.tr('tasks_searchHint'),
+        prefixIcon: const Icon(Icons.search_outlined),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                key: const Key('tasks.search.clear'),
+                tooltip: context.tr('tasks_searchClear'),
+                icon: const Icon(Icons.clear_outlined),
+                onPressed: controller.clear,
+              ),
+      ),
+    ),
+  );
 }
 
 class _FilterBar extends StatelessWidget {
@@ -210,10 +319,20 @@ class _FilterChip extends StatelessWidget {
 class _TaskList extends ConsumerWidget {
   const _TaskList({
     required this.state,
+    required this.items,
+    required this.searching,
     required this.filter,
     required this.header,
   });
   final TasksListState state;
+
+  /// The loaded tasks that match the search (all of them without one).
+  final List<Task> items;
+
+  /// While searching, no next page is fetched by scrolling: the search
+  /// covers only what is loaded (OD-154), and pages are never pulled in to
+  /// search or count.
+  final bool searching;
   final TaskStatus? filter;
 
   /// Banner, filters and last-updated line, scrolled with the list.
@@ -222,17 +341,17 @@ class _TaskList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(tasksListProvider(filter).notifier);
-    final footer = state.loadMoreError != null || state.hasMore;
+    final footer = !searching && (state.loadMoreError != null || state.hasMore);
     final first = header.length;
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 16),
-      itemCount: first + state.items.length + (footer ? 1 : 0),
+      itemCount: first + items.length + (footer ? 1 : 0),
       itemBuilder: (context, position) {
         if (position < first) return header[position];
         final index = position - first;
-        if (index < state.items.length) {
-          final task = state.items[index];
+        if (index < items.length) {
+          final task = items[index];
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TaskCard(

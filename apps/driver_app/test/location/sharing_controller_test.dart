@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/app/localization/locale_state.dart';
 import 'package:fleetora_driver/core/session/driver_session.dart';
@@ -230,6 +231,53 @@ void main() {
         await controller.tick();
         expect(calls, 2);
         expect(server.points, hasLength(1));
+      },
+    );
+
+    test(
+      'OD-161 weak network: lost points are dropped, sharing stays on and calm, retries back off',
+      () async {
+        final controller = await ready();
+        await controller.start();
+        var attempts = 0;
+        server.pointResponse = (_) {
+          attempts++;
+          throw DioException(
+            requestOptions: RequestOptions(),
+            type: DioExceptionType.connectionError,
+          );
+        };
+        Future<void> tickWithFix(Duration after) async {
+          harness.advance(after);
+          harness.source.emit(harness.fixNow(speed: 5));
+          await pumpEventQueue();
+          await controller.tick();
+        }
+
+        await tickWithFix(Duration.zero);
+        expect(attempts, 1, reason: 'one try, never retried by the client');
+        expect(status().phase, SharingPhase.on);
+        expect(status().messageKey, 'sharing_connectionLost');
+        expect(controller.holdsSession, isTrue);
+        // Moving cadence is 10 s, but the first loss backs off 15 s.
+        await tickWithFix(const Duration(seconds: 10));
+        expect(attempts, 1);
+        await tickWithFix(const Duration(seconds: 6));
+        expect(attempts, 2);
+        // Second loss in a row: 30 s.
+        await tickWithFix(const Duration(seconds: 20));
+        expect(attempts, 2);
+        await tickWithFix(const Duration(seconds: 11));
+        expect(attempts, 3);
+        expect(SharingController.backoffAfter(3), const Duration(seconds: 60));
+        expect(SharingController.backoffAfter(9), const Duration(seconds: 120));
+        // Back online: the next fresh fix is sent, nothing old is replayed.
+        server.pointResponse = null;
+        await tickWithFix(const Duration(seconds: 61));
+        expect(server.points, hasLength(1));
+        expect(status().messageKey, isNull);
+        expect(status().phase, SharingPhase.on);
+        expect(sharingCalls().where((p) => p.startsWith('DELETE')), isEmpty);
       },
     );
 

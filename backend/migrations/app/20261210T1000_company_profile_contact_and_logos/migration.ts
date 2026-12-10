@@ -1,8 +1,8 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/9bec8b3db0877cf4df4fc81ca28094c6a5bca03f5a68b372b95697c0fa88fdf4/contract';
-import endContract from '../../snapshots/9bec8b3db0877cf4df4fc81ca28094c6a5bca03f5a68b372b95697c0fa88fdf4/contract.json' with { type: 'json' };
-import type { Contract as Start } from '../../snapshots/a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83/contract';
-import startContract from '../../snapshots/a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83/contract.json' with { type: 'json' };
+import type { Contract as Start } from '../../snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract';
+import startContract from '../../snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d/contract';
+import endContract from '../../snapshots/b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -47,6 +47,28 @@ export default class M extends Migration<Start, End> {
           ),
           checkExpression('company_logos_version_efca705d', '"version" > 0'),
         ],
+      }),
+      this.addColumn({
+        schema: 'public',
+        table: 'companies',
+        column: col('email', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+      }),
+      this.addColumn({
+        schema: 'public',
+        table: 'companies',
+        column: col('taxNumber', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+      }),
+      this.addColumn({
+        schema: 'public',
+        table: 'companies',
+        column: col('website', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+      }),
+      this.addCheckConstraint({
+        schema: 'public',
+        table: 'companies',
+        constraint: 'company_profile_contact_acddecde',
+        expression:
+          '("email" IS NULL OR length("email") BETWEEN 3 AND 254) AND ("website" IS NULL OR (length("website") <= 2048 AND "website" ~* \'^https?://\')) AND ("taxNumber" IS NULL OR length("taxNumber") BETWEEN 1 AND 40)',
       }),
       this.addForeignKey({
         schema: 'public',

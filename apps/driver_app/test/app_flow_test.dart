@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
+import 'support/task_fixtures.dart';
 
 final phoneField = find.byKey(const Key('login.phone'));
 final passwordField = find.byKey(const Key('login.password'));
@@ -370,7 +371,13 @@ void main() {
       final pending = Completer<ResponseBody>();
       backend
         ..on('GET /driver/auth/me', (_) => ok(me()))
-        ..on('GET /driver/tasks', (_) => pending.future);
+        // The list read waits; the summary's 1-item reads (OD-154) answer.
+        ..on(
+          'GET /driver/tasks',
+          (call) => call.query['pageSize'] == '1'
+              ? pageResponse(const <Map<String, Object?>>[], 1, 1)
+              : pending.future,
+        );
       await pumpApp(
         tester,
         backend,
@@ -449,9 +456,19 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
-      find.text('تعذر التسليم'),
+      // The failed sample task's badge (the filter chip and the summary
+      // carry the same label).
+      find.descendant(
+        of: find.byKey(
+          const ValueKey('task.00000000-0000-4000-8000-000000000003'),
+        ),
+        matching: find.text('تعذر التسليم'),
+      ),
       300,
-      scrollable: find.byType(Scrollable).last,
+      // The vertical list; the chips and the search field scroll too.
+      scrollable: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
     );
     expect(tester.takeException(), isNull);
   });
@@ -459,6 +476,10 @@ void main() {
   group('shell', () {
     testWidgets('mock tasks render badges, money and dates via the core '
         'formatters, marked as sample data', (tester) async {
+      // A tall phone: the summary and search sit above the cards (OD-154).
+      tester.view.physicalSize = const Size(1080, 4800);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
       backend.on('GET /driver/auth/me', (_) => ok(me()));
       await pumpApp(
         tester,

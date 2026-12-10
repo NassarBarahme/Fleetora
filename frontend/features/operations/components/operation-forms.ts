@@ -277,14 +277,15 @@ export function assignmentFields(workerId?: string | null, workerName?: string):
     { name: "note", label: "Note", type: "textarea", span: true },
   ];
 }
-export function attemptFields(): Field[] {
+/** OD-156: when delivery needs the collection, an attempt here can only fail. */
+export function attemptFields(deliveryRequiresCollection = false): Field[] {
   return [
     {
       name: "outcome",
       label: "Attempt outcome",
       required: true,
       options: [
-        { value: "DELIVERED", label: "Successful delivery" },
+        ...(deliveryRequiresCollection ? [] : [{ value: "DELIVERED", label: "Successful delivery" } as const]),
         { value: "FAILED", label: "Failed attempt" },
       ],
     },
@@ -324,6 +325,13 @@ export function locationFields(custody: string, manageParcels: boolean): Field[]
 export function returnFields(): Field[] {
   return [
     { name: "reason", label: "Return reason", required: true, options: returnReasonOptions },
+    { name: "note", label: "Note", type: "textarea", span: true },
+  ];
+}
+/** OD-156: the amount comes from the server; only the method and a note are chosen. */
+export function deliveryCollectionFields(): Field[] {
+  return [
+    { name: "method", label: "Payment method", required: true, value: "CASH", options: methodOptions },
     { name: "note", label: "Note", type: "textarea", span: true },
   ];
 }
