@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/app/app.dart';
 import 'package:fleetora_driver/app/localization/locale_state.dart';
+import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/session/driver_session.dart';
 import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
 import 'package:flutter/material.dart';
@@ -26,12 +27,15 @@ class MemoryTokens implements TokenStore {
 
 /// One recorded request: method, path, query and the Authorization header.
 class Call {
-  Call(this.method, this.path, this.query, this.bearer, this.body);
+  Call(this.method, this.path, this.query, this.bearer, this.body, {this.options});
   final String method;
   final String path;
   final Map<String, dynamic> query;
   final String? bearer;
   final Object? body;
+
+  /// The request options as sent (timeouts, OD-161).
+  final RequestOptions? options;
   @override
   String toString() => '$method $path ${bearer ?? '-'}';
 }
@@ -57,11 +61,17 @@ class FakeBackend implements HttpClientAdapter {
       options.uri.queryParameters,
       auth?.replaceFirst('Bearer ', ''),
       options.data,
+      options: options,
     );
     calls.add(call);
     final responder = routes['${options.method} ${options.uri.path}'];
     if (responder == null) return refuse(404);
-    return responder(call);
+    try {
+      return await responder(call);
+    } on DioException catch (error) {
+      // A real adapter fails with the request it was sending.
+      throw error.copyWith(requestOptions: options);
+    }
   }
 
   List<String> get paths => [for (final c in calls) '${c.method} ${c.path}'];
@@ -132,6 +142,7 @@ Map<String, Object?> me({
 
 final testConfig = AppConfig('http://10.0.2.2:3001', release: false);
 
+/// A client without the app's interceptor (raw transport tests).
 ApiClient testClient(FakeBackend backend, TokenStore store) => ApiClient(
   testConfig,
   store,
@@ -144,13 +155,26 @@ ProviderContainer testContainer(
   TokenStore store, {
   TasksSource tasksSource = TasksSource.api,
   List<Override> overrides = const [],
+  NetworkWait? wait,
+  Duration connectivityDelay = Duration.zero,
 }) => ProviderContainer(
+  // As in main.dart: only the client retries, a GET at most twice (OD-161).
+  retry: noProviderRetry,
   overrides: [
     ...overrides,
     appConfigProvider.overrideWithValue(testConfig),
     tasksSourceProvider.overrideWithValue(tasksSource),
+    // Retries do not wait in tests unless a test records the delays.
+    networkWaitProvider.overrideWithValue(wait ?? (_) async {}),
+    connectivityDelayProvider.overrideWithValue(connectivityDelay),
     clientProvider.overrideWith((ref) {
-      final client = testClient(backend, store);
+      // The app's Dio with its interceptor, on the fake transport.
+      final client = ApiClient(
+        testConfig,
+        store,
+        authPaths: driverAuthPaths,
+        dio: driverDio(ref)..httpClientAdapter = backend,
+      );
       ref.onDispose(client.dispose);
       return client;
     }),

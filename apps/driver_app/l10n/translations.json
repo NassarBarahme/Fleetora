@@ -55,6 +55,14 @@
     "en": "Cannot reach the server. Check your connection and try again.",
     "ar": "تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة ثانية."
   },
+  "connection_offline": {
+    "en": "No connection. Showing what was loaded last; actions need the connection.",
+    "ar": "لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال."
+  },
+  "connection_syncing": {
+    "en": "Reconnecting…",
+    "ar": "جارٍ إعادة الاتصال…"
+  },
   "error_invalidCredentials": {
     "en": "The phone number or password is incorrect.",
     "ar": "رقم الهاتف أو كلمة المرور غير صحيحة."

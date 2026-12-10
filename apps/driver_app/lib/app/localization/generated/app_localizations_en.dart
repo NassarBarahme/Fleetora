@@ -27,6 +27,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'offboardedBody': 'Your company has ended your work as a driver, so the app is closed for this account. Contact your company if you think this is a mistake.',
       'error_network':
           'Cannot reach the server. Check your connection and try again.',
+      'connection_offline': 'No connection. Showing what was loaded last; actions need the connection.',
+      'connection_syncing': 'Reconnecting…',
       'error_invalidCredentials': 'The phone number or password is incorrect.',
       'error_invalidPhone':
           'Enter a valid phone number, for example 059 123 4567.',
@@ -88,6 +90,7 @@ class AppLocalizationsEn extends AppLocalizations {
           'Location access is blocked. Allow it in the app settings.',
       'sharing_endedServer':
           'Location sharing stopped. Start it again if you want to.',
+      'sharing_connectionLost': 'Connection lost. Sharing stays on; your location is sent again when the connection is back.',
       'sharing_endedAccount':
           'Location sharing stopped because your account status changed.',
       'sharing_alreadyActive': 'Location sharing is already on.',

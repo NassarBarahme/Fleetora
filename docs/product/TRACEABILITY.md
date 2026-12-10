@@ -1085,3 +1085,16 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | OD-118: suspended driver has no action | `actionPlanFor` | "OD-118: a suspended driver has no COD action" |
 | Mock follows the exact-string contract (no `double.parse`) and simulates each error | `data/tasks_repository.dart` (`MockTasksRepository.delivered`, `_exact`) | `cod_delivery_test.dart` "mock source …" (4) |
 | Text scale 1.3, AR/EN, 48dp | existing `showConfirmDialog`, `FleetoraButton` | "en/ar at 360dp and 130% text …" |
+
+## OD-161 - Driver app resilience (`feature/driver-app-resilience`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Offline from real requests (no package), debounced 2 s, cleared by any answer; banner at the top of the shell with Retry (reads only), AR/EN, live region | `apps/driver_app/lib/core/networking/resilience.dart` (`ConnectivityController`, `ResilienceInterceptor`), `lib/app/driver_shell.dart`; core `ConnectionBanner` `onRetry` (0.6.0) | `test/resilience_test.dart` "debounced …", "connection errors and timeouts …", "offline then recovery …", "en/ar at 360dp and 130% …"; core `connection_banner_test.dart` "retry action" (6) |
+| Timeouts 10/20/20 s; GET retried at most twice with backoff + jitter; 429 honors Retry-After (≤ 10 s); 4xx never; provider retries off | `resilience.dart` (`backoffFor`, `noProviderRetry`), `main.dart`, `tasks_list_controller.dart`, `task_details_page.dart` | "backoff is 0.5 s then 1 s …", three GET failure kinds, "5xx is retried …", "429 waits …", "429 with a long Retry-After …", "4xx answers …", "timeouts …" |
+| Writes never retried automatically: start-delivery, delivered, failed, location start/stop/points × connection error, timeout, 503, 429 | `ResilienceInterceptor` (GET only) | "… is never retried after a …" (24) |
+| Lifecycle: back from the background the open parcel is re-read; nothing stored or replayed (BR-123) | `lib/app/app.dart` (`didChangeAppLifecycleState`) | "back from the background the open parcel is reloaded …" |
+| 401 during a write: not replayed, session ended (OD-61), the same driver returns to the page left; sign-out starts on Tasks | `lib/core/session/return_place.dart`, `app.dart` (router redirect), `driver_session.dart` (`logout`) | "401 during an action …", "after a sign-out …" |
+| Location on a weak network: point dropped, calm "connection lost, still sharing", backoff 15/30/60/120 s, no stop | `lib/features/location/sharing_controller.dart` (`backoffAfter`), `sharing_card.dart` | `test/location/sharing_controller_test.dart` "OD-161 weak network …" |
+| Error states: 5xx short message + Retry, never the server text; a 5xx is not offline | existing `ErrorView` | "Tasks: a 5xx …", "Task details: a 5xx …" |
+| Core 0.6.0: confirm runs once even for two taps in one frame; driver local guard removed | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`; `task_details_page.dart` | core `confirm_dialog_test.dart` "a second confirm tap …"; `cod_delivery_test.dart` "double tap on Confirm sends once" |
