@@ -74,8 +74,11 @@ export function SessionGate({ children, loginPath = '/login' }: { children: (use
     const requestGeneration = generation.current;
     const task = checkSession().catch(() => ({ status: "error", kind: "unavailable" } as const));
     inFlight.current = task;
-    void task.then(result => {
+    void task.then(checked => {
       if (!mounted.current || signingOut.current || generation.current !== requestGeneration) return;
+      // A session that could not be verified on arrival leads to Sign in, not an error page.
+      // Once this tab has shown a session, a failed re-check keeps the retry state so a brief outage does not discard open work.
+      const result: SessionGateState = checked.status === "error" && !hadSession.current ? { status: "redirecting", ended: false } : checked;
       setState(result);
       if (result.status === "ready") hadSession.current = true;
       if (result.status === "redirecting") {

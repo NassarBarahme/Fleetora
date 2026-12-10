@@ -1,4 +1,5 @@
 import { trustedFrontendOrigin } from '../../common/utils/frontend-url.js';
+import { isStaffRole } from '../staff/staff.types.js';
 import {
   BadRequestException,
   ConflictException,
@@ -372,6 +373,8 @@ export class AuthService {
     // OD-98: the company app banner reads the phase; merchant users never see plan dates (OD-91).
     const status = company ? await this.authRepository.subscriptionStatus(company.id) : null;
     const subscription = status && (user.role === 'MERCHANT' ? { phase: status.phase } : status);
+    // OD-216: only company staff can read the logo, so only they are told it exists.
+    const logoVersion = company && isStaffRole(user.role) ? await this.authRepository.logoVersion(company.id) : null;
 
     return {
       id: user.id,
@@ -380,7 +383,7 @@ export class AuthService {
       role: user.role,
       orgId: user.companyId,
       company: company
-        ? { id: company.id, name: company.name, currency: company.currency, approvalStatus: company.approvalStatus, subscription }
+        ? { id: company.id, name: company.name, currency: company.currency, approvalStatus: company.approvalStatus, subscription, logoVersion }
         : null,
     };
   }

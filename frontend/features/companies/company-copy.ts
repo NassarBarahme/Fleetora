@@ -51,6 +51,19 @@ export const companyEvents: Record<string, [string, string]> = {
   COMPANY_ADMIN_INVITATION_REVOKED: ["Admin invitation revoked", "إلغاء دعوة المدير"],
   COMPANY_ADMIN_ACTIVATED: ["Primary admin activated", "تفعيل المدير الأساسي"],
 };
+/** OD-69..OD-73: usage names and level texts, shared by the platform details and Company settings. */
+export const usageCopy = {
+  drivers: ["Active drivers", "السائقون النشطون"],
+  staffUsers: ["Staff users", "مستخدمو الفريق"],
+  merchants: ["Merchants", "التجار"],
+  parcelsThisMonth: ["Parcels this month", "طرود هذا الشهر"],
+} as const satisfies Record<"drivers" | "staffUsers" | "merchants" | "parcelsThisMonth", [string, string]>;
+export const levelCopy = {
+  OK: ["Within limit", "ضمن الحد"],
+  NEAR: ["Near limit", "قريب من الحد"],
+  AT_LIMIT: ["At or over limit", "وصل إلى الحد أو تجاوزه"],
+  UNLIMITED: ["Unlimited", "بلا حدود"],
+} as const satisfies Record<"OK" | "NEAR" | "AT_LIMIT" | "UNLIMITED", [string, string]>;
 /** OD-99: subscription phase badges; ACTIVE adds no badge next to the company status. */
 export const subscriptionPhases: Record<"GRACE" | "READ_ONLY", [string, string]> = {
   GRACE: ["Grace period", "فترة سماح"],

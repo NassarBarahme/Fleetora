@@ -53,6 +53,12 @@ export class AuthRepository {
     return readSubscriptionStatus(this.prisma.db.orm.public, companyId);
   }
 
+  /** OD-216: the version of the company logo, or null when it has none; a cache key only, never the image. */
+  async logoVersion(companyId: string): Promise<number | null> {
+    const row = await this.prisma.db.orm.public.CompanyLogo.where({ companyId }).select('version').first();
+    return row?.version ?? null;
+  }
+
   findCompanyAccess(companyId: string) {
     return this.prisma.Company.where({ id: companyId }).select('id','approvalStatus','suspended','accessVersion').first();
   }

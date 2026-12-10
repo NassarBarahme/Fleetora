@@ -61,6 +61,7 @@ const EXPECTED: Record<CompanyOperation, 'allow' | 'deny'> = {
   'warehouse.edit': 'deny',
   'company.profile': 'deny',
   'company.headquarters': 'deny',
+  'company.branding': 'deny',
   'write.other': 'deny',
   // Reads and sessions.
   read: 'allow',

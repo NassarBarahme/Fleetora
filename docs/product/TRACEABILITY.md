@@ -1013,6 +1013,23 @@ Verification, honestly (2026-12-09): backend unit 1712/1712 (116 files); backend
 
 Verification: tests were written before the code. Driver app `flutter analyze` clean, `flutter test` passed (see PR). AR/EN at 360dp with 130% and 200% text, no overflow. Not run: device.
 
+## OD-211..OD-218 - Company settings redesign (2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-211 sections, section nav (tabs at 390px), sticky save bar, leave guard, 409 reuse | `fe/features/company-settings/*`, `fe/components/ui/section-nav.tsx`, `sticky-save-bar.tsx` | `company-settings.browser.spec.ts` (16); `settings-model.action.spec.ts` |
+| OD-212 email, website, tax number; field-name audit | `be/companies/companies.dto.ts`, `company-profile-changes.ts`, `companies.repository.ts#save`; migration `company_profile_contact_and_logos` (3 nullable columns, 1 CHECK) | `company-profile.dto.spec.ts`, `company-profile-changes.spec.ts`, `company-profile-contract.spec.ts`; integration `company-settings` › OD-212 |
+| OD-213 `GET /company/usage` (COMPANY_ADMIN, from the token) | `companies.repository.ts#usage`, `companies.controller.ts` | integration `company-settings` › OD-213; `company-usage.action.spec.ts` |
+| OD-214 logo in PostgreSQL | `contract.prisma#CompanyLogo` (`company_logos`, cascade, size and type CHECKs); migration `company_profile_contact_and_logos` | `company-logo-contract.spec.ts`; integration `company-settings` › logo |
+| OD-215 upload security: magic bytes, SVG and polyglot refused, 128-2048 px, 1 MB, 512x512 WebP, metadata dropped, nosniff, sandbox CSP, private no-cache, ETag, rate limit, `company.branding` denied in READ_ONLY, audit without content | `be/companies/company-logo.policy.ts`, `company-logo.upload.ts`, `company-logo.limiter.ts`, `companies.repository.ts#saveLogo, #removeLogo, #readLogo`, `company-access.gate.ts`; `fe/features/companies/company-logo.route.ts` | `company-logo.policy.spec.ts` (21), `company-logo.limiter.spec.ts` (4), `subscription-read-only.spec.ts`; integration logo (9 tests: roles, cross-company, READ_ONLY, audit, concurrency, rate limit); `company-logo.action.spec.ts` (10); `logo-model.action.spec.ts` |
+| OD-216 logo shown in the settings header, Branding card and header chip; initials fallback; sign-in page not branded; session carries `logoVersion` to staff only | `fe/components/shared/company-logo.tsx`, `company-logo-store.ts`, `branding-section.tsx`, `logo-crop-dialog.tsx`; `be/auth/auth.service.ts#getSessionUser` | `company-logo.browser.spec.ts` (11); `session.action.spec.ts` (OD-216); `auth.signin.spec.ts` |
+| OD-217 `sharp` accepted | `backend/package.json` (0.35.6, exact) | Loads and encodes a WebP on Windows and in the production `node:24-alpine` image (built and run once) |
+| OD-218 headquarters keeps coordinates and pin; larger inline map | `fe/features/company-hq/hq-card.tsx` | `company-settings.browser.spec.ts` › OD-218 |
+
+Verification, honestly (2026-12-10): backend unit 1834/1834 (126 files); backend `tsc`, `tsc -p tsconfig.tests.json` and oxlint clean; `prisma migration check` passed. Disposable-PostgreSQL run of `company-settings.auth-integration.spec.ts`: 26/26 with migration and strict verification. Frontend: action suite 851 passed and 1 failed (a `-0` in my new crop helper, fixed; that spec re-run 8/8 and the session specs 99/99); `tsc` and ESLint clean; `build:isolated` succeeded. Browser: `company-logo.browser.spec.ts` 11/11. Migrations applied to the local `fleetora` database only (2 migrations, 6 additive operations).
+
+**Re-run after the logo UI landed (2026-12-10):** full backend integration set on the disposable PostgreSQL: 47/47 migration-data tests and 534 passed, 1 skipped (535) across 37 files; exit 0. Browser, one worker: settings, headquarters and fleet specs, 108 of 110 passed. The 2 failures are in `fleet.browser.spec.ts` (the headquarters dialog city combobox shows no option; "headquarters dialog saves, reloads and cancels against the company fixture" and "panning the dialog map under the pin saves a point shown in the headquarters popup"). Both fail identically on untouched `origin/main`, so they are not caused by this branch and are not fixed here. Not run: browser specs outside those three paths, and after-screenshots. The platform audit does not render profile or logo events (unchanged for profile events).
+
 ## OD-151 - Driver quick actions (2026-12-09)
 
 | Rule | Implementation | Tests |
@@ -1098,6 +1115,17 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | Location on a weak network: point dropped, calm "connection lost, still sharing", backoff 15/30/60/120 s, no stop | `lib/features/location/sharing_controller.dart` (`backoffAfter`), `sharing_card.dart` | `test/location/sharing_controller_test.dart` "OD-161 weak network …" |
 | Error states: 5xx short message + Retry, never the server text; a 5xx is not offline | existing `ErrorView` | "Tasks: a 5xx …", "Task details: a 5xx …" |
 | Core 0.6.0: confirm runs once even for two taps in one frame; driver local guard removed | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`; `task_details_page.dart` | core `confirm_dialog_test.dart` "a second confirm tap …"; `cod_delivery_test.dart` "double tap on Confirm sends once" |
+
+## OD-219 - Company-first header (`platform/company-first-header`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-219 sidebar and drawer show the Fleetora mark without the word "Fleetora" (accessible name kept); no company identity there (OD-216) | `fe/components/layout/app-shell.tsx#FleetoraBrand` | `company-header.browser.spec.ts` (sidebar, drawer; en, ar); `dashboard.browser.spec.ts` (sidebar brand) |
+| OD-219 header starts with the company mark and one-line name, then the page title; the end holds only the language control; the navigation button leads below 1024px; the name text is hidden below 640px; 40px targets | `app-shell.tsx#AppShell`, `fe/features/company-hq/company-chip.tsx` | `company-header.browser.spec.ts` (order at 1440, 1024; 390px; name truncation; en, ar); `dashboard.browser.spec.ts` shared header; `company-hq.browser.spec.ts` chip |
+| OD-219 city and status only in the company menu (administrators); no header badge | `company-chip.tsx` | `company-hq.browser.spec.ts` (chip, HQ save); `company-header.browser.spec.ts` |
+| OD-219 tab title is `Page \| Company name` for a company user, `Page \| Fleetora` on sign-in and in the platform console | `app-shell.tsx` (`document.title`); `app/layout.tsx` template unchanged | `company-header.browser.spec.ts` (tab title, sign-in, platform) |
+
+Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two sign-in and platform title guards already passed). After it: isolated Playwright run of dashboard, company-hq, company-logo and fleet browser specs, 166 tests, 164 passed; the 2 failures (`fleet.browser.spec.ts` headquarters dialog and panning, the city option never listed) fail identically on the base branch before this change and are not caused by it. `tsc`, `tsc -p tests/tsconfig.server.json` and ESLint clean. Not run: backend (no backend change), a live backend.
 
 ## OD-162 - Driver app security (`feature/driver-app-security`, 2026-12-10)
 
