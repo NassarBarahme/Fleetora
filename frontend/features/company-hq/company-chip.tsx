@@ -21,8 +21,9 @@ const statusCopy = {
 } as const;
 
 /**
- * Header company context (OD-25 / UI-00): amber initials avatar, the company name and a
- * "city · status" line. Company administrators open a menu to settings and headquarters.
+ * Company-first header context (OD-219 / UI-00): the round company mark and the company name
+ * on one line. A company that is not ACTIVE never reaches this header (it sees the status page), so
+ * the status shows only in the menu. Company administrators open a menu with the full name, "city · status", company settings and headquarters.
  */
 export function CompanyChip({ user }: { user: SessionUser }) {
   const { locale } = useLocale();
@@ -38,16 +39,11 @@ export function CompanyChip({ user }: { user: SessionUser }) {
   const status = company.approvalStatus ?? "ACTIVE";
 
   const avatar = <CompanyLogo name={company.name} size={36} shape="circle" companyId={company.id} version={logoVersion} />;
-  const subline = <span className="flex min-w-0 items-center gap-1.5 text-xs text-sidebar-muted">
-    {city && <><span data-testid="company-chip-city" className="min-w-0 truncate sm:whitespace-normal">{city}</span><span aria-hidden="true">·</span></>}
-    <StatusBadge value={status} className="px-2 py-0">{statusCopy[status][locale]}</StatusBadge>
-  </span>;
-  // Fits the 64px header: up to two lines on wider screens (a wider chip keeps typical long
-  // names whole), one line at 390px; the tooltip and the menu header carry the full name.
-  // overflow:clip with a clip margin hides extra lines without cutting tall Arabic glyphs.
-  const name = <span data-testid="company-chip-name" className="block min-w-0 truncate text-sm font-semibold leading-5 text-sidebar-foreground sm:line-clamp-2 sm:whitespace-normal sm:break-words sm:text-clip sm:[overflow:clip] sm:[overflow-clip-margin:var(--space-1)]">{company.name}</span>;
-  const body = <>{avatar}<span className="flex min-w-0 flex-col text-start">{name}{subline}</span></>;
-  const layout = "flex max-h-full min-w-0 max-w-[min(48vw,var(--size-workspace-name-max))] items-center gap-2.5 self-center rounded-lg ps-1 pe-2 lg:max-w-[min(36vw,calc(var(--size-workspace-name-max)+2*var(--space-24)))]";
+  // One truncating line; the tooltip and the menu header carry the full name. Below 640px only the
+  // mark shows, so the name stays available to assistive technology.
+  const name = <span data-testid="company-chip-name" className="hidden min-w-0 truncate text-sm font-semibold leading-5 text-sidebar-foreground sm:block">{company.name}</span>;
+  const body = <>{avatar}{name}<span className="sr-only sm:hidden">{company.name}</span></>;
+  const layout = "flex min-h-10 min-w-0 max-w-[min(40vw,var(--size-workspace-name-max))] shrink items-center gap-2.5 self-center rounded-lg ps-1 pe-2 sm:max-w-[min(32vw,var(--size-workspace-name-max))]";
 
   if (!canManage) return <div className={layout} title={company.name} data-testid="company-chip">{body}</div>;
 
@@ -57,12 +53,12 @@ export function CompanyChip({ user }: { user: SessionUser }) {
       {body}
       <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-sidebar-muted" strokeWidth={1.7} />
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-var(--space-6))]">
+    <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-var(--space-6))]">
       <div className="flex items-start gap-3 border-b border-border px-3 pb-3 pt-2">
         {avatar}
         <div className="min-w-0 space-y-1">
           <p className="break-words text-sm font-semibold leading-5 text-foreground">{company.name}</p>
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{city && <><span>{city}</span><span aria-hidden="true">·</span></>}<StatusBadge value={status} className="px-2 py-0.5">{statusCopy[status][locale]}</StatusBadge></p>
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{city && <><span data-testid="company-chip-city">{city}</span><span aria-hidden="true">·</span></>}<StatusBadge value={status} className="px-2 py-0.5">{statusCopy[status][locale]}</StatusBadge></p>
         </div>
       </div>
       <div className="pt-1">

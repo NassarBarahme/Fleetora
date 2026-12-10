@@ -117,23 +117,12 @@ function NavigationGroup({ label, items, onNavigate }: { label: TranslationKey; 
   );
 }
 
-function FleetoraBrand({ lightSurface = false }: { lightSurface?: boolean }) {
+/** OD-219: the Fleetora mark alone; the word "Fleetora" is not shown, so the workspace reads as the company's. */
+function FleetoraBrand() {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className={lightSurface ? "grid size-9 shrink-0 place-items-center rounded-md bg-sidebar-navy" : "block size-9 shrink-0"}>
-        <Image
-          src="/fleetora-logo.png"
-          alt=""
-          aria-hidden="true"
-          width={36}
-          height={36}
-          className={lightSurface ? "size-7 object-contain" : "size-9 object-contain"}
-        />
-      </span>
-      <span className={`${lightSurface ? "hidden sm:block" : ""} truncate text-base font-semibold tracking-tight ${lightSurface ? "text-foreground" : "text-sidebar-foreground"}`}>
-        Fleetora
-      </span>
-    </div>
+    <span className="block size-9 shrink-0">
+      <Image src="/fleetora-logo.png" alt="Fleetora" width={36} height={36} className="size-9 object-contain" />
+    </span>
   );
 }
 
@@ -285,11 +274,12 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
   const pageTitle = t(detailTitles.find(entry => entry.match(pathname))?.title ?? page?.title ?? page?.label ?? "Overview");
   const allowed = canAccessWorkspaceRoute(user, pathname);
   const mapPage = pathname === "/app/live-map";
+  const companyName = user.company?.name;
   useEffect(() => {
-    document.title = `${pageTitle} | Fleetora`;
+    document.title = `${pageTitle} | ${companyName ?? "Fleetora"}`;
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
-  }, [locale, pageTitle]);
+  }, [locale, pageTitle, companyName]);
   return (
     <div className={`flex min-w-0 w-full bg-background text-foreground ${mapPage ? "h-dvh overflow-hidden" : "min-h-svh"}`}>
       <a
@@ -301,14 +291,15 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
       <DesktopSidebar user={user} accountActions={accountActions} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
-          <div className="flex w-full min-w-0 items-center gap-3">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
+            <div className="shrink-0 lg:hidden">
+              <MobileNavigation user={user} accountActions={accountActions} />
+            </div>
+            <WorkspaceContext user={user} />
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-sidebar-border" />
             <h1 className={styles.headerTitle} title={pageTitle}>{pageTitle}</h1>
-            <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-              <WorkspaceContext user={user} />
+            <div className="ms-auto shrink-0">
               <LanguageSwitcher tone="inverse" />
-              <div className="lg:hidden">
-                <MobileNavigation user={user} accountActions={accountActions} />
-              </div>
             </div>
           </div>
         </header>

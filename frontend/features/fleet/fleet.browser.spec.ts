@@ -589,8 +589,8 @@ for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
       await expect(page.getByText(translate(locale, "Loading map..."), { exact: true })).toHaveCount(0);
       const company = page.locator("header").getByTitle(user.company.name, { exact: true });
       await expect(company).toContainText(user.company.name);
-      // UI-00: full name on desktop; at 390px it may truncate, keeping the tooltip and the menu's full name.
-      if (width === 1440) await expect(company.getByTestId("company-chip-name")).not.toHaveCSS("text-overflow", "ellipsis");
+      // OD-219: the name is one line; on desktop it is shown, and the tooltip and the menu keep the full name.
+      if (width === 1440) await expect(company.getByTestId("company-chip-name")).toBeVisible();
       const a = await zoom.boundingBox(), b = await reconnect.boundingBox();
       if (!a || !b) throw new Error("Map controls missing");
       expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);

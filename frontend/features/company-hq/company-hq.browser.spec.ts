@@ -130,7 +130,11 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
     await expect(card.getByText(copy[locale].option, { exact: false }).first()).toBeVisible();
     await expect(card.getByText("31.903800, 35.203400")).toBeVisible();
     await expect(card.getByTestId("hq-map")).toBeVisible();
-    await expect(page.locator("header").getByTestId("company-chip-city")).toHaveText(copy[locale].option);
+    // OD-219: the city is in the company menu, not in the header row.
+    await expect(page.locator("header").getByTestId("company-chip-city")).toHaveCount(0);
+    await page.locator("header").getByTestId("company-chip").click();
+    await expect(page.getByRole("menu").getByTestId("company-chip-city")).toHaveText(copy[locale].option);
+    await page.keyboard.press("Escape");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(page, `section1-hq-card-${locale}-${width}`);
   });
@@ -276,7 +280,7 @@ test("409 with the latest record unavailable keeps the stale revision, so a blin
 });
 
 for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
-  test(`header chip: amber initials, full name, city and status, menu, no stray scroll box in ${locale} at ${width}px`, async ({ page, context }) => {
+  test(`company-first header chip: amber initials, one-line name, city and status in the menu, no stray scroll box in ${locale} at ${width}px`, async ({ page, context }) => {
     companyName = longName;
     headquarters = saved();
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
@@ -284,8 +288,9 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
     await page.goto("/app");
     const chip = page.locator("header").getByTestId("company-chip");
     await expect(chip).toHaveAttribute("title", longName);
-    await expect(chip.getByTestId("company-chip-city")).toHaveText(locale === "en" ? "Ramallah" : "رام الله");
-    await expect(chip.getByText(locale === "en" ? "Active" : "نشطة", { exact: true })).toBeVisible();
+    // OD-219: neither the city nor an Active badge sits in the header row.
+    await expect(chip.getByTestId("company-chip-city")).toHaveCount(0);
+    await expect(chip.getByText(locale === "en" ? "Active" : "نشطة", { exact: true })).toHaveCount(0);
     const name = chip.getByTestId("company-chip-name");
     await expect(name).toHaveText(longName);
     // The 64px header holds the chip vertically centred, with nothing clipped at either edge.
@@ -293,24 +298,20 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
     const geometry = await page.locator("header").evaluate(header => {
       const frame = header.getBoundingClientRect();
       const chipBox = header.querySelector('[data-testid="company-chip"]')!.getBoundingClientRect();
-      const parts = Array.from(header.querySelectorAll('[data-testid="company-chip"] > *')).map(element => element.getBoundingClientRect());
+      const parts = Array.from(header.querySelectorAll('[data-testid="company-chip"] > *')).filter(element => element.checkVisibility() && !element.classList.contains("sr-only")).map(element => element.getBoundingClientRect());
       return { top: chipBox.top - frame.top, bottom: frame.bottom - chipBox.bottom, inside: parts.every(part => part.top >= frame.top && part.bottom <= frame.bottom) };
     });
     expect(geometry.inside).toBe(true);
     expect(geometry.top).toBeGreaterThanOrEqual(1);
     expect(Math.abs(geometry.top - geometry.bottom)).toBeLessThanOrEqual(2);
     if (width === 1440) {
-      // Desktop: the full name is visible, wrapped rather than clipped.
-      // Every rendered line is visible (two at most) and glyphs are not cut by the clamp.
-      const fit = await name.evaluate(element => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const lines = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top))).size;
-        const style = getComputedStyle(element);
-        return { lines, wide: element.scrollWidth > element.clientWidth, overflow: style.textOverflow, clip: style.overflowY, margin: style.overflowClipMargin };
-      });
-      expect(fit).toMatchObject({ wide: false, overflow: "clip", clip: "clip", margin: "4px" });
-      expect(fit.lines).toBeLessThanOrEqual(2);
+      // Desktop: the name is one truncating line (OD-219); the tooltip and the menu carry the full name.
+      await expect(name).toBeVisible();
+      await expect(name).toHaveCSS("text-overflow", "ellipsis");
+      expect((await name.boundingBox())!.height).toBeLessThanOrEqual(24);
+    } else {
+      // 390px: only the company mark shows; the name text is hidden but the button still names the company.
+      await expect(name).toBeHidden();
     }
     // No scrollable box (the old arrows) anywhere in the header company context.
     expect(await page.locator("header").evaluate(header => Array.from(header.querySelectorAll("*")).filter(element => element.checkVisibility() && ["auto", "scroll"].includes(getComputedStyle(element).overflowY)).map(element => `${element.tagName}.${element.className}`))).toEqual([]);
@@ -344,9 +345,8 @@ for (const staff of ["ACCOUNTANT", "OPERATIONS", "WAREHOUSE"] as const) {
     await page.goto("/app");
     const chip = page.locator("header").getByTestId("company-chip");
     await expect(chip).toContainText("Fixture Logistics");
-    await expect(chip).toContainText("Ramallah");
     await expect(page.locator("header").getByRole("button", { name: copy.en.menu })).toHaveCount(0);
-    expect(headquartersReads).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => headquartersReads).toBeGreaterThanOrEqual(1);
     expect(patches).toEqual([]);
   });
 }
