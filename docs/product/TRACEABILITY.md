@@ -1126,3 +1126,14 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | OD-219 tab title is `Page \| Company name` for a company user, `Page \| Fleetora` on sign-in and in the platform console | `app-shell.tsx` (`document.title`); `app/layout.tsx` template unchanged | `company-header.browser.spec.ts` (tab title, sign-in, platform) |
 
 Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two sign-in and platform title guards already passed). After it: isolated Playwright run of dashboard, company-hq, company-logo and fleet browser specs, 166 tests, 164 passed; the 2 failures (`fleet.browser.spec.ts` headquarters dialog and panning, the city option never listed) fail identically on the base branch before this change and are not caused by it. `tsc`, `tsc -p tests/tsconfig.server.json` and ESLint clean. Not run: backend (no backend change), a live backend.
+
+## OD-162 - Driver app security (`feature/driver-app-security`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Tokens only in platform secure storage (Keystore-wrapped AES-GCM), never in prefs, logs or dart-defines | core `DeviceTokenStore` (unchanged; reviewed) | `session_wipe_test.dart` (tokens removed); `redact_test.dart` (tokens never logged) |
+| Logging: redaction helper; release logs one redacted line, no stack; no Dio logger | `apps/driver_app/lib/core/security/redact.dart` (`redact`, `reportError`, `installErrorReporting`), `lib/main.dart` | `test/security/redact_test.dart` (7), `release_config_test.dart` "the app client has no Dio logger" |
+| Android: no backup, extraction rules excluding all domains, cleartext only in the debug config to 127.0.0.1 / 10.0.2.2 / localhost, only the launcher exported, minimum permissions, no background location | `android/app/src/main/AndroidManifest.xml`, `main/res/xml/data_extraction_rules.xml`, `main/res/xml/network_security_config.xml`, `debug/res/xml/network_security_config.xml`, `debug/AndroidManifest.xml` | `test/security/android_manifest_test.dart` (6) |
+| Release refuses a non-HTTPS API URL before any request; debug keeps HTTP | `lib/core/session/driver_session.dart` (`appConfigFrom`) | `release_config_test.dart` (2) |
+| Sign-out and session end (401 + refresh refused, 403 token mismatch, offboarded) leave no tokens, tasks, parcel data or sharing | existing session, sharing and autoDispose providers (already correct; now pinned by tests) | `test/security/session_wipe_test.dart` (4) |
+| Release build notes, threat model, open decisions D1–D4, release checklist, dependency review | [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) | profile build with `--obfuscate --split-debug-info` verified; release blocked by the signing guard by design |

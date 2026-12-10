@@ -1,0 +1,85 @@
+# Fleetora driver app — security
+
+- **Status:** written 2026-12-10 with `feature/driver-app-security` (OD-162). Scope: the Android driver app (`apps/driver_app`) and the shared package it uses for tokens and HTTP (`packages/fleetora_core`). The backend stays authoritative for identity, permissions and company isolation ([DRIVER_API_V1.md](DRIVER_API_V1.md)).
+- **Audience:** the driver app owner, release managers and reviewers.
+
+## 1. Threat model
+
+| Threat | What an attacker can try | What protects the driver and the company today | Remaining risk |
+| --- | --- | --- | --- |
+| Lost or stolen phone | Open the app, read tasks (names, phones, addresses, amounts), act as the driver | Phone screen lock (Android). Access token lives 10 minutes, refresh token 7 days (DRIVER_API_V1 §1). The company can suspend or offboard the driver; the next call ends access (OD-118) and a new sign-in elsewhere replaces the session (OD-119). | No app-level lock: an unlocked phone opens the app signed in (decision D4). |
+| Shared phone (another person signs in) | See the previous driver's data | Sign-out stops sharing, ends the session on the server and deletes the tokens; tasks and parcels live only in memory and are dropped; the next sign-in starts on Tasks (OD-61, OD-161, OD-162). Tested in `test/security/session_wipe_test.dart`. | None known in the app. |
+| Backup or device transfer | Copy the app data to another device | `allowBackup="false"` and `dataExtractionRules` exclude every domain from cloud backup and device-to-device transfer. Tested in `test/security/android_manifest_test.dart`. | A rooted phone can still read app storage (next row). |
+| Rooted phone or malware with root | Read storage or memory, hook the app | Tokens are encrypted by `flutter_secure_storage` 11.2.0: AES-GCM values whose key is wrapped with RSA-OAEP by a key in the Android Keystore (hardware-backed where the phone has it). Nothing is written to plain files or prefs. | Root can call the Keystore as the app or read memory. No root detection (decision D3). |
+| Screenshots and app switcher | Recent-apps thumbnails or screenshots show customer data | — | Not protected yet (decision D1). |
+| Network attacker (Wi-Fi, proxy) | Read or change traffic, steal tokens | Release builds refuse non-HTTPS API URLs before any request (`appConfigFrom`, OD-162). The release network security config refuses cleartext and trusts only system CAs (no user-installed CAs). Debug alone allows HTTP, and only to 127.0.0.1, 10.0.2.2 and localhost. | A mis-issued or attacker-installed system CA is trusted. No certificate pinning (decision D2). |
+| Stolen refresh token | Use it from another device | The refresh token is only in secure storage and never logged. Every refresh rotates both tokens; a stolen token stops working after the driver's next refresh, and a new sign-in replaces the session (OD-119). Logout ends both tokens on the server. | Until the driver's next refresh, a stolen token works. Server-side reuse detection is a backend topic, not in this app. |
+| Logs (logcat, crash text) | Read tokens or personal data from logs | No `print`, no Dio logger, the server's `message` is never kept. Flutter and uncaught errors go through `reportError`, which redacts tokens, phones, e-mails, coordinates, amounts, query strings and sensitive fields; release writes one redacted line without a stack trace. | Third-party plugins' own native logs are outside the app's control. |
+| Exported components | Another app starts a component of the driver app | Only the launcher activity is exported. The androidx profile installer receiver is removed; plugin services and activities are `exported="false"`. | — |
+| Configuration mistake | A release built with an HTTP URL or test values | The release guard shows the configuration screen and sends nothing. Release builds require the signing file from outside Git. The mock task source is refused in release. | — |
+
+## 2. What is protected and how
+
+| Item | How | Where |
+| --- | --- | --- |
+| Tokens at rest | `flutter_secure_storage` (Android Keystore-wrapped AES-GCM), one key per API origin, corrupt entries deleted, never in a dart-define | core `DeviceTokenStore` |
+| Tokens and data in transit | HTTPS only in release; system CAs only; cleartext only to the local machine in debug | `res/xml/network_security_config.xml` (main and debug), core `AppConfig`, `appConfigFrom` |
+| Logs | Redaction helper and global error handlers; no Dio logging | `lib/core/security/redact.dart`, `lib/main.dart` |
+| Backup and transfer | `allowBackup="false"`, `dataExtractionRules` excluding all domains | `AndroidManifest.xml`, `res/xml/data_extraction_rules.xml` |
+| Session end | Sign-out, 401 with refresh refused, 403 token mismatch, offboarding: tokens deleted, tasks and parcel data dropped, location sharing and its notification stopped, sign-in shown (offboarded: the OD-118 screen) | core `ApiClient`/`SessionControllerBase`, `SharingController`, autoDispose providers |
+| Permissions | Location while in use (fine/coarse), foreground service (location), notifications; no background location. MapLibre adds network and Wi-Fi state (normal permissions, needed by the map). | `AndroidManifest.xml`, tested |
+| Foreground service | geolocator's `GeolocatorLocationService`, `foregroundServiceType="location"`, not exported | plugin manifest (merged) |
+
+The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`.
+
+## 3. Not protected yet
+
+- A suspended driver keeps the read-only view of tasks (OD-118) and therefore their data in memory; sharing stops. Clearing data on suspension would change OD-118 and was not done.
+- No screenshot protection, certificate pinning, root detection or app lock (decisions D1–D4).
+- No offline cache exists, so nothing needs encryption at rest beyond the tokens; a future cache (backlog 17) must be encrypted and wiped on sign-out.
+
+## 4. Open decisions (BLOCKED — DECISION REQUIRED)
+
+| ID | Decision | Recommendation |
+| --- | --- | --- |
+| D1 | Screenshot and app-switcher protection (`FLAG_SECURE`) on screens with customer data | **Yes, on Task details and the task list in release builds.** It hides recipient names, phones, addresses and amounts from the recent-apps thumbnail and from screenshots or screen recording by other apps. Cost: drivers cannot screenshot a task for support; the sign-in and profile screens can stay unprotected. Needs a small platform channel in `MainActivity` (no new package). |
+| D2 | Certificate pinning | **Not now.** HTTPS with system CAs and no user CAs already blocks the common proxy attacks. Pinning adds an outage risk at every certificate rotation and needs a key-rotation plan with the hosting provider. Revisit with the production hosting decision (pin the intermediate or public key, two pins, with a remote kill switch). |
+| D3 | Root or jailbreak detection | **Not now.** Detection is easily bypassed, needs a new package or native code, and would block drivers on custom ROMs. The backend's authorization and short tokens are the real control. Revisit if fraud with modified apps appears. |
+| D4 | Biometric or PIN lock when the app returns from the background | **Yes, optional per company, after a short grace period (for example 5 minutes).** It protects a lost unlocked phone without slowing every delivery. Needs `local_auth` (a new package: approval required) and a product rule for drivers without biometrics. |
+
+## 5. Release build notes
+
+- **Signing:** release tasks need `FLEETORA_ANDROID_KEY_PROPERTIES` pointing to a properties file outside Git (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). The build fails without it. No key or signing file is kept in the repository.
+- **Obfuscation:** build releases with `flutter build apk --release --obfuscate --split-debug-info=<symbols dir> --dart-define=API_BASE_URL=https://<api host>` (or `appbundle`). `--split-debug-info` writes one `app.<abi>.symbols` file per ABI.
+- **Symbols:** keep the symbols directory outside the repository, archived per version code with the release record, with access limited to the release managers. They are needed to read obfuscated stack traces: `flutter symbolize -i <trace> -d <symbols file>`. Never upload them with the APK.
+- **Release-like check without keys:** `flutter build apk --profile --obfuscate --split-debug-info=<dir> --dart-define=API_BASE_URL=https://api.fleetora.invalid` builds an AOT, obfuscated APK with the release network security config. Verified 2026-12-10.
+
+## 6. Release checklist
+
+1. `API_BASE_URL` is the production `https://` origin; no `DRIVER_TASKS_SOURCE=mock`.
+2. `flutter analyze` and `flutter test` pass, including `test/security/`.
+3. Built with `--release --obfuscate --split-debug-info`; symbols archived outside Git (§5).
+4. Signing file comes from the protected location; nothing new under `android/` holds secrets (`git status` clean).
+5. The merged manifest (`build/app/intermediates/merged_manifest/release/.../AndroidManifest.xml`) shows `allowBackup="false"`, `dataExtractionRules`, `networkSecurityConfig`, `usesCleartextTraffic="false"`, one exported activity and no `ACCESS_BACKGROUND_LOCATION`.
+6. On a phone: `adb backup` gives no app data, and sign-out leaves nothing behind. In a profile build, logcat shows no tokens or phone numbers. Steps are in [DRIVER_APP_TEST_PLAN.md](DRIVER_APP_TEST_PLAN.md).
+7. Direct dependencies are checked for advisories (`https://pub.dev/api/packages/<name>/advisories`) and `flutter pub outdated`; see §7.
+8. The open decisions in §4 are either decided or accepted for this release.
+
+## 7. Dependencies (direct, 2026-12-10)
+
+| Package | Version | License | Publisher | Advisories |
+| --- | --- | --- | --- | --- |
+| flutter_riverpod | 3.4.3 | MIT | dash-overflow.net | none |
+| go_router | 18.1.1 | BSD-3-Clause | flutter.dev | none |
+| dio | 5.11.1 | MIT | flutter.cn | GHSA-9324-jv53-9cc8 and its duplicate GHSA-jwpw-q68h-r678 (CRLF injection), fixed in 5.0.0: not affected |
+| flutter_secure_storage | 11.2.0 | BSD-3-Clause | steenbakker.dev | none |
+| intl | 0.20.3 | BSD-3-Clause | dart.dev | none |
+| url_launcher | 6.3.3 | BSD-3-Clause | flutter.dev | none |
+| geolocator | 14.2.0 | MIT | baseflow.com | none |
+| permission_handler | 13.1.1 | MIT | baseflow.com | none |
+| fleetora_core (path) | 0.6.0 | — (internal) | — | — |
+| maplibre (via core) | 0.3.6 | BSD-3-Clause | maplibre.org | none |
+| crypto (via core) | 3.0.7 | BSD-3-Clause | dart.dev | none |
+| timezone (via core) | 0.11.2 | BSD-2-Clause | tools.dart.dev | none |
+
+`flutter pub outdated`: minor updates are available for flutter_riverpod (3.5.0), go_router (18.2.0) and crypto (3.0.8); no major upgrade was made. `maplibre_android` and `maplibre_ios` 0.3.x are marked discontinued upstream (maplibre 0.4.x restructures them); planned in the backlog.

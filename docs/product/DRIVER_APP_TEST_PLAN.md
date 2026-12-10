@@ -390,7 +390,7 @@ Local stack rebuilt from this branch (only if you own it); `docker-compose.yml` 
 
 ## Driver app COD delivery (`feature/driver-app-cod`, OD-160)
 
-Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or the phone's LAN address), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
+Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or `http://127.0.0.1:3001` on a phone with `adb reverse tcp:3001 tcp:3001`; debug HTTP is limited to the local machine since OD-162), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
 
 ### Flag on (`DRIVER_COD_DELIVERY_ENABLED: "true"`, the local Docker default)
 
@@ -411,7 +411,7 @@ Android phone or emulator, the app built from this branch against the local back
 
 ## Driver app on a bad network (`feature/driver-app-resilience`, OD-161)
 
-Android phone with the app built from this branch against the local backend (the phone's LAN address in `API_BASE_URL`), the seed driver signed in, and the web admin open on the same parcels. Airplane mode is toggled from the quick settings. After each step turn airplane mode off again.
+Android phone with the app built from this branch against the local backend (`API_BASE_URL=http://127.0.0.1:3001` with `adb reverse tcp:3001 tcp:3001`; since OD-162 the debug build allows HTTP only to 127.0.0.1, 10.0.2.2 and localhost), the seed driver signed in, and the web admin open on the same parcels. Airplane mode is toggled from the quick settings. After each step turn airplane mode off again.
 
 1. **Banner:** on Tasks turn airplane mode on and pull to refresh. Expected: after about 2 s a warning strip at the very top, "No connection. Showing what was loaded last; actions need the connection." ("لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال."), with "Try again". It does not blink on and off. Turn airplane mode off and tap "Try again": the strip disappears and the list reloads. TalkBack reads the strip once when it appears.
 2. **Start delivery offline:** open an ASSIGNED task, turn airplane mode on, Start delivery and confirm. Expected: after at most about 10 s the dialog closes with "The action was not saved…" (or the new status if it went through); nothing is sent again on its own. Airplane mode off, check in the web admin: one attempt at most.
@@ -423,3 +423,16 @@ Android phone with the app built from this branch against the local backend (the
 8. **Location sharing offline:** start sharing (Profile or Tasks card), drive or walk, then airplane mode on for 2 minutes. Expected: sharing stays on, the card says "Connection lost. Sharing stays on; your location is sent again when the connection is back." in a calm (blue) box, the notification stays. In the web admin Live Tracking the driver goes stale/offline after about 45 s. Airplane mode off: within about 2 minutes the card message disappears and the admin sees the driver move again; no burst of old points (the route has no history).
 9. **Location start/stop offline:** with airplane mode on tap "Share my location" (after consent) and, separately, "Stop sharing location". Expected: one try each with a clear message, no repeated attempts; airplane mode off and try again works.
 10. **Size and language:** Android font size about 130%, Arabic then English, with airplane mode on. Expected: the strip, its text and "Try again" fit without overflow, right-to-left in Arabic.
+
+## Driver app security (`feature/driver-app-security`, OD-162)
+
+A phone connected with USB debugging and `adb` on the computer. Debug builds reach the local backend only through `adb reverse tcp:3001 tcp:3001` and `API_BASE_URL=http://127.0.0.1:3001` (a LAN address is refused by design). For the log checks build a release-like APK without signing keys: `flutter build apk --profile --obfuscate --split-debug-info=<folder outside the repo> --dart-define=API_BASE_URL=https://<test https backend>`.
+
+1. **Backup refused:** sign in, open a few tasks, then `adb backup -f driver.ab com.fleetora.driver` (accept on the phone). Expected: the file has no app data (a few dozen bytes); on Android 12+ `adb shell bmgr backupnow com.fleetora.driver` reports the package is not eligible / no data. A device-to-device transfer to a new phone does not bring the sign-in back.
+2. **HTTP refused in release-like builds:** build the profile APK with `API_BASE_URL=http://…`. Expected: the app shows "The app is not configured correctly…" and the backend log shows no request from the phone.
+3. **Sign-out wipes data:** with location sharing on and a task open, Profile → Log out. Expected: the sharing notification disappears, the sign-in screen shows, the back button does not return to a task, and after signing in as another driver none of the first driver's tasks appear. `adb shell run-as com.fleetora.driver ls shared_prefs` (debug build) shows no readable token value.
+4. **Session ended by the server:** sign in on a second phone with the same driver (OD-119). Expected on the first phone at its next action: "Your session ended, please sign in again", sharing stopped, no task data left.
+5. **Offboarded:** offboard the driver in the web admin and pull to refresh. Expected: the "account is no longer active" screen with only Log out, sharing stopped.
+6. **Logcat:** run `adb logcat -c`, then use the profile APK: sign in, open tasks, call nothing, start and stop sharing, confirm a delivery, turn airplane mode on and off, sign out. Then `adb logcat -d | findstr /I "eyJ Bearer +970 +972 059 056 052 ₪ JOD"` (PowerShell: `adb logcat -d | Select-String -Pattern 'eyJ','Bearer','\+97[02]','05[0-9]{8}','₪','JOD'`). Expected: no token, phone number or amount from the app (plugin lines about permissions are fine).
+7. **Exported components:** `adb shell dumpsys package com.fleetora.driver | findstr /I exported` (or inspect the merged manifest). Expected: only `.MainActivity` can be started from outside: `adb shell am start -n com.fleetora.driver/com.baseflow.geolocator.GeolocatorLocationService` fails with a permission/security error.
+8. **Permissions:** Settings → Apps → Fleetora Driver → Permissions. Expected: Location offers "Allow only while using the app" (no "Allow all the time"), Notifications, nothing else.
