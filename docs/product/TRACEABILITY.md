@@ -1098,3 +1098,14 @@ Verification: the staff integration spec was written first (16 of 17 failed befo
 | Location on a weak network: point dropped, calm "connection lost, still sharing", backoff 15/30/60/120 s, no stop | `lib/features/location/sharing_controller.dart` (`backoffAfter`), `sharing_card.dart` | `test/location/sharing_controller_test.dart` "OD-161 weak network …" |
 | Error states: 5xx short message + Retry, never the server text; a 5xx is not offline | existing `ErrorView` | "Tasks: a 5xx …", "Task details: a 5xx …" |
 | Core 0.6.0: confirm runs once even for two taps in one frame; driver local guard removed | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`; `task_details_page.dart` | core `confirm_dialog_test.dart` "a second confirm tap …"; `cod_delivery_test.dart` "double tap on Confirm sends once" |
+
+## OD-162 - Driver app security (`feature/driver-app-security`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Tokens only in platform secure storage (Keystore-wrapped AES-GCM), never in prefs, logs or dart-defines | core `DeviceTokenStore` (unchanged; reviewed) | `session_wipe_test.dart` (tokens removed); `redact_test.dart` (tokens never logged) |
+| Logging: redaction helper; release logs one redacted line, no stack; no Dio logger | `apps/driver_app/lib/core/security/redact.dart` (`redact`, `reportError`, `installErrorReporting`), `lib/main.dart` | `test/security/redact_test.dart` (7), `release_config_test.dart` "the app client has no Dio logger" |
+| Android: no backup, extraction rules excluding all domains, cleartext only in the debug config to 127.0.0.1 / 10.0.2.2 / localhost, only the launcher exported, minimum permissions, no background location | `android/app/src/main/AndroidManifest.xml`, `main/res/xml/data_extraction_rules.xml`, `main/res/xml/network_security_config.xml`, `debug/res/xml/network_security_config.xml`, `debug/AndroidManifest.xml` | `test/security/android_manifest_test.dart` (6) |
+| Release refuses a non-HTTPS API URL before any request; debug keeps HTTP | `lib/core/session/driver_session.dart` (`appConfigFrom`) | `release_config_test.dart` (2) |
+| Sign-out and session end (401 + refresh refused, 403 token mismatch, offboarded) leave no tokens, tasks, parcel data or sharing | existing session, sharing and autoDispose providers (already correct; now pinned by tests) | `test/security/session_wipe_test.dart` (4) |
+| Release build notes, threat model, open decisions D1–D4, release checklist, dependency review | [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) | profile build with `--obfuscate --split-debug-info` verified; release blocked by the signing guard by design |
