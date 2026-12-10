@@ -1137,3 +1137,18 @@ Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two
 | Release refuses a non-HTTPS API URL before any request; debug keeps HTTP | `lib/core/session/driver_session.dart` (`appConfigFrom`) | `release_config_test.dart` (2) |
 | Sign-out and session end (401 + refresh refused, 403 token mismatch, offboarded) leave no tokens, tasks, parcel data or sharing | existing session, sharing and autoDispose providers (already correct; now pinned by tests) | `test/security/session_wipe_test.dart` (4) |
 | Release build notes, threat model, open decisions D1–D4, release checklist, dependency review | [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) | profile build with `--obfuscate --split-debug-info` verified; release blocked by the signing guard by design |
+
+## OD-163..OD-165 - Driver app FLAG_SECURE, accessibility and performance (`feature/driver-app-a11y-perf`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-163 FLAG_SECURE on the window in release and profile, never debug; decided by the build type name | `apps/driver_app/android/app/src/main/kotlin/com/fleetora/driver/MainActivity.kt`, `android/app/build.gradle.kts` (`buildConfig = true`) | `test/security/secure_window_test.dart` (2); profile APK build compiles it; phone check in DRIVER_APP_TEST_PLAN (D) |
+| OD-164 pinning reconsidered before production, root detection rejected for now, app lock deferred to Phase 7 | documentation only: [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) §1, §3, §4, §6; DRIVER_BACKLOG 18 | — |
+| OD-165 every interactive element named, a header per screen, no repeated announcement, 48dp targets, text contrast (Arabic and English) | `lib/features/tasks/tasks_page.dart` (card as button), `task_details_page.dart` (section headers and field stops), `lib/features/location/sharing_card.dart` (reading order), `lib/core/widgets/feedback.dart` (language name in its locale) | `test/a11y/accessibility_test.dart` "TalkBack walk" (4: sign-in and tasks → details → COD dialog → failed sheet → toast → Profile, ar and en) |
+| OD-165 badges named (status, priority, outcome), tracking number digit by digit LTR, amounts with the currency's name | `lib/core/widgets/a11y.dart` (`NamedBadge`, `trackingNumberSemantics`, `moneySemantics`), `tracking_number_text.dart`, `MoneyText` in `feedback.dart`, copy keys `a11y_*` and `currency_*` | `accessibility_test.dart` (label checks), `test/tasks/task_card_test.dart` "a long FL- number … announced" |
+| OD-165 live regions: offline banner, toasts, dialog errors | core `ConnectionBanner`, SnackBar, `showConfirmDialog` (unchanged; verified) | `accessibility_test.dart` (banner and toast live regions) |
+| OD-165 200% text on Tasks, Task details, dialogs and the location card; reduced motion | layouts unchanged (verified) | `accessibility_test.dart` "200% text" (2), "reduced motion" (1); existing Tasks 200% tests |
+| OD-165 no re-read after the notification shade or a system dialog; account, parcel and sharing re-read only after the app was paused | `lib/app/app.dart` (`didChangeAppLifecycleState`) | `test/perf/perf_regression_test.dart` "requests on resume" (2); existing `resilience_test.dart` lifecycle test |
+| OD-165 moving the search cursor does not rebuild the task list | `lib/features/tasks/tasks_page.dart` (`_query`) | `perf_regression_test.dart` "moving the search cursor …" (1) |
+| OD-165 controllers, notifiers, painters, timers and the location stream are released | existing code (no leak found; now pinned by tests) | `test/perf/leak_test.dart` (3); measurements in `tool/perf/driver_perf_test.dart` (not in CI) |
+

@@ -66,9 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // details is pushed over the list: keep the page on top.
         if (target == '/login') {
           final shown = router.routerDelegate.currentConfiguration;
-          place.sessionEnded(
-            shown.isEmpty ? path : shown.last.matchedLocation,
-          );
+          place.sessionEnded(shown.isEmpty ? path : shown.last.matchedLocation);
         }
         return target;
       }
@@ -216,11 +214,11 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) _wasPaused = true;
-    if (state == AppLifecycleState.resumed && _configured) {
-      if (_wasPaused) {
-        _wasPaused = false;
-        ref.invalidate(parcelDetailProvider);
-      }
+    // Only after the app was really in the background: the notification
+    // shade or a system dialog (inactive, then resumed) re-reads nothing.
+    if (state == AppLifecycleState.resumed && _configured && _wasPaused) {
+      _wasPaused = false;
+      ref.invalidate(parcelDetailProvider);
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
       // OD-138: restore or re-check sharing after the app was in the background.
       if (ref.read(tasksSourceProvider) == TasksSource.api &&

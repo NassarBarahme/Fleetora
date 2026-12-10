@@ -1,4 +1,5 @@
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:fleetora_driver/core/widgets/a11y.dart';
 import 'package:fleetora_driver/features/tasks/tracking_number_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,7 +55,8 @@ void main() {
       expect(size.height, lessThan(style.fontSize! * 2));
       expect(
         tester.getSemantics(finder).label,
-        contains('Tracking number $legacy'),
+        // The full value, read character by character (left to right).
+        contains('Tracking number ${spellOut(legacy)}'),
       );
     });
 

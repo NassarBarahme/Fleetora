@@ -216,6 +216,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'action_unknownOutcome':
           'تعذّر التأكد من حفظ الإجراء، فأُعيد تحميل الطرد.',
       'action_notSaved': 'لم يُحفظ الإجراء. تحقق من الاتصال وحاول مرة ثانية.',
+      'a11y_status': 'الحالة: VALUE',
+      'a11y_priority': 'الأولوية: VALUE',
+      'a11y_outcome': 'النتيجة: VALUE',
+      'currency_ILS': 'شيكل',
+      'currency_JOD': 'دينار أردني',
+      'currency_USD': 'دولار أمريكي',
+      'currency_EUR': 'يورو',
       'other': 'غير متاح',
     });
     return '$_temp0';

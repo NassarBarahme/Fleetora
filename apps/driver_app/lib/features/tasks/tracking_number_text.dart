@@ -1,7 +1,7 @@
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/localization/copy.dart';
+import '../../core/widgets/a11y.dart';
 
 /// [value] shortened to [keep] visible characters with "…" in the middle:
 /// the start (the `FL-` prefix) and the end stay readable.
@@ -34,7 +34,8 @@ class TrackingNumberText extends StatelessWidget {
     );
     final scaler = MediaQuery.textScalerOf(context);
     return Semantics(
-      label: '${context.tr('tasks_tracking')} $full',
+      // Read digit by digit, in left-to-right order.
+      label: trackingNumberSemantics(context, trackingNumber),
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {

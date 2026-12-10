@@ -87,7 +87,7 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 
 - `StatusBadge(status:, label:)` shows the localized label with a 6dp dot in the tone color, in medium weight (500) at 12, on the tone's soft background and border.
 - Tones come only from `statusTone`, which mirrors `frontend/components/ui/status-map.ts`. Unknown statuses are neutral.
-- The dot is decorative; the label is the accessible text. Never color alone.
+- The dot is decorative; the label is the accessible text. Never color alone. In the driver app a badge is announced with what it is about: "الحالة: قيد التوصيل" / "Status: Out for delivery", "الأولوية: …" / "Priority: …", "النتيجة: …" / "Outcome: …" (app `NamedBadge`, OD-165).
 - Never derive a permission or a transition from a tone. Never build a feature-local badge or color map.
 
 ## 6. States (OD-129)
@@ -212,7 +212,7 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 4. Every label is verb + object and every term matches the §9 glossary. AR/EN keys have parity (`design_rules_test.dart`).
 5. It works in Arabic RTL and English LTR. Phones, money, dates and tracking numbers stay LTR.
 6. It has no overflow at 200% text on a 360dp-wide screen.
-7. Every interactive element is at least 48dp, shows the 2px focus ring and has an accessible name (tooltip for icon buttons).
+7. Every interactive element is at least 48dp, shows the 2px focus ring and has an accessible name (tooltip for icon buttons). It passes the §12 TalkBack rules.
 8. Status is never shown by color alone. Badges use `StatusBadge`.
 9. Icons are Material outlined only.
 10. Writes never auto-replay. An unknown outcome reloads and compares `revision` before offering a retry.
@@ -224,3 +224,22 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 - Outside v1 and not designed here: tablet layouts, and the offline queue UI (FR-DR-06).
 - Dark mode is out of scope (§3).
 - OD-132 was replaced by the OD-04 delivery + COD flow (OD-160).
+
+## 12. Accessibility with TalkBack (OD-165, applied in the driver app)
+
+Arabic is checked first, then English. These rules are what the driver app does today; `apps/driver_app/test/a11y/accessibility_test.dart` walks sign-in, Tasks (also offline), Task details, the COD confirm dialog, the failed-delivery sheet, a toast and Profile in both languages and fails when one breaks.
+
+| Rule | How |
+| --- | --- |
+| Every control has a name | Text buttons use their label, icon buttons their tooltip, fields their label. The walk fails on any node with a tap action or a button/text-field role and no label or tooltip, and on the Flutter `labeledTapTargetGuideline`. |
+| One header per screen, read first | The app bar title is the screen header. A dialog names its route (Android reads "تنبيه" / "Alert" and the title). Section titles in Task details are their own header nodes, read before the section's fields; each field is one stop (label, then value). |
+| Reading order follows the layout | A text that sits under a state line is its own node, so it is read after it (location card). Cards are one stop, announced as a button. |
+| Tracking numbers | Read one character at a time, in left-to-right order: "رقم التتبع 1 0 0 0 0 0 0 0 0 7" / "Tracking number 1 0 0 …". Display stays 3-3-4 (OD-27) and LTR. |
+| Amounts | Read with the currency's name: "117 شيكل" / "117 shekels", "5.250 دينار أردني" / "5.250 Jordanian dinars", USD "دولار أمريكي" / "US dollars", EUR "يورو" / "euros"; another currency keeps its code. The visible text stays `formatMoney` (OD-123). Exception: the core confirm dialog reads its text as shown (DRIVER_BACKLOG 21). |
+| Live regions | Polite, read once: the connection banner (§6), the location sharing state, notices, loading states, toasts (SnackBar) and a confirm dialog's error. A success closes the dialog and the toast announces the result. |
+| No duplicate announcements | Two neighbouring nodes never carry the same text. Android's back button repeats "رجوع" as label and tooltip by Flutter design (TalkBack does not read tooltips), and is left as is. |
+| The other language's name | The language button's label carries its own locale, so TalkBack reads "English" / "العربية" in that language. |
+| Touch targets | 48dp in both dimensions (`androidTapTargetGuideline`). |
+| Contrast | Text meets 4.5:1 (`textContrastGuideline` on every walked screen; token pairs in core `contrast_test.dart`). |
+| Text size | 200% on a 360dp screen: Tasks, Task details (every section), the COD dialog, the failed-delivery sheet and the location card show no overflow, in Arabic and English. |
+| Reduced motion | With "Remove animations", loading shows the static icon, never a spinner (`FleetoraMotion`, §3). |

@@ -386,5 +386,33 @@
   "action_notSaved": {
     "en": "The action was not saved. Check your connection and try again.",
     "ar": "لم يُحفظ الإجراء. تحقق من الاتصال وحاول مرة ثانية."
+  },
+  "a11y_status": {
+    "en": "Status: VALUE",
+    "ar": "الحالة: VALUE"
+  },
+  "a11y_priority": {
+    "en": "Priority: VALUE",
+    "ar": "الأولوية: VALUE"
+  },
+  "a11y_outcome": {
+    "en": "Outcome: VALUE",
+    "ar": "النتيجة: VALUE"
+  },
+  "currency_ILS": {
+    "en": "shekels",
+    "ar": "شيكل"
+  },
+  "currency_JOD": {
+    "en": "Jordanian dinars",
+    "ar": "دينار أردني"
+  },
+  "currency_USD": {
+    "en": "US dollars",
+    "ar": "دولار أمريكي"
+  },
+  "currency_EUR": {
+    "en": "euros",
+    "ar": "يورو"
   }
 }
