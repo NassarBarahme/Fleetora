@@ -436,3 +436,41 @@ A phone connected with USB debugging and `adb` on the computer. Debug builds rea
 6. **Logcat:** run `adb logcat -c`, then use the profile APK: sign in, open tasks, call nothing, start and stop sharing, confirm a delivery, turn airplane mode on and off, sign out. Then `adb logcat -d | findstr /I "eyJ Bearer +970 +972 059 056 052 ₪ JOD"` (PowerShell: `adb logcat -d | Select-String -Pattern 'eyJ','Bearer','\+97[02]','05[0-9]{8}','₪','JOD'`). Expected: no token, phone number or amount from the app (plugin lines about permissions are fine).
 7. **Exported components:** `adb shell dumpsys package com.fleetora.driver | findstr /I exported` (or inspect the merged manifest). Expected: only `.MainActivity` can be started from outside: `adb shell am start -n com.fleetora.driver/com.baseflow.geolocator.GeolocatorLocationService` fails with a permission/security error.
 8. **Permissions:** Settings → Apps → Fleetora Driver → Permissions. Expected: Location offers "Allow only while using the app" (no "Allow all the time"), Notifications, nothing else.
+
+## Driver app accessibility, performance and FLAG_SECURE (`feature/driver-app-a11y-perf`, OD-163..OD-165)
+
+An Android phone with USB debugging, the local backend through `adb reverse tcp:3001 tcp:3001`, and the seed driver with an ASSIGNED parcel, an OUT_FOR_DELIVERY parcel without COD and one with COD. Debug build: `flutter run -d <phone> --dart-define=API_BASE_URL=http://127.0.0.1:3001`. Profile build (release-like, no signing keys): `flutter build apk --profile --obfuscate --split-debug-info=<folder outside the repo> --dart-define=API_BASE_URL=https://<test https backend>`, then `adb install -r build/app/outputs/flutter-apk/app-profile.apk`.
+
+### A. TalkBack in Arabic (debug build)
+
+Settings › System › Languages: العربية; Settings › Accessibility › TalkBack: on. Move with a swipe right (next) and left (previous); double-tap to activate.
+
+1. **Sign-in:** expected order: "Fleetora للسائقين، عنوان" (header), "English" read in English, the title, "رقم الهاتف، مربع تعديل", "كلمة المرور", "إظهار كلمة المرور، زر", "تسجيل الدخول، زر", the activation link. Double-tap Sign in with empty fields: each error is read once.
+2. **Tasks:** "مهامي، عنوان", "تحديث، زر", the sharing state, "مشاركة موقعي، زر", the summary as one stop ("المهام المفتوحة، مسند إلى سائق: 1 …"), "تصفية المهام حسب الحالة", each filter chip with its selected state, "البحث في المهام". Each card is one stop read as a button: recipient, address, "الحالة: قيد التوصيل", "الأولوية: عاجلة" when set, "التحصيل: 117 شيكل" (never "₪" or "JOD" letters), then "رقم التتبع 1 0 0 0 0 0 0 0 0 7" digit by digit. Nothing is read twice in a row.
+3. **Offline banner:** airplane mode on, pull to refresh. Expected: the strip is read once by itself, without moving focus ("لا يوجد اتصال…"), then "إعادة المحاولة، زر". Airplane mode off.
+4. **Task details:** "رجوع" (Android reads the back button's name twice by design), "تفاصيل المهمة، عنوان", the tracking number digit by digit, "نسخ رقم التتبع، زر", "الحالة: …", Call recipient and Open in maps; then "المستلم، عنوان" before "اسم المستلم، …", "هاتف المستلم، 059 912 3456", "اتصال على …، زر"; the address, COD ("117 شيكل"), parcel and attempts sections the same way, each header first.
+5. **Start delivery (ASSIGNED):** double-tap Start delivery. Expected: the dialog is announced ("تنبيه" and the title), focus on "إلغاء". Confirm. Expected: the dialog closes and the toast "بدأ التوصيل." is read once; its "إغلاق" button is reachable.
+6. **Confirm delivery without COD:** the same as step 5 with "تأكيد التسليم"; the result toast is read once.
+7. **COD dialog:** on the COD parcel double-tap "تأكيد التسليم". Expected: the text "حصّل … نقدًا…" is readable. Known gap: inside this dialog the amount is read as shown ("117 ₪", or "JOD" as letters), DRIVER_BACKLOG 21. Turn on airplane mode and confirm: the error "We couldn't confirm the delivery was saved…" is read once without moving focus. Airplane mode off, Cancel.
+8. **Record failed delivery:** the sheet's title is a header, each reason is a radio button with its state, the note field has its label, Cancel and Record are buttons. Submit a reason: the toast is read once.
+9. **Profile:** name, phone, status, then "مشاركة الموقع: متوقفة" before "لا يُرسَل موقعك.", the share button, "English" in an English voice, Log out.
+10. Repeat steps 2 and 4 in English: the same order, "Status: Out for delivery", "117 shekels", "Tracking number 1 0 0 …".
+
+### B. Text size 200%
+
+Settings › Display › Font size and display size: font size to the maximum (200% on Android 14+), display size default, a phone about 360dp wide. In Arabic, then English:
+
+1. Tasks (summary, chips, search, cards), Task details scrolled to the end (every section and the action bar), the Start/Confirm dialog, the COD dialog, the failed-delivery sheet (scrolled to its buttons) and the Profile location card. Expected: no cut or overlapping text, no yellow-black overflow stripes, every button reachable by scrolling.
+
+### C. Reduced motion
+
+Settings › Accessibility › Remove animations: on. Pull to refresh on Tasks with a slow network (or airplane mode until the first page loads). Expected: a static icon with the loading text, no spinner. Turn it off afterwards.
+
+### D. FLAG_SECURE (OD-163)
+
+1. **Profile build:** open Tasks with cards, press the recent-apps button. Expected: the app's thumbnail is black or blank. Press power + volume down on Task details. Expected: "Couldn't save screenshot" or a black image. `adb exec-out screencap -p > shot.png` gives a black image; a screen recording shows black for the app.
+2. **Debug build:** the same steps. Expected: the thumbnail shows the screen and screenshots work.
+
+### E. Requests on resume (OD-165)
+
+With `docker compose logs -f backend` open: on Tasks, pull down the notification shade and close it; open and close a system dialog (for example the location permission prompt). Expected: no request. Press Home and come back: one `GET /driver/auth/me` and one `GET /driver/location/sharing` (plus the parcel when Task details is open), and the task list only when it is older than 60 s (OD-151).

@@ -152,16 +152,20 @@ class SharingCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              context.tr(
-                on
-                    ? 'sharing_onBody'
-                    : unknown
-                    ? 'sharing_unknownBody'
-                    : 'sharing_offBody',
-              ),
-              style: text.bodyMedium?.copyWith(
-                color: FleetoraColors.mutedForeground,
+            // Its own node, so it is read after the state above it.
+            Semantics(
+              container: true,
+              child: Text(
+                context.tr(
+                  on
+                      ? 'sharing_onBody'
+                      : unknown
+                      ? 'sharing_unknownBody'
+                      : 'sharing_offBody',
+                ),
+                style: text.bodyMedium?.copyWith(
+                  color: FleetoraColors.mutedForeground,
+                ),
               ),
             ),
             if (on && !status.notificationsAllowed) ...[

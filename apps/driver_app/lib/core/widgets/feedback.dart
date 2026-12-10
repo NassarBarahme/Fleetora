@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/localization/copy.dart';
 import '../errors/failure_message.dart';
+import 'a11y.dart';
 
 /// Inline message announced to screen readers.
 class NoticeBox extends StatelessWidget {
@@ -83,7 +84,8 @@ class PhoneText extends StatelessWidget {
   );
 }
 
-/// Money from the server decimal string (OD-123), always left-to-right.
+/// Money from the server decimal string (OD-123), always left-to-right; read
+/// with the currency's name ("117 shekels"), not its sign or code.
 class MoneyText extends StatelessWidget {
   const MoneyText(this.amount, this.currency, {super.key, this.style});
   final String amount;
@@ -94,6 +96,7 @@ class MoneyText extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     formatMoney(amount, currency),
     textDirection: TextDirection.ltr,
+    semanticsLabel: moneySemantics(context, amount, currency),
     style: style,
   );
 }
@@ -109,6 +112,12 @@ class LanguageButton extends StatelessWidget {
     onPressed: onPressed,
     style: TextButton.styleFrom(foregroundColor: color),
     icon: const Icon(Icons.translate_outlined),
-    label: Text(context.tr('language')),
+    // The other language's name, read by TalkBack in that language.
+    label: Text.rich(
+      TextSpan(
+        text: context.tr('language'),
+        locale: Locale(context.localeName == 'ar' ? 'en' : 'ar'),
+      ),
+    ),
   );
 }

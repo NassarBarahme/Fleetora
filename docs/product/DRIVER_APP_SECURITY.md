@@ -1,18 +1,18 @@
 # Fleetora driver app — security
 
-- **Status:** written 2026-12-10 with `feature/driver-app-security` (OD-162). Scope: the Android driver app (`apps/driver_app`) and the shared package it uses for tokens and HTTP (`packages/fleetora_core`). The backend stays authoritative for identity, permissions and company isolation ([DRIVER_API_V1.md](DRIVER_API_V1.md)).
+- **Status:** written 2026-12-10 with `feature/driver-app-security` (OD-162); decisions D1–D4 taken the same day (OD-163, OD-164, `feature/driver-app-a11y-perf`). Scope: the Android driver app (`apps/driver_app`) and the shared package it uses for tokens and HTTP (`packages/fleetora_core`). The backend stays authoritative for identity, permissions and company isolation ([DRIVER_API_V1.md](DRIVER_API_V1.md)).
 - **Audience:** the driver app owner, release managers and reviewers.
 
 ## 1. Threat model
 
 | Threat | What an attacker can try | What protects the driver and the company today | Remaining risk |
 | --- | --- | --- | --- |
-| Lost or stolen phone | Open the app, read tasks (names, phones, addresses, amounts), act as the driver | Phone screen lock (Android). Access token lives 10 minutes, refresh token 7 days (DRIVER_API_V1 §1). The company can suspend or offboard the driver; the next call ends access (OD-118) and a new sign-in elsewhere replaces the session (OD-119). | No app-level lock: an unlocked phone opens the app signed in (decision D4). |
+| Lost or stolen phone | Open the app, read tasks (names, phones, addresses, amounts), act as the driver | Phone screen lock (Android). Access token lives 10 minutes, refresh token 7 days (DRIVER_API_V1 §1). The company can suspend or offboard the driver; the next call ends access (OD-118) and a new sign-in elsewhere replaces the session (OD-119). | No app-level lock: an unlocked phone opens the app signed in (D4, OD-164: deferred to the Phase 7 cash controls). |
 | Shared phone (another person signs in) | See the previous driver's data | Sign-out stops sharing, ends the session on the server and deletes the tokens; tasks and parcels live only in memory and are dropped; the next sign-in starts on Tasks (OD-61, OD-161, OD-162). Tested in `test/security/session_wipe_test.dart`. | None known in the app. |
 | Backup or device transfer | Copy the app data to another device | `allowBackup="false"` and `dataExtractionRules` exclude every domain from cloud backup and device-to-device transfer. Tested in `test/security/android_manifest_test.dart`. | A rooted phone can still read app storage (next row). |
-| Rooted phone or malware with root | Read storage or memory, hook the app | Tokens are encrypted by `flutter_secure_storage` 11.2.0: AES-GCM values whose key is wrapped with RSA-OAEP by a key in the Android Keystore (hardware-backed where the phone has it). Nothing is written to plain files or prefs. | Root can call the Keystore as the app or read memory. No root detection (decision D3). |
-| Screenshots and app switcher | Recent-apps thumbnails or screenshots show customer data | — | Not protected yet (decision D1). |
-| Network attacker (Wi-Fi, proxy) | Read or change traffic, steal tokens | Release builds refuse non-HTTPS API URLs before any request (`appConfigFrom`, OD-162). The release network security config refuses cleartext and trusts only system CAs (no user-installed CAs). Debug alone allows HTTP, and only to 127.0.0.1, 10.0.2.2 and localhost. | A mis-issued or attacker-installed system CA is trusted. No certificate pinning (decision D2). |
+| Rooted phone or malware with root | Read storage or memory, hook the app | Tokens are encrypted by `flutter_secure_storage` 11.2.0: AES-GCM values whose key is wrapped with RSA-OAEP by a key in the Android Keystore (hardware-backed where the phone has it). Nothing is written to plain files or prefs. | Root can call the Keystore as the app or read memory. No root detection (D3, OD-164: rejected for now). |
+| Screenshots and app switcher | Recent-apps thumbnails, screenshots or screen recording show customer data | FLAG_SECURE on the whole app window in release and profile builds (OD-163): the recent-apps thumbnail is blank and screenshots and recordings show nothing. Tested in `test/security/secure_window_test.dart`. | Debug builds are not protected, by design (testing). Accessibility services (TalkBack) still read the screen, as they must. |
+| Network attacker (Wi-Fi, proxy) | Read or change traffic, steal tokens | Release builds refuse non-HTTPS API URLs before any request (`appConfigFrom`, OD-162). The release network security config refuses cleartext and trusts only system CAs (no user-installed CAs). Debug alone allows HTTP, and only to 127.0.0.1, 10.0.2.2 and localhost. | A mis-issued or attacker-installed system CA is trusted. No certificate pinning (D2, OD-164: reconsidered before production). |
 | Stolen refresh token | Use it from another device | The refresh token is only in secure storage and never logged. Every refresh rotates both tokens; a stolen token stops working after the driver's next refresh, and a new sign-in replaces the session (OD-119). Logout ends both tokens on the server. | Until the driver's next refresh, a stolen token works. Server-side reuse detection is a backend topic, not in this app. |
 | Logs (logcat, crash text) | Read tokens or personal data from logs | No `print`, no Dio logger, the server's `message` is never kept. Flutter and uncaught errors go through `reportError`, which redacts tokens, phones, e-mails, coordinates, amounts, query strings and sensitive fields; release writes one redacted line without a stack trace. | Third-party plugins' own native logs are outside the app's control. |
 | Exported components | Another app starts a component of the driver app | Only the launcher activity is exported. The androidx profile installer receiver is removed; plugin services and activities are `exported="false"`. | — |
@@ -29,23 +29,24 @@
 | Session end | Sign-out, 401 with refresh refused, 403 token mismatch, offboarding: tokens deleted, tasks and parcel data dropped, location sharing and its notification stopped, sign-in shown (offboarded: the OD-118 screen) | core `ApiClient`/`SessionControllerBase`, `SharingController`, autoDispose providers |
 | Permissions | Location while in use (fine/coarse), foreground service (location), notifications; no background location. MapLibre adds network and Wi-Fi state (normal permissions, needed by the map). | `AndroidManifest.xml`, tested |
 | Foreground service | geolocator's `GeolocatorLocationService`, `foregroundServiceType="location"`, not exported | plugin manifest (merged) |
+| Screen content | `FLAG_SECURE` on the app window when `BuildConfig.BUILD_TYPE` is not `debug` (release and profile; Flutter's profile build is debuggable, so `BuildConfig.DEBUG` cannot decide), set before the Flutter view exists (OD-163) | `android/app/src/main/kotlin/com/fleetora/driver/MainActivity.kt`, `android/app/build.gradle.kts` (`buildConfig = true`) |
 
-The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`.
+The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`, `secure_window_test.dart`.
 
 ## 3. Not protected yet
 
 - A suspended driver keeps the read-only view of tasks (OD-118) and therefore their data in memory; sharing stops. Clearing data on suspension would change OD-118 and was not done.
-- No screenshot protection, certificate pinning, root detection or app lock (decisions D1–D4).
+- No certificate pinning (reconsidered before production), no root detection (rejected for now) and no app lock (deferred to the Phase 7 cash controls): OD-164. Screens are protected from screenshots in release and profile builds only (OD-163).
 - No offline cache exists, so nothing needs encryption at rest beyond the tokens; a future cache (backlog 17) must be encrypted and wiped on sign-out.
 
-## 4. Open decisions (BLOCKED — DECISION REQUIRED)
+## 4. Decisions (owner, 2026-12-10)
 
-| ID | Decision | Recommendation |
+| ID | Question | Decision |
 | --- | --- | --- |
-| D1 | Screenshot and app-switcher protection (`FLAG_SECURE`) on screens with customer data | **Yes, on Task details and the task list in release builds.** It hides recipient names, phones, addresses and amounts from the recent-apps thumbnail and from screenshots or screen recording by other apps. Cost: drivers cannot screenshot a task for support; the sign-in and profile screens can stay unprotected. Needs a small platform channel in `MainActivity` (no new package). |
-| D2 | Certificate pinning | **Not now.** HTTPS with system CAs and no user CAs already blocks the common proxy attacks. Pinning adds an outage risk at every certificate rotation and needs a key-rotation plan with the hosting provider. Revisit with the production hosting decision (pin the intermediate or public key, two pins, with a remote kill switch). |
-| D3 | Root or jailbreak detection | **Not now.** Detection is easily bypassed, needs a new package or native code, and would block drivers on custom ROMs. The backend's authorization and short tokens are the real control. Revisit if fraud with modified apps appears. |
-| D4 | Biometric or PIN lock when the app returns from the background | **Yes, optional per company, after a short grace period (for example 5 minutes).** It protects a lost unlocked phone without slowing every delivery. Needs `local_auth` (a new package: approval required) and a product rule for drivers without biometrics. |
+| D1 | Screenshot and app-switcher protection (`FLAG_SECURE`) | **Done (OD-163).** On the whole app window in every non-debug build (release and profile), set in `MainActivity` without a package. Debug builds stay screenshot-friendly for testing. Drivers cannot screenshot a task for support in a release build. |
+| D2 | Certificate pinning | **Not now; reconsidered before production (OD-164).** HTTPS with system CAs and no user CAs already blocks the common proxy attacks. Pinning adds an outage risk at every certificate rotation and needs a key-rotation plan with the hosting provider (pin the intermediate or public key, two pins, with a remote kill switch). |
+| D3 | Root or jailbreak detection | **Rejected for now (OD-164).** Detection is easily bypassed, needs a new package or native code, and would block drivers on custom ROMs. The backend's authorization and short tokens are the real control. |
+| D4 | Biometric or PIN lock when the app returns from the background | **Deferred (OD-164); revisited with the Phase 7 cash controls.** Needs `local_auth` (a new package) and a product rule for drivers without biometrics. |
 
 ## 5. Release build notes
 
@@ -63,7 +64,8 @@ The checks that keep this true run in CI: `test/security/android_manifest_test.d
 5. The merged manifest (`build/app/intermediates/merged_manifest/release/.../AndroidManifest.xml`) shows `allowBackup="false"`, `dataExtractionRules`, `networkSecurityConfig`, `usesCleartextTraffic="false"`, one exported activity and no `ACCESS_BACKGROUND_LOCATION`.
 6. On a phone: `adb backup` gives no app data, and sign-out leaves nothing behind. In a profile build, logcat shows no tokens or phone numbers. Steps are in [DRIVER_APP_TEST_PLAN.md](DRIVER_APP_TEST_PLAN.md).
 7. Direct dependencies are checked for advisories (`https://pub.dev/api/packages/<name>/advisories`) and `flutter pub outdated`; see §7.
-8. The open decisions in §4 are either decided or accepted for this release.
+8. The decisions in §4 still hold (OD-163, OD-164); D2 (pinning) is reconsidered before the first production release.
+9. On a phone with the release APK: the recent-apps thumbnail is blank and a screenshot is refused or black (FLAG_SECURE, OD-163). Steps are in [DRIVER_APP_TEST_PLAN.md](DRIVER_APP_TEST_PLAN.md).
 
 ## 7. Dependencies (direct, 2026-12-10)
 

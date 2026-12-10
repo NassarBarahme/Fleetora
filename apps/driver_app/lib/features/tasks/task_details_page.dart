@@ -10,6 +10,7 @@ import '../../core/maps_launcher.dart';
 import '../../core/networking/resilience.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
+import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import 'parcel_number.dart';
 import 'data/idempotency_key.dart';
@@ -374,8 +375,10 @@ class _TrackingHeader extends StatelessWidget {
       children: [
         Expanded(
           child: Semantics(
-            // The name; the selectable text supplies the number itself.
-            label: context.tr('tasks_tracking'),
+            // Read digit by digit, left to right; the Copy button next to it
+            // is the accessible way to copy the number.
+            label: trackingNumberSemantics(context, tracking),
+            excludeSemantics: true,
             child: SelectableText(
               trackingNumberText(tracking),
               key: const Key('details.tracking'),
@@ -423,12 +426,14 @@ class _Details extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            StatusBadge(
+            NamedBadge(
+              kind: BadgeKind.status,
               status: task.status,
               label: context.tr('status_${task.status}'),
             ),
             if (task.priority == 'URGENT' || task.priority == 'HIGH')
-              StatusBadge(
+              NamedBadge(
+                kind: BadgeKind.priority,
                 status: task.priority,
                 label: context.tr('priority_${task.priority}'),
               ),
@@ -556,12 +561,21 @@ class _Section extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Its own node: only the title is the header, not the section.
         Semantics(
           header: true,
+          container: true,
           child: Text(title, style: Theme.of(context).textTheme.titleSmall),
         ),
         const SizedBox(height: 8),
-        ...children,
+        // Below the header in reading order, never merged into it.
+        Semantics(
+          container: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
       ],
     ),
   );
@@ -578,18 +592,21 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = this.value;
     if (value == null || value.isEmpty) return const SizedBox.shrink();
+    // One TalkBack stop: the label, then its value.
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: FleetoraColors.mutedForeground),
-          ),
-          Text(value, textDirection: ltr ? TextDirection.ltr : null),
-        ],
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: FleetoraColors.mutedForeground),
+            ),
+            Text(value, textDirection: ltr ? TextDirection.ltr : null),
+          ],
+        ),
       ),
     );
   }
@@ -683,16 +700,19 @@ class _PhoneField extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: FleetoraColors.mutedForeground),
-                ),
-                PhoneText(e164),
-              ],
+            // One TalkBack stop, then the call button.
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: FleetoraColors.mutedForeground),
+                  ),
+                  PhoneText(e164),
+                ],
+              ),
             ),
           ),
           if (callable)
@@ -757,7 +777,8 @@ class _Attempt extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                StatusBadge(
+                NamedBadge(
+                  kind: BadgeKind.outcome,
                   status: outcome,
                   label: context.tr(
                     outcome == 'FAILED' || outcome == 'DELIVERED'

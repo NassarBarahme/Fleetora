@@ -220,6 +220,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'action_unknownOutcome': 'We couldn’t confirm the action was saved, so the parcel was reloaded.',
       'action_notSaved':
           'The action was not saved. Check your connection and try again.',
+      'a11y_status': 'Status: VALUE',
+      'a11y_priority': 'Priority: VALUE',
+      'a11y_outcome': 'Outcome: VALUE',
+      'currency_ILS': 'shekels',
+      'currency_JOD': 'Jordanian dinars',
+      'currency_USD': 'US dollars',
+      'currency_EUR': 'euros',
       'other': 'Not available',
     });
     return '$_temp0';

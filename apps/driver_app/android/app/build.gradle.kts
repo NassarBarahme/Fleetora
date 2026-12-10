@@ -32,6 +32,11 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        // MainActivity reads BuildConfig.BUILD_TYPE for FLAG_SECURE (OD-163).
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/errors/failure_message.dart';
+import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../location/sharing_card.dart';
 import 'data/task.dart';
@@ -37,10 +38,17 @@ class _TasksPageState extends ConsumerState<TasksPage> {
   /// the list and the no-match state.
   final _searchKey = GlobalKey();
 
+  /// The query the list was last filtered with.
+  String _query = '';
+
   @override
   void initState() {
     super.initState();
-    _search.addListener(() => setState(() {}));
+    // Only a new query rebuilds the list; moving the cursor or selecting
+    // text in the field does not.
+    _search.addListener(() {
+      if (_search.text != _query) setState(() => _query = _search.text);
+    });
     _lifecycle = AppLifecycleListener(
       onResume: () => _report(() async {
         final reloaded = await ref
@@ -91,7 +99,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     final tasks = ref.watch(provider);
     final sample = ref.watch(tasksSourceProvider) == TasksSource.mock;
     final updatedAt = tasks.value?.updatedAt;
-    final query = _search.text;
+    final query = _query;
     final searching = query.trim().isNotEmpty;
     final loaded = tasks.value;
     final visible = loaded == null
@@ -428,63 +436,69 @@ class TaskCard extends StatelessWidget {
       color: FleetoraColors.mutedForeground,
     );
     final tracking = task.trackingNumber;
+    // One TalkBack stop per card, announced as a button that opens it.
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (task.recipientName != null)
-                Text(
-                  task.recipientName!,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: FleetoraColors.navy,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              const SizedBox(height: 4),
-              Text(task.destination, style: muted),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusBadge(
-                    status: task.status,
-                    label: context.tr('status_${task.status}'),
-                  ),
-                  if (task.priority == 'URGENT' || task.priority == 'HIGH')
-                    StatusBadge(
-                      status: task.priority,
-                      label: context.tr('priority_${task.priority}'),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (task.recipientName != null)
+                  Text(
+                    task.recipientName!,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: FleetoraColors.navy,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                const SizedBox(height: 4),
+                Text(task.destination, style: muted),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    NamedBadge(
+                      kind: BadgeKind.status,
+                      status: task.status,
+                      label: context.tr('status_${task.status}'),
+                    ),
+                    if (task.priority == 'URGENT' || task.priority == 'HIGH')
+                      NamedBadge(
+                        kind: BadgeKind.priority,
+                        status: task.priority,
+                        label: context.tr('priority_${task.priority}'),
+                      ),
+                  ],
+                ),
+                if (task.hasAmountToCollect) ...[
+                  const SizedBox(height: 8),
+                  _CodLine(task: task),
                 ],
-              ),
-              if (task.hasAmountToCollect) ...[
-                const SizedBox(height: 8),
-                _CodLine(task: task),
+                if (task.scheduledAt != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${context.tr('tasks_scheduled')}: '
+                    '${formatIsoDateTime(task.scheduledAt, context.localeName)}',
+                    style: muted,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (tracking == null)
+                  Text('—', style: muted)
+                else
+                  TrackingNumberText(
+                    tracking,
+                    textKey: const Key('taskCard.tracking'),
+                  ),
               ],
-              if (task.scheduledAt != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${context.tr('tasks_scheduled')}: '
-                  '${formatIsoDateTime(task.scheduledAt, context.localeName)}',
-                  style: muted,
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (tracking == null)
-                Text('—', style: muted)
-              else
-                TrackingNumberText(
-                  tracking,
-                  textKey: const Key('taskCard.tracking'),
-                ),
-            ],
+            ),
           ),
         ),
       ),
