@@ -159,7 +159,7 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await expandNavigationGroups(nav);
     const account = sidebar.getByRole("link", { name: t("Account & security"), exact: true });
     const logout = sidebar.getByRole("button", { name: t("Log out"), exact: true });
-    const brand = sidebar.getByText("Fleetora", { exact: true });
+    const brand = sidebar.getByRole("img", { name: "Fleetora", exact: true });
     await expect(account).toBeInViewport({ ratio: 1 });
     await expect(logout).toBeInViewport({ ratio: 1 });
     await expect(nav.getByRole("link", { name: t("Account & security"), exact: true })).toHaveCount(0);
