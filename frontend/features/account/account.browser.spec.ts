@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import type { SessionUser } from "@/lib/auth/session.types";
+import { signOut } from "@/tests/company-shell";
 
 const companyUser: SessionUser = {
   id: "account-reader", name: "Amina Hassan", email: "amina@example.invalid",
@@ -225,7 +226,7 @@ test("discards password drafts when verified identity changes and preserves logo
   await expect(page.getByRole("main").getByText("Another Reader", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Current password", { exact: true })).toHaveValue("");
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
-  await page.getByRole("button", { name: "Log out", exact: true }).filter({ visible: true }).first().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   expect(updates).toHaveLength(0);
 });

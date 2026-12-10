@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { SessionUser } from "@/lib/auth/session.types";
 import type { Driver } from "./drivers.types";
 import { contrastRatio } from "@/tests/ui-assertions";
+import { signOut } from "@/tests/company-shell";
 
 const admin: SessionUser = {
   id: "directory-admin",
@@ -566,7 +567,7 @@ test("clears driver details on cross-tab invalidation and logout", async ({
     page.getByRole("dialog", { name: "Driver details" }),
   ).toHaveCount(0);
   await expect(page.getByText("Amina Driver", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Log out", exact: true }).filter({ visible: true }).first().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText("New Session Driver")).toHaveCount(0);
   expect(

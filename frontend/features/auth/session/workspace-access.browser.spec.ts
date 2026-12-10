@@ -82,6 +82,8 @@ test("the sidebar signals hidden navigation items at a 900px desktop height", as
   if (state.overflow) expect(state.background).toContain("linear-gradient");
   await nav.getByRole("link", { name: "Merchant settlements" }).scrollIntoViewIfNeeded();
   await expect(nav.getByRole("link", { name: "Merchant settlements" })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first()).toBeInViewport();
-  expect(await contrastRatio(page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first())).toBeGreaterThanOrEqual(4.5);
+  // OD-220: the sidebar's fixed footer is "Powered by Fleetora"; account controls moved to the header user menu.
+  const powered = page.getByRole("complementary", { name: "Workspace sidebar" }).getByText("Powered by Fleetora", { exact: true });
+  await expect(powered).toBeInViewport();
+  expect(await contrastRatio(powered)).toBeGreaterThanOrEqual(4.5);
 });

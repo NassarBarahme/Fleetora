@@ -25,7 +25,8 @@ test("workspace captions and dashboard supporting text remain readable on the pa
     body: JSON.stringify({ user: { id: "contrast-reader", name: "Contrast Reader", email: null, role: company ? "COMPANY_ADMIN" : "PLATFORM_ADMIN", orgId: company?.id ?? null, company } }),
   }));
   await page.goto("/app");
-  const description = page.getByRole("complementary", { name: "Workspace sidebar" }).getByText("Company administrator", { exact: true });
+  await page.getByRole("banner").getByRole("button", { name: "Account menu: Contrast Reader", exact: true }).click();
+  const description = page.getByRole("menu").getByText("Company administrator", { exact: true });
   await expect(description).toBeVisible();
   expect(await contrastRatio(description)).toBeGreaterThanOrEqual(4.5);
   // OD-15: platform staff have no company workspace; /app sends them to the platform console.

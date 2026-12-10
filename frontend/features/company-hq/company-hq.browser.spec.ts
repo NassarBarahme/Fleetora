@@ -14,13 +14,11 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(root, stage, `${name}.png`), animations: "disabled", caret: "initial" });
 }
 const companyId = "company-hq-fixture";
-const longName = "شركة فلسطين المتقدمة للنقل والخدمات اللوجستية والتوزيع في جميع المحافظات";
 let server: Server;
 let role: "COMPANY_ADMIN" | "ACCOUNTANT" | "OPERATIONS" | "WAREHOUSE" | "MERCHANT";
 let companyName: string;
 let headquarters: Headquarters | null;
 let patches: Record<string, unknown>[];
-let headquartersReads: number;
 let patchStatus: number;
 let readStatus: number;
 let readGate: Promise<void> | null;
@@ -50,7 +48,6 @@ test.beforeAll(async () => {
       if (url.pathname === "/merchants/business/counts") return respond({ companyId, total: 0, counts: { ACTIVE: 0, PENDING_ACTIVATION: 0, NO_INVITATION: 0, PAUSED: 0 } });
     }
     if (url.pathname === "/companies/me/headquarters" && request.method === "GET") {
-      headquartersReads += 1;
       // OD-38: every staff role reads HQ; merchants do not.
       if (role === "MERCHANT") { response.writeHead(403).end("{}"); return; }
       if (readGate) await readGate;
@@ -79,7 +76,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { if (server?.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
 test.beforeEach(async ({ context, page }) => {
   formAudit = false;
-  role = "COMPANY_ADMIN"; companyName = "Fixture Logistics"; headquarters = null; patches = []; headquartersReads = 0; patchStatus = 200; readStatus = 200; readGate = null;
+  role = "COMPANY_ADMIN"; companyName = "Fixture Logistics"; headquarters = null; patches = []; patchStatus = 200; readStatus = 200; readGate = null;
   await context.addCookies([{ name: "fleetora_access", value: "hq-ui-fixture", url: "http://localhost:3100" }, { name: "fleetora_locale", value: "en", url: "http://localhost:3100" }]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://tiles.openfreemap.org/**", route => new URL(route.request().url()).pathname === "/styles/liberty"
@@ -104,7 +101,7 @@ async function openDialog(page: Page, locale: "en" | "ar", existing = false) {
 }
 
 for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
-  test(`OD-25 search, address parts, save, toast, card and header city in ${locale} at ${width}px`, async ({ page, context }) => {
+  test(`OD-25 search, address parts, save, toast and card in ${locale} at ${width}px`, async ({ page, context }) => {
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
     await page.setViewportSize({ width, height: 900 });
     const dialog = await openDialog(page, locale);
@@ -130,11 +127,6 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
     await expect(card.getByText(copy[locale].option, { exact: false }).first()).toBeVisible();
     await expect(card.getByText("31.903800, 35.203400")).toBeVisible();
     await expect(card.getByTestId("hq-map")).toBeVisible();
-    // OD-219: the city is in the company menu, not in the header row.
-    await expect(page.locator("header").getByTestId("company-chip-city")).toHaveCount(0);
-    await page.locator("header").getByTestId("company-chip").click();
-    await expect(page.getByRole("menu").getByTestId("company-chip-city")).toHaveText(copy[locale].option);
-    await page.keyboard.press("Escape");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(page, `section1-hq-card-${locale}-${width}`);
   });
@@ -279,50 +271,18 @@ test("409 with the latest record unavailable keeps the stale revision, so a blin
   await expect(dialog).toBeVisible();
 });
 
-for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
-  test(`company-first header chip: amber initials, one-line name, city and status in the menu, no stray scroll box in ${locale} at ${width}px`, async ({ page, context }) => {
-    companyName = longName;
+const userMenu = (page: Page, locale: "en" | "ar") => page.locator("header").getByRole("button", { name: locale === "ar" ? /^قائمة الحساب:/ : /^Account menu:/ });
+
+for (const locale of ["en", "ar"] as const) {
+  test(`OD-220 the user menu opens Company settings and the headquarters editor for the administrator in ${locale}`, async ({ page, context }) => {
     headquarters = saved();
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/app");
-    const chip = page.locator("header").getByTestId("company-chip");
-    await expect(chip).toHaveAttribute("title", longName);
-    // OD-219: neither the city nor an Active badge sits in the header row.
-    await expect(chip.getByTestId("company-chip-city")).toHaveCount(0);
-    await expect(chip.getByText(locale === "en" ? "Active" : "نشطة", { exact: true })).toHaveCount(0);
-    const name = chip.getByTestId("company-chip-name");
-    await expect(name).toHaveText(longName);
-    // The 64px header holds the chip vertically centred, with nothing clipped at either edge.
-    await expect(page.locator("header")).toHaveCSS("height", "64px");
-    const geometry = await page.locator("header").evaluate(header => {
-      const frame = header.getBoundingClientRect();
-      const chipBox = header.querySelector('[data-testid="company-chip"]')!.getBoundingClientRect();
-      const parts = Array.from(header.querySelectorAll('[data-testid="company-chip"] > *')).filter(element => element.checkVisibility() && !element.classList.contains("sr-only")).map(element => element.getBoundingClientRect());
-      return { top: chipBox.top - frame.top, bottom: frame.bottom - chipBox.bottom, inside: parts.every(part => part.top >= frame.top && part.bottom <= frame.bottom) };
-    });
-    expect(geometry.inside).toBe(true);
-    expect(geometry.top).toBeGreaterThanOrEqual(1);
-    expect(Math.abs(geometry.top - geometry.bottom)).toBeLessThanOrEqual(2);
-    if (width === 1440) {
-      // Desktop: the name is one truncating line (OD-219); the tooltip and the menu carry the full name.
-      await expect(name).toBeVisible();
-      await expect(name).toHaveCSS("text-overflow", "ellipsis");
-      expect((await name.boundingBox())!.height).toBeLessThanOrEqual(24);
-    } else {
-      // 390px: only the company mark shows; the name text is hidden but the button still names the company.
-      await expect(name).toBeHidden();
-    }
-    // No scrollable box (the old arrows) anywhere in the header company context.
-    expect(await page.locator("header").evaluate(header => Array.from(header.querySelectorAll("*")).filter(element => element.checkVisibility() && ["auto", "scroll"].includes(getComputedStyle(element).overflowY)).map(element => `${element.tagName}.${element.className}`))).toEqual([]);
-    const avatar = chip.locator("span[aria-hidden=true]").first();
-    await expect(avatar).toHaveText("فم");
-    expect(await avatar.evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(245, 165, 36)");
-    await chip.click();
+    await userMenu(page, locale).click();
     const menu = page.getByRole("menu");
-    await expect(menu.getByText(longName, { exact: true })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: copy[locale].settings })).toBeVisible();
-    await shot(page, `section1-chip-${locale}-${width}`);
+    await shot(page, `section1-user-menu-${locale}-1440`);
     await menu.getByRole("menuitem", { name: copy[locale].hq, exact: true }).click();
     await expect(page).toHaveURL(/\/app\/settings$/);
     await expect(page.getByRole("dialog", { name: copy[locale].dialog })).toBeVisible();
@@ -330,23 +290,24 @@ for (const locale of ["en", "ar"] as const) for (const width of [1440, 390]) {
   });
 }
 
-test("the chip's Headquarters item opens the editor when already on Company settings", async ({ page }) => {
+test("the user menu's Headquarters item opens the editor when already on Company settings", async ({ page }) => {
   await page.goto("/app/settings");
   await expect(page.getByRole("button", { name: copy.en.set, exact: true })).toBeVisible();
-  await page.locator("header").getByTestId("company-chip").click();
+  await userMenu(page, "en").click();
   await page.getByRole("menuitem", { name: copy.en.hq, exact: true }).click();
   await expect(page.getByRole("dialog", { name: copy.en.dialog })).toBeVisible();
 });
 
 for (const staff of ["ACCOUNTANT", "OPERATIONS", "WAREHOUSE"] as const) {
-  test(`OD-38 ${staff} reads the HQ city read-only, without a menu or any HQ write`, async ({ page }) => {
+  test(`OD-38 ${staff} has no Company settings or headquarters in the user menu and no HQ write`, async ({ page }) => {
     role = staff;
     headquarters = saved();
     await page.goto("/app");
-    const chip = page.locator("header").getByTestId("company-chip");
-    await expect(chip).toContainText("Fixture Logistics");
-    await expect(page.locator("header").getByRole("button", { name: copy.en.menu })).toHaveCount(0);
-    await expect.poll(() => headquartersReads).toBeGreaterThanOrEqual(1);
+    await userMenu(page, "en").click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Account & security" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: copy.en.settings })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: copy.en.hq, exact: true })).toHaveCount(0);
     expect(patches).toEqual([]);
   });
 }

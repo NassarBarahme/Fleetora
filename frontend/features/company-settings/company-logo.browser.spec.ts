@@ -105,7 +105,8 @@ test.beforeEach(async ({ context, page }) => {
 
 const branding = (page: Page) => page.locator("#branding");
 const header = (page: Page) => page.getByTestId("settings-header");
-const chip = (page: Page) => page.getByTestId("company-chip");
+/** OD-220: the company logo and name at the top of the sidebar. */
+const chip = (page: Page) => page.getByRole("complementary", { name: "Workspace sidebar" }).locator("a[href='/app']").first();
 const dialog = (page: Page, name = "Crop your logo") => page.getByRole("dialog", { name });
 const choose = (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) => page.locator('input[type="file"]').setInputFiles(file);
 const picture = (where: Locator) => where.getByTestId("company-logo").locator("img");
@@ -261,7 +262,7 @@ test("a logo that cannot be loaded falls back to the initials, never a broken im
   await open(page);
   await expect(header(page).getByTestId("company-logo")).toContainText("FL");
   await expect(chip(page)).toContainText("FL");
-  const broken = await page.evaluate(() => [...document.querySelectorAll('[data-testid="company-logo"] img, [data-testid="company-chip"] img')].filter((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth === 0 && getComputedStyle(image).display !== "none" && getComputedStyle(image).visibility !== "hidden").length);
+  const broken = await page.evaluate(() => [...document.querySelectorAll('[data-testid="company-logo"] img, aside a[href="/app"] img')].filter((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth === 0 && getComputedStyle(image).display !== "none" && getComputedStyle(image).visibility !== "hidden").length);
   expect(broken).toBe(0);
 });
 

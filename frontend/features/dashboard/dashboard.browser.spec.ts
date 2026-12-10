@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { translate } from "@/lib/i18n";
 import { contrastRatio as renderedContrast } from "@/tests/ui-assertions";
+import { chooseLanguage } from "@/tests/company-shell";
 
 const companyUser = {
   id: "user-1",
@@ -115,12 +116,17 @@ for (const locale of ["en", "ar"] as const) for (const width of [1920, 1440, 128
     const sidebar = width < 1024 ? page.getByRole("dialog") : page.getByRole("complementary");
     const nav = sidebar.getByRole("navigation");
     await expandNavigationGroups(nav);
-    const labels = await sidebar.locator("a > span").evaluateAll(elements => elements.map(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight), overflow: element.scrollWidth > element.clientWidth })));
-    // 16 grouped company-admin destinations (including Company settings, BR-068) plus Account & security.
-    expect(labels.length).toBe(17);
+    const labels = await nav.locator("a > span").evaluateAll(elements => elements.map(element => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight), overflow: element.scrollWidth > element.clientWidth })));
+    // 16 grouped company-admin destinations (including Company settings, BR-068); the account link is in the user menu (OD-220).
+    expect(labels.length).toBe(16);
     expect(labels.every(label => label.height <= label.line + 1 && !label.overflow)).toBe(true);
-    await expect(sidebar.getByRole("link", { name: translate(locale, "Account & security"), exact: true })).toBeInViewport();
-    await expect(sidebar.getByRole("button", { name: translate(locale, "Log out"), exact: true })).toBeInViewport();
+    if (width < 1024) {
+      await expect(sidebar.getByRole("link", { name: translate(locale, "Account & security"), exact: true })).toBeInViewport();
+      await expect(sidebar.getByRole("button", { name: translate(locale, "Log out"), exact: true })).toBeInViewport();
+    } else {
+      await expect(sidebar.getByText(translate(locale, "Powered by Fleetora"), { exact: true })).toBeInViewport();
+      await expect(page.getByRole("banner").getByRole("button", { name: new RegExp(`^${translate(locale, "Account menu")}:`) })).toBeInViewport();
+    }
     await expectWorkspaceEdges(page, locale, width >= 1024);
     await page.screenshot({ path: testInfo.outputPath(`stabilized-${locale}-${width}.png`) });
     if (width < 1024) { await page.keyboard.press("Escape"); await expect(page.getByRole("dialog")).not.toBeVisible(); }
@@ -134,8 +140,7 @@ test("dashboard follows viewport and language changes without leaving unused spa
   const measurements = [];
   for (const locale of ["en", "ar"] as const) {
     if (locale === "ar") {
-      await page.getByRole("banner").getByRole("button", { name: "Language", exact: true }).click();
-      await page.getByRole("menuitemradio", { name: "Switch language to Arabic", exact: true }).click();
+      await chooseLanguage(page, "ar");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     }
     for (const width of [1920, 1440, 1280, 1024, 768, 390, 1920]) {
@@ -157,14 +162,19 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     const sidebar = mobile ? page.getByRole("dialog") : page.getByRole("complementary");
     const nav = sidebar.getByRole("navigation", { name: t("Primary navigation"), exact: true });
     await expandNavigationGroups(nav);
-    const account = sidebar.getByRole("link", { name: t("Account & security"), exact: true });
-    const logout = sidebar.getByRole("button", { name: t("Log out"), exact: true });
-    const brand = sidebar.getByRole("img", { name: "Fleetora", exact: true });
+    // OD-220: on desktop the company identity and "Powered by Fleetora" stay fixed while the navigation scrolls;
+    // in the mobile navigation the account block (account link, language, Log out) stays fixed too.
+    const brand = sidebar.getByText(companyUser.company.name, { exact: true });
+    const account = mobile ? sidebar.getByRole("link", { name: t("Account & security"), exact: true }) : sidebar.getByText(t("Powered by Fleetora"), { exact: true });
+    const logout = mobile ? sidebar.getByRole("button", { name: t("Log out"), exact: true }) : account;
     await expect(account).toBeInViewport({ ratio: 1 });
     await expect(logout).toBeInViewport({ ratio: 1 });
+    await expect(brand).toBeInViewport({ ratio: 1 });
     await expect(nav.getByRole("link", { name: t("Account & security"), exact: true })).toHaveCount(0);
-    await expect(sidebar.getByText(companyUser.name, { exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(sidebar.getByText(t("Company administrator"), { exact: true })).toBeInViewport({ ratio: 1 });
+    if (mobile) {
+      await expect(sidebar.getByText(companyUser.name, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(sidebar.getByText(t("Company administrator"), { exact: true })).toBeInViewport({ ratio: 1 });
+    }
     const before = { brand: await brand.boundingBox(), account: await account.boundingBox(), logout: await logout.boundingBox() };
     const navBox = await nav.boundingBox();
     if (!navBox) throw new Error("Sidebar navigation is not laid out");
@@ -177,12 +187,13 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     expect(await brand.boundingBox()).toEqual(before.brand);
     expect(await account.boundingBox()).toEqual(before.account);
     expect(await logout.boundingBox()).toEqual(before.logout);
-    await account.focus();
-    await expect(account).toBeFocused();
-    await expect(account).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press("Tab");
-    await expect(logout).toBeFocused();
-    await expect(logout).toBeInViewport({ ratio: 1 });
+    if (mobile) {
+      await account.focus();
+      await expect(account).toBeFocused();
+      await expect(account).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Tab");
+      await expect(sidebar.getByRole("button", { name: t("Switch language to English"), exact: true })).toBeFocused();
+    }
   });
 
   test(`navigation groups preserve manual intent and reveal the active route in ${locale} on ${mobile ? "mobile" : "desktop"}`, async ({ page, context }) => {
@@ -211,15 +222,13 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     // Locale changes rerender the shared shell without changing the route.
     if (mobile) await page.keyboard.press("Escape");
     const other = locale === "en" ? "ar" : "en";
-    await page.getByRole("banner").getByRole("button", { name: t("Language"), exact: true }).click();
-    await page.getByRole("menuitemradio", { name: t(other === "ar" ? "Switch language to Arabic" : "Switch language to English"), exact: true }).click();
+    await chooseLanguage(page, other);
     await expect(page.locator("html")).toHaveAttribute("lang", other);
     if (mobile) await page.getByRole("button", { name: translate(other, "Open navigation"), exact: true }).click();
     const translatedNav = sidebar.getByRole("navigation", { name: translate(other, "Primary navigation"), exact: true });
     await expect(translatedNav.getByRole("button", { name: translate(other, "Company resources"), exact: true })).toHaveAttribute("aria-expanded", "false");
     if (mobile) await page.keyboard.press("Escape");
-    await page.getByRole("banner").getByRole("button", { name: translate(other, "Language"), exact: true }).click();
-    await page.getByRole("menuitemradio", { name: translate(other, locale === "ar" ? "Switch language to Arabic" : "Switch language to English"), exact: true }).click();
+    await chooseLanguage(page, locale);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await openMobile();
     await expect(resources).toHaveAttribute("aria-expanded", "false");
@@ -265,7 +274,7 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await expect(operations).toHaveAttribute("aria-current", "page");
   });
 
-  test(`shared header, language menu and sidebar in ${locale} on ${mobile ? "mobile" : "desktop"}`, async ({ page, context }, testInfo) => {
+  test(`shared header, user menu language choice and sidebar in ${locale} on ${mobile ? "mobile" : "desktop"}`, async ({ page, context }, testInfo) => {
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
     const other = locale === "en" ? "ar" : "en";
     const longUser = { ...companyUser, company: { ...companyUser.company, name: "Fictional Logistics and Regional Distribution Company with a long name" } };
@@ -278,67 +287,66 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await expect(title).toBeVisible();
     await expect(header).toHaveCSS("height", "64px");
     await expect(header.getByText(t("Company"), { exact: true })).toHaveCount(0);
-    const company = header.getByTitle(longUser.company.name);
-    await expect(company).toBeVisible();
-    const bounds = await title.boundingBox(), content = await page.locator("main > div").first().boundingBox(), companyBounds = await company.boundingBox();
-    if (!bounds || !content || !companyBounds) throw new Error("Missing workspace geometry");
-    // OD-219: the header starts at the content edge with the navigation button (mobile) or the company, then the page title.
-    const startBounds = mobile ? await header.getByRole("button", { name: t("Open navigation"), exact: true }).boundingBox() : companyBounds;
-    if (!startBounds) throw new Error("Missing header start control");
-    expect(Math.abs(locale === "en" ? startBounds.x - content.x : startBounds.x + startBounds.width - content.x - content.width)).toBeLessThan(2);
-    expect(locale === "en" ? companyBounds.x < bounds.x : companyBounds.x > bounds.x).toBe(true);
-    expect(await title.evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(await company.evaluate(e => parseFloat(getComputedStyle(e).fontSize)));
+    // OD-220: the company identity is in the sidebar (the mobile navigation below 1024px), never in the header.
+    await expect(header.getByTitle(longUser.company.name)).toHaveCount(0);
+    const content = await page.locator("main > div").first().boundingBox(), bounds = await title.boundingBox();
+    const startControl = mobile ? await header.getByRole("button", { name: t("Open navigation"), exact: true }).boundingBox() : bounds;
+    if (!bounds || !content || !startControl) throw new Error("Missing workspace geometry");
+    expect(Math.abs(locale === "en" ? startControl.x - content.x : startControl.x + startControl.width - content.x - content.width)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-    const trigger = header.getByRole("button", { name: t("Language"), exact: true });
-    expect(await renderedContrast(trigger)).toBeGreaterThanOrEqual(4.5);
-    await expect(trigger).toHaveAttribute("title", t("Language"));
-    await expect(trigger).toHaveCSS("cursor", "pointer");
-    const idleBackground = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
-    await trigger.hover();
-    await expect.poll(() => trigger.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(idleBackground);
-    await expect(header.getByRole("tooltip", { name: t("Change language"), exact: true })).toBeVisible();
-    const triggerBox = await trigger.boundingBox();
-    if (!triggerBox) throw new Error("Language control is not laid out");
-    expect(triggerBox.width).toBeGreaterThanOrEqual(40);
-    expect(triggerBox.height).toBeGreaterThanOrEqual(40);
-    await trigger.focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Shift+Tab");
-    await expect(trigger).toBeFocused();
-    const focus = await trigger.evaluate(element => {
-      const style = getComputedStyle(element);
-      return element.matches(":focus-visible") && (style.boxShadow !== "none" || parseFloat(style.outlineWidth) > 0);
-    });
-    expect(focus).toBe(true);
-    await trigger.focus(); await page.keyboard.press("Enter");
-    const menu = page.getByRole("menu", { name: t("Language"), exact: true });
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
-    const selected = page.getByRole("menuitemradio", { name: t(locale === "en" ? "Switch language to English" : "Switch language to Arabic") });
-    await expect(selected).toHaveAttribute("aria-checked", "true");
-    expect(await renderedContrast(selected)).toBeGreaterThanOrEqual(4.5);
-    const menuBounds = await menu.boundingBox();
-    if (!menuBounds) throw new Error("Menu not laid out");
-    expect(menuBounds.x).toBeGreaterThanOrEqual(0);
-    expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(mobile ? 390 : 1440);
-    await page.screenshot({ path: testInfo.outputPath(`header-menu-${locale}-${mobile ? "mobile" : "desktop"}.png`) });
-    await page.keyboard.press(locale === "en" ? "End" : "Home");
-    // Radix roving focus schedules keyboard navigation. Wait for the target
-    // item to receive focus before sending Enter, rather than selecting the old one.
-    await expect(menu.getByRole("menuitemradio", { name: t(other === "ar" ? "Switch language to Arabic" : "Switch language to English") })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("html")).toHaveAttribute("lang", other);
-    await expect(page).toHaveURL(/\/app\?view=workspace#overview$/);
-    await expect(header.getByTitle(longUser.company.name)).toBeVisible();
-    expect((await context.cookies()).find(cookie => cookie.name === "fleetora_locale")?.value).toBe(other);
-    const otherTrigger = header.getByRole("button", { name: translate(other, "Language"), exact: true });
-    await otherTrigger.click(); await page.keyboard.press("Escape"); await expect(otherTrigger).toBeFocused();
+    const switchTo = t(other === "ar" ? "Switch language to Arabic" : "Switch language to English");
+    if (mobile) {
+      await expect(header.getByRole("button", { name: new RegExp(`^${t("Account menu")}:`) })).toBeHidden();
+      await header.getByRole("button", { name: t("Open navigation"), exact: true }).click();
+      const drawer = page.getByRole("dialog");
+      await expect(drawer.getByTitle(longUser.company.name)).toBeVisible();
+      await drawer.getByRole("button", { name: switchTo, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", other);
+      await expect(drawer.getByRole("button", { name: translate(other, locale === "en" ? "Switch language to English" : "Switch language to Arabic"), exact: true })).toHaveAttribute("aria-pressed", "false");
+    } else {
+      await expect(page.getByRole("complementary").getByTitle(longUser.company.name)).toBeVisible();
+      const trigger = header.getByRole("button", { name: `${t("Account menu")}: ${companyUser.name}`, exact: true });
+      expect(await renderedContrast(trigger)).toBeGreaterThanOrEqual(4.5);
+      await expect(trigger).toHaveCSS("cursor", "pointer");
+      const triggerBox = await trigger.boundingBox();
+      if (!triggerBox) throw new Error("User menu is not laid out");
+      expect(triggerBox.height).toBeGreaterThanOrEqual(40);
+      await trigger.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(trigger).toBeFocused();
+      const focus = await trigger.evaluate(element => {
+        const style = getComputedStyle(element);
+        return element.matches(":focus-visible") && (style.boxShadow !== "none" || parseFloat(style.outlineWidth) > 0);
+      });
+      expect(focus).toBe(true);
+      await page.keyboard.press("Enter");
+      const menu = page.getByRole("menu");
+      await expect(menu).toBeVisible();
+      const selected = page.getByRole("menuitemradio", { name: t(locale === "en" ? "Switch language to English" : "Switch language to Arabic") });
+      await expect(selected).toHaveAttribute("aria-checked", "true");
+      expect(await renderedContrast(selected)).toBeGreaterThanOrEqual(4.5);
+      const menuBounds = await menu.boundingBox();
+      if (!menuBounds) throw new Error("Menu not laid out");
+      expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+      expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(1440);
+      await page.screenshot({ path: testInfo.outputPath(`header-menu-${locale}-desktop.png`) });
+      await page.getByRole("menuitemradio", { name: switchTo }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", other);
+      await expect(page).toHaveURL(/\/app\?view=workspace#overview$/);
+      expect((await context.cookies()).find(cookie => cookie.name === "fleetora_locale")?.value).toBe(other);
+      const otherTrigger = header.getByRole("button", { name: `${translate(other, "Account menu")}: ${companyUser.name}`, exact: true });
+      await otherTrigger.click(); await page.keyboard.press("Escape"); await expect(otherTrigger).toBeFocused();
+    }
 
+    if (mobile) await page.keyboard.press("Escape");
     if (mobile) await page.getByRole("button", { name: translate(other, "Open navigation") }).click();
     const sidebar = mobile ? page.getByRole("dialog", { name: translate(other, "Open navigation") }) : page.getByRole("complementary", { name: "Workspace sidebar" });
-    await expect(sidebar.getByText(companyUser.name, { exact: true })).toBeVisible();
-    await expect(sidebar.getByText(companyUser.email, { exact: true })).toHaveCount(0);
+    if (mobile) {
+      await expect(sidebar.getByText(companyUser.name, { exact: true })).toBeVisible();
+      await expect(sidebar.getByText(companyUser.email, { exact: true })).toHaveCount(0);
+    }
     await expect(sidebar.getByText(translate(other, "Signed in as"), { exact: true })).toHaveCount(0);
     const active = sidebar.getByRole("link", { name: translate(other, "Overview"), exact: true });
     await expect(active).toHaveAttribute("aria-current", "page");
@@ -353,10 +361,12 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await page.keyboard.press("Shift+Tab");
     await expect(active).toBeFocused();
     await expect(active).toHaveCSS("outline-width", "2px");
-    const logout = sidebar.getByRole("button", { name: translate(other, "Log out"), exact: true });
-    await expect(logout).toHaveCSS("min-height", "44px"); await expect(logout.locator("svg")).toHaveCSS("width", "20px");
-    await expect(logout).toHaveCSS("padding-inline-start", "12px");
-    if (mobile) { await page.keyboard.press("Escape"); await expect(sidebar).not.toBeVisible(); }
+    if (mobile) {
+      const logout = sidebar.getByRole("button", { name: translate(other, "Log out"), exact: true });
+      await expect(logout).toHaveCSS("min-height", "44px"); await expect(logout.locator("svg")).toHaveCSS("width", "20px");
+      await expect(logout).toHaveCSS("padding-inline-start", "12px");
+      await page.keyboard.press("Escape"); await expect(sidebar).not.toBeVisible();
+    }
     await page.screenshot({ path: testInfo.outputPath(`workspace-${other}-${mobile ? "mobile" : "desktop"}.png`) });
   });
 }
@@ -385,11 +395,13 @@ test("shows validated company identity and only implemented navigation", async (
   await page.goto("/app");
 
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
-  await expect(page.getByRole("banner").getByTestId("company-chip-name")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByText("Amina Logistics", { exact: true })).toBeVisible();
   await expect(page.getByText("amina@example.com", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByText("Company administrator", { exact: true })).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: "Account menu: Amina Hassan", exact: true }).click();
+  await expect(page.getByRole("menu").getByText("Company administrator", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Account menu:/ })).toBeVisible();
   await expect(page.getByText(/shipments today|drivers active|delivery rate/i)).toHaveCount(0);
   await expect(page.getByText(/operational information will appear here/i)).toHaveCount(0);
   const destinations = await page.locator("a[href^='/']").evaluateAll((links) =>
@@ -570,15 +582,11 @@ test("adapts at supported viewport widths and keeps long identities from overflo
     await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    if (width >= 768) {
-      await expect(page.locator("header").getByTitle(longCompanyUser.company.name)).toBeVisible();
-    }
-
     if (width < 1024) {
       await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
     } else {
-      await expect(page.getByRole("complementary", { name: "Workspace sidebar" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle(longCompanyUser.company.name)).toBeVisible();
+      await expect(page.locator("header").getByRole("button", { name: /^Account menu:/ })).toBeVisible();
     }
   }
 });
@@ -625,10 +633,11 @@ test("mobile navigation closes from its backdrop and restores focus", async ({ p
 for (const locale of ["en", "ar"] as const) {
   test(`language tooltip can be hovered and dismissed without moving focus in ${locale}`, async ({ page, context }) => {
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+    // OD-220: the company app has no language button in the header; the shared control lives on the sign-in page.
+    await context.clearCookies({ name: "fleetora_access" });
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-    await page.route("**/api/auth/session", route => route.fulfill({ json: { user: companyUser } }));
-    await page.goto("/app");
-    const trigger = page.getByRole("banner").getByRole("button", { name: t("Language"), exact: true });
+    await page.goto("/login");
+    const trigger = page.getByRole("button", { name: t("Language"), exact: true });
     const tooltip = page.getByRole("tooltip", { name: t("Change language"), exact: true });
     const content = page.getByRole("main");
     // The session-loading view also has a main landmark; wait for the workspace.

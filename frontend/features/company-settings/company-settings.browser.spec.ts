@@ -124,7 +124,7 @@ test("OD-211 at 390px the sections become tabs, one panel at a time, and the has
   await shot(page, "settings-en-390");
 });
 
-test("OD-25 the #headquarters link and the header chip still open the headquarters editor, also from another tab at 390px", async ({ page }) => {
+test("OD-25 the #headquarters link and the header user menu still open the headquarters editor, also from another tab", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app/settings#headquarters");
   await expect(page.getByRole("tab", { name: "Headquarters" })).toHaveAttribute("aria-selected", "true");
@@ -132,10 +132,11 @@ test("OD-25 the #headquarters link and the header chip still open the headquarte
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("tab", { name: "Profile" }).click();
-  await page.getByTestId("company-chip").click();
+  // OD-220: below 1024px the user menu is in the mobile navigation, so the menu path is checked on desktop.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/settings");
+  await page.getByRole("banner").getByRole("button", { name: /^Account menu:/ }).click();
   await page.getByRole("menuitem", { name: "Headquarters" }).click();
-  await expect(page.getByRole("tab", { name: "Headquarters" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("dialog", { name: "Company headquarters" })).toBeVisible();
 });
 
