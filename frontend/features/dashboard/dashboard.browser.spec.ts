@@ -385,7 +385,7 @@ test("shows validated company identity and only implemented navigation", async (
   await page.goto("/app");
 
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
-  await expect(page.getByText("Amina Logistics", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Amina Logistics", { exact: true })).toBeVisible();
   await expect(page.getByText("amina@example.com", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByText("Company administrator", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
