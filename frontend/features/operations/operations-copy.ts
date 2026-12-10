@@ -361,6 +361,15 @@ export const operationsArabic = {
   "Change the search or filters, or refresh the list.": "غيّر البحث أو الفلاتر، أو حدّث القائمة.",
   "All in group": "كل المجموعة",
   "Statuses in group": "حالات المجموعة",
+  "Confirm delivery and record collection": "تأكيد التسليم وتحصيل المبلغ",
+  "Record the full amount the customer paid. Partial payments aren't accepted.": "سجّل المبلغ كاملًا الذي دفعه العميل؛ لا يُقبل الدفع الجزئي",
+  "Delivery requires the company admin to record the collection.": "يتطلب التسليم تسجيل التحصيل من مدير الشركة",
+  "Amount to collect": "المبلغ المطلوب تحصيله",
+  "We couldn't confirm the result. You can retry safely; the same request is sent again.": "تعذّر تأكيد النتيجة. يمكنك إعادة المحاولة بأمان؛ سيُرسل الطلب نفسه مرة أخرى.",
+  "The amount to collect has changed. Refresh the parcel and try again.": "تغيّر المبلغ المطلوب تحصيله. حدّث الطرد وحاول مجدداً.",
+  "A collection is already recorded for this parcel. Refresh the parcel.": "سُجّل تحصيل لهذا الطرد مسبقاً. حدّث الطرد.",
+  "This request was already sent with different details. Close the dialog and start again.": "أُرسل هذا الطلب سابقاً ببيانات مختلفة. أغلق النافذة وابدأ من جديد.",
+  "This delivery needs the collection recorded by the company admin. Open the parcel to confirm delivery and record the collection.": "يتطلب هذا التسليم تسجيل التحصيل من مدير الشركة. افتح الطرد لتأكيد التسليم وتسجيل التحصيل.",
 } as const;
 export const operationsEnglish = Object.fromEntries(
   Object.keys(operationsArabic).map((key) => [key, key]),
