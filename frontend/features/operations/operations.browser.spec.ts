@@ -1630,58 +1630,74 @@ test.describe("OD-37 parcel details", () => {
 });
 
 test.describe("OD-156 staff COD delivery", () => {
-  test("Company Admin confirms delivery with the server amount, a method and one reused request key", async ({ page }) => {
-    deliveryRequiresCollection = true;
-    await page.goto(`/app/parcels/${parcelId}`);
-    await page.getByRole("button", { name: "Confirm delivery and record collection", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Confirm delivery and record collection", exact: true })).toBeVisible();
-    await expect(dialog.getByText("Record the full amount the customer paid. Partial payments aren't accepted.", { exact: true })).toBeVisible();
-    // The amount is shown, never typed: there is no amount input to edit.
-    await expect(dialog).toContainText("100.00");
-    await expect(dialog.getByRole("textbox", { name: /Amount/ })).toHaveCount(0);
-    await dialog.getByLabel("Payment method", { exact: true }).selectOption("BANK_TRANSFER");
-    await dialog.getByLabel(/^Note/).fill("Paid by transfer at the door");
-    writeConflictCode = "AMOUNT_MISMATCH";
-    await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(dialog.getByText("The amount to collect has changed. Refresh the parcel and try again.", { exact: true })).toBeVisible();
-    writeConflictCode = null;
-    await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Saved successfully." })).toBeVisible();
-    expect(writes).toHaveLength(2);
-    for (const write of writes)
-      expect(write).toMatchObject({
-        path: `/parcels/${parcelId}/transition`,
-        body: { status: "DELIVERED", amount: "100.00", currency: "ILS", method: "BANK_TRANSFER", note: "Paid by transfer at the door" },
-      });
-    expect(writes[0].body.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,100}$/);
-    expect(writes[1].body.idempotencyKey).toBe(writes[0].body.idempotencyKey);
-  });
-  for (const [code, message] of [
-    ["COLLECTION_EXISTS", "A collection is already recorded for this parcel. Refresh the parcel."],
-    ["IDEMPOTENCY_KEY_REUSED", "This request was already sent with different details. Close the dialog and start again."],
-    ["COD_REQUIRED", "This delivery needs the collection recorded by the company admin. Open the parcel to confirm delivery and record the collection."],
-  ] as const)
-    test(`${code} is named in the delivery dialog`, async ({ page }) => {
-      deliveryRequiresCollection = true;
-      writeConflictCode = code;
+  for (const locale of ["en", "ar"] as const) {
+    const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+    const open = async (page: Page) => {
+      await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/app/parcels/${parcelId}`);
-      await page.getByRole("button", { name: "Confirm delivery and record collection", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.getByRole("dialog").getByText(message, { exact: true })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    };
+    const noOverflow = async (page: Page) =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    test(`Company Admin confirms delivery with the server amount, a method and one reused request key in ${locale} at 390px`, async ({ page }) => {
+      deliveryRequiresCollection = true;
+      await open(page);
+      await page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { name: t("Confirm delivery and record collection"), exact: true })).toBeVisible();
+      await expect(dialog.getByText(t("Record the full amount the customer paid. Partial payments aren't accepted."), { exact: true })).toBeVisible();
+      // The amount is shown, never typed: there is no amount input to edit.
+      await expect(dialog.getByText(t("Amount to collect"), { exact: true })).toBeVisible();
+      await expect(dialog).toContainText("100");
+      await expect(dialog.getByRole("textbox", { name: new RegExp(t("Amount")) })).toHaveCount(0);
+      await chooseSelect(dialog.getByLabel(t("Payment method"), { exact: true }), "BANK_TRANSFER");
+      await dialog.getByLabel(new RegExp(`^${t("Note")}`)).fill("Paid by transfer at the door");
+      await noOverflow(page);
+      writeConflictCode = "AMOUNT_MISMATCH";
+      await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+      await expect(dialog.getByText(t("The amount to collect has changed. Refresh the parcel and try again."), { exact: true })).toBeVisible();
+      writeConflictCode = null;
+      await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+      await expect(page.getByRole("status").filter({ hasText: t("Saved successfully.") })).toBeVisible();
+      expect(writes).toHaveLength(2);
+      for (const write of writes)
+        expect(write).toMatchObject({
+          path: `/parcels/${parcelId}/transition`,
+          body: { status: "DELIVERED", amount: "100.00", currency: "ILS", method: "BANK_TRANSFER", note: "Paid by transfer at the door" },
+        });
+      expect(writes[0].body.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,100}$/);
+      expect(writes[1].body.idempotencyKey).toBe(writes[0].body.idempotencyKey);
     });
-  test("Operations sees why delivery waits and can only record a failed attempt", async ({ page }) => {
-    deliveryRequiresCollection = true;
-    activeRole = "OPERATIONS";
-    await page.goto(`/app/parcels/${parcelId}`);
-    await expect(page.getByText("Delivery requires the company admin to record the collection.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Confirm delivery and record collection", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Record attempt", exact: true }).click();
-    const outcome = page.getByRole("dialog").getByLabel("Attempt outcome", { exact: true });
-    await expect(outcome.locator("option")).toHaveText(["Failed attempt"]);
-    expect(writes).toHaveLength(0);
-  });
-  test("Arabic dialog title and hint", async ({ page, context }) => {
+    for (const [code, message] of [
+      ["COLLECTION_EXISTS", "A collection is already recorded for this parcel. Refresh the parcel."],
+      ["IDEMPOTENCY_KEY_REUSED", "This request was already sent with different details. Close the dialog and start again."],
+      ["COD_REQUIRED", "This delivery needs the collection recorded by the company admin. Open the parcel to confirm delivery and record the collection."],
+    ] as const)
+      test(`${code} is named in the delivery dialog in ${locale} at 390px`, async ({ page }) => {
+        deliveryRequiresCollection = true;
+        writeConflictCode = code;
+        await open(page);
+        await page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: t("Save"), exact: true }).click();
+        await expect(page.getByRole("dialog").getByText(t(message), { exact: true })).toBeVisible();
+        await noOverflow(page);
+      });
+    test(`Operations sees why delivery waits and can only record a failed attempt in ${locale} at 390px`, async ({ page }) => {
+      deliveryRequiresCollection = true;
+      activeRole = "OPERATIONS";
+      await open(page);
+      await expect(page.getByText(t("Delivery requires the company admin to record the collection."), { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true })).toHaveCount(0);
+      await noOverflow(page);
+      await page.getByRole("button", { name: t("Record attempt"), exact: true }).click();
+      await page.getByRole("dialog").getByLabel(t("Attempt outcome"), { exact: true }).click();
+      await expect(page.getByRole("option")).toHaveText([t("Failed attempt")]);
+      expect(writes).toHaveLength(0);
+    });
+  }
+  test("Arabic dialog title and hint use the approved wording", async ({ page, context }) => {
     deliveryRequiresCollection = true;
     await context.addCookies([{ name: "fleetora_locale", value: "ar", url: "http://localhost:3100" }]);
     await page.goto(`/app/parcels/${parcelId}`);
