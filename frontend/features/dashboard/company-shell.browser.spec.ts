@@ -116,7 +116,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(menu.getByRole("menuitem", { name: locale === "ar" ? "المقر" : "Headquarters", exact: true })).toBeVisible();
       await expect(menu.getByRole("menuitemradio", { name: tr(locale, "Switch language to English") })).toBeVisible();
       await expect(menu.getByRole("menuitemradio", { name: tr(locale, "Switch language to Arabic") })).toBeVisible();
-      await expect(menu.getByRole("button", { name: tr(locale, "Log out"), exact: true })).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: tr(locale, "Log out"), exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       await expect(accountMenu(page, locale)).toBeFocused();

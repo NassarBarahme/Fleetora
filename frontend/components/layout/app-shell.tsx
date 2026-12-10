@@ -4,15 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Banknote, Building2, ChevronDown, ClipboardList, LayoutDashboard, MapPin, Package, ReceiptText, RotateCcw, Settings2, Store, Tags, Truck, TruckElectric, UserRoundCheck, UsersRound, Wallet, Warehouse, type LucideIcon } from "lucide-react";
+import { Banknote, ChevronDown, ClipboardList, LayoutDashboard, MapPin, Package, Plus, ReceiptText, RotateCcw, Settings2, Store, Tags, Truck, TruckElectric, UserRoundCheck, UsersRound, Wallet, Warehouse, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LanguageSwitcher, useLocale, type TranslationKey } from "@/lib/i18n";
+import { useLocale, type TranslationKey } from "@/lib/i18n";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { NoAccess } from "@/components/shared/no-access";
-import { CompanyChip } from "@/features/company-hq/company-chip";
-import { canAccessWorkspaceRoute, matchesWorkspaceRoute, workspaceRoutesFor } from "./workspace-access";
+import { CompanyLogo } from "@/components/shared/company-logo";
+import { useCompanyLogoVersion } from "@/features/companies/company-logo-store";
+import { canAccessWorkspaceRoute, canCreateParcels, matchesWorkspaceRoute, workspaceRoutesFor } from "./workspace-access";
 import styles from "./app-shell.module.css";
-import { SubscriptionBanner } from "./subscription-banner";
+import { BannerSlot } from "./banner-slot";
+import { UserMenu } from "./user-menu";
+import { roleLabelFor } from "./role-label";
 
 type NavigationItem = {
   href: string;
@@ -117,12 +120,35 @@ function NavigationGroup({ label, items, onNavigate }: { label: TranslationKey; 
   );
 }
 
-/** OD-219: the Fleetora mark alone; the word "Fleetora" is not shown, so the workspace reads as the company's. */
-function FleetoraBrand() {
+/** OD-220: the company's logo in a fixed square frame and its name; it links to Overview. Without a company (not reachable in this shell) the Fleetora mark stands in. */
+function CompanyIdentity({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
+  const { t } = useLocale();
+  const company = user.company;
+  const logoVersion = useCompanyLogoVersion(company);
+  const focus = "flex min-w-0 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-navy";
+  if (!company) {
+    return (
+      <Link href="/app" onClick={onNavigate} className={focus}>
+        <Image src="/fleetora-logo.png" alt="Fleetora" width={48} height={48} className="size-12 shrink-0 object-contain" />
+        <span className="min-w-0 break-words text-sm font-semibold leading-5 text-sidebar-foreground">{t("Platform administration")}</span>
+      </Link>
+    );
+  }
   return (
-    <span className="block size-9 shrink-0">
-      <Image src="/fleetora-logo.png" alt="Fleetora" width={36} height={36} className="size-9 object-contain" />
-    </span>
+    <Link href="/app" onClick={onNavigate} title={company.name} className={focus}>
+      <CompanyLogo name={company.name} size={48} fit="contain" companyId={company.id} version={logoVersion} />
+      <span className="line-clamp-2 min-w-0 break-words text-sm font-semibold leading-5 text-sidebar-foreground">{company.name}</span>
+    </Link>
+  );
+}
+
+function PoweredBy() {
+  const { t } = useLocale();
+  return (
+    <p className="flex items-center gap-2 px-6 py-3 text-xs text-sidebar-muted">
+      <Image src="/fleetora-logo.png" alt="" aria-hidden="true" width={16} height={16} className="size-4 shrink-0 object-contain" />
+      <span>{t("Powered by Fleetora")}</span>
+    </p>
   );
 }
 
@@ -140,39 +166,39 @@ function WorkspaceNavigation({ user, onNavigate }: { user: SessionUser; onNaviga
   );
 }
 
-function SidebarAccount({ user, accountActions, onNavigate }: { user: SessionUser; accountActions: ReactNode; onNavigate?: () => void }) {
-  const { t } = useLocale();
-  const roleLabel = user.role === "COMPANY_ADMIN"
-    ? t("Company administrator")
-    : user.role === "PLATFORM_ADMIN"
-      ? t("Platform administrator")
-      : user.role === "MERCHANT"
-        ? t("Merchant")
-        : user.role === "OPERATIONS" ? t("Operations") : user.role === "WAREHOUSE" ? t("Warehouse staff") : t("Accountant");
+/** Language choice inside the mobile navigation; on desktop it lives in the user menu. */
+function LanguageChoice() {
+  const { locale, setLocale, t } = useLocale();
   return (
-    <div className="min-w-0 shrink-0 border-t border-sidebar-border px-3 pt-3 pb-3">
-      <div className="mb-2 flex min-w-0 items-center gap-3 px-3">
-        <span aria-hidden="true" className={styles.accountAvatar}>{user.name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("")}</span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-sidebar-foreground" title={user.name}>{user.name}</p>
-          <p className="mt-1 truncate text-xs text-sidebar-muted">{roleLabel}</p>
-        </div>
-      </div>
-      <NavigationLink item={{ href: "/app/account", label: "Account & security", icon: Settings2, group: null }} onNavigate={onNavigate} />
-      {accountActions}
+    <div role="group" aria-label={t("Language")} className="mb-1 flex gap-2 px-3">
+      {(["en", "ar"] as const).map(option => (
+        <Button key={option} type="button" variant="ghost" lang={option} aria-pressed={locale === option}
+          aria-label={t(option === "en" ? "Switch language to English" : "Switch language to Arabic")}
+          onClick={() => setLocale(option)}
+          className={`min-h-10 flex-1 rounded-md border border-sidebar-border text-sidebar-muted hover:bg-brand-navy-hover hover:text-sidebar-foreground focus-visible:ring-offset-sidebar-navy ${locale === option ? "bg-brand-navy-hover text-sidebar-foreground" : ""}`}>
+          {option === "en" ? "English" : "العربية"}
+        </Button>
+      ))}
     </div>
   );
 }
 
-function MobileWorkspaceContext({ user }: { user: SessionUser }) {
+/** The account block of the mobile navigation (below 1024px); the desktop equivalent is the header user menu. */
+function MobileAccount({ user, accountActions, onNavigate }: { user: SessionUser; accountActions: ReactNode; onNavigate?: () => void }) {
   const { t } = useLocale();
-  const workspaceName = user.company?.name ?? t("Platform administration");
-
   return (
-    <div className="mx-5 mt-4 min-w-0 border-b border-sidebar-border px-1 pb-4">
-      <p className="break-words text-sm font-medium leading-5 text-sidebar-foreground">
-        {workspaceName}
-      </p>
+    <div className="min-w-0 shrink-0 border-t border-sidebar-border px-3 pt-3">
+      <div className="mb-2 flex min-w-0 items-center gap-3 px-3">
+        <span aria-hidden="true" className={styles.accountAvatar}>{user.name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("")}</span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-sidebar-foreground" title={user.name}>{user.name}</p>
+          <p className="mt-1 truncate text-xs text-sidebar-muted">{roleLabelFor(user, t)}</p>
+        </div>
+      </div>
+      <NavigationLink item={{ href: "/app/account", label: "Account & security", icon: Settings2, group: null }} onNavigate={onNavigate} />
+      <LanguageChoice />
+      {accountActions}
+      <PoweredBy />
     </div>
   );
 }
@@ -203,7 +229,7 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="size-10 rounded-md text-sidebar-foreground hover:bg-brand-navy-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="size-10 rounded-md text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-5">
           <path d="M3.25 5.25h13.5M3.25 10h13.5M3.25 14.75h13.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -217,9 +243,9 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
         className="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-none w-72 max-w-[84vw] border-0 bg-sidebar-navy p-0 text-sidebar-foreground shadow-lg backdrop:bg-sidebar-navy/55"
       >
         <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-5">
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
             <h2 id="mobile-navigation-title" className="sr-only">{t("Open navigation")}</h2>
-            <FleetoraBrand />
+            <CompanyIdentity user={user} onNavigate={() => setOpen(false)} />
             <Button
               type="button"
               variant="ghost"
@@ -227,42 +253,45 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
               aria-label={t("Close navigation")}
               autoFocus
               onClick={() => setOpen(false)}
-              className="size-10 rounded-md text-sidebar-foreground hover:bg-brand-navy-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-navy"
+              className="size-10 shrink-0 rounded-md text-sidebar-foreground hover:bg-brand-navy-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-navy"
             >
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-5">
                 <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
               </svg>
             </Button>
           </div>
-          <MobileWorkspaceContext user={user} />
           <WorkspaceNavigation user={user} onNavigate={() => setOpen(false)} />
-          <SidebarAccount user={user} accountActions={accountActions} onNavigate={() => setOpen(false)} />
+          <MobileAccount user={user} accountActions={accountActions} onNavigate={() => setOpen(false)} />
         </div>
       </dialog>
     </>
   );
 }
 
-function DesktopSidebar({ user, accountActions }: { user: SessionUser; accountActions: ReactNode }) {
+function DesktopSidebar({ user }: { user: SessionUser }) {
   return (
     <aside aria-label="Workspace sidebar" className="sticky top-0 hidden h-dvh min-h-0 w-[var(--size-sidebar)] shrink-0 flex-col bg-sidebar-navy text-sidebar-foreground lg:flex">
-      <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-6">
-        <FleetoraBrand />
+      <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-4">
+        <CompanyIdentity user={user} />
       </div>
       <WorkspaceNavigation user={user} />
-      <SidebarAccount user={user} accountActions={accountActions} />
+      <div className="shrink-0 border-t border-sidebar-border">
+        <PoweredBy />
+      </div>
     </aside>
   );
 }
 
-function WorkspaceContext({ user }: { user: SessionUser }) {
+/** OD-220: the navy "+ New parcel" action for the roles that may create parcels; an icon button below 1024px. */
+function NewParcelAction() {
   const { t } = useLocale();
-  if (user.company) return <CompanyChip key={`${user.id}:${user.company.id}`} user={user} />;
   return (
-    <p className={styles.workspaceName} title={t("Platform administration")}>
-      <Building2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.7} />
-      <span className="min-w-0 break-words whitespace-normal">{t("Platform administration")}</span>
-    </p>
+    <Button asChild variant="navy" className="min-h-10 min-w-10 px-2.5 lg:px-4">
+      <Link href="/app/parcels/new" aria-label={t("+ New parcel")}>
+        <Plus aria-hidden="true" className="lg:hidden" />
+        <span aria-hidden="true" className="hidden lg:inline">{t("+ New parcel")}</span>
+      </Link>
+    </Button>
   );
 }
 
@@ -288,22 +317,23 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
       >
         {t("Skip to content")}
       </a>
-      <DesktopSidebar user={user} accountActions={accountActions} />
+      <DesktopSidebar user={user} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center border-b border-sidebar-border bg-sidebar-navy px-4 text-sidebar-foreground sm:px-6 lg:px-8">
+        <header className="flex h-16 shrink-0 items-center border-b border-border bg-surface px-4 text-foreground sm:px-6 lg:px-8">
           <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
             <div className="shrink-0 lg:hidden">
               <MobileNavigation user={user} accountActions={accountActions} />
             </div>
-            <WorkspaceContext user={user} />
-            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-sidebar-border" />
             <h1 className={styles.headerTitle} title={pageTitle}>{pageTitle}</h1>
-            <div className="ms-auto shrink-0">
-              <LanguageSwitcher tone="inverse" />
+            <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+              {canCreateParcels(user) && <NewParcelAction />}
+              <div className="hidden lg:block">
+                <UserMenu user={user} />
+              </div>
             </div>
           </div>
         </header>
-        <SubscriptionBanner user={user} />
+        <BannerSlot user={user} />
         <main id="main-content" tabIndex={-1} className={`min-w-0 flex-1 outline-none ${mapPage ? "min-h-0 overflow-hidden" : "px-4 py-6 sm:px-6 lg:px-8"}`}>
           {allowed ? children : <div className={mapPage ? "px-4 py-6 sm:px-6 lg:px-8" : undefined}><NoAccess /></div>}
         </main>
