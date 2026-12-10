@@ -6,10 +6,12 @@ export function validMapCoordinate(latitude: number, longitude: number) {
   return Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 }
 
-type DriverPoint = { id: string; selected: boolean; online: boolean; hasHeading: boolean; heading: number };
+type DriverPoint = { id: string; selected: boolean; online: boolean; hasHeading: boolean; heading: number; title: string };
 export function fleetMapData(drivers: FleetDriver[], options: {
   now: number; freshnessSeconds: number; connected: boolean; selectedId?: string | null;
   positions?: ReadonlyMap<string, [number, number]>;
+  /** OD-167: the grey marker's tooltip ("Last location 2 minutes ago"). */
+  title?: (driver: FleetDriver) => string;
 }): FeatureCollection<Point, DriverPoint> {
   return {
     type: "FeatureCollection",
@@ -23,6 +25,7 @@ export function fleetMapData(drivers: FleetDriver[], options: {
         id: driver.id, selected: driver.id === options.selectedId,
         online: options.connected && isDriverOnline(driver, options.now, options.freshnessSeconds),
         hasHeading, heading: hasHeading ? location.heading! : 0,
+        title: options.title?.(driver) ?? "",
       } }];
     }),
   };
