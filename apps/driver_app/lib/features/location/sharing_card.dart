@@ -170,11 +170,16 @@ class SharingCard extends ConsumerWidget {
             ],
             if (message != null) ...[
               const SizedBox(height: 8),
+              // OD-161: a lost connection is information, not an error.
               NoticeBox(
                 key: const Key('sharing.message'),
                 message: _message(context, message, status.retryAfterSeconds),
-                tone: StatusTone.warning,
-                icon: Icons.error_outlined,
+                tone: message == 'sharing_connectionLost'
+                    ? StatusTone.info
+                    : StatusTone.warning,
+                icon: message == 'sharing_connectionLost'
+                    ? Icons.cloud_off_outlined
+                    : Icons.error_outlined,
               ),
             ],
             const SizedBox(height: 12),

@@ -97,11 +97,13 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 | `LoadingState(label:)` | While reading. Polite live-region announcement plus a visible label. Static icon under reduced motion. | After a failure; as a blocking spinner that outlives the request |
 | `EmptyState(title:, hint:, action:)` | A successful read with no records. At most **one** authorized action. When the app bar already has the screen's Refresh, Empty adds no action. | For a failed fetch (that is `ErrorState`); offering an action the role may not take |
 | `ErrorState(message:, action:)` | A failed read: what happened and what to do, from the app's localized copy (machine code → message). Optional safe retry for reads. | Raw server or infrastructure messages; a blind retry of a write whose outcome is unknown. After a timeout, reload the record and compare `status`/`revision` (DRIVER_API_V1 §1). |
-| `showConfirmDialog` | Consequential or destructive confirmation. Verb + object title and confirm label, the consequence stated, **cancel first** and focused, danger variant for destructive actions. While the write is pending, both buttons are disabled and the dialog cannot be dismissed. On failure it stays open with the caller's message and never retries by itself. | Routine harmless actions; closing or re-enabling an unresolved write |
+| `showConfirmDialog` | Consequential or destructive confirmation. Verb + object title and confirm label, the consequence stated, **cancel first** and focused, danger variant for destructive actions. While the write is pending, both buttons are disabled and the dialog cannot be dismissed. On failure it stays open with the caller's message and never retries by itself. Only the first confirm tap runs the write, also for two taps in the same frame (core 0.6.0, OD-161). | Routine harmless actions; closing or re-enabling an unresolved write |
 | `showToast` | Mutation feedback. Success and info dismiss after 4s; warnings and failures stay until dismissed. Always has a labelled dismiss control. | The only place for a required form error (errors stay next to their field); stealing focus |
-| `ConnectionBanner(status:, labels:)` | PRD NFR Availability: "visible synchronization status in driver app". A full-width strip under the app bar. Offline uses the warning tone with `cloud_off_outlined`; syncing uses the info tone with `sync_outlined`. Polite live region, not dismissible, nothing while online. | A modal or toast; hiding content; claiming data is current when it is not |
+| `ConnectionBanner(status:, labels:, onRetry:)` | PRD NFR Availability: "visible synchronization status in driver app". A full-width strip at the top of the app shell, above every tab and screen. Offline uses the warning tone with `cloud_off_outlined`; syncing uses the info tone with `sync_outlined`. Polite live region, not dismissible, nothing while online. With `onRetry` and `labels.retry` it shows a 48dp Retry text button under the message, at the end (OD-161). | A modal or toast; hiding content; claiming data is current when it is not; flickering (show only after 2 s of failed requests) |
 
 Banners for account state (suspended) use the same strip pattern with the warning tone.
+
+**Connection banner pattern (OD-161).** "Offline" comes from real requests only: a connection error or timeout makes the app unreachable, and any answer from the server (also a 4xx or 5xx) makes it reachable at once. The banner shows only after 2 s without an answer, so a single lost request never flickers it, and it hides on the next answer. Text: "لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال." / "No connection. Showing what was loaded last; actions need the connection." Retry only re-reads what is on screen and the account; it never repeats a write. Screens keep their own error state with its own Retry (§6): a network read says "Cannot reach the server…", a 5xx says "Something went wrong on the server. Try again." and is not "offline". Location sharing that loses points says so calmly on its card, in the info tone, and keeps sharing.
 
 ## 7. Shell and navigation (OD-130)
 
@@ -147,13 +149,13 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 | --- | --- | --- |
 | ASSIGNED | بدء التوصيل / Start delivery | — |
 | OUT_FOR_DELIVERY, `amountToCollect` = 0 | تأكيد التسليم / Confirm delivery | تسجيل تعذر التسليم / Record failed delivery |
-| OUT_FOR_DELIVERY, `amountToCollect` > 0 | تأكيد التسليم / Confirm delivery, **disabled**, with the reason under it: "التحصيل غير متاح في هذه النسخة، تواصل مع العمليات" / "Collection isn't available in this version — contact operations" (OD-132) | تسجيل تعذر التسليم / Record failed delivery |
+| OUT_FOR_DELIVERY, `amountToCollect` > 0 | تأكيد التسليم / Confirm delivery, enabled: its dialog says "حصّل 5.250 JOD نقدًا" / "Collect 5.250 JOD in cash" with the server amount (OD-160, replacing OD-132). Disabled, with "التسليم مع تحصيل المبلغ غير مفعّل لشركتك بعد. تواصل مع شركتك." under it, only after the server answered `COD_REQUIRED` on this screen (OD-147) | تسجيل تعذر التسليم / Record failed delivery |
 | FAILED_DELIVERY | بدء التوصيل / Start delivery | — |
 | Driver suspended (OD-118), any status | none: the suspended banner explains it | none |
 
 5. **Confirmation (OD-133):** Start delivery and Confirm delivery open `showConfirmDialog` (verb + object title and button, the consequence, cancel first). Record failed delivery opens its reason sheet, which is its confirmation. A disabled action never opens a dialog. The disabled reason is announced with the button (`ActionSpec.disabledReason`).
 6. **Record failed delivery** collects the OD-120 reason (required) and a note (required for OTHER, at most 1000 characters). Labels come from DRIVER_API_V1 §6.
-7. **Errors:** a REVISION_CONFLICT reloads the parcel and shows the conflict message. A write with an unknown outcome reloads and compares before offering a retry (DRIVER_API_V1 §1).
+7. **Errors:** a REVISION_CONFLICT reloads the parcel and shows the conflict message. A write with an unknown outcome reloads and compares before offering a retry (DRIVER_API_V1 §1). A COD delivery with an unknown outcome keeps its dialog open and retries with the same key on the driver's tap (OD-160). No write is ever retried automatically (OD-161).
 
 ## 9. Glossary (OD-125: the web words win)
 
@@ -218,7 +220,7 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 
 ## 11. Decided items and scope
 
-- The COD case of OUT_FOR_DELIVERY is decided by OD-132 (§8.2), confirmation by OD-133 (§8.2), list paging by OD-134 (§8.1), and the mobile exceptions by OD-135 (§3, §4, §7). No design decision is open in this file.
+- The COD case of OUT_FOR_DELIVERY is decided by OD-160 (§8.2, it replaced OD-132), the connection banner by OD-161 (§6), confirmation by OD-133 (§8.2), list paging by OD-134 (§8.1), and the mobile exceptions by OD-135 (§3, §4, §7). No design decision is open in this file.
 - Outside v1 and not designed here: tablet layouts, and the offline queue UI (FR-DR-06).
 - Dark mode is out of scope (§3).
-- OD-132 is replaced by the OD-04 delivery + COD flow when that ships.
+- OD-132 was replaced by the OD-04 delivery + COD flow (OD-160).

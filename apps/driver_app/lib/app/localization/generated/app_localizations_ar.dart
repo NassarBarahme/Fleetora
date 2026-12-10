@@ -28,6 +28,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'offboardedBody': 'أنهت شركتك عملك كسائق، لذلك التطبيق مغلق لهذا الحساب. تواصل مع شركتك إذا كنت تعتقد أن هذا خطأ.',
       'error_network':
           'تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة ثانية.',
+      'connection_offline': 'لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال.',
+      'connection_syncing': 'جارٍ إعادة الاتصال…',
       'error_invalidCredentials': 'رقم الهاتف أو كلمة المرور غير صحيحة.',
       'error_invalidPhone': 'أدخل رقم هاتف صحيحًا، مثل 059 123 4567.',
       'error_rateLimited': 'محاولات كثيرة. حاول مرة ثانية بعد SECONDS ثانية.',
@@ -84,6 +86,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'sharing_access_deniedForever':
           'الوصول إلى الموقع مرفوض. اسمح به من إعدادات التطبيق.',
       'sharing_endedServer': 'توقفت مشاركة الموقع. ابدأها من جديد إذا أردت.',
+      'sharing_connectionLost': 'انقطع الاتصال. المشاركة ما زالت مفعّلة، وسيُرسَل موقعك عند عودة الاتصال.',
       'sharing_endedAccount': 'توقفت مشاركة الموقع بسبب تغيّر حالة حسابك.',
       'sharing_alreadyActive': 'مشاركة الموقع مفعّلة من قبل.',
       'sharing_changed': 'تغيّرت حالة المشاركة وأُعيد تحميلها.',

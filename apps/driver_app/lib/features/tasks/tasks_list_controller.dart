@@ -4,6 +4,7 @@ import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
+import '../../core/networking/resilience.dart';
 import '../../core/session/driver_session.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
@@ -50,20 +51,12 @@ class TasksListState {
   );
 }
 
-Duration? _retryTasksRead(int retryCount, Object error) {
-  if (error is ApiFailure &&
-      error.kind != FailureKind.network &&
-      error.kind != FailureKind.server) {
-    return null;
-  }
-  return ProviderContainer.defaultRetry(retryCount, error);
-}
-
 /// The signed-in driver's tasks for one status filter (null = all).
 final tasksListProvider = AsyncNotifierProvider.autoDispose
     .family<TasksListController, TasksListState, TaskStatus?>(
       TasksListController.new,
-      retry: _retryTasksRead,
+      // OD-161: the client retries a GET at most twice; nothing more here.
+      retry: noProviderRetry,
     );
 
 class TasksListController extends AsyncNotifier<TasksListState> {

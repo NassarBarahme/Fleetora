@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/maps_launcher.dart';
+import '../../core/networking/resilience.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
@@ -29,15 +30,6 @@ final pinMapBuilderProvider =
           ),
     );
 
-Duration? _retryParcelRead(int retryCount, Object error) {
-  if (error is ApiFailure &&
-      error.kind != FailureKind.network &&
-      error.kind != FailureKind.server) {
-    return null;
-  }
-  return ProviderContainer.defaultRetry(retryCount, error);
-}
-
 /// `GET /driver/parcels/:id` for the signed-in driver.
 final parcelDetailProvider = FutureProvider.autoDispose
     .family<ParcelDetail, String>((ref, id) async {
@@ -53,7 +45,8 @@ final parcelDetailProvider = FutureProvider.autoDispose
         }
         rethrow;
       }
-    }, retry: _retryParcelRead);
+      // OD-161: the client retries a GET at most twice; nothing more here.
+    }, retry: noProviderRetry);
 
 /// Task details with the driver actions (DESIGN_SYSTEM_MOBILE.md §8.2,
 /// DRIVER_API_V1 §3.3, §4; OD-118, OD-132, OD-133).
@@ -231,7 +224,6 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       currency: task.currency,
       idempotencyKey: ref.read(idempotencyKeyProvider)(),
     );
-    Future<void>? inFlight;
     Object? uncertain;
     Future<void> send() async {
       try {
@@ -245,8 +237,6 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       } on Object catch (error) {
         uncertain = error;
         rethrow;
-      } finally {
-        inFlight = null;
       }
     }
 
@@ -262,12 +252,8 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       ),
       confirmLabel: label,
       cancelLabel: tr('cancel'),
-      // A second tap in the same frame, before the dialog shows its pending
-      // state, must not send again: it waits forever and the first one closes
-      // the dialog.
-      onConfirm: () => inFlight == null
-          ? inFlight = send()
-          : Completer<void>().future,
+      // The core dialog runs it once, even for two taps in one frame (0.6.0).
+      onConfirm: send,
       errorText: (_) => tr('action_codRetry'),
     );
     // Closed after an unknown outcome: compare with the server first.

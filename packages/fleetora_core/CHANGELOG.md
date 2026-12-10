@@ -2,6 +2,12 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.6.0 — 2026-12-10
+
+- `showConfirmDialog` ignores a second confirm tap in the same frame and every tap while the confirm is pending, so `onConfirm` runs once (OD-161). Before, two taps before the rebuild could run it twice.
+- `ConnectionBanner` takes an optional `onRetry` and `ConnectionBannerLabels.retry`. With both, an offline banner shows a 48dp Retry text button under its message, at the end. Without them it renders exactly as before.
+- Migration note: additive and backward compatible. Driver app: picks up 0.6.0 by path, wires the banner with Retry in its shell and drops its local double-tap guard. Merchant app: not a consumer.
+
 ## 0.5.0 — 2026-12-08
 
 - Added `PinPreview`, a read-only MapLibre map with one pin for record screens (DESIGN_SYSTEM_MOBILE.md §8.2). It centers on the pin at zoom 15 with gestures off. Without a pin it falls back to the OD-23 framing (Palestine, about 31.9N / 35.2E). `PinPreview.optionsFor` exposes the map options for tests.
