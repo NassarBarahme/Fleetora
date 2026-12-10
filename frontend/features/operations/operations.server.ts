@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth/cookies.server";
 import { resolveSession } from "@/lib/auth/session.server";
 import {
+  deliveryConflictCode,
   object,
   operationEndpoint,
   parseData,
@@ -191,7 +192,11 @@ export async function operationsForSession(
     if (response.status === 404) return { status: "not-found" };
     if (response.status === 409) {
       // OD-90/OD-98: one shared refusal first; other conflicts keep their meaning.
-      return companyConflict(response);
+      const conflict = await companyConflict(response.clone());
+      if (conflict.refusal || operation.resource !== "parcels") return conflict;
+      // OD-156: a COD delivery names why it was refused.
+      const code = deliveryConflictCode(await readBackendBody(response));
+      return code ? { ...conflict, code } : conflict;
     }
     if (!response.ok) return { status: writing ? "uncertain" : "unavailable" };
     const envelope = await readBackendBody(response);

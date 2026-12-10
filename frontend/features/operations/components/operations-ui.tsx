@@ -25,6 +25,7 @@ import { EntityCombobox } from "./entity-combobox";
 import { displayCod, displayMoney } from "../money";
 import { PricingQuoteField, WarehouseField } from "./parcel-pricing-fields";
 import { normalizeParcelPhone, parcelFieldErrorMessages, type ParcelFieldErrors } from "../parcel-validation";
+import { DELIVERY_CONFLICT_MESSAGES } from "../parcel-actions";
 import type {
   Data,
   Failure,
@@ -401,6 +402,7 @@ export function OperationDialog({
   confirmLabel = "Save",
   financial = false,
   messages,
+  retryUncertain = false,
 }: {
   title: TranslationKey;
   scope: Scope;
@@ -414,6 +416,8 @@ export function OperationDialog({
   financial?: boolean;
   /** Task-specific wording for failures the generic text would hide. */
   messages?: Partial<Record<Failure, TranslationKey>>;
+  /** OD-156: an idempotent write may be sent again, with the same key, after an uncertain result. */
+  retryUncertain?: boolean;
 }) {
   const { t } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -455,7 +459,8 @@ export function OperationDialog({
     };
   }, []);
   async function submit(form: HTMLFormElement) {
-    if (busy.current || result?.status === "uncertain") return;
+    const locked = result?.status === "uncertain" && !retryUncertain;
+    if (busy.current || locked) return;
     const formData = new FormData(form);
     const currentQuoteKey = ["merchantId", "zoneId", "finalCustomerAmount"].map(name => String(formData.get(name) ?? "").trim()).join("|");
     if (requiresQuote && (!quoteReady || !formData.get("pricingVersion") || formData.get("_pricingQuoteKey") !== currentQuoteKey)) return;
@@ -557,7 +562,7 @@ export function OperationDialog({
             )}
             {children}
             <fieldset
-              disabled={pending || result?.status === "uncertain"}
+              disabled={pending || (result?.status === "uncertain" && !retryUncertain)}
               className="grid min-w-0 gap-5 sm:grid-cols-2"
             >
               {fields
@@ -596,7 +601,7 @@ export function OperationDialog({
               <div className="mt-5">
                 <ErrorState
                   status={result.status}
-                  message={messages?.[result.status]}
+                  message={result.code ? DELIVERY_CONFLICT_MESSAGES[result.code] : messages?.[result.status]}
                   refusal={result.refusal}
                 />
               </div>
@@ -615,7 +620,7 @@ export function OperationDialog({
             <Button
               type="submit"
               variant="primary"
-              disabled={pending || result?.status === "uncertain" || (requiresQuote && !quoteReady)}
+              disabled={pending || (result?.status === "uncertain" && !retryUncertain) || (requiresQuote && !quoteReady)}
             >
               {t(pending ? "Saving..." : confirmLabel)}
             </Button>

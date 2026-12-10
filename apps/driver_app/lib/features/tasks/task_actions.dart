@@ -13,13 +13,12 @@ enum DriverAction { startDelivery, delivered, failed }
 
 /// Which actions Task details offers (DESIGN_SYSTEM_MOBILE.md §8.2, §4 of the
 /// contract): one primary per status, Record failed delivery as secondary for
-/// OUT_FOR_DELIVERY. Confirm delivery is disabled when there is an amount to
-/// collect (OD-132). A suspended driver gets none (OD-118): the banner explains.
+/// OUT_FOR_DELIVERY. With an amount to collect, Confirm delivery collects it
+/// (OD-160, replacing OD-132). A suspended driver gets none (OD-118).
 class TaskActionPlan {
-  const TaskActionPlan(this.primary, {this.secondary, this.codBlocked = false});
+  const TaskActionPlan(this.primary, {this.secondary});
   final DriverAction primary;
   final DriverAction? secondary;
-  final bool codBlocked;
 }
 
 TaskActionPlan? actionPlanFor(Task task, {required bool suspended}) {
@@ -27,10 +26,9 @@ TaskActionPlan? actionPlanFor(Task task, {required bool suspended}) {
   return switch (task.status) {
     'ASSIGNED' ||
     'FAILED_DELIVERY' => const TaskActionPlan(DriverAction.startDelivery),
-    'OUT_FOR_DELIVERY' => TaskActionPlan(
+    'OUT_FOR_DELIVERY' => const TaskActionPlan(
       DriverAction.delivered,
       secondary: DriverAction.failed,
-      codBlocked: task.hasAmountToCollect,
     ),
     _ => null,
   };
@@ -44,6 +42,7 @@ class ActionFailure {
     this.reload = false,
     this.refreshIdentity = false,
     this.refreshList = false,
+    this.codNotEnabled = false,
   });
 
   /// Copy key of the error, never the server's message.
@@ -56,7 +55,20 @@ class ActionFailure {
   /// Re-read `/driver/auth/me` (suspension, offboarding).
   final bool refreshIdentity;
   final bool refreshList;
+
+  /// 409 `COD_REQUIRED` with the full body: COD delivery is off for the
+  /// company (OD-147). Confirm delivery stays disabled; no retry.
+  final bool codNotEnabled;
 }
+
+/// True when a write's outcome is unknown: the request may have been saved.
+/// A COD delivery retries these with the same idempotency key (OD-160).
+bool isUncertainOutcome(Object error) =>
+    error is! ApiFailure ||
+    (error.code == null &&
+        (error.kind == FailureKind.network ||
+            error.kind == FailureKind.server ||
+            error.kind == FailureKind.invalidResponse));
 
 /// Next step for each machine code (DRIVER_API_V1 §5) and failure kind.
 ActionFailure actionFailureOf(Object error) {
@@ -79,7 +91,21 @@ ActionFailure actionFailureOf(Object error) {
       refreshList: true,
     ),
     'COD_REQUIRED' => const ActionFailure(
-      messageKey: 'error_codRequired',
+      messageKey: 'error_codNotEnabled',
+      codNotEnabled: true,
+    ),
+    // OD-160: the parcel is reloaded; its new amount is shown.
+    'AMOUNT_MISMATCH' => const ActionFailure(
+      messageKey: 'action_amountChanged',
+      reload: true,
+    ),
+    'COLLECTION_EXISTS' => const ActionFailure(
+      messageKey: 'action_collectionExists',
+      reload: true,
+      refreshList: true,
+    ),
+    'IDEMPOTENCY_KEY_REUSED' => const ActionFailure(
+      messageKey: 'action_requestReused',
       reload: true,
     ),
     'PARCEL_NOT_FOUND' => const ActionFailure(

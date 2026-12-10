@@ -60,12 +60,10 @@ void main() {
       final out = actionPlanFor(task('OUT_FOR_DELIVERY'), suspended: false)!;
       expect(out.primary, DriverAction.delivered);
       expect(out.secondary, DriverAction.failed);
-      expect(out.codBlocked, isFalse);
-      expect(
-        actionPlanFor(task('OUT_FOR_DELIVERY', amount: '0.01'), suspended: false)!
-            .codBlocked,
-        isTrue,
-      );
+      // OD-160 replaces OD-132: a COD parcel offers the same enabled pair.
+      final cod = actionPlanFor(task('OUT_FOR_DELIVERY', amount: '0.01'), suspended: false)!;
+      expect(cod.primary, DriverAction.delivered);
+      expect(cod.secondary, DriverAction.failed);
       expect(actionPlanFor(task('DELIVERED'), suspended: false), isNull);
     });
 
@@ -81,7 +79,11 @@ void main() {
       // code: (copy key, reloads, refreshes identity)
       'REVISION_CONFLICT': ('action_changedReloaded', true, false),
       'INVALID_TRANSITION': ('error_invalidTransition', true, false),
-      'COD_REQUIRED': ('error_codRequired', true, false),
+      // OD-160: cash delivery is off for the company; reloading changes nothing.
+      'COD_REQUIRED': ('error_codNotEnabled', false, false),
+      'AMOUNT_MISMATCH': ('action_amountChanged', true, false),
+      'COLLECTION_EXISTS': ('action_collectionExists', true, false),
+      'IDEMPOTENCY_KEY_REUSED': ('action_requestReused', true, false),
       'PARCEL_NOT_FOUND': ('error_parcelNotFound', true, false),
       'DRIVER_SUSPENDED': ('error_driverSuspended', false, true),
       'DRIVER_OFFBOARDED': ('error_driverOffboarded', false, true),
@@ -160,17 +162,22 @@ void main() {
       );
     });
 
-    testWidgets('OD-132: Confirm delivery is disabled with its reason when there is an amount to collect', (
+    testWidgets('OD-160: Confirm delivery is enabled when there is an amount to collect and asks first', (
       tester,
     ) async {
       await openDetails(tester, backend, detail('OUT_FOR_DELIVERY', amount: '117.00'));
       expect(
         find.text('Collection isn’t available in this version — contact operations'),
+        findsNothing,
+      );
+      await tester.tap(find.text('Confirm delivery'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.textContaining('Collect ${String.fromCharCode(0x2066)}117 ₪${String.fromCharCode(0x2069)} in cash'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Confirm delivery'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      await confirmDialog(tester, 'Cancel');
       expect(writes(backend), isEmpty);
       // The secondary stays available.
       final secondary = tester.widget<FleetoraButton>(
@@ -305,7 +312,7 @@ void main() {
     });
 
     for (final (status, code, retry, expected) in [
-      (409, 'COD_REQUIRED', null, 'This parcel has an amount to collect and cannot be delivered from this app version.'),
+      (409, 'COD_REQUIRED', null, 'Cash delivery isn’t enabled for your company yet. Contact your company.'),
       (409, 'INVALID_TRANSITION', null, 'This action is not allowed for the parcel\'s current status.'),
       (404, 'PARCEL_NOT_FOUND', null, 'This parcel is not assigned to you.'),
       (403, 'DRIVER_SUSPENDED', null, 'Your account is suspended. Contact your company.'),
@@ -333,7 +340,7 @@ void main() {
           findsOneWidget,
         );
         final reloaded = backend.paths.where((p) => p == 'GET $_path').length > parcelReads;
-        expect(reloaded, code != 'DRIVER_SUSPENDED' && status != 429);
+        expect(reloaded, code != 'DRIVER_SUSPENDED' && code != 'COD_REQUIRED' && status != 429);
         expect(
           backend.paths.where((p) => p == 'GET /driver/auth/me').length > meReads,
           code == 'DRIVER_SUSPENDED',
@@ -409,14 +416,7 @@ void main() {
           locale: Locale(code),
         );
         expect(tester.takeException(), isNull);
-        expect(
-          find.text(
-            code == 'ar'
-                ? 'التحصيل غير متاح في هذه النسخة، تواصل مع العمليات'
-                : 'Collection isn’t available in this version — contact operations',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text(code == 'ar' ? 'تأكيد التسليم' : 'Confirm delivery'), findsOneWidget);
         if (code == 'ar') {
           expect(
             Directionality.of(tester.element(find.byType(ActionBar))),

@@ -55,6 +55,10 @@
     "en": "Location sharing stopped. Start it again if you want to.",
     "ar": "توقفت مشاركة الموقع. ابدأها من جديد إذا أردت."
   },
+  "sharing_connectionLost": {
+    "en": "Connection lost. Sharing stays on; your location is sent again when the connection is back.",
+    "ar": "انقطع الاتصال. المشاركة ما زالت مفعّلة، وسيُرسَل موقعك عند عودة الاتصال."
+  },
   "sharing_endedAccount": {
     "en": "Location sharing stopped because your account status changed.",
     "ar": "توقفت مشاركة الموقع بسبب تغيّر حالة حسابك."

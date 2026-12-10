@@ -148,6 +148,31 @@ void main() {
     expect(calls, 1);
   });
 
+  testWidgets('a second confirm tap in the same frame or while pending runs '
+      'the write once', (tester) async {
+    final pending = Completer<void>();
+    var calls = 0;
+    await open(
+      tester,
+      onConfirm: () {
+        calls++;
+        return pending.future;
+      },
+    );
+    final confirm = find.text('Record failed delivery').last;
+    // Two taps before any rebuild: the button still has its handler.
+    await tester.tap(confirm);
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pump();
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pump();
+    expect(calls, 1);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(calls, 1);
+  });
+
   testWidgets('no overflow at 200% text in RTL', (tester) async {
     await open(tester, direction: TextDirection.rtl, textScale: 2);
     expect(tester.takeException(), isNull);

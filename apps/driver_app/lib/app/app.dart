@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/session/driver_session.dart';
+import '../core/session/return_place.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/activation_info_page.dart';
 import '../features/auth/login_page.dart';
@@ -46,16 +47,38 @@ String? sessionRedirect(
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionProvider, (_, _) => changes.value++);
-  final router = GoRouter(
+  final place = ref.read(returnPlaceProvider);
+  late final GoRouter router;
+  router = GoRouter(
     initialLocation: '/tasks',
     refreshListenable: changes,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
-      return sessionRedirect(
+      final path = state.uri.path;
+      final identity = session.asData?.value;
+      final target = sessionRedirect(
         session,
-        state.uri.path,
-        offboarded: session.asData?.value?.offboarded ?? false,
+        path,
+        offboarded: identity?.offboarded ?? false,
       );
+      if (identity == null) {
+        // Leaving an in-app page because the session ended (OD-61). Task
+        // details is pushed over the list: keep the page on top.
+        if (target == '/login') {
+          final shown = router.routerDelegate.currentConfiguration;
+          place.sessionEnded(
+            shown.isEmpty ? path : shown.last.matchedLocation,
+          );
+        }
+        return target;
+      }
+      if (target == '/tasks' && _publicPaths.contains(path)) {
+        final back = place.take(identity.id);
+        place.signedIn(identity.id);
+        return back ?? target;
+      }
+      place.signedIn(identity.id);
+      return target;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
@@ -167,6 +190,9 @@ class FleetoraDriverApp extends ConsumerStatefulWidget {
 
 class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
     with WidgetsBindingObserver {
+  /// The app went to the background; on return, re-read from the server.
+  bool _wasPaused = false;
+
   @override
   void initState() {
     super.initState();
@@ -184,9 +210,17 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
       ref.read(tasksSourceProvider) != null;
 
   /// Picks up suspension or offboarding that happened while in the background.
+  /// OD-161: an open parcel is re-read too, so an action that was in flight
+  /// when the app went away shows its real outcome (the revision is the
+  /// truth); nothing is stored or replayed (BR-123).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _wasPaused = true;
     if (state == AppLifecycleState.resumed && _configured) {
+      if (_wasPaused) {
+        _wasPaused = false;
+        ref.invalidate(parcelDetailProvider);
+      }
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
       // OD-138: restore or re-check sharing after the app was in the background.
       if (ref.read(tasksSourceProvider) == TasksSource.api &&

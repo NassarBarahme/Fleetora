@@ -4,7 +4,7 @@ import { formatTrackingNumber } from "@/lib/tracking-number";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -38,6 +38,7 @@ import {
 } from "./operations-ui";
 import {
   attemptFields,
+  deliveryCollectionFields,
   locationFields,
   paymentFields,
   assignmentFields,
@@ -82,6 +83,8 @@ type Dialog = {
   financial?: boolean;
   description?: TranslationKey;
   messages?: Partial<Record<Failure, TranslationKey>>;
+  retryUncertain?: boolean;
+  children?: ReactNode;
 };
 export function ParcelDetail({ id }: { id: string }) {
   return (
@@ -128,7 +131,38 @@ function ParcelContent({
       case "assign":
         return parcelDialog("Assign parcel", "assignment", assignmentFields(typeof parcel.workerId === "string" ? parcel.workerId : null, valueText(parcel, "workerName")));
       case "attempt":
-        return parcelDialog("Record attempt", "attempts", attemptFields());
+        return {
+          ...parcelDialog("Record attempt", "attempts", attemptFields(data.deliveryRequiresCollection)),
+          ...(data.deliveryRequiresCollection && !data.actions.transitions.includes("DELIVERED")
+            ? { description: "Delivery requires the company admin to record the collection." as const }
+            : {}),
+        };
+      case "deliverWithCollection":
+        // OD-156: the amount is the server's total, never typed or computed here.
+        return {
+          title: "Confirm delivery and record collection",
+          description: "Record the full amount the customer paid. Partial payments aren't accepted.",
+          financial: true,
+          retryUncertain: true,
+          messages: { uncertain: "We couldn't confirm the result. You can retry safely; the same request is sent again." },
+          operation: {
+            resource: "parcels",
+            id,
+            action: "transition",
+            input: {
+              revision,
+              status: "DELIVERED",
+              amount: valueText(parcel, "expectedCustomerTotal"),
+              currency: valueText(parcel, "currency"),
+            },
+          },
+          fields: deliveryCollectionFields(),
+          children: (
+            <div className="mb-5">
+              <DetailsGrid entries={[{ label: "Amount to collect", value: <Money row={parcel} field="expectedCustomerTotal" /> }]} />
+            </div>
+          ),
+        };
       case "location":
         return parcelDialog("Record custody / location", "location", locationFields(valueText(parcel, "custody"), permissions.manageParcels));
       case "startReturn":
@@ -166,6 +200,7 @@ function ParcelContent({
       actions: data.actions,
       permissions,
       editable: permissions.manageParcels && parcel.status === "CREATED" && parcel.pricingMode === "FINAL_INCLUSIVE",
+      deliveryRequiresCollection: data.deliveryRequiresCollection,
     };
   }
 
@@ -261,6 +296,15 @@ function ParcelContent({
                   {t(
                     "Record warehouse handback before assigning a different driver.",
                   )}
+                </p>
+              )}
+            {/* OD-156: delivery waits for a Company Admin to record the collection. */}
+            {permissions.manageParcels &&
+              status === "OUT_FOR_DELIVERY" &&
+              data.deliveryRequiresCollection &&
+              !data.actions.transitions.includes("DELIVERED") && (
+                <p className="mb-5 text-sm text-muted-foreground">
+                  {t("Delivery requires the company admin to record the collection.")}
                 </p>
               )}
             <div className="grid min-w-0 gap-6 lg:grid-cols-2">

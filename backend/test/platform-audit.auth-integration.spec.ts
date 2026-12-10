@@ -250,6 +250,19 @@ describe('BR-053/OD-80 platform audit log on disposable PostgreSQL', () => {
       await call('get', `/platform/audit?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))}`).expect(400);
   });
 
+  it('BR-053 lists events that share one timestamp in the order they were written, newest first', async () => {
+    const company = await signup('Same instant company');
+    await orm().CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
+    const sameInstant = Temporal.Instant.from('2026-12-01T10:00:00.123456Z');
+    const written = ['COMPANY_APPROVED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED', 'COMPANY_SUSPENDED'];
+    for (const action of written)
+      await orm().CompanyAccessEvent.create({ companyId: company.id, actorId: ownerId(), action, details: {}, createdAt: sameInstant });
+    const expected = [...written].reverse();
+    expect((await read({ companyId: company.id })).items.map((entry) => entry.action)).toEqual(expected);
+    const first = await read({ companyId: company.id, pageSize: 4, page: 1 }), second = await read({ companyId: company.id, pageSize: 4, page: 2 });
+    expect([...first.items, ...second.items].map((entry) => entry.action)).toEqual(expected);
+  });
+
   it('FR-PL-04 the CSV export is SUPER_ADMIN only, follows the list filters, neutralises formulas and exposes no identifiers', async () => {
     const a = await approved(), b = await approved();
     await prisma.Company.where({ id: a.id }).update({ name: '=HYPERLINK("http://evil.invalid")' });

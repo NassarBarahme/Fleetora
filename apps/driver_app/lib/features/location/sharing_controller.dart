@@ -80,6 +80,15 @@ class SharingController extends Notifier<SharingStatus> {
   bool _sending = false;
   String? _identityId;
 
+  /// Points in a row that could not reach the server (OD-161).
+  int _lostInARow = 0;
+
+  /// OD-161 backoff after points that could not be sent: 15 s, 30 s, 60 s,
+  /// then every 120 s at most. The dropped points are never re-sent (OD-121);
+  /// only the next fresh fix is tried, so a dead network costs no battery.
+  static Duration backoffAfter(int lostInARow) =>
+      Duration(seconds: (15 << (lostInARow - 1).clamp(0, 3)).clamp(15, 120));
+
   @override
   SharingStatus build() {
     ref.onDispose(_release);
@@ -303,6 +312,7 @@ class SharingController extends Notifier<SharingStatus> {
     _lastSentAt = now;
     try {
       await ref.read(locationSharingApiProvider).send(sessionId, sequence, fix);
+      _lostInARow = 0;
       if (ref.mounted && state.messageKey != null && state.sharing) {
         state = _with(clearMessage: true);
       }
@@ -323,8 +333,17 @@ class SharingController extends Notifier<SharingStatus> {
             _blockedUntil = now.add(
               Duration(seconds: failure.retryAfterSeconds ?? 2),
             );
+          } else if (failure.kind == FailureKind.network ||
+              failure.kind == FailureKind.server) {
+            // OD-161: a weak network never stops sharing. The point is
+            // dropped; the card says so calmly; the next try backs off.
+            _lostInARow++;
+            _blockedUntil = now.add(backoffAfter(_lostInARow));
+            if (state.messageKey != 'sharing_connectionLost') {
+              state = _with(messageKey: 'sharing_connectionLost');
+            }
           }
-        // Network or refused point: dropped, never replayed.
+        // A refused point: dropped, never replayed.
       }
     } finally {
       _sending = false;
@@ -380,6 +399,7 @@ class SharingController extends Notifier<SharingStatus> {
     _lastSent = null;
     _lastSentAt = null;
     _blockedUntil = null;
+    _lostInARow = 0;
     if (ref.mounted) {
       state = SharingStatus(
         phase: phase,

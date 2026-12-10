@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { parcelMenuActions, parcelPrimaryAction, parcelProgress, type ParcelAction, type ParcelActionContext } from "./parcel-actions";
+import { DELIVERY_CONFLICT_MESSAGES, parcelMenuActions, parcelPrimaryAction, parcelProgress, type ParcelAction, type ParcelActionContext } from "./parcel-actions";
+import { attemptFields } from "./components/operation-forms";
+import { DELIVERY_CONFLICT_CODES, parseData } from "./operations-contract";
+import { operationsArabic } from "./operations-copy";
 import { mapsHref, telHref, whatsappHref } from "./parcel-contact";
 import { parcelFormInput } from "./parcel-form-input";
 import { parseParcel, writeFields } from "./operations-contract";
@@ -187,4 +190,76 @@ test("OD-36 parcel details keep structured address parts from the server", () =>
     expectedCustomerTotal: "0.00",
   });
   expect(parcel).toMatchObject({ destinationLocality: "Ramallah", destinationArea: "Area", destinationLandmark: null });
+});
+
+/** OD-156: the server drops DELIVERED from non-admin actions when delivery needs the collection. */
+function collectionContext(permissions: Record<string, boolean>, adminRole: boolean): ParcelActionContext {
+  const base = context("OUT_FOR_DELIVERY", permissions);
+  return {
+    ...base,
+    deliveryRequiresCollection: true,
+    actions: { ...base.actions, transitions: base.actions.transitions.filter((target) => adminRole || target !== "DELIVERED") },
+  };
+}
+
+test("OD-156 Company Admin confirms a COD delivery only through the collection dialog", () => {
+  const admin156 = collectionContext(admin, true);
+  expect(parcelPrimaryAction(admin156)).toEqual({ kind: "deliverWithCollection", label: "Confirm delivery and record collection" });
+  const menu = parcelMenuActions(admin156);
+  // No plain DELIVERED status change and the attempt dialog stays reachable for a failed attempt.
+  expect(statusesOf(menu)).toEqual(["FAILED_DELIVERY"]);
+  expect(menu.map((item) => item.label)).toContain("Record attempt");
+  expect(menu.map((item) => item.kind)).not.toContain("deliverWithCollection");
+});
+
+test("OD-156 Operations is never offered delivery of a parcel that needs the collection", () => {
+  const operations156 = collectionContext(admin, false);
+  expect(parcelPrimaryAction(operations156)).toEqual({ kind: "attempt", label: "Record attempt" });
+  const all = [parcelPrimaryAction(operations156), ...parcelMenuActions(operations156)];
+  expect(all.map((item) => item?.kind)).not.toContain("deliverWithCollection");
+  expect(statusesOf(parcelMenuActions(operations156))).toEqual(["FAILED_DELIVERY"]);
+  // The server is never widened: without DELIVERED in its actions the admin gets no dialog either.
+  expect(parcelPrimaryAction({ ...collectionContext(admin, true), actions: operations156.actions })?.kind).toBe("attempt");
+});
+
+test("OD-156 flag off or nothing to collect keeps today's delivery actions", () => {
+  const plain = context("OUT_FOR_DELIVERY", admin);
+  expect(parcelPrimaryAction({ ...plain, deliveryRequiresCollection: false })).toEqual(parcelPrimaryAction(plain));
+  expect(statusesOf(parcelMenuActions({ ...plain, deliveryRequiresCollection: false }))).toEqual(["DELIVERED", "FAILED_DELIVERY"]);
+  expect(attemptFields().find((field) => field.name === "outcome")?.options?.map((option) => option.value)).toEqual(["DELIVERED", "FAILED"]);
+  expect(attemptFields(true).find((field) => field.name === "outcome")?.options?.map((option) => option.value)).toEqual(["FAILED"]);
+});
+
+test("OD-156 parcel details read deliveryRequiresCollection strictly from the server", () => {
+  const id = "10000000-0000-4000-8000-000000000011";
+  const company = "10000000-0000-4000-8000-000000000001";
+  const details = (flag: unknown) => parseData({ resource: "parcels", id }, {
+    companyId: company,
+    parcel: { id, destination: "Area, Ramallah", status: "OUT_FOR_DELIVERY", revision: 3, currency: "ILS", codAmount: "100.00", deliveryFee: "0.00", returnFee: "0.00", serviceFee: "0.00", expectedCustomerTotal: "100.00" },
+    responsibleActor: null,
+    merchant: null,
+    worker: null,
+    collection: null,
+    returnRecord: null,
+    events: [],
+    attempts: [],
+    allowedTransitions: ["DELIVERED"],
+    actions: { transitions: ["DELIVERED"], assign: false, startReturn: false, advanceReturn: false },
+    ...(flag === undefined ? {} : { deliveryRequiresCollection: flag }),
+  }, company);
+  expect(details(true)).toMatchObject({ kind: "parcel", deliveryRequiresCollection: true });
+  expect(details(false)).toMatchObject({ kind: "parcel", deliveryRequiresCollection: false });
+  // An older backend without the field, or a malformed value, never turns the dialog on.
+  expect(details(undefined)).toMatchObject({ kind: "parcel", deliveryRequiresCollection: false });
+  expect(details("true")).toMatchObject({ kind: "parcel", deliveryRequiresCollection: false });
+});
+
+test("OD-156 every delivery conflict code has its own message in English and Arabic", () => {
+  expect(Object.keys(DELIVERY_CONFLICT_MESSAGES).sort()).toEqual([...DELIVERY_CONFLICT_CODES].sort());
+  const keys = Object.values(DELIVERY_CONFLICT_MESSAGES);
+  expect(new Set(keys).size).toBe(keys.length);
+  for (const key of keys) expect(operationsArabic[key as keyof typeof operationsArabic]).toMatch(/[؀-ۿ]/);
+  expect(operationsArabic["Confirm delivery and record collection"]).toBe("تأكيد التسليم وتحصيل المبلغ");
+  expect(operationsArabic["Record the full amount the customer paid. Partial payments aren't accepted."]).toBe("سجّل المبلغ كاملًا الذي دفعه العميل؛ لا يُقبل الدفع الجزئي");
+  expect(operationsArabic["Delivery requires the company admin to record the collection."]).toBe("يتطلب التسليم تسجيل التحصيل من مدير الشركة");
 });

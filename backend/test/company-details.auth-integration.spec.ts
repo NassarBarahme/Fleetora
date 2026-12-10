@@ -295,19 +295,57 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     const company = await approved();
     await call('post', `/platform/companies/${company.id}/transitions`).send({ action: 'suspend', reason: 'Security review', revision: 2 }).expect(201);
     await call('post', `/platform/companies/${company.id}/transitions`).send({ action: 'reactivate', revision: 3 }).expect(201);
-    const details = (await call('get', `/platform/companies/${company.id}`).expect(200)).body.data;
-    expect(details.statusHistory.map((entry: { action: string; from: string | null; to: string; reason: string | null }) => [entry.action, entry.from, entry.to, entry.reason])).toEqual([
+    // Back-to-back requests can land in the same millisecond, and the history
+    // has no tie-breaker within one (OD-152). Pin each status event to an
+    // explicit instant so "newest first" is decided by createdAt alone.
+    const order = ['COMPANY_REGISTRATION_REQUESTED', 'COMPANY_APPROVED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED'];
+    const base = Temporal.Instant.from('2026-12-01T10:00:00Z');
+    const pin = async (stepMs: number) => {
+      for (const [index, action] of order.entries()) {
+        await orm().CompanyAccessEvent.where({ companyId: company.id, action }).update({ createdAt: base.add({ milliseconds: index * stepMs }) });
+      }
+    };
+    const history = async () => (await call('get', `/platform/companies/${company.id}`).expect(200)).body.data;
+    const expected = [
       ['COMPANY_REACTIVATED', 'SUSPENDED', 'ACTIVE', null],
       ['COMPANY_SUSPENDED', 'ACTIVE', 'SUSPENDED', 'Security review'],
       ['COMPANY_APPROVED', 'PENDING', 'ACTIVE', null],
       ['COMPANY_REGISTRATION_REQUESTED', null, 'PENDING', null],
-    ]);
+    ];
+    const shape = (data: { statusHistory: { action: string; from: string | null; to: string; reason: string | null }[] }) =>
+      data.statusHistory.map((entry) => [entry.action, entry.from, entry.to, entry.reason]);
+    // One millisecond apart: the smallest gap the ordering must still respect.
+    await pin(1);
+    const details = await history();
+    expect(shape(details)).toEqual(expected);
+    expect(details.statusHistory.map((entry: { at: string }) => entry.at)).toEqual([3, 2, 1, 0].map((ms) => base.add({ milliseconds: ms }).toString()));
+    // Whole seconds apart.
+    await pin(1000);
+    const seconds = await history();
+    expect(shape(seconds)).toEqual(expected);
+    expect(seconds.statusHistory.map((entry: { at: string }) => entry.at)).toEqual([3, 2, 1, 0].map((s) => base.add({ seconds: s }).toString()));
     expect(details.statusHistory[0].actorName).toBe('Owner');
     // A grandfathered company without status events shows one "since registration" entry.
     await orm().CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
     const bare = (await call('get', `/platform/companies/${company.id}`).expect(200)).body.data;
     expect(bare.statusHistory).toEqual([expect.objectContaining({ action: 'SINCE_REGISTRATION', to: 'ACTIVE', actorName: null })]);
     expect(JSON.stringify(bare.headquarters ?? {})).not.toMatch(/latitude|longitude/);
+  });
+
+  it('OD-76 keeps the written order of status events that share one timestamp', async () => {
+    const company = await approved();
+    await orm().CompanyAccessEvent.where({ companyId: company.id }).deleteAll();
+    const actorId = jwt.verify<TokenPayload>(owner).sub;
+    const sameInstant = Temporal.Instant.from('2026-12-01T10:00:00.123456Z');
+    const written = [
+      'COMPANY_REGISTRATION_REQUESTED', 'COMPANY_APPROVED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED',
+      'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED', 'COMPANY_SUSPENDED', 'COMPANY_REACTIVATED',
+    ];
+    for (const action of written)
+      await orm().CompanyAccessEvent.create({ companyId: company.id, actorId, action, details: {}, createdAt: sameInstant });
+    const details = (await call('get', `/platform/companies/${company.id}`).expect(200)).body.data;
+    // Newest written first, in every run: a shared timestamp must never leave the order to chance.
+    expect(details.statusHistory.map((entry: { action: string }) => entry.action)).toEqual([...written].reverse());
   });
 
   it('OD-75 lists companies with a server total, per-status tab counts, a plan filter and the HQ city', async () => {

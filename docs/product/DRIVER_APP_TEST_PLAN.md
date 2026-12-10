@@ -326,3 +326,100 @@ Android emulator (API 34 recommended, plus one API 33 run for the notification p
 15. **Revoke access while sharing:** start sharing, revoke the driver's access in the web admin. Expected: the marker disappears; on the phone the session ends (sign-in screen) and the notification goes. Re-invite and sign in: sharing is off until consent.
 16. **Log out while sharing:** Profile › Log out. Expected: the backend log shows `DELETE /driver/location/sharing/:id` before the logout; the notification goes; Live Tracking shows Offline at once.
 17. **Arabic and large text:** switch to العربية and set font size to maximum at 360dp. Expected: the sharing line on Tasks, the Profile card, the consent screen and the action bar fit without clipping, right-to-left.
+
+
+## Driver quick actions (`feature/driver-task-quick-actions`, OD-151)
+
+Phone or emulator with the app built from this branch against the local backend. Use a seed driver with an OUT_FOR_DELIVERY task that has a pin, one without a pin, and one with no recipient phone.
+
+1. **Call recipient:** open a task with a phone. Expected: "Call recipient" / "الاتصال بالمستلم" under the badges; the phone in the Recipient section reads "059 912 3456" left-to-right in both languages. Tap: the dialer opens with the number filled in and does not call by itself. A task without a phone shows no Call button.
+2. **Open in maps, pin:** on the task with a pin tap "Open in maps" / "فتح في الخرائط". Expected: the maps app (or an app chooser) opens at the exact pin. Backend log: no request from the tap.
+3. **Open in maps, no pin:** on the task without a pin. Expected: maps searches the text address shown under Address.
+4. **No maps app:** on an emulator image without a maps app (or with Maps disabled in Settings › Apps). Expected: "No maps app is available on this phone." / "لا يوجد تطبيق خرائط على هذا الهاتف.", nothing else happens.
+5. **Final status:** confirm delivery of a parcel with nothing to collect and stay on its details. Expected: no Call, no Open in maps, no call icon next to the phone.
+6. **Suspended:** suspend the driver in the web admin and pull to refresh on details. Expected: no action bar, Call and Open in maps still work (they only open phone apps).
+7. **Pull-to-refresh:** on Tasks pull down. Expected: "Last updated" changes; loaded pages and the footer retry behave as before; backend log shows only `GET /driver/tasks?page=1`, never a POST.
+8. **Foreground refresh:** press Home, return within a minute. Expected: no reload ("Last updated" unchanged). Change a task in the web admin, wait more than 60 s, return. Expected: one `GET /driver/tasks?page=1` and the change shows; no POST.
+9. **Arabic, English and large text:** at font size 130% and at maximum on a 360dp phone, both buttons fit side by side or wrap their labels without clipping; in Arabic Call is on the right.
+
+
+## Driver task search and open-task summary (`feature/driver-task-search-and-summary`, OD-154)
+
+Phone with the app built from this branch against the local backend; a seed driver with more than 25 open tasks across the three statuses, one with an Arabic recipient name.
+
+1. **Summary:** Tasks shows a card with "Assigned to driver", "Out for delivery" and "Delivery failed" badges and a number each. Expected: the numbers equal the web admin's counts for this driver (not 25 when there are more). Change one task in the web admin and tap Refresh: the number changes.
+2. **Search by number:** type the last four digits of a tracking number, then the grouped form ("100 000 0001"), then Arabic-Indic digits. Expected: the same card each time, digits left-to-right.
+3. **Search by phone:** type "059 912", then "+97059912…". Expected: that recipient's card.
+4. **Search by name:** type an Arabic name without hamza or with taa marbuta written as haa ("احمد", "فاطمه"). Expected: the card with "أحمد" / "فاطمة". Partial words and any word order also match.
+5. **Loaded tasks only:** with more than 25 tasks, search for a task that is on page 2 without scrolling first. Expected: "Search covers loaded tasks only." and no request for page 2 (backend log). Clear the search, scroll to load page 2, search again: it is found.
+6. **No match:** type "zzz". Expected: "No tasks match your search." with "Clear search"; tapping it brings all cards back and the keyboard does not jump.
+7. **Offline:** turn on airplane mode and pull to refresh. Expected: the loaded tasks stay with the error toast; search still works on them; nothing is queued.
+8. **Arabic, English and large text:** at 130% and maximum font size on a 360dp phone, the summary wraps without clipping, the search field and its clear button are full size, right-to-left in Arabic.
+
+
+## Driver delivery with COD (`feature/driver-cod-delivery`, OD-144..OD-147)
+
+Backend only, no app change. Local Docker stack rebuilt from this branch (only if you own it); `docker-compose.yml` sets `DRIVER_COD_DELIVERY_ENABLED=true`. Reuse `$api`, `$headers`, `Invoke-DriverAction` and `Get-DriverParcel` from the PR-3 section (signed in as the seed driver محمود دويكات, +970599100201). Use a seed parcel with COD that is `OUT_FOR_DELIVERY` (start delivery first if needed).
+
+1. **Collect with the flag on:**
+
+   ```powershell
+   $cod = Get-DriverParcel '<parcelId>'
+   $key = 'qa_' + [guid]::NewGuid().ToString('N')
+   $body = @{ revision = $cod.revision; amount = $cod.amountToCollect; currency = $cod.currency; idempotencyKey = $key }
+   $r = Invoke-DriverAction $cod.parcelId 'delivered' $body
+   $r | Select-Object parcelId, status, amountToCollect, revision
+   ```
+
+   Expected: `status` `DELIVERED`. In the web admin: one COD collection for the parcel with method Cash and the driver's name, a goods ledger entry, and the history shows "COD collected" by the driver.
+2. **Retry the same request:** run `Invoke-DriverAction $cod.parcelId 'delivered' $body` again. Expected: 200, the same parcel, still one collection (web admin). Change only `note` and send with the same `$key`: 409 `IDEMPOTENCY_KEY_REUSED`. Send with a new key: 409 `REVISION_CONFLICT`.
+3. **Wrong amount:** on another COD parcel send `amount = '1.00'` with a new key. Expected: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`; the parcel is still `OUT_FOR_DELIVERY` and has no collection.
+4. **Old app body:** send only `@{ revision = $cod2.revision }`. Expected: 409 `COD_REQUIRED`.
+5. **Flag off:** set `DRIVER_COD_DELIVERY_ENABLED: "false"` in `docker-compose.yml` locally (do not commit), restart the backend (only if you own the stack), and repeat step 1 on another COD parcel. Expected: 409 `COD_REQUIRED`; nothing changes. Restore the file afterwards.
+
+
+## Staff COD delivery, backend (`feature/staff-cod-delivery-backend`, OD-155..OD-159)
+
+Local stack rebuilt from this branch (only if you own it); `docker-compose.yml` sets `STAFF_COD_DELIVERY_ENFORCED=true`. Sign in on the web to read nothing; these steps call the API with staff tokens. In PowerShell, sign in as `admin@demo.fleetora.test` and as the demo operations user and keep `$adminHeaders` / `$opsHeaders` (`Invoke-RestMethod -Method Post -Uri "$api/auth/signin" -Body (@{ email = …; password = … } | ConvertTo-Json) -ContentType 'application/json'`, then `@{ Authorization = "Bearer $($r.data.accessToken)" }`). Pick an OUT_FOR_DELIVERY parcel with COD (`$p`) from the web admin or `GET $api/parcels`.
+
+1. **Read model:** `(Invoke-RestMethod -Uri "$api/parcels/$($p.id)" -Headers $opsHeaders).data | Select-Object deliveryRequiresCollection, allowedTransitions`. Expected: `True` and no `DELIVERED`. With `$adminHeaders`: `True` and `DELIVERED` offered.
+2. **Operations is refused:** `Invoke-RestMethod -Method Post -Uri "$api/parcels/$($p.id)/attempts" -Headers $opsHeaders -ContentType 'application/json' -Body (@{ revision = $p.revision; outcome = 'DELIVERED' } | ConvertTo-Json)`. Expected: 409 `COD_REQUIRED`; the parcel is unchanged.
+3. **Admin delivers with the collection:** same call with `$adminHeaders` and the body `@{ revision = $p.revision; outcome = 'DELIVERED'; amount = '<amount to collect>'; currency = 'ILS'; method = 'BANK_TRANSFER'; idempotencyKey = ('qa_' + [guid]::NewGuid().ToString('N')) }`. Expected: 200, status Delivered; the parcel shows the collection with method Bank transfer recorded by the admin, a goods ledger entry and "COD collected" in history. Repeat the same body: 200 and still one collection. A wrong amount on another parcel: 409 `AMOUNT_MISMATCH` with `details.amountToCollect`.
+4. **Nothing to collect:** an OUT_FOR_DELIVERY parcel without COD delivers for the operations user without a collection, as before.
+5. **Flag off:** set `STAFF_COD_DELIVERY_ENFORCED: "false"` locally (do not commit), restart the backend (only if you own the stack), repeat step 2. Expected: 200 as today, no collection; collect afterwards with "Record COD collection" (OD-148). Restore the file.
+
+## Driver app COD delivery (`feature/driver-app-cod`, OD-160)
+
+Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or the phone's LAN address), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
+
+### Flag on (`DRIVER_COD_DELIVERY_ENABLED: "true"`, the local Docker default)
+
+1. **Dialog:** open a COD parcel. Expected: "Confirm delivery" ("تأكيد التسليم") is enabled, no "Collection isn't available" line. Tap it: Cancel first, and the text starts "Collect 12.50 ₪ in cash" (Arabic "حصّل 12.50 ₪ نقدًا"), the amount exactly as on the card. Cancel: nothing changes.
+2. **Deliver:** tap again and confirm. Expected: toast "Delivery confirmed.", status Delivered, the task leaves the list. Web admin: one COD collection, method Cash, the driver's name, the same amount; history "COD collected".
+3. **No connection:** on another COD parcel turn on airplane mode and confirm. Expected: the dialog stays open with "We couldn't confirm the delivery was saved. Tap Confirm delivery to try again; it will not be recorded twice." Turn airplane mode off and tap Confirm delivery again. Expected: delivered, and in the web admin exactly one collection (the retry reused the same request key).
+4. **Closed after no connection:** repeat step 3 but tap Cancel instead of retrying. Expected: the parcel reloads and the notice says it was not saved (or shows the new status); nothing is sent later, also after closing and reopening the app.
+5. **Amount changed:** open a COD parcel on the phone, change its amount to collect from the web admin (or use a parcel whose amount you edited before it was out for delivery), then confirm on the phone. Expected: the dialog closes; the notice "The amount to collect changed, so the parcel was reloaded. … Amount to collect: <new amount>."; the next dialog shows the new amount.
+6. **Customer can't pay:** "Record failed delivery", choose "Customer cannot pay the amount" ("المبلغ غير متوفر لدى العميل"). Expected: status Delivery failed with that reason in Attempts; no collection.
+7. **Double tap:** tap Confirm delivery twice quickly in the dialog. Expected: one delivery and one collection.
+8. **Suspended:** suspend the driver in the web admin, pull to refresh. Expected: no action bar on the COD parcel.
+9. **Size and language:** Android font size largest (about 130%), Arabic then English. Expected: the dialog text and buttons fit without overflow, the amount reads left-to-right inside the Arabic sentence.
+
+### Flag off (`DRIVER_COD_DELIVERY_ENABLED: "false"` locally, not committed; restart the backend only if you own the stack)
+
+10. **Not enabled:** confirm delivery on a COD parcel. Expected: the dialog closes; the notice "Cash delivery isn't enabled for your company yet. Contact your company." ("التسليم مع تحصيل المبلغ غير مفعّل لشركتك بعد. تواصل مع شركتك."); "Confirm delivery" is now disabled with that line under it; "Record failed delivery" still works. Web admin: no collection, the parcel stays Out for delivery.
+11. **Nothing to collect:** a parcel with nothing to collect still delivers as before (plain confirm dialog). Set the flag back to `"true"` afterwards.
+
+## Driver app on a bad network (`feature/driver-app-resilience`, OD-161)
+
+Android phone with the app built from this branch against the local backend (the phone's LAN address in `API_BASE_URL`), the seed driver signed in, and the web admin open on the same parcels. Airplane mode is toggled from the quick settings. After each step turn airplane mode off again.
+
+1. **Banner:** on Tasks turn airplane mode on and pull to refresh. Expected: after about 2 s a warning strip at the very top, "No connection. Showing what was loaded last; actions need the connection." ("لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال."), with "Try again". It does not blink on and off. Turn airplane mode off and tap "Try again": the strip disappears and the list reloads. TalkBack reads the strip once when it appears.
+2. **Start delivery offline:** open an ASSIGNED task, turn airplane mode on, Start delivery and confirm. Expected: after at most about 10 s the dialog closes with "The action was not saved…" (or the new status if it went through); nothing is sent again on its own. Airplane mode off, check in the web admin: one attempt at most.
+3. **Confirm delivery offline (no COD):** same as step 2 on an OUT_FOR_DELIVERY parcel without COD.
+4. **COD offline:** on a COD parcel confirm with airplane mode on. Expected: the dialog stays open with "We couldn't confirm the delivery was saved…". Airplane mode off, tap Confirm delivery again: delivered once, one collection in the web admin.
+5. **Record failed delivery offline:** choose a reason and submit with airplane mode on. Expected: the sheet closes, the notice says it was not saved; the parcel is unchanged in the web admin.
+6. **Background during an action:** confirm Start delivery and immediately press Home; wait 30 s; reopen. Expected: the parcel shows the server's status (reloaded), no duplicate in the web admin. Repeat by swiping the app away instead of Home: on reopen nothing is sent again.
+7. **Session ended during an action:** in the web admin (or by signing in on a second phone) end the driver's session, then Start delivery on the first phone. Expected: "Your session ended, please sign in again" on the sign-in screen; after signing in as the same driver, the same Task details opens; the action was not sent again. After Profile → Log out and a new sign-in, the app starts on Tasks.
+8. **Location sharing offline:** start sharing (Profile or Tasks card), drive or walk, then airplane mode on for 2 minutes. Expected: sharing stays on, the card says "Connection lost. Sharing stays on; your location is sent again when the connection is back." in a calm (blue) box, the notification stays. In the web admin Live Tracking the driver goes stale/offline after about 45 s. Airplane mode off: within about 2 minutes the card message disappears and the admin sees the driver move again; no burst of old points (the route has no history).
+9. **Location start/stop offline:** with airplane mode on tap "Share my location" (after consent) and, separately, "Stop sharing location". Expected: one try each with a clear message, no repeated attempts; airplane mode off and try again works.
+10. **Size and language:** Android font size about 130%, Arabic then English, with airplane mode on. Expected: the strip, its text and "Try again" fit without overflow, right-to-left in Arabic.

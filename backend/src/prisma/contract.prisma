@@ -50,6 +50,8 @@ enum CompanyApproval {
 
 model CompanyAccessEvent {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   companyId String
   actorId String
   action String
@@ -162,6 +164,8 @@ model PlatformPlanVersion {
 // BR-053/OD-60: every catalogue change is audited with its actor.
 model PlatformPlanEvent {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   planId String
   versionId String
   actorId String
@@ -205,6 +209,8 @@ model CompanyPlanAssignment {
 // At most one exception per limit that has not been removed; removal keeps the row.
 model CompanyLimitException {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   companyId String
   limitKey String
   value Int?
@@ -225,6 +231,8 @@ model CompanyLimitException {
 // OD-18/OD-63/OD-67: manual payment records only (no gateway, no invoice). Immutable; a void keeps the row.
 model CompanyPayment {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   companyId String
   periodFrom String
   periodTo String
@@ -245,6 +253,8 @@ model CompanyPayment {
 
 model PlatformAccessEvent {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   actorId String?
   subjectId String
   action String
@@ -786,6 +796,8 @@ model Shipment {
 
 model ShipmentHistory {
   id         String   @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   shipmentId String
   event      String
   actorId String?
@@ -1270,6 +1282,8 @@ model StaffInvitation {
 }
 model MerchantAccessEvent {
   id String @id @default(uuid())
+  // Insertion order, the final tie-breaker when rows share a timestamp (OD-210). Never shown or edited.
+  sequence BigInt @default(autoincrement())
   companyId String
   merchantId String
   actorId String

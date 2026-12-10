@@ -26,6 +26,7 @@ abstract interface class TasksRepository {
     String id, {
     required int revision,
     String? note,
+    CodCollection? collection,
   });
   Future<ParcelDetail> failed(
     String id, {
@@ -47,6 +48,20 @@ const failureReasons = [
   'DAMAGED',
   'OTHER',
 ];
+
+/// The cash collected on a COD delivery (DRIVER_API_V1 §3.3, OD-145): the
+/// server's `amountToCollect` and `currency` strings exactly as received, and
+/// the attempt's [idempotencyKey]. Never parsed into a number (OD-123).
+class CodCollection {
+  const CodCollection({
+    required this.amount,
+    required this.currency,
+    required this.idempotencyKey,
+  });
+  final String amount;
+  final String currency;
+  final String idempotencyKey;
+}
 
 /// Longest note the server accepts (DRIVER_API_V1 §3.3).
 const maxActionNoteLength = 1000;
@@ -104,7 +119,16 @@ class ApiTasksRepository implements TasksRepository {
     String id, {
     required int revision,
     String? note,
-  }) => _write(id, 'delivered', {'revision': revision, 'note': ?note});
+    CodCollection? collection,
+  }) => _write(id, 'delivered', {
+    'revision': revision,
+    'note': ?note,
+    if (collection != null) ...{
+      'amount': collection.amount,
+      'currency': collection.currency,
+      'idempotencyKey': collection.idempotencyKey,
+    },
+  });
 
   @override
   Future<ParcelDetail> failed(
@@ -120,9 +144,28 @@ class ApiTasksRepository implements TasksRepository {
 }
 
 /// In-memory sample tasks behaving like the server: the same JSON shapes, the
-/// OD-136 order (priority rank, then age, then id), the same paging bounds
-/// and 404 `PARCEL_NOT_FOUND`. Never available in release builds.
+/// OD-136 order (priority rank, then age, then id), the same paging bounds,
+/// 404 `PARCEL_NOT_FOUND` and the §3.3 COD rules on exact decimal strings
+/// (OD-123, OD-145). Never available in release builds.
 class MockTasksRepository implements TasksRepository {
+  MockTasksRepository({this.codDeliveryEnabled = true});
+
+  /// The server's `DRIVER_COD_DELIVERY_ENABLED` (OD-147); on, like local Docker.
+  final bool codDeliveryEnabled;
+
+  /// Parcels with a recorded collection, and each used idempotency key with
+  /// the request it was used for (the server's MonetaryRequest).
+  final Set<String> _collected = {};
+  final Map<String, String> _requests = {};
+
+  /// Simulates a collection already recorded for [id] (409 `COLLECTION_EXISTS`).
+  @visibleForTesting
+  void recordCollectionFor(String id) => _collected.add(_find(id)['parcelId']! as String);
+
+  /// Simulates the server changing the amount to collect (`AMOUNT_MISMATCH`).
+  @visibleForTesting
+  void setAmountFor(String id, String amount) => _find(id)['amountToCollect'] = amount;
+
   /// Mutable copies, so sample actions change the sample data in memory only.
   final List<Map<String, Object?>> _parcels = [
     for (final parcel in mockParcelsInServerOrder())
@@ -197,18 +240,60 @@ class MockTasksRepository implements TasksRepository {
     String id, {
     required int revision,
     String? note,
-  }) => _act(id, revision, const {'OUT_FOR_DELIVERY'}, (parcel) {
-    final amount = double.parse(parcel['amountToCollect']! as String);
-    if (amount > 0) {
-      throw const ApiFailure(
-        FailureKind.conflict,
-        status: 409,
-        code: 'COD_REQUIRED',
-      );
+    CodCollection? collection,
+  }) async {
+    // The server checks the key first: a replay returns the parcel as it is.
+    final request = collection == null
+        ? null
+        : [id, revision, note ?? '', collection.amount, collection.currency]
+              .join('|');
+    if (collection != null) {
+      final previous = _requests[collection.idempotencyKey];
+      if (previous != null) {
+        if (previous != request) throw _conflict('IDEMPOTENCY_KEY_REUSED');
+        return ParcelDetail.fromJson(mockDetailOf(_find(id)));
+      }
     }
-    parcel['status'] = 'DELIVERED';
-    _attempt(parcel, 'DELIVERED', null, note);
-  });
+    return _act(id, revision, const {'OUT_FOR_DELIVERY'}, (parcel) {
+      final amount = parcel['amountToCollect']! as String;
+      final currency = parcel['currency']! as String;
+      if (amount.contains(RegExp('[1-9]'))) {
+        if (!codDeliveryEnabled || collection == null) {
+          throw _conflict('COD_REQUIRED');
+        }
+        if (collection.currency != currency) throw _invalid;
+        if (_exact(collection.amount, currency) != _exact(amount, currency)) {
+          throw _conflict('AMOUNT_MISMATCH');
+        }
+        if (_collected.contains(id)) throw _conflict('COLLECTION_EXISTS');
+        _collected.add(id);
+        _requests[collection.idempotencyKey] = request!;
+      } else if (collection != null) {
+        // Nothing to collect: sending an amount is 400.
+        throw _invalid;
+      }
+      parcel['status'] = 'DELIVERED';
+      _attempt(parcel, 'DELIVERED', null, note);
+    });
+  }
+
+  static ApiFailure _conflict(String code) =>
+      ApiFailure(FailureKind.conflict, status: 409, code: code);
+  static const _invalid = ApiFailure(FailureKind.validation, status: 400);
+
+  /// [amount] as digits with exactly the currency's decimals ("5.25" and
+  /// "5.250" are the same JOD amount); 400 for anything else. String work
+  /// only, so amounts above 2^53 stay exact.
+  static String _exact(String amount, String currency) {
+    final precision = currencyPrecision[currency];
+    final match = RegExp(r'^(\d+)(?:\.(\d+))?$').firstMatch(amount);
+    final fraction = match?.group(2) ?? '';
+    if (precision == null || match == null || fraction.length > precision) {
+      throw _invalid;
+    }
+    final whole = match.group(1)!.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    return '$whole.${fraction.padRight(precision, '0')}';
+  }
 
   @override
   Future<ParcelDetail> failed(

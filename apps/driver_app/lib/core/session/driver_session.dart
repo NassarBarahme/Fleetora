@@ -1,7 +1,9 @@
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../networking/resilience.dart';
 import 'driver_identity.dart';
+import 'return_place.dart';
 
 /// DRIVER_API_V1 §3.1: driver auth endpoints; logout presents the refresh token.
 const driverAuthPaths = AuthPaths(
@@ -29,6 +31,8 @@ final clientProvider = Provider<ApiClient>((ref) {
     config,
     DeviceTokenStore(config.apiBaseUrl),
     authPaths: driverAuthPaths,
+    // OD-161: timeouts, reachability and GET-only retries.
+    dio: driverDio(ref),
   );
   ref.onDispose(client.dispose);
   return client;
@@ -83,6 +87,8 @@ class DriverSessionController extends SessionControllerBase<DriverIdentity> {
   /// clears locally, so a refused or unreachable logout still signs out here.
   @override
   Future<void> logout() async {
+    // OD-161: a chosen sign-out keeps no place to return to.
+    ref.read(returnPlaceProvider).signingOut();
     try {
       await super.logout();
     } on ApiFailure {

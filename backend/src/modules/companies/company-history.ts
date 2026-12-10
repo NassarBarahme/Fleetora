@@ -1,3 +1,5 @@
+import { Temporal } from 'temporal-polyfill';
+
 /** OD-76: company audit events that change the company status. */
 export const STATUS_EVENT_ACTIONS = [
   'COMPANY_REGISTRATION_REQUESTED',
@@ -56,7 +58,8 @@ export function statusTransition(action: StatusAction, details: unknown): { from
 /** OD-76: newest first; a company with no status events shows "Active since registration". */
 export function companyStatusHistory(events: Event[], names: Map<string, string>, registeredAt: string): StatusHistoryEntry[] {
   const entries = [...events]
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+    // Newest first, compared as instants: ISO text drops trailing zeros in the fraction.
+    .sort((a, b) => Temporal.Instant.compare(Temporal.Instant.from(b.createdAt), Temporal.Instant.from(a.createdAt)))
     .flatMap((event): StatusHistoryEntry[] => {
       const action = event.action;
       if (!isStatusAction(action)) return [];

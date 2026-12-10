@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // The contract this migration ends at. Later migrations have their own guard specs.
-import contract from '../../migrations/snapshots/9bec8b3db0877cf4df4fc81ca28094c6a5bca03f5a68b372b95697c0fa88fdf4/contract.json' with { type: 'json' };
-// The contract after the company profile contact fields, the parent of this migration.
-import previous from '../../migrations/snapshots/a9e74e82ab6c03d23bed0d3aee2d5d2b6c229a56a4f22e4b56909487bda71d83/contract.json' with { type: 'json' };
+import contract from '../../migrations/snapshots/b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d/contract.json' with { type: 'json' };
+// The contract after the history sequence migration, the parent of this migration (it also adds the company profile contact columns, see company-profile-contract.spec.ts).
+import previous from '../../migrations/snapshots/090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa/contract.json' with { type: 'json' };
 
 type Table = {
   columns: Record<string, { nativeType: string; nullable: boolean }>;
@@ -15,10 +15,10 @@ describe('OD-214 company logo storage (additive)', () => {
   const tables = contract.storage.namespaces.public.entries.table as unknown as Record<string, Table>;
   const before = previous.storage.namespaces.public.entries.table as unknown as Record<string, Table>;
 
-  it('adds only the company_logos table and leaves every existing table unchanged', () => {
+  it('adds only the company_logos table and leaves every existing table except companies unchanged', () => {
     const added = Object.keys(tables).filter((name) => !(name in before));
     expect(added).toEqual(['company_logos']);
-    for (const [name, table] of Object.entries(before)) expect(tables[name], name).toEqual(table);
+    for (const [name, table] of Object.entries(before)) if (name !== 'companies') expect(tables[name], name).toEqual(table);
   });
 
   it('stores one processed WebP per company, owned by the company and removed with it', () => {

@@ -4,6 +4,7 @@ import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
+import '../../core/networking/resilience.dart';
 import '../../core/session/driver_session.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
@@ -50,20 +51,12 @@ class TasksListState {
   );
 }
 
-Duration? _retryTasksRead(int retryCount, Object error) {
-  if (error is ApiFailure &&
-      error.kind != FailureKind.network &&
-      error.kind != FailureKind.server) {
-    return null;
-  }
-  return ProviderContainer.defaultRetry(retryCount, error);
-}
-
 /// The signed-in driver's tasks for one status filter (null = all).
 final tasksListProvider = AsyncNotifierProvider.autoDispose
     .family<TasksListController, TasksListState, TaskStatus?>(
       TasksListController.new,
-      retry: _retryTasksRead,
+      // OD-161: the client retries a GET at most twice; nothing more here.
+      retry: noProviderRetry,
     );
 
 class TasksListController extends AsyncNotifier<TasksListState> {
@@ -158,6 +151,20 @@ class TasksListController extends AsyncNotifier<TasksListState> {
     if (current == null || current.loadMoreError == null) return;
     state = AsyncData(current.copyWith(clearError: true));
     await loadMore();
+  }
+
+  /// OD-151 foreground refresh: reloads page 1 (through [refresh], a read
+  /// only) when the shown list is older than [maxAge]. Nothing to do while
+  /// loading, after a failed first read (its Error state has the retry), or
+  /// while a refresh is already running.
+  /// True when it reloaded.
+  Future<bool> refreshIfStale(Duration maxAge) async {
+    final current = state.value;
+    if (current == null || state.isLoading || _refreshing != null) return false;
+    final age = ref.read(clockProvider)().difference(current.updatedAt);
+    if (age <= maxAge) return false;
+    await refresh();
+    return true;
   }
 
   /// Reloads page 1. Concurrent calls share one request. With tasks already

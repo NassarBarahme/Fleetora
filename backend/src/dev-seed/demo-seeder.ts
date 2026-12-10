@@ -72,7 +72,7 @@ import {
   ReturnInputDto,
   TransitionDto,
 } from '../modules/parcels/parcel.dto.js';
-import { CURRENCIES } from '../modules/parcels/parcel-domain.js';
+import { CURRENCIES, collectionTotal } from '../modules/parcels/parcel-domain.js';
 import type { DevSeedOptions } from './dev-seed-guard.js';
 import {
   DEMO_COMPANY,
@@ -141,6 +141,36 @@ const tokenFrom = (activationUrl: string) => {
 const isoIn = (hours: number) =>
   Temporal.Now.instant().add({ minutes: Math.round(hours * 60) }).toString();
 
+/**
+ * OD-159: how the seed delivers a parcel. With STAFF_COD_DELIVERY_ENFORCED and an
+ * amount to collect, the company admin delivers with the exact CASH collection;
+ * otherwise operations delivers and the accountant collects later (OD-148).
+ */
+export function demoDelivery(
+  row: {
+    codMinor: bigint;
+    deliveryFeeMinor: bigint;
+    serviceFeeMinor: bigint;
+    feePayer: string;
+    pricingMode: string;
+    currency: string;
+  },
+  requiresCollection: boolean,
+) {
+  if (!requiresCollection)
+    return { by: 'operations' as const, input: { outcome: 'DELIVERED' as const } };
+  const total = collectionTotal(row.codMinor, row.deliveryFeeMinor, row.serviceFeeMinor, row.feePayer, row.pricingMode);
+  return {
+    by: 'admin' as const,
+    input: {
+      outcome: 'DELIVERED' as const,
+      amount: formatMinor(total, row.currency),
+      currency: row.currency,
+      method: 'CASH',
+      idempotencyKey: randomUUID(),
+    },
+  };
+}
 function formatMinor(minor: bigint, currency: string) {
   const digits = Object.entries(CURRENCIES).find(([key]) => key === currency)?.[1] ?? 2;
   const scale = 10n ** BigInt(digits);
@@ -174,7 +204,7 @@ export class DemoSeeder {
     const merchants = await this.merchants(companyId, admin, input.password);
     this.options.log('Company, staff, fleet, pricing and merchants are ready.');
     const batches = demoBatches();
-    const context = { companyId, operations, accountant, warehouseId, drivers, zones, merchants };
+    const context = { companyId, admin, operations, accountant, warehouseId, drivers, zones, merchants };
     for (const batch of batches) await this.batch(context, batch);
     const moved = await backdateDemoBatches(
       process.env.DATABASE_URL ?? '',
@@ -489,6 +519,7 @@ export class DemoSeeder {
   private async batch(
     context: {
       companyId: string;
+      admin: TokenPayload;
       operations: TokenPayload;
       accountant: TokenPayload;
       warehouseId: string;
@@ -640,7 +671,7 @@ export class DemoSeeder {
 
   /** Resumes a parcel from its current status along its planned path. */
   private async advance(
-    context: { companyId: string; operations: TokenPayload; warehouseId: string },
+    context: { companyId: string; admin: TokenPayload; operations: TokenPayload; warehouseId: string },
     owner: TokenPayload,
     id: string,
     parcel: DemoParcel,
@@ -689,7 +720,17 @@ export class DemoSeeder {
           await ops.transition(actor, id, dto(TransitionDto, { status: next, revision }));
           break;
         case 'DELIVERED':
-          await ops.attempt(actor, id, dto(AttemptDto, { outcome: 'DELIVERED', revision }));
+          // OD-159: with STAFF_COD_DELIVERY_ENFORCED, a parcel with an amount to
+          // collect is delivered by the company admin together with the collection;
+          // otherwise the old deliver-then-collect flow (OD-148, see cash()).
+          {
+            const delivery = demoDelivery(row, ops.deliveryRequiresCollection(row));
+            await ops.attempt(
+              delivery.by === 'admin' ? context.admin : actor,
+              id,
+              dto(AttemptDto, { ...delivery.input, revision }),
+            );
+          }
           break;
         case 'FAILED_DELIVERY':
           await ops.attempt(actor, id, dto(AttemptDto, { outcome: 'FAILED', reason: parcel.failureReason, revision }));

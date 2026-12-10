@@ -47,12 +47,22 @@ export type Failure =
   | "unavailable"
   | "uncertain"
   | "unauthenticated";
+/** OD-156: 409 codes a staff COD delivery answers with; each has its own message. */
+export const DELIVERY_CONFLICT_CODES = ["AMOUNT_MISMATCH", "COLLECTION_EXISTS", "IDEMPOTENCY_KEY_REUSED", "COD_REQUIRED"] as const;
+export type DeliveryConflictCode = (typeof DELIVERY_CONFLICT_CODES)[number];
+/** Reads the stable code of a backend 409 body; undefined for any other code. */
+export function deliveryConflictCode(body: unknown): DeliveryConflictCode | undefined {
+  const code = object(body) ? body.code : undefined;
+  return DELIVERY_CONFLICT_CODES.find((known) => known === code);
+}
 export type Result =
   | {
       status: Failure;
       fieldErrors?: import("./parcel-validation").ParcelFieldErrors;
       /** OD-90/OD-98: set on a 409 refused company-wide (plan limit or read-only). */
       refusal?: import("@/lib/api/company-refusal").CompanyRefusal;
+      /** OD-156: set on a 409 from a parcel delivery that needs the collection. */
+      code?: DeliveryConflictCode;
     }
   | { status: "ready"; data: Data };
 export type Scalar = string | number | boolean | null;
@@ -142,6 +152,8 @@ export type Data =
       allowedTransitions: string[];
       /** OD-37: server action rules for this parcel and role. */
       actions: ParcelRowActions;
+      /** OD-156: delivery needs the collection, recorded by a Company Admin. */
+      deliveryRequiresCollection: boolean;
     }
   | { kind: "settlement"; settlement: Row; lines: Row[]; payments: Row[] }
   | { kind: "preview"; preview: Row; lines: Row[] }
@@ -930,6 +942,7 @@ export function parseData(
           attempts,
           allowedTransitions: value.allowedTransitions,
           actions,
+          deliveryRequiresCollection: value.deliveryRequiresCollection === true,
         }
       : null;
   }
@@ -997,7 +1010,8 @@ parcelWrites.push("customerNotes");
 export function writeFields(operation: Operation): Record<string, unknown> {
   const key = `${operation.resource}:${operation.action}`;
   const specific: Record<string, string[]> = {
-    "parcels:transition": ["revision", "status", "note", "warehouseId"],
+    // OD-156: a COD delivery carries the collection and its idempotency key.
+    "parcels:transition": ["revision", "status", "note", "warehouseId", "amount", "currency", "method", "idempotencyKey"],
     "parcels:assignment": ["revision", "workerId", "note"],
     "parcels:bulkAssignment": ["workerId", "items", "note"],
     "parcels:attempts": ["revision", "outcome", "reason", "note"],
