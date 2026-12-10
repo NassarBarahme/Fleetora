@@ -15,7 +15,8 @@ const companyId = 'a1111111-1111-4111-8111-111111111111';
 const otherCompanyId = 'a2222222-2222-4222-8222-222222222222';
 const id = (n: number) => `a3333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
 const adminId = id(1), operationsId = id(2), accountantId = id(3), warehouseId = id(4), otherAdminId = id(5), merchantUserId = id(6);
-const as = (sub: string, role: string, orgId: string | null = companyId): TokenPayload => ({ sub, orgId, role, email: `${sub}@example.invalid` }) as TokenPayload;
+type Role = TokenPayload['role'];
+const as = (sub: string, role: string, orgId: string = companyId): TokenPayload => ({ sub, orgId, role, email: `${sub}@example.invalid` }) as TokenPayload;
 const admin = as(adminId, 'COMPANY_ADMIN');
 const operations = as(operationsId, 'OPERATIONS');
 const accountant = as(accountantId, 'ACCOUNTANT');
@@ -42,7 +43,7 @@ describe('global search and request counts against disposable PostgreSQL', () =>
       await prisma.Company.where({ id: company }).delete();
     }
   }
-  async function user(userId: string, company: string, role: string) {
+  async function user(userId: string, company: string, role: Extract<Role, 'COMPANY_ADMIN' | 'OPERATIONS' | 'ACCOUNTANT' | 'WAREHOUSE'>) {
     await prisma.User.create({
       id: userId, companyId: company, role, fullName: `Fictional ${role}`, email: `${userId}@example.invalid`,
       password: await bcrypt.hash(randomBytes(16).toString('hex'), 4), isActive: true, isEmailVerified: true,
@@ -152,7 +153,7 @@ describe('global search and request counts against disposable PostgreSQL', () =>
     expect(await groups(warehouse)).toEqual([true, false, false]);
     expect((await search.search(warehouse, 'alpha')).merchants).toBeNull();
     await expect(search.search(as(merchantUserId, 'MERCHANT'), 'alpha')).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(search.search(as(merchantUserId, 'COMPANY_ADMIN', null), 'alpha')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(search.search(as(merchantUserId, 'COMPANY_ADMIN', ''), 'alpha')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(search.search({ ...admin, sub: '' }, 'alpha')).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
@@ -188,7 +189,7 @@ describe('global search and request counts against disposable PostgreSQL', () =>
       expect(await counts.counts(admin)).toEqual({ companyId, parcelChanges: 0, settlements: 0, total: 0 });
       await expect(counts.counts(warehouse)).rejects.toBeInstanceOf(ForbiddenException);
       await expect(counts.counts(as(merchantUserId, 'MERCHANT'))).rejects.toBeInstanceOf(ForbiddenException);
-      await expect(counts.counts({ ...admin, orgId: null })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(counts.counts({ ...admin, orgId: '' })).rejects.toBeInstanceOf(ForbiddenException);
       await expect(counts.counts({ ...admin, sub: '' })).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });

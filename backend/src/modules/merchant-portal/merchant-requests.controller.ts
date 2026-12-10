@@ -25,6 +25,7 @@ import {
 import { MerchantPricingResponsesService } from './merchant-pricing-versions.service.js';
 import { merchantValidation } from './merchant-portal.controller.js';
 import { MerchantFinanceService } from './merchant-finance.service.js';
+import { RequestCountsRepository } from './request-counts.repository.js';
 @UseGuards(AccessTokenGuard)
 @UsePipes(merchantValidation)
 @Controller('merchant/parcels')
@@ -61,12 +62,20 @@ export class CompanyParcelRequestsController {
   constructor(
     @Inject(MerchantRequestsService)
     private readonly requests: MerchantRequestsService,
+    @Inject(RequestCountsRepository)
+    private readonly counts: RequestCountsRepository,
   ) {}
   @Get() @Header('Cache-Control', 'private, no-store') list(
     @GetCurrentUser() actor: TokenPayload,
     @Query() q: MerchantPageDto,
   ) {
     return this.requests.list(actor, q);
+  }
+  /** OD-220: pending-review totals for the header badge. Declared before `:id`. */
+  @Get('counts') @Header('Cache-Control', 'private, no-store') pending(
+    @GetCurrentUser() actor: TokenPayload,
+  ) {
+    return this.counts.counts(actor);
   }
   @Get(':id') @Header('Cache-Control', 'private, no-store') preview(
     @GetCurrentUser() actor: TokenPayload,

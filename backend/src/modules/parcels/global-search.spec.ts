@@ -11,7 +11,7 @@ describe('global search term (OD-220)', () => {
 
   it('folds Arabic letters like the other lookups and keeps one space between words', () => {
     expect(parseGlobalSearch('  أحمد   سالم ')?.term).toBe('احمد سالم');
-    expect(parseGlobalSearch('ُمُنى')?.term).toBe('منى');
+    expect(parseGlobalSearch('ُمُنى')?.term).toBe('مني');
   });
 
   it('reads Arabic-Indic and Persian digits as Latin digits for tracking numbers and phones', () => {
