@@ -201,7 +201,7 @@ describe('OD-211..OD-218 company settings on disposable PostgreSQL', () => {
       const [first, second] = await events(own.id);
       expect(first.details).toEqual({ revision: 2, changed: 'name,phone,address,email,taxNumber' });
       expect(second.details).toEqual({ revision: 3, changed: 'website' });
-      expect(JSON.stringify([first, second])).not.toMatch(/private@fixture|SECRET-TAX|Audit Logistics|0591234567|fixture\.example/);
+      expect(JSON.stringify([first, second], (_key, value) => (typeof value === "bigint" ? value.toString() : value))).not.toMatch(/private@fixture|SECRET-TAX|Audit Logistics|0591234567|fixture\.example/);
     });
 
     it.each([
