@@ -346,7 +346,7 @@ for (const staff of ["ACCOUNTANT", "OPERATIONS", "WAREHOUSE"] as const) {
     const chip = page.locator("header").getByTestId("company-chip");
     await expect(chip).toContainText("Fixture Logistics");
     await expect(page.locator("header").getByRole("button", { name: copy.en.menu })).toHaveCount(0);
-    expect(headquartersReads).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => headquartersReads).toBeGreaterThanOrEqual(1);
     expect(patches).toEqual([]);
   });
 }

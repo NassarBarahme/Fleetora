@@ -90,7 +90,7 @@ for (const locale of ["en", "ar"] as const) {
     });
   }
 
-  test(`header company name is one truncating line, without the city or an Active badge in ${locale}`, async ({ page, context }) => {
+  test(`header company name is one truncating line, without the city or a status badge in ${locale}`, async ({ page, context }) => {
     sessionUser = companyUser({ name: "Al Quds Regional Freight and Last Mile Distribution Company for Palestine" });
     await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -103,14 +103,6 @@ for (const locale of ["en", "ar"] as const) {
     await expect(chip).toHaveAttribute("title", "Al Quds Regional Freight and Last Mile Distribution Company for Palestine");
     await expect(header(page).getByTestId("company-chip-city")).toHaveCount(0);
     await expect(header(page).getByText(locale === "en" ? "Active" : "نشطة", { exact: true })).toHaveCount(0);
-  });
-
-  test(`header shows the status badge while the company is not active in ${locale}`, async ({ page, context }) => {
-    sessionUser = companyUser({ approvalStatus: "PENDING" });
-    await context.addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/app");
-    await expect(header(page).getByText(locale === "en" ? "Pending approval" : "بانتظار الموافقة", { exact: true })).toBeVisible();
   });
 
   test(`at 390px the navigation button leads, the company mark stays and the name text is hidden in ${locale}`, async ({ page, context }) => {

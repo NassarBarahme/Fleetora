@@ -22,8 +22,8 @@ const statusCopy = {
 
 /**
  * Company-first header context (OD-219 / UI-00): the round company mark and the company name
- * on one line, with a status badge only while the company is not ACTIVE. Company administrators
- * open a menu with the full name, "city · status", company settings and headquarters.
+ * on one line. A company that is not ACTIVE never reaches this header (it sees the status page), so
+ * the status shows only in the menu. Company administrators open a menu with the full name, "city · status", company settings and headquarters.
  */
 export function CompanyChip({ user }: { user: SessionUser }) {
   const { locale } = useLocale();
@@ -42,13 +42,8 @@ export function CompanyChip({ user }: { user: SessionUser }) {
   // One truncating line; the tooltip and the menu header carry the full name. Below 640px only the
   // mark shows, so the name stays available to assistive technology.
   const name = <span data-testid="company-chip-name" className="hidden min-w-0 truncate text-sm font-semibold leading-5 text-sidebar-foreground sm:block">{company.name}</span>;
-  const body = <>
-    {avatar}
-    <span className="sr-only sm:hidden">{company.name}</span>
-    {name}
-    {status !== "ACTIVE" && <StatusBadge value={status} className="hidden shrink-0 px-2 py-0 sm:inline-flex">{statusCopy[status][locale]}</StatusBadge>}
-  </>;
-  const layout = "flex min-w-0 max-w-[min(40vw,var(--size-workspace-name-max))] shrink items-center gap-2.5 self-center rounded-lg ps-1 pe-2 sm:max-w-[min(32vw,var(--size-workspace-name-max))]";
+  const body = <>{avatar}{name}<span className="sr-only sm:hidden">{company.name}</span></>;
+  const layout = "flex min-h-10 min-w-0 max-w-[min(40vw,var(--size-workspace-name-max))] shrink items-center gap-2.5 self-center rounded-lg ps-1 pe-2 sm:max-w-[min(32vw,var(--size-workspace-name-max))]";
 
   if (!canManage) return <div className={layout} title={company.name} data-testid="company-chip">{body}</div>;
 

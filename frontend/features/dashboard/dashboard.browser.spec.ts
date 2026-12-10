@@ -282,8 +282,11 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await expect(company).toBeVisible();
     const bounds = await title.boundingBox(), content = await page.locator("main > div").first().boundingBox(), companyBounds = await company.boundingBox();
     if (!bounds || !content || !companyBounds) throw new Error("Missing workspace geometry");
-    expect(Math.abs(locale === "en" ? bounds.x - content.x : bounds.x + bounds.width - content.x - content.width)).toBeLessThan(2);
-    expect(locale === "en" ? companyBounds.x > bounds.x : companyBounds.x < bounds.x).toBe(true);
+    // OD-219: the header starts at the content edge with the navigation button (mobile) or the company, then the page title.
+    const startBounds = mobile ? await header.getByRole("button", { name: t("Open navigation"), exact: true }).boundingBox() : companyBounds;
+    if (!startBounds) throw new Error("Missing header start control");
+    expect(Math.abs(locale === "en" ? startBounds.x - content.x : startBounds.x + startBounds.width - content.x - content.width)).toBeLessThan(2);
+    expect(locale === "en" ? companyBounds.x < bounds.x : companyBounds.x > bounds.x).toBe(true);
     expect(await title.evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(await company.evaluate(e => parseFloat(getComputedStyle(e).fontSize)));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
