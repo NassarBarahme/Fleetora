@@ -9,7 +9,7 @@ import { useProtectedSession } from "@/features/auth/session/session-context";
 import type { SessionUser } from "@/lib/auth/session.types";
 import { useFleet } from "../use-fleet";
 import { isDriverOnline } from "../fleet-state";
-import { fleetConnectionLabel } from "../fleet-display";
+import { liveChip, type ChipTone } from "../fleet-connection";
 import { visibleFleetError } from "../fleet-alert";
 import { DriverDetails, DriverPanel } from "./driver-panel";
 import { HeadquartersDialog } from "@/features/company-hq/hq-dialog";
@@ -18,6 +18,9 @@ import { FleetIcon } from "./fleet-icons";
 import styles from "./fleet-map.module.css";
 
 const FleetMap = dynamic(() => import("./fleet-map"), { ssr: false });
+const chipTone: Record<ChipTone, string> = {
+  success: "bg-success", warning: "bg-warning", neutral: "bg-muted-foreground", danger: "bg-destructive",
+};
 
 export function LiveFleetPage() {
   const { user } = useProtectedSession();
@@ -39,7 +42,10 @@ function LiveFleet({ user }: { user: SessionUser }) {
   const snapshot = fleet.snapshot;
   const drivers = snapshot?.drivers ?? [];
   const selected = drivers.find(driver => driver.id === selectedId);
-  const connected = fleet.connection === "connected";
+  // OD-167: drivers can be online while data arrives, through the stream or
+  // through the 15 s snapshot polls when the stream is down.
+  const connected = fleet.live;
+  const chip = liveChip(fleet.mode, fleet.lastUpdateAt, locale);
   const freshSeconds = snapshot?.freshnessSeconds ?? 60;
   const fleetError = visibleFleetError(fleet.error, snapshot ? drivers.length : null);
   const canFollow = selected && connected && isDriverOnline(selected, fleet.now, freshSeconds);
@@ -54,10 +60,10 @@ function LiveFleet({ user }: { user: SessionUser }) {
     </div>
     <div className={`${styles.mapActions} ${panelOpen && !editor ? styles.withPanelActions : ""}`}>
       <div className="flex flex-wrap justify-end gap-2">
-      <div className="flex min-h-10 items-center gap-2 rounded-lg border bg-surface px-3 shadow-sm" role="status"><span className={`size-2 shrink-0 rounded-full ${!drivers.length ? "bg-muted-foreground" : connected ? "bg-success" : fleet.connection === "disconnected" ? "bg-destructive" : "bg-warning"}`} /><span className="text-xs font-medium">{!snapshot ? t("Loading drivers...") : t(fleetConnectionLabel(fleet.connection, drivers, fleet.now, freshSeconds))}</span></div>
+      <div className="flex min-h-10 flex-wrap items-center gap-x-2 rounded-lg border bg-surface px-3 shadow-sm" role="status" aria-live="polite" data-testid="fleet-connection"><span className={`size-2 shrink-0 rounded-full ${!snapshot || !drivers.length ? "bg-muted-foreground" : chipTone[chip.tone]}`} /><span className="text-xs font-medium">{!snapshot ? t("Loading drivers...") : !drivers.length ? t("Ready") : chip.label}</span>{snapshot && drivers.length > 0 && chip.updated && <span className="text-xs tabular-nums text-muted-foreground">{chip.updated}</span>}</div>
       <Button variant="outline" onClick={() => { setFollowing(false); setFitRequest(value => value + 1); }} className="min-h-10 bg-surface text-xs shadow-sm"><FleetIcon name="focus" />{t("Show fleet")}</Button>
       {!panelOpen && !editor && <Button className="bg-surface text-foreground shadow-sm" variant="outline" onClick={() => setPanelOpen(true)}><FleetIcon name="drivers" />{t("Drivers")} <span className="tabular-nums">{!snapshot ? "—" : drivers.length.toLocaleString(locale)}</span></Button>}
-      {fleet.connection === "disconnected" && snapshot && drivers.length > 0 && <Button variant="outline" size="sm" onClick={fleet.retry} className="bg-surface">{t("Reconnect")}</Button>}
+      {fleet.mode !== "connected" && snapshot && drivers.length > 0 && <Button variant="outline" size="sm" onClick={fleet.retry} className="bg-surface">{t("Reconnect")}</Button>}
       </div>
       {!editor && !selected && <div className={`max-w-xs space-y-2 rounded-lg border bg-surface p-3 shadow-sm ${snapshot && !snapshot.headquarters ? "border-control-border" : ""}`}>
         {snapshot && !snapshot.headquarters && <p className="text-xs leading-5 text-muted-foreground">{locale === "ar" ? "حدّد المقر لتوسيط الخريطة، ودعم التسعير لاحقًا." : "Set headquarters to center your map and support pricing later."}</p>}

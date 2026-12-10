@@ -16,16 +16,26 @@ type Jar = Parameters<typeof setSessionTokens>[0] & Parameters<typeof clearSessi
   get(name: string): { value: string } | undefined;
 };
 
-/** Only an intentionally public origin crosses the server/client boundary. */
+/**
+ * Only an intentionally public origin crosses the server/client boundary.
+ *
+ * OD-167: `FLEETORA_REALTIME_URL` is read at runtime on the server (a
+ * `NEXT_PUBLIC_` variable is frozen into the build, even in server code, so a
+ * compose value could never reach it). Plain HTTP is allowed only to a
+ * loopback host on a non-production deployment; like activation links, the
+ * deployment comes from the trusted server-only `FLEETORA_ACTIVATION_ENV`,
+ * because the local Docker image itself always runs Next in production mode.
+ */
 export function publicRealtimeEndpoint(): string | null {
-  const configured = process.env.NEXT_PUBLIC_FLEETORA_REALTIME_URL;
+  const configured = process.env.FLEETORA_REALTIME_URL || process.env.NEXT_PUBLIC_FLEETORA_REALTIME_URL;
   const source = configured || process.env.FLEETORA_API_URL;
   if (!source) return null;
   try {
     const url = new URL(source);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if (url.protocol !== "https:" && (process.env.NODE_ENV === "production" || !local)) return null;
+    const deployment = process.env.FLEETORA_ACTIVATION_ENV ?? process.env.NODE_ENV;
+    if (url.protocol !== "https:" && (deployment === "production" || !local)) return null;
     // Paths on the server REST base are never exposed; Socket.IO uses its own path.
     if (configured && ((url.pathname !== '/' && url.pathname !== '/fleet') || url.search || url.hash)) return null;
     return url.origin;

@@ -90,6 +90,9 @@ services:
       context: ./frontend
     environment:
       FLEETORA_API_URL: http://backend:3001
+      # OD-167: the API origin the browser reaches for the live map stream
+      # (the container's backend:3001 is not reachable from the browser).
+      FLEETORA_REALTIME_URL: ${FLEETORA_REALTIME_URL:-http://127.0.0.1:3001}
       FLEETORA_ACTIVATION_ENV: ${BACKEND_NODE_ENV:-development}
       FLEETORA_CLIENT_SOURCE_SECRET: ${FLEETORA_CLIENT_SOURCE_SECRET}
       FLEETORA_TRUSTED_CLIENT_IP_HEADER: ${FLEETORA_TRUSTED_CLIENT_IP_HEADER:-}
