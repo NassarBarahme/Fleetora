@@ -230,7 +230,18 @@ export class ParcelQuoteDto {
 }
 /** Statuses that place a parcel in a company warehouse and must name it. */
 export const RECEIVING_STATUSES = ['RECEIVED_FROM_MERCHANT', 'AT_WAREHOUSE'];
-export class TransitionDto extends RevisionDto {
+/**
+ * OD-144 / OD-155: the collection a COMPANY_ADMIN sends with DELIVERED on a
+ * parcel with an amount to collect when STAFF_COD_DELIVERY_ENFORCED is on.
+ */
+export class DeliveryCollectionDto extends RevisionDto {
+  @IsOptional() @IsString() @MaxLength(20) amount?: string;
+  @IsOptional() @IsIn(['ILS', 'USD', 'EUR', 'JOD']) currency?: string;
+  @IsOptional() @IsIn(['CASH', 'BANK_TRANSFER', 'CARD']) method?: string;
+  @IsOptional() @IsString() @Matches(/^[a-zA-Z0-9_-]{16,100}$/)
+  idempotencyKey?: string;
+}
+export class TransitionDto extends DeliveryCollectionDto {
   @IsIn(Object.keys(TRANSITIONS)) status!: string;
   @ValidateIf((o: { status?: string }) =>
     RECEIVING_STATUSES.includes(o.status ?? ''),
@@ -243,7 +254,7 @@ export class AssignmentDto extends RevisionDto {
   @IsUUID() workerId!: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;
 }
-export class AttemptDto extends RevisionDto {
+export class AttemptDto extends DeliveryCollectionDto {
   @IsIn(['FAILED', 'DELIVERED']) outcome!: 'FAILED' | 'DELIVERED';
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) reason?: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;

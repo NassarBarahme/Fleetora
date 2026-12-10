@@ -1050,3 +1050,16 @@ Verification: tests written before the code. Driver app `flutter analyze` clean,
 | OD-145 customer cannot pay → failed + `COD_NOT_AVAILABLE` | existing failed path (reason already in the enum, DRIVER_API_V1 §6) | "OD-145: a customer who cannot pay …" |
 
 Verification: the integration spec was written first (15 of 21 failed before the code, 21/21 after). Not changed: staff `/transition` and `/attempts` (OD-144 staff gap, later PR), the driver app (no UI).
+
+## OD-144 / OD-148 / OD-155..OD-159 - Staff COD delivery, backend (`feature/staff-cod-delivery-backend`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-156 flag; `/transition` and `/attempts` DELIVERED with total > 0 need COMPANY_ADMIN and the collection, else 409 `COD_REQUIRED`; one transaction with the driver endpoint's checks | `backend/src/modules/parcels/parcel-operations.repository.ts` (`deliverWithCollection`, `deliveryRequiresCollection`), `parcel.dto.ts` (`DeliveryCollectionDto`), shared `parcels/cod-delivery.ts` (also used by the driver path) | `test/staff-cod-delivery.auth-integration.spec.ts` (17): both paths, role matrix, missing fields, money (JOD 5.250 / 5.25 / 5.2501, ILS 12.5, above 2^53), partial/over + currency, double submit, parallel, cross-tenant, rollbacks, COLLECTION_EXISTS, read model, flag off |
+| OD-155 methods CASH, BANK_TRANSFER, CARD | `DeliveryCollectionDto.method` | "COMPANY_ADMIN via …" (BANK_TRANSFER) |
+| OD-156 read model: `deliveryRequiresCollection`; DELIVERED hidden from non-admins | `details()`, `parcels()` rows, `parcel-stages.ts` (`rowActions`) | "read model: …" |
+| OD-158 role matrix | `deliverWithCollection` (COMPANY_ADMIN only); capability `manageParcels` unchanged | "role matrix: …" |
+| OD-159 dev seed | `backend/src/dev-seed/demo-seeder.ts` (`demoDelivery`) | `src/dev-seed/demo-delivery.spec.ts` (3); seed not run end to end with the flag on |
+| Flag off = today | existing specs build the repository without configuration | parcel-operations, parcel-http, phase-a-correctness, merchant-portal, dev-seed specs unchanged and passing |
+
+Verification: the staff integration spec was written first (16 of 17 failed before the code, 17/17 after); the driver COD spec still passes (21/21) after moving its checks to `cod-delivery.ts`. The seed helper tests were written after the code.

@@ -17,7 +17,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { not, or } from '@prisma/orm-postgres/orm-client';
 import { scopedShipmentsSql, shipmentFilter } from './parcel-filters.js';
 import {
@@ -38,10 +40,19 @@ import {
   assertRevision,
   assertTransition,
   capabilities,
+  collectionTotal,
   company,
   money,
   TRANSITIONS,
 } from './parcel-domain.js';
+import { recordCodCollection } from './cod-collection.js';
+import {
+  assertCollectible,
+  codRequired,
+  deliveryPayloadHash,
+  replays,
+  type Idempotency,
+} from './cod-delivery.js';
 import {
   ParcelStore,
   historyView,
@@ -118,7 +129,37 @@ export class ParcelOperationsRepository {
     @Inject(ParcelLedger) private readonly ledger: ParcelLedger,
     @Inject(MerchantPricingService)
     private readonly pricing: MerchantPricingService,
+    /** Optional so a repository built without configuration keeps the flag off. */
+    @Optional()
+    @Inject(ConfigService)
+    private readonly config?: ConfigService,
   ) {}
+  /** OD-156: STAFF_COD_DELIVERY_ENFORCED, off unless exactly "true". */
+  private codDeliveryEnforced() {
+    return this.config?.get<string>('STAFF_COD_DELIVERY_ENFORCED') === 'true';
+  }
+  /**
+   * OD-144 / OD-156: with the flag on, a staff DELIVERED on this parcel needs the
+   * collection (an amount to collect > 0), which only COMPANY_ADMIN may record.
+   */
+  deliveryRequiresCollection(parcel: {
+    codMinor: bigint;
+    deliveryFeeMinor: bigint;
+    serviceFeeMinor: bigint;
+    feePayer: string;
+    pricingMode: string;
+  }) {
+    return (
+      this.codDeliveryEnforced() &&
+      collectionTotal(
+        parcel.codMinor,
+        parcel.deliveryFeeMinor,
+        parcel.serviceFeeMinor,
+        parcel.feePayer,
+        parcel.pricingMode,
+      ) > 0n
+    );
+  }
   /**
    * UI-00 / OD-43 merchant list. The same SQL predicate (company, search, grouping)
    * feeds merchantCounts, so each tab count equals its filtered list. Search folds
@@ -381,7 +422,11 @@ export class ParcelOperationsRepository {
           ...wire(row),
           merchantName: (row.merchantId && merchantNames.get(row.merchantId)) || null,
           driverName: (row.workerId && driverNames.get(row.workerId)) || null,
-          actions: rowActions(actor.role, row),
+          actions: rowActions(
+            actor.role,
+            row,
+            this.deliveryRequiresCollection(row),
+          ),
         })),
         q,
       ),
@@ -457,6 +502,7 @@ export class ParcelOperationsRepository {
       parcel.responsibleActorId,
       ...events.map((event) => event.actorId),
     ]);
+    const requiresCollection = this.deliveryRequiresCollection(parcel);
     return {
       companyId,
       parcel: wire(parcel),
@@ -474,12 +520,19 @@ export class ParcelOperationsRepository {
       worker,
       allowedTransitions: (TRANSITIONS[parcel.status] ?? []).filter(
         (status) =>
-          capabilities(actor.role).manageParcels ||
-          RECEIVING_STATUSES.includes(status),
+          (capabilities(actor.role).manageParcels ||
+            RECEIVING_STATUSES.includes(status)) &&
+          !(
+            status === 'DELIVERED' &&
+            requiresCollection &&
+            actor.role !== 'COMPANY_ADMIN'
+          ),
       ),
       capabilities: capabilities(actor.role),
       // OD-37: the same server-side action rules the list rows use.
-      actions: rowActions(actor.role, parcel),
+      actions: rowActions(actor.role, parcel, requiresCollection),
+      // OD-156: the web shows the collection dialog (COMPANY_ADMIN) when true.
+      deliveryRequiresCollection: requiresCollection,
     };
   }
   async events(actor: TokenPayload, id: string, q: PageDto) {
@@ -773,6 +826,8 @@ export class ParcelOperationsRepository {
     return updated;
   }
   async transition(actor: TokenPayload, id: string, input: TransitionDto) {
+    if (input.status === 'DELIVERED' && this.codDeliveryEnforced())
+      return this.deliverWithCollection(actor, id, input);
     await this.store.write(
       actor,
       RECEIVING_STATUSES.includes(input.status)
@@ -940,6 +995,8 @@ export class ParcelOperationsRepository {
     }
   }
   async attempt(actor: TokenPayload, id: string, input: AttemptDto) {
+    if (input.outcome === 'DELIVERED' && this.codDeliveryEnforced())
+      return this.deliverWithCollection(actor, id, input);
     await this.store.write(actor, 'manageParcels', 'inflight', async (tx, companyId) => {
       const parcel = await this.find(tx, id, companyId);
       assertRevision(parcel.revision, input.revision);
@@ -952,6 +1009,116 @@ export class ParcelOperationsRepository {
         input.note,
       );
     });
+    return this.parcelResult(actor, id);
+  }
+  /**
+   * OD-144, OD-155..OD-159 (flag on): a staff DELIVERED from /transition or
+   * /attempts. Nothing to collect: today's delivery for every role allowed
+   * today. Otherwise COMPANY_ADMIN with { amount, currency, method,
+   * idempotencyKey } (else 409 COD_REQUIRED), with the driver endpoint's order
+   * of checks under the company lock: key, parcel, revision, status, merchant,
+   * currency, exact amount, no collection; then recordAttempt(DELIVERED) and
+   * recordCodCollection() (driver = parcel.workerId, recorded by the admin)
+   * and the MonetaryRequest, all in one transaction.
+   */
+  private async deliverWithCollection(
+    actor: TokenPayload,
+    id: string,
+    input: TransitionDto | AttemptDto,
+  ) {
+    const note = input.note || undefined;
+    const idempotency: Idempotency | undefined = input.idempotencyKey
+      ? {
+          key: input.idempotencyKey,
+          payloadHash: deliveryPayloadHash('STAFF_DELIVERED', actor.sub, id, {
+            revision: input.revision,
+            note: note ?? null,
+            amount: input.amount ?? null,
+            currency: input.currency ?? null,
+            method: input.method ?? null,
+          }),
+        }
+      : undefined;
+    try {
+      await this.store.write(
+        actor,
+        'manageParcels',
+        'inflight',
+        async (tx, companyId) => {
+          // The key is checked before the revision, so a retry replays.
+          if (idempotency && (await replays(tx, companyId, idempotency)))
+            return;
+          const parcel = await this.find(tx, id, companyId);
+          assertRevision(parcel.revision, input.revision);
+          assertTransition(parcel.status, 'DELIVERED');
+          const total = collectionTotal(
+            parcel.codMinor,
+            parcel.deliveryFeeMinor,
+            parcel.serviceFeeMinor,
+            parcel.feePayer,
+            parcel.pricingMode,
+          );
+          if (total === 0n) {
+            await this.recordAttempt(
+              tx,
+              actor,
+              parcel,
+              'DELIVERED',
+              undefined,
+              note,
+            );
+            return;
+          }
+          const { amount: paid, currency, method } = input;
+          if (
+            actor.role !== 'COMPANY_ADMIN' ||
+            paid === undefined ||
+            currency === undefined ||
+            method === undefined ||
+            !idempotency
+          )
+            throw codRequired();
+          await assertCollectible(tx, parcel, total, {
+            amount: paid,
+            currency,
+          });
+          await this.recordAttempt(
+            tx,
+            actor,
+            parcel,
+            'DELIVERED',
+            undefined,
+            note,
+          );
+          const delivered = await this.find(tx, id, companyId);
+          const collectionId = await recordCodCollection(
+            this.store,
+            tx,
+            companyId,
+            delivered,
+            actor,
+            { amount: paid, method, notes: note },
+          );
+          await tx.orm.public.MonetaryRequest.create({
+            companyId,
+            key: idempotency.key,
+            payloadHash: idempotency.payloadHash,
+            resultId: collectionId,
+          });
+        },
+      );
+    } catch (error: unknown) {
+      // Backstop for the unique (companyId, key) index: the same request that
+      // won meanwhile is a replay; a different one is IDEMPOTENCY_KEY_REUSED.
+      if (
+        !(error instanceof ConflictException) ||
+        !idempotency ||
+        !(await this.store.prisma.db.transaction((tx) =>
+          replays(tx, company(actor), idempotency),
+        ))
+      )
+        throw error;
+    }
     return this.parcelResult(actor, id);
   }
   /** Shared by the staff attempt/transition actions and the driver API (PR-3). */
