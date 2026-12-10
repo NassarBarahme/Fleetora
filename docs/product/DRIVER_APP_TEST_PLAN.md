@@ -503,3 +503,16 @@ Phone with the app built from this branch (`flutter run -d <phone> --dart-define
 5. Tap "تسجيل الخروج": a dialog with Cancel first. Cancel: nothing happens. Confirm: sharing stops, then the sign-in screen.
 6. Suspend the driver in the web admin and reopen Profile: the badge reads "موقوف" with a pause icon; "تشغيل المشاركة" is disabled with the reason under it.
 
+## Live map stream (`fix/live-map-stream`, OD-167)
+
+Local stack recreated with this branch so the web container gets `FLEETORA_REALTIME_URL` (`.\start-fleetora.bat rebuild`, by the owner), the web app at `http://127.0.0.1:3000` (the backend accepts the socket only from `FRONTEND_URL`, `http://127.0.0.1:3000` by default; `localhost:3000` is a different origin), signed in as the Company Admin on `/app/live-map`, and a driver sharing from the phone.
+
+1. Expected within a few seconds: the chip is green "مباشر" with "آخر تحديث: hh:mm:ss"; the sharing driver is under "متصل" with a normal marker that moves as points arrive, without reloading.
+2. In the browser developer tools (Network › WS) the `socket.io` connection to `127.0.0.1:3001` is open.
+3. Block the stream only (developer tools › Network › block request URL `*socket.io*`, or stop nothing on the server): the chip turns amber "جارٍ إعادة الاتصال…", then neutral "تحديث كل 15 ثانية"; "آخر تحديث" keeps changing every 15 s and the marker still moves. It never turns red while the time keeps updating. Unblock: green again within 30 s.
+4. Switch to another tab for a minute and back: one snapshot request right away (Network), no burst; while the tab was hidden there were no requests.
+5. Turn the network off in developer tools for a minute: after about 35 s the chip turns red "الاتصال منقطع" with "إعادة الاتصال"; back online: it recovers by itself.
+6. Stop sharing on the phone for more than 45 s: the driver moves to "غير متصل" with "آخر موقع قبل …" and a grey marker; hovering it shows the same text. A driver who never shared shows "لا يوجد موقع" and no marker.
+7. A driver sharing from headquarters (or a few hundred metres away): the driver's marker is visible under the headquarters badge at the default zoom.
+8. Pan and zoom the map and select a driver, then wait for two updates: the map stays where it was and the selection stays.
+

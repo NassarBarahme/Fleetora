@@ -1167,3 +1167,14 @@ Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two
 | No overflow at 200%, AR and EN, 360dp; TalkBack walk (now also: no button without a tap action) | all screens | `accessibility_test.dart` (7), 200% tests in `task_summary_test`, `profile_page_test`, `tasks_page_test`, `task_details_test`, `sharing_card_test`, `task_actions_test` |
 | Core 0.7.0: two weights, `FleetoraRadius`, `StatusBadge.icon`, `navy`/`dangerOutline`, `ActionSpec.variant` | `packages/fleetora_core` | core `theme_test`, `status_badge_test`, `fleetora_button_test`, `action_bar_test` (159 in core) |
 
+## OD-167 - Live map stream (`fix/live-map-stream`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Root cause: a browser-reachable realtime origin from the server-only runtime `FLEETORA_REALTIME_URL`; loopback HTTP only on a non-production deployment, HTTPS in production | `frontend/features/fleet/fleet.server.ts` (`publicRealtimeEndpoint`), `docker-compose.yml` (frontend `FLEETORA_REALTIME_URL`) | `frontend/features/fleet/fleet.action.spec.ts` "OD-167 …" (+ existing endpoint tests) |
+| Reconnect with backoff 1–30 s and jitter, reset on success, immediate retry on visibility and online, a new ticket per attempt, never giving up | `fleet-connection.ts` (`reconnectDelay`), `use-fleet.ts` | `fleet-connection.action.spec.ts` "reconnect backoff" (3) |
+| Snapshot polling 15 s down / 60 s up, one at a time, paused when hidden, stopped on unmount; stale responses ignored | `fleet-connection.ts` (`PollScheduler`, `SnapshotGate`, `pollDelay`), `use-fleet.ts` | "connection modes and polling" (4), "poll scheduler (fake timers)" (2), "stale responses" (1) |
+| Chip: Live / Reconnecting / Updating every 15 s / Connection lost only without fresh data; last update hh:mm:ss; polite live region | `fleet-connection.ts` (`liveMode`, `liveChip`), `components/live-fleet.tsx` | "connection chip" (2) |
+| Markers: online normal; stale or stopped sharing with a last point grey with tooltip "آخر موقع قبل …" (owner decision 2026-12-11; stricter privacy deferred to Phase 10); no point none; list text; 15 s relative recompute | `fleet-connection.ts` (`markerKind`, `driverLocationText`), `fleet-map-data.ts`, `components/fleet-map.tsx`, `components/driver-panel.tsx` | "markers and list text" (5), `fleet-map-data.action.spec.ts` "OD-167 …" |
+| HQ badge does not hide a driver at headquarters | `components/fleet-map.tsx` (bottom anchor) | browser check only (DRIVER_APP_TEST_PLAN) |
+

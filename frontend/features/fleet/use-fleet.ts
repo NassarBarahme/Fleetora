@@ -7,6 +7,7 @@ import { withSessionLock } from "@/lib/auth/session-lock";
 import { subscribeToVehicleChanges } from "@/features/vehicles/vehicle-events";
 import { trackingAction } from "./fleet.action";
 import { FleetReconciler, parseHeadquartersEvent, parseTrackingEvent, record } from "./fleet-state";
+import { FRESH_DATA_MS, PollScheduler, RELATIVE_TICK_MS, SnapshotGate, liveMode, reconnectDelay, type LiveMode } from "./fleet-connection";
 import type { FleetConnection, FleetResult, FleetSnapshot, HeadquartersInput } from "./fleet.types";
 
 type Model = {
@@ -16,6 +17,10 @@ type Model = {
   error: "unavailable" | "connection" | "access" | null;
   connection: FleetConnection;
   clockOffset: number;
+  /** Failed stream attempts since the last successful connection. */
+  failures: number;
+  /** Local time when fresh data (snapshot or event) was last applied. */
+  lastUpdateAt: number | null;
 };
 type Runtime = {
   key: string;
@@ -36,7 +41,8 @@ export function useFleet(user: SessionUser) {
   const [clock, setClock] = useState(() => Date.now());
   const runtime = useRef<Runtime | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => setClock(Date.now()), 1000);
+    // OD-167: relative times recompute on the client, no request.
+    const timer = setInterval(() => setClock(Date.now()), RELATIVE_TICK_MS);
     return () => clearInterval(timer);
   }, []);
 
@@ -48,6 +54,9 @@ export function useFleet(user: SessionUser) {
     if (previous?.key === key && previous.reconciler.snapshot) reconciler.acceptSnapshot(previous.reconciler.snapshot);
     let socket: Socket | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const gate = new SnapshotGate();
+    const poller = new PollScheduler(() => { void readSnapshot(); });
+    poller.setHidden(document.hidden);
     let readyTimer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let cycle = 0;
@@ -63,6 +72,7 @@ export function useFleet(user: SessionUser) {
       setModel(old => ({
         key, snapshot: old?.key === key ? old.snapshot : null,
         loading: true, error: null, connection: "connecting", clockOffset: old?.key === key ? old.clockOffset : 0,
+        failures: 0, lastUpdateAt: null,
         ...(old?.key === key ? old : {}), ...change,
       }));
     }
@@ -79,6 +89,7 @@ export function useFleet(user: SessionUser) {
       if (result.status !== "changed" && result.status !== "forbidden" && result.status !== "unauthenticated") return false;
       stopped = true;
       if (retryTimer) clearTimeout(retryTimer);
+      poller.stop();
       closeSocket();
       update({ snapshot: null, loading: false, connection: "disconnected", error: "access" });
       return true;
@@ -87,14 +98,17 @@ export function useFleet(user: SessionUser) {
       if (!active() || stopped) return;
       if (snapshotPending) { refreshAgain = true; return; }
       snapshotPending = true;
+      const ticket = gate.begin();
       try {
         const result = await withSessionLock(() => active() && !stopped
           ? trackingAction(scope, { kind: "snapshot" }) : Promise.resolve<FleetResult>({ status: "changed" }));
         if (!active() || stopped || deny(result)) return;
         if (result.status === "snapshot") {
+          // A late answer older than what is shown never replaces it.
+          if (!gate.accept(ticket, result.data.serverTime)) return;
           const snapshot = reconciler.acceptSnapshot(result.data);
           update({ snapshot, loading: false, error: ready ? null : connectionMessage,
-            clockOffset: Date.parse(result.data.serverTime) - Date.now() });
+            clockOffset: Date.parse(result.data.serverTime) - Date.now(), lastUpdateAt: Date.now() });
         } else update({ loading: false, error: unavailableMessage });
       } catch (error) {
         unstable_rethrow(error);
@@ -105,19 +119,45 @@ export function useFleet(user: SessionUser) {
           refreshAgain = false;
           void readSnapshot();
         }
+        schedulePoll();
       }
     }
+    /** OD-167: the snapshot keeps the map fresh whatever the stream does:
+     * every 15 s while it is down, a 60 s reconcile while it is up. One timer,
+     * never two polls at once, paused while the tab is hidden. */
+    function schedulePoll() {
+      if (!active() || stopped) return;
+      const mode: LiveMode = ready ? "connected" : "polling";
+      poller.schedule(mode);
+    }
+    // OD-167: never gives up; exponential backoff with jitter, 1 s to 30 s,
+    // reset by a successful connection. Polling keeps the data fresh meanwhile.
     function scheduleReconnect() {
       if (!active() || stopped || retryTimer) return;
       closeSocket();
       failures += 1;
-      update({ loading: !reconciler.snapshot, connection: failures > 6 ? "disconnected" : "reconnecting", error: connectionMessage });
+      update({ loading: !reconciler.snapshot, connection: "reconnecting", error: connectionMessage, failures });
       if (!reconciler.snapshot) void readSnapshot();
-      if (failures > 6) { update({ loading: false }); return; }
+      else schedulePoll();
+      if (document.hidden) return;
       retryTimer = setTimeout(() => {
         retryTimer = undefined;
         void connect();
-      }, Math.min(1000 * 2 ** (failures - 1), 30_000));
+      }, reconnectDelay(failures));
+    }
+    /** Back on the tab or back online: try at once instead of waiting. */
+    function resume() {
+      if (!active() || stopped || document.hidden) return;
+      void readSnapshot();
+      if (ready) return;
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = undefined;
+      closeSocket();
+      void connect();
+    }
+    function visibility() {
+      poller.setHidden(document.hidden);
+      if (!document.hidden) resume();
     }
     async function connect() {
       if (!active() || stopped) return;
@@ -144,7 +184,7 @@ export function useFleet(user: SessionUser) {
           ready = true;
           failures = 0;
           if (readyTimer) clearTimeout(readyTimer);
-          update({ connection: "connected" });
+          update({ connection: "connected", failures: 0 });
           void readSnapshot();
         });
         const tracking = (value: unknown) => {
@@ -152,7 +192,7 @@ export function useFleet(user: SessionUser) {
           const event = parseTrackingEvent(value, scope.companyId);
           if (!event) return;
           const known = reconciler.snapshot?.drivers.some(driver => driver.id === event.driverId);
-          update({ snapshot: reconciler.acceptTrackingEvent(event) });
+          update({ snapshot: reconciler.acceptTrackingEvent(event), lastUpdateAt: Date.now() });
           if (reconciler.snapshot && !known) void readSnapshot();
         };
         socket.on("fleet:location-updated", tracking);
@@ -193,12 +233,17 @@ export function useFleet(user: SessionUser) {
     const unsubscribe = subscribeToVehicleChanges(scope, () => { void readSnapshot(); });
     // Explicit retry also revalidates REST when the realtime transport stays down.
     if (attempt > 0) void readSnapshot();
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", resume);
     void connect();
     return () => {
       current.active = false;
       stopped = true;
       closeSocket();
       if (retryTimer) clearTimeout(retryTimer);
+      poller.stop();
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", resume);
       unsubscribe();
     };
   }, [key, userId, companyId, allowed, attempt]);
@@ -211,7 +256,14 @@ export function useFleet(user: SessionUser) {
   }, [key, allowed]);
   // Partition during render as well as effect cleanup, so another identity never sees old data.
   const visible = allowed && model?.key === key ? model : null;
+  const lastUpdateAt = visible?.lastUpdateAt ?? null;
+  const mode = liveMode({ connection: visible?.connection ?? "connecting", failures: visible?.failures ?? 0, lastUpdateAt, now: clock });
   return {
+    /** OD-167: connected, reconnecting, polling (kept fresh by REST) or offline. */
+    mode,
+    lastUpdateAt,
+    /** Data is arriving: the stream is up or polling keeps it fresh. */
+    live: mode === "connected" || (lastUpdateAt !== null && clock - lastUpdateAt <= FRESH_DATA_MS),
     snapshot: visible?.snapshot ?? null,
     loading: allowed && (visible?.loading ?? true),
     error: allowed ? visible?.error ?? null : "يتطلّب تتبّع الأسطول صلاحية مدير الشركة.",

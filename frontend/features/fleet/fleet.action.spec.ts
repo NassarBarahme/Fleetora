@@ -201,6 +201,36 @@ test("requires HTTPS for production realtime while allowing local HTTP in develo
     else Object.assign(process.env, { NODE_ENV: originalMode });
   }
 });
+test("OD-167: the local Docker stack (Next in production mode, local deployment) issues its loopback HTTP endpoint from the server-only runtime variable", async () => {
+  const saved = { mode: process.env.NODE_ENV, deployment: process.env.FLEETORA_ACTIVATION_ENV, runtime: process.env.FLEETORA_REALTIME_URL };
+  try {
+    // docker-compose.yml: the image is built with NODE_ENV=production; the
+    // compose file passes the deployment env and the browser-reachable API.
+    Object.assign(process.env, { NODE_ENV: "production", FLEETORA_ACTIVATION_ENV: "development", FLEETORA_REALTIME_URL: "http://127.0.0.1:3001" });
+    delete process.env.NEXT_PUBLIC_FLEETORA_REALTIME_URL;
+    expect(publicRealtimeEndpoint()).toBe("http://127.0.0.1:3001");
+    expect((await trackingForSession(jar, scope, { kind: "ticket" })).status).toBe("ticket");
+    // The runtime variable wins over a value baked in at build time.
+    process.env.NEXT_PUBLIC_FLEETORA_REALTIME_URL = "https://realtime.example";
+    expect(publicRealtimeEndpoint()).toBe("http://127.0.0.1:3001");
+    delete process.env.NEXT_PUBLIC_FLEETORA_REALTIME_URL;
+    // Local HTTP stays loopback only.
+    process.env.FLEETORA_REALTIME_URL = "http://192.168.1.20:3001";
+    expect(publicRealtimeEndpoint()).toBeNull();
+    // A real production deployment still requires HTTPS, also on loopback.
+    Object.assign(process.env, { FLEETORA_ACTIVATION_ENV: "production", FLEETORA_REALTIME_URL: "http://127.0.0.1:3001" });
+    expect(publicRealtimeEndpoint()).toBeNull();
+    delete process.env.FLEETORA_ACTIVATION_ENV;
+    expect(publicRealtimeEndpoint()).toBeNull();
+    process.env.FLEETORA_REALTIME_URL = "https://realtime.example/fleet";
+    expect(publicRealtimeEndpoint()).toBe("https://realtime.example");
+  } finally {
+    for (const [key, value] of [["NODE_ENV", saved.mode], ["FLEETORA_ACTIVATION_ENV", saved.deployment], ["FLEETORA_REALTIME_URL", saved.runtime]] as const) {
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
+      else Object.assign(process.env, { [key]: value });
+    }
+  }
+});
 test("uses the configured HTTPS public origin instead of exposing internal REST configuration", () => {
   const originalMode = process.env.NODE_ENV;
   const previousApi = process.env.FLEETORA_API_URL;
