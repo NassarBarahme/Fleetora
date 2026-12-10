@@ -296,7 +296,7 @@ test("invalidates another protected tab when logout changes the shared session",
   const observer = await page.context().newPage();
   try {
     await observer.goto("/app");
-    await expect(observer.getByText("Amina Hassan").first()).toBeVisible();
+    await expect(observer.getByRole("button", { name: /^(Account menu|قائمة الحساب): Amina Hassan/ })).toBeVisible();
     await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
     await expect(observer).toHaveURL("/login?reason=expired&next=%2Fapp");

@@ -197,7 +197,7 @@ test("overview replaces the previous map when a focus check discovers a new comp
   companyId = "company-b";
   drivers = [driver(companyId)];
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.locator("header").getByTitle("company-b", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle("company-b", { exact: true })).toBeVisible();
   await expect.poll(() => previousMap.evaluate(node => node.isConnected)).toBe(false);
   await expect.poll(() => sockets[0].closed).toBe(true);
   await expect.poll(() => tickets).toBe(2);

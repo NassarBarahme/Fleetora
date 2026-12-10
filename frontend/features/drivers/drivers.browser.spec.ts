@@ -534,7 +534,7 @@ test("discards a delayed old-company read after the same admin changes company",
     page.getByRole("main").getByText("Company B Driver", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Amina Driver", { exact: true })).toHaveCount(0);
-  await expect(page.getByTitle("Company B", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle("Company B", { exact: true })).toBeVisible();
 });
 
 test("clears driver details on cross-tab invalidation and logout", async ({

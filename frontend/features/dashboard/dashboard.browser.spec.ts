@@ -288,7 +288,7 @@ for (const locale of ["en", "ar"] as const) for (const mobile of [false, true]) 
     await expect(header).toHaveCSS("height", "64px");
     await expect(header.getByText(t("Company"), { exact: true })).toHaveCount(0);
     // OD-220: the company identity is in the sidebar (the mobile navigation below 1024px), never in the header.
-    await expect(header.getByTitle(longUser.company.name)).toHaveCount(0);
+    await expect(header.getByTitle(longUser.company.name).filter({ visible: true })).toHaveCount(0);
     const content = await page.locator("main > div").first().boundingBox(), bounds = await title.boundingBox();
     const startControl = mobile ? await header.getByRole("button", { name: t("Open navigation"), exact: true }).boundingBox() : bounds;
     if (!bounds || !content || !startControl) throw new Error("Missing workspace geometry");
@@ -407,6 +407,7 @@ test("shows validated company identity and only implemented navigation", async (
   const destinations = await page.locator("a[href^='/']").evaluateAll((links) =>
     [...new Set(links.map((link) => link.getAttribute("href")))],
   );
+  // "/app/parcels/new" is the header's "+ New parcel" action (OD-220).
   expect(destinations).toEqual(["/app", "/app/live-map", "/app/operations", "/app/parcels", "/app/pickups", "/app/requests", "/app/pricing", "/app/merchants", "/app/drivers", "/app/vehicles", "/app/warehouses", "/app/settings", "/app/team", "/app/returns", "/app/collections", "/app/settlements", "/app/account"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const browserStorage = await page.evaluate(() => JSON.stringify({
@@ -642,7 +643,7 @@ for (const locale of ["en", "ar"] as const) {
     const content = page.getByRole("main");
     // The session-loading view also has a main landmark; wait for the workspace.
     await expect(trigger).toBeVisible();
-    await content.focus();
+    await content.evaluate(element => { element.tabIndex = -1; element.focus(); });
     await expect(content).toBeFocused();
     await trigger.hover();
     await expect(tooltip).toBeVisible();

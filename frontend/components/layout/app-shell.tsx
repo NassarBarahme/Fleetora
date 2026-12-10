@@ -206,6 +206,7 @@ function MobileAccount({ user, accountActions, onNavigate }: { user: SessionUser
 function MobileNavigation({ user, accountActions }: { user: SessionUser; accountActions: ReactNode }) {
   const { t } = useLocale();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -214,6 +215,8 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
 
     if (open && !dialog.open) {
       dialog.showModal();
+      // The company identity precedes the close button in the DOM, so name the initial focus explicitly.
+      closeRef.current?.focus();
       dialog.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
     if (!open && dialog.open) dialog.close();
@@ -251,7 +254,7 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
               variant="ghost"
               size="icon"
               aria-label={t("Close navigation")}
-              autoFocus
+              ref={closeRef}
               onClick={() => setOpen(false)}
               className="size-10 shrink-0 rounded-md text-sidebar-foreground hover:bg-brand-navy-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-navy"
             >
