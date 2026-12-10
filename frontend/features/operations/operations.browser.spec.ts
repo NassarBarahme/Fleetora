@@ -208,6 +208,9 @@ const settlement = {
 };
 let balanceAmount: string;
 let parcelOverride: Record<string, unknown>;
+/** OD-156: the backend's deliveryRequiresCollection and a stable 409 code for writes. */
+let deliveryRequiresCollection = false;
+let writeConflictCode: string | null = null;
 let returnedFixture: Record<string, unknown> | null;
 let activeRole: string;
 let status: number;
@@ -331,6 +334,7 @@ test.beforeAll(async () => {
       writes.push({ path: url.pathname, body });
       if (url.pathname === "/parcels" && writeValidationMessages) return res.writeHead(400).end(JSON.stringify({ message: writeValidationMessages }));
       if (url.pathname === "/financial/adjustments") balanceAmount = "93.00";
+      if (writeConflictCode) return res.writeHead(409).end(JSON.stringify({ success: false, statusCode: 409, code: writeConflictCode, message: "fixture conflict" }));
       if (uncertain) {
         req.socket.destroy();
         return;
@@ -402,7 +406,12 @@ test.beforeAll(async () => {
           phone: "+000000003",
           status: "ACTIVE",
         },
-        actions: detailActions(String(parcelOverride.status ?? parcel.status), String(parcelOverride.custody ?? parcel.custody)),
+        actions: ((actions) => ({
+          ...actions,
+          // OD-156: the server offers DELIVERED only to a Company Admin when the collection is due.
+          transitions: actions.transitions.filter((target) => !(deliveryRequiresCollection && activeRole !== "COMPANY_ADMIN" && target === "DELIVERED")),
+        }))(detailActions(String(parcelOverride.status ?? parcel.status), String(parcelOverride.custody ?? parcel.custody))),
+        deliveryRequiresCollection,
         collection: null,
         returnRecord: returnedFixture,
         events: [],
@@ -494,6 +503,8 @@ test.beforeEach(async ({ context }) => {
   writeValidationMessages = null;
   balanceAmount = "83.00";
   parcelOverride = {};
+  deliveryRequiresCollection = false;
+  writeConflictCode = null;
   returnedFixture = null;
   activeRole = "COMPANY_ADMIN";
   headquartersReads = [];
@@ -1616,4 +1627,81 @@ test.describe("OD-37 parcel details", () => {
         expect(width.scroll, path).toBeLessThanOrEqual(width.inner);
       }
     });
+});
+
+test.describe("OD-156 staff COD delivery", () => {
+  for (const locale of ["en", "ar"] as const) {
+    const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+    const open = async (page: Page) => {
+      await page.context().addCookies([{ name: "fleetora_locale", value: locale, url: "http://localhost:3100" }]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/app/parcels/${parcelId}`);
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    };
+    const noOverflow = async (page: Page) =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    test(`Company Admin confirms delivery with the server amount, a method and one reused request key in ${locale} at 390px`, async ({ page }) => {
+      deliveryRequiresCollection = true;
+      await open(page);
+      await page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { name: t("Confirm delivery and record collection"), exact: true })).toBeVisible();
+      await expect(dialog.getByText(t("Record the full amount the customer paid. Partial payments aren't accepted."), { exact: true })).toBeVisible();
+      // The amount is shown, never typed: there is no amount input to edit.
+      await expect(dialog.getByText(t("Amount to collect"), { exact: true })).toBeVisible();
+      await expect(dialog).toContainText("100");
+      await expect(dialog.getByRole("textbox", { name: new RegExp(t("Amount")) })).toHaveCount(0);
+      await chooseSelect(dialog.getByLabel(t("Payment method"), { exact: true }), "BANK_TRANSFER");
+      await dialog.getByLabel(new RegExp(`^${t("Note")}`)).fill("Paid by transfer at the door");
+      await noOverflow(page);
+      writeConflictCode = "AMOUNT_MISMATCH";
+      await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+      await expect(dialog.getByText(t("The amount to collect has changed. Refresh the parcel and try again."), { exact: true })).toBeVisible();
+      writeConflictCode = null;
+      await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+      await expect(page.getByRole("status").filter({ hasText: t("Saved successfully.") })).toBeVisible();
+      expect(writes).toHaveLength(2);
+      for (const write of writes)
+        expect(write).toMatchObject({
+          path: `/parcels/${parcelId}/transition`,
+          body: { status: "DELIVERED", amount: "100.00", currency: "ILS", method: "BANK_TRANSFER", note: "Paid by transfer at the door" },
+        });
+      expect(writes[0].body.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,100}$/);
+      expect(writes[1].body.idempotencyKey).toBe(writes[0].body.idempotencyKey);
+    });
+    for (const [code, message] of [
+      ["COLLECTION_EXISTS", "A collection is already recorded for this parcel. Refresh the parcel."],
+      ["IDEMPOTENCY_KEY_REUSED", "This request was already sent with different details. Close the dialog and start again."],
+      ["COD_REQUIRED", "This delivery needs the collection recorded by the company admin. Open the parcel to confirm delivery and record the collection."],
+    ] as const)
+      test(`${code} is named in the delivery dialog in ${locale} at 390px`, async ({ page }) => {
+        deliveryRequiresCollection = true;
+        writeConflictCode = code;
+        await open(page);
+        await page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: t("Save"), exact: true }).click();
+        await expect(page.getByRole("dialog").getByText(t(message), { exact: true })).toBeVisible();
+        await noOverflow(page);
+      });
+    test(`Operations sees why delivery waits and can only record a failed attempt in ${locale} at 390px`, async ({ page }) => {
+      deliveryRequiresCollection = true;
+      activeRole = "OPERATIONS";
+      await open(page);
+      await expect(page.getByText(t("Delivery requires the company admin to record the collection."), { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: t("Confirm delivery and record collection"), exact: true })).toHaveCount(0);
+      await noOverflow(page);
+      await page.getByRole("button", { name: t("Record attempt"), exact: true }).click();
+      await page.getByRole("dialog").getByLabel(t("Attempt outcome"), { exact: true }).click();
+      await expect(page.getByRole("option")).toHaveText([t("Failed attempt")]);
+      expect(writes).toHaveLength(0);
+    });
+  }
+  test("Arabic dialog title and hint use the approved wording", async ({ page, context }) => {
+    deliveryRequiresCollection = true;
+    await context.addCookies([{ name: "fleetora_locale", value: "ar", url: "http://localhost:3100" }]);
+    await page.goto(`/app/parcels/${parcelId}`);
+    await page.getByRole("button", { name: "تأكيد التسليم وتحصيل المبلغ", exact: true }).click();
+    await expect(page.getByRole("dialog").getByText("سجّل المبلغ كاملًا الذي دفعه العميل؛ لا يُقبل الدفع الجزئي", { exact: true })).toBeVisible();
+  });
 });

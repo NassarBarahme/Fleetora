@@ -1063,3 +1063,13 @@ Verification: the integration spec was written first (15 of 21 failed before the
 | Flag off = today | existing specs build the repository without configuration | parcel-operations, parcel-http, phase-a-correctness, merchant-portal, dev-seed specs unchanged and passing |
 
 Verification: the staff integration spec was written first (16 of 17 failed before the code, 17/17 after); the driver COD spec still passes (21/21) after moving its checks to `cod-delivery.ts`. The seed helper tests were written after the code.
+
+## OD-156 / OD-158 - Staff COD delivery, web (`feature/staff-cod-delivery-ui`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-156 dialog "Confirm delivery and record collection" / "تأكيد التسليم وتحصيل المبلغ", shown when `deliveryRequiresCollection` is true and the server offers DELIVERED (COMPANY_ADMIN only) | `frontend/features/operations/parcel-actions.ts` (`deliverWithCollection`), `components/parcel-detail.tsx`, `components/operation-forms.ts` (`deliveryCollectionFields`) | `parcel-details.action.spec.ts` "OD-156 Company Admin confirms …", "OD-156 flag off …"; `operations.browser.spec.ts` "OD-156 staff COD delivery" (written, not run) |
+| OD-156 amount read-only from the server's `expectedCustomerTotal`; method CASH / BANK_TRANSFER / CARD (OD-155); optional note; one idempotency key per dialog, reused on retry | `parcel-detail.tsx` (`deliverWithCollection` dialog), `components/operations-ui.tsx` (`retryUncertain`), `operations-contract.ts` (`writeFields` for `parcels:transition`) | `operations.action.spec.ts` "OD-156 staff COD delivery forwards …" |
+| OD-156 messages for AMOUNT_MISMATCH, COLLECTION_EXISTS, IDEMPOTENCY_KEY_REUSED, COD_REQUIRED | `operations.server.ts` (409 code after the company refusal), `operations-contract.ts` (`deliveryConflictCode`), `parcel-actions.ts` (`DELIVERY_CONFLICT_MESSAGES`), `operations-copy.ts` | `operations.action.spec.ts` "OD-156 a … conflict keeps its code" (4), "OD-156 unknown conflict codes …"; `parcel-details.action.spec.ts` "OD-156 every delivery conflict code …" |
+| OD-158 Operations: hint "يتطلب التسليم تسجيل التحصيل من مدير الشركة"; no plain DELIVERED; the attempt dialog offers a failed attempt only | `parcel-detail.tsx`, `parcel-actions.ts` (`parcelMenuActions`), `operation-forms.ts` (`attemptFields`) | `parcel-details.action.spec.ts` "OD-156 Operations is never offered …" |
+| Read model | `operations-contract.ts` (`parseData`: `deliveryRequiresCollection === true`, absent means false) | `parcel-details.action.spec.ts` "OD-156 parcel details read …" |
