@@ -80,7 +80,7 @@ test("coalesces focus and reconnect events while one session check is pending", 
   });
   await expect.poll(() => calls).toBe(2);
   release();
-  await expect(page.getByText("Revalidated Reader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Revalidated Reader/ })).toBeVisible();
   expect(calls).toBe(2);
 });
 

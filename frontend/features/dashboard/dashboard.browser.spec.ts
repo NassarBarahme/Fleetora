@@ -408,7 +408,7 @@ test("shows validated company identity and only implemented navigation", async (
     [...new Set(links.map((link) => link.getAttribute("href")))],
   );
   // "/app/parcels/new" is the header's "+ New parcel" action (OD-220).
-  expect(destinations).toEqual(["/app", "/app/live-map", "/app/operations", "/app/parcels", "/app/pickups", "/app/requests", "/app/pricing", "/app/merchants", "/app/drivers", "/app/vehicles", "/app/warehouses", "/app/settings", "/app/team", "/app/returns", "/app/collections", "/app/settlements", "/app/account"]);
+  expect(destinations).toEqual(["/app", "/app/live-map", "/app/operations", "/app/parcels", "/app/pickups", "/app/requests", "/app/pricing", "/app/merchants", "/app/drivers", "/app/vehicles", "/app/warehouses", "/app/settings", "/app/team", "/app/returns", "/app/collections", "/app/settlements", "/app/account", "/app/parcels/new"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const browserStorage = await page.evaluate(() => JSON.stringify({
     cookies: document.cookie,
