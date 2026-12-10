@@ -40,6 +40,7 @@ export async function companyRequest(
     body?: object;
     accountant?: boolean;
     operations?: boolean;
+    warehouse?: boolean;
   },
 ): Promise<
   | { status: "data"; data: Record<string, unknown> }
@@ -62,7 +63,8 @@ export async function companyRequest(
     !(
       session.user.role === "COMPANY_ADMIN" ||
       (request.accountant && session.user.role === "ACCOUNTANT") ||
-      (request.operations && session.user.role === "OPERATIONS")
+      (request.operations && session.user.role === "OPERATIONS") ||
+      (request.warehouse && session.user.role === "WAREHOUSE")
     )
   )
     return { status: "forbidden" };

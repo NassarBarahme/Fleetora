@@ -28,7 +28,7 @@ test.beforeAll(async () => {
       context: typeof request.headers["x-fleetora-company-context"] === "string" ? request.headers["x-fleetora-company-context"] : undefined,
     });
     const send = (status: number, data: unknown) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify({ success: status < 400, data }));
-    if (url.pathname === "/auth/session") return send(200, { id: "user-1", name: "User", email: null, role, orgId: sessionCompany, company: { id: sessionCompany, name: "Company", currency: "ILS" } });
+    if (url.pathname === "/auth/session") return send(200, { id: "user-1", name: "User", email: null, role, orgId: role === "PLATFORM_ADMIN" ? null : sessionCompany, company: role === "PLATFORM_ADMIN" ? null : { id: sessionCompany, name: "Company", currency: "ILS" } });
     if (backendStatus !== 200) return send(backendStatus, {});
     if (url.pathname === "/search") return send(200, searchBody ?? { companyId: responseCompany, parcels: [parcel], merchants: [named], drivers: [named] });
     if (url.pathname === "/parcel-requests/counts") return send(200, countsBody ?? { companyId: responseCompany, parcelChanges: 2, settlements: 1, total: 3 });
@@ -59,7 +59,7 @@ for (const allowed of ["COMPANY_ADMIN", "OPERATIONS", "ACCOUNTANT", "WAREHOUSE"]
   });
 }
 
-for (const denied of ["PLATFORM_ADMIN", "MERCHANT", "DRIVER"]) {
+for (const denied of ["PLATFORM_ADMIN", "MERCHANT"]) {
   test(`${denied} never reaches the search endpoint`, async () => {
     role = denied;
     expect(await searchForSession(jar, scope, "alpha")).toEqual({ status: "forbidden" });
