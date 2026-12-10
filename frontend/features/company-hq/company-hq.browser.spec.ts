@@ -94,6 +94,8 @@ const copy = {
 
 async function openDialog(page: Page, locale: "en" | "ar", existing = false) {
   await page.goto("/app/settings");
+  // OD-211: below 768px the settings sections are tabs, so Headquarters is one tab away.
+  if ((page.viewportSize()?.width ?? 1440) < 768) await page.getByRole("tab", { name: copy[locale].hq, exact: true }).click();
   await page.getByRole("button", { name: existing ? copy[locale].edit : copy[locale].set, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: copy[locale].dialog });
   await expect(dialog).toBeVisible();

@@ -447,19 +447,17 @@ test("rejects malformed session identity without rendering protected content", a
   }));
 
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toBeVisible();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp");
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toHaveCount(0);
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
 });
 
-test("shows a safe failure state when session bootstrap cannot reach the service", async ({ page }) => {
+test("redirects to Login without an error page when session bootstrap cannot reach the service", async ({ page }) => {
   await page.route("**/api/auth/session", (route) => route.abort("failed"));
 
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL("/login?next=%2Fapp");
+  await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toHaveCount(0);
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
 });
@@ -477,24 +475,38 @@ test("redirects an expired session to Login without rendering identity", async (
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
 });
 
-test("shows a safe retry state for session service failures", async ({ page }) => {
-  let allowRecovery = false;
-  await page.route("**/api/auth/session", (route) => {
-    // Keep the initial state failed through React Strict Mode's duplicate dev effect.
-    return route.fulfill(allowRecovery
-      ? {
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ user: companyUser }),
-        }
-      : {
-          status: 503,
-          contentType: "application/json",
-          body: JSON.stringify({ message: "Upstream authorization failure with private infrastructure details." }),
-        });
-  });
+test("redirects to Login when the first session check gets a service failure", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) => route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: JSON.stringify({ message: "Upstream authorization failure with private infrastructure details." }),
+  }));
 
   await page.goto("/app");
+
+  await expect(page).toHaveURL("/login?next=%2Fapp");
+  await expect(page.locator("body")).not.toContainText("private infrastructure details");
+  await expect(page.getByText("Amina Hassan")).toHaveCount(0);
+});
+
+test("shows a safe retry state when a later session check fails after the session was shown", async ({ page }) => {
+  let allowRecovery = true;
+  await page.route("**/api/auth/session", (route) => route.fulfill(allowRecovery
+    ? {
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: companyUser }),
+      }
+    : {
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Upstream authorization failure with private infrastructure details." }),
+      }));
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  allowRecovery = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
   await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toBeVisible();
   await expect(page).toHaveURL(/\/app$/);

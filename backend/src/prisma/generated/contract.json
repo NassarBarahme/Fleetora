@@ -36,6 +36,10 @@
       "model": "CompanyLimitException",
       "namespace": "public"
     },
+    "company_logos": {
+      "model": "CompanyLogo",
+      "namespace": "public"
+    },
     "company_memberships": {
       "model": "CompanyMembership",
       "namespace": "public"
@@ -1186,6 +1190,13 @@
                   "kind": "scalar"
                 }
               },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -1255,10 +1266,24 @@
                   "kind": "scalar"
                 }
               },
+              "taxNumber": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "website": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               }
@@ -1627,6 +1652,22 @@
                 },
                 "to": {
                   "model": "CompanyLimitException",
+                  "namespace": "public"
+                }
+              },
+              "logo": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "CompanyLogo",
                   "namespace": "public"
                 }
               },
@@ -2147,6 +2188,9 @@
                 "currency": {
                   "column": "currency"
                 },
+                "email": {
+                  "column": "email"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -2174,8 +2218,14 @@
                 "suspended": {
                   "column": "suspended"
                 },
+                "taxNumber": {
+                  "column": "taxNumber"
+                },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "website": {
+                  "column": "website"
                 }
               },
               "namespaceId": "public",
@@ -2680,6 +2730,94 @@
               },
               "namespaceId": "public",
               "table": "company_limit_exceptions"
+            }
+          },
+          "CompanyLogo": {
+            "fields": {
+              "byteSize": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "bytes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bytea@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "contentType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "byteSize": {
+                  "column": "byteSize"
+                },
+                "bytes": {
+                  "column": "bytes"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "contentType": {
+                  "column": "contentType"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "version": {
+                  "column": "version"
+                }
+              },
+              "namespaceId": "public",
+              "table": "company_logos"
             }
           },
           "CompanyMembership": {
@@ -13260,6 +13398,11 @@
                   "prefix": "company_currency"
                 },
                 {
+                  "expression": "(\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254) AND (\"website\" IS NULL OR (length(\"website\") <= 2048 AND \"website\" ~* '^https?://')) AND (\"taxNumber\" IS NULL OR length(\"taxNumber\") BETWEEN 1 AND 40)",
+                  "name": "company_profile_contact_acddecde",
+                  "prefix": "company_profile_contact"
+                },
+                {
                   "expression": "\"approvalStatus\" <> 'REJECTED' OR (\"rejectionReason\" IS NOT NULL AND length(btrim(\"rejectionReason\")) BETWEEN 1 AND 500)",
                   "name": "company_rejection_reason_d624501c",
                   "prefix": "company_rejection_reason"
@@ -13312,6 +13455,11 @@
                   },
                   "nativeType": "text",
                   "nullable": false
+                },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/text@1",
@@ -13376,10 +13524,20 @@
                   "nativeType": "bool",
                   "nullable": false
                 },
+                "taxNumber": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "website": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -13918,6 +14076,91 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "company_logos": {
+              "checks": [
+                {
+                  "expression": "\"contentType\" = 'image/webp'",
+                  "name": "company_logos_content_type_5fbc4ffe",
+                  "prefix": "company_logos_content_type"
+                },
+                {
+                  "expression": "\"byteSize\" > 0 AND \"byteSize\" <= 1048576 AND octet_length(\"bytes\") = \"byteSize\"",
+                  "name": "company_logos_size_047d4f68",
+                  "prefix": "company_logos_size"
+                },
+                {
+                  "expression": "\"version\" > 0",
+                  "name": "company_logos_version_efca705d",
+                  "prefix": "company_logos_version"
+                }
+              ],
+              "columns": {
+                "byteSize": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "bytes": {
+                  "codecId": "pg/bytea@1",
+                  "nativeType": "bytea",
+                  "nullable": false
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "contentType": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "company_logos"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "companyId"
                 ]
               },
               "uniques": []
@@ -22667,7 +22910,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "090cb3057f408628c18f46b517811d03bcf9f3e85e373289920ba776cb49a4fa"
+    "storageHash": "b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",

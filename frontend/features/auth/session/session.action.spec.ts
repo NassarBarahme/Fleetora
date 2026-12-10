@@ -267,6 +267,18 @@ test("OD-98: carries the subscription phase and dates and drops anything else in
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ user: { ...user, company: { ...user.company, subscription } } });
 });
+test("OD-216: the session carries the logo version and nothing else about the logo", async () => {
+  replies = [{ path: "/auth/session", body: { success: true, data: { ...user, company: { ...user.company, logoVersion: 4, logoBytes: "AAAA", logoUrl: "https://elsewhere.example/logo.png" } } } }];
+  const response = await handleSession(request());
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ user: { ...user, company: { ...user.company, logoVersion: 4 } } });
+  replies = [{ path: "/auth/session", body: { success: true, data: { ...user, company: { ...user.company, logoVersion: null } } } }];
+  expect(await (await handleSession(request())).json()).toEqual({ user: { ...user, company: { ...user.company, logoVersion: null } } });
+});
+test("OD-216: a logo version is a positive whole number, null or absent", () => {
+  for (const logoVersion of [undefined, null, 1, 42]) expect(isSessionUser({ ...user, company: { ...user.company, logoVersion } }), String(logoVersion)).toBe(true);
+  for (const logoVersion of [0, -1, 1.5, "3", Number.NaN, {}, [], true]) expect(isSessionUser({ ...user, company: { ...user.company, logoVersion } }), String(logoVersion)).toBe(false);
+});
 test("OD-98/OD-91: a merchant session carries the phase only; a malformed phase is rejected", () => {
   const merchant = { ...user, role: "MERCHANT" };
   expect(isSessionUser({ ...merchant, company: { ...user.company, subscription: { phase: "READ_ONLY" } } })).toBe(true);

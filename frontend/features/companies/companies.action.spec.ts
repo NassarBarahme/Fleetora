@@ -157,6 +157,16 @@ test("BR-068 own profile uses server-resolved company header and rejects protect
     ).toBe(400);
   expect(writes).toHaveLength(1);
 });
+test("OD-212 the profile save forwards email, website and tax number and refuses values of the wrong type", async () => {
+  const input = { action: "save", userId, companyId, name: "Updated company", phone: "", address: "", email: "info@fixture.example", website: "https://fixture.example", taxNumber: "IL 123", revision: 1 };
+  expect((await handleCompany(request(input))).status).toBe(200);
+  expect(writes).toEqual([{ path: "/company/profile", body: { name: "Updated company", phone: "", address: "", email: "info@fixture.example", website: "https://fixture.example", taxNumber: "IL 123", revision: 1 }, context: companyId }]);
+  for (const bad of [{ email: 1 }, { website: ["https://a.example"] }, { taxNumber: {} }, { email: "x".repeat(300) }, { website: "https://a.example/".padEnd(2100, "a") }, { taxNumber: "x".repeat(41) }])
+    expect((await handleCompany(request({ ...input, ...bad }))).status, JSON.stringify(bad).slice(0, 40)).toBe(400);
+  // The resubmit action of the status page does not take the new fields.
+  expect((await handleCompany(request({ ...input, action: "resubmit" }))).status).toBe(400);
+  expect(writes).toHaveLength(1);
+});
 test("company routes reject CSRF, stale identity, cross-company and staff privilege escalation before dispatch", async () => {
   const input = {
     action: "resubmit",

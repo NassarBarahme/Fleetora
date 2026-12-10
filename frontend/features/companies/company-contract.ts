@@ -6,6 +6,10 @@ export type Company = {
   name: string;
   phone: string | null;
   address: string | null;
+  /** OD-212: optional contact details; absent on responses that do not carry them. */
+  email?: string | null;
+  website?: string | null;
+  taxNumber?: string | null;
   approvalStatus: "PENDING" | "ACTIVE" | "REJECTED";
   suspended: boolean;
   status: string;
@@ -71,6 +75,7 @@ export function isCompany(value: unknown): value is Company {
     typeof value.name === "string" &&
     (value.phone === null || typeof value.phone === "string") &&
     (value.address === null || typeof value.address === "string") &&
+    [value.email, value.website, value.taxNumber].every((text) => text === undefined || text === null || typeof text === "string") &&
     ["PENDING", "ACTIVE", "REJECTED"].includes(String(value.approvalStatus)) &&
     typeof value.suspended === "boolean" &&
     typeof value.status === "string" &&

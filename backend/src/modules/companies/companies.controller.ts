@@ -12,12 +12,18 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import type { Response } from 'express';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
 import { AllowCompanyStatus } from '../auth/decorators/company-status.decorator.js';
@@ -42,6 +48,8 @@ import {
   CreateCompanyDto,
 } from './companies.dto.js';
 import { CompanyBody, CompanyBodyGuard } from './company-body.guard.js';
+import { LOGO_CONTENT_TYPE } from './company-logo.policy.js';
+import { LogoUploadInterceptor, type UploadedLogo } from './company-logo.upload.js';
 const validation = new ValidationPipe({
   transform: true,
   whitelist: true,
@@ -125,7 +133,49 @@ export class CompanyProfileController {
   ) {
     return this.companies.self(actor, true);
   }
-  @CompanyBody('name', 'phone', 'address', 'revision')
+  /** OD-213: the own company's usage for the Subscription section; COMPANY_ADMIN only. */
+  @Get('usage') @Header('Cache-Control', 'private, no-store') usage(
+    @GetCurrentUser() actor: TokenPayload,
+  ) {
+    return this.companies.usage(actor);
+  }
+  /** OD-215: the own company's logo for company staff, as a safe, privately cached image. */
+  @Get('logo')
+  async logo(@GetCurrentUser() actor: TokenPayload, @Res() response: Response) {
+    const { bytes } = await this.companies.readLogo(actor);
+    response
+      .status(HttpStatus.OK)
+      .set({
+        'Content-Type': LOGO_CONTENT_TYPE,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, no-cache',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        Vary: 'Authorization',
+        ETag: `"${createHash('sha256').update(bytes).digest('base64url').slice(0, 27)}"`,
+      })
+      .send(bytes);
+  }
+  @Put('logo')
+  @Header('Cache-Control', 'private, no-store')
+  @UseInterceptors(LogoUploadInterceptor)
+  setLogo(
+    @GetCurrentUser() actor: TokenPayload,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+    @UploadedFile() file: UploadedLogo | undefined,
+  ) {
+    expectedCompany(actor, expected);
+    return this.companies.setLogo(actor, file?.buffer);
+  }
+  @Delete('logo')
+  @Header('Cache-Control', 'private, no-store')
+  removeLogo(
+    @GetCurrentUser() actor: TokenPayload,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+  ) {
+    expectedCompany(actor, expected);
+    return this.companies.removeLogo(actor);
+  }
+  @CompanyBody('name', 'phone', 'address', 'email', 'website', 'taxNumber', 'revision')
   @Patch('profile')
   save(
     @GetCurrentUser() actor: TokenPayload,

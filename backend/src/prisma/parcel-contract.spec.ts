@@ -23,8 +23,9 @@ describe('parcel persistence compatibility and invariants', () => {
       } else if (name === 'companies') {
         // OD-02 adds only the company currency, its (id,currency) key and its check.
         // OD-57 adds only a nullable link to the platform plan catalogue.
-        const { currency, approvalStatus, rejectionReason, phone, address, revision, accessVersion, primaryAdminId, platformPlanVersionId, ...columns } = tables.companies.columns;
-        for (const column of [approvalStatus,rejectionReason,phone,address,revision,accessVersion,primaryAdminId,platformPlanVersionId]) expect(column.nullable || "default" in column).toBe(true);
+        // OD-212 adds only the nullable email, website and taxNumber.
+        const { currency, approvalStatus, rejectionReason, phone, address, email, website, taxNumber, revision, accessVersion, primaryAdminId, platformPlanVersionId, ...columns } = tables.companies.columns;
+        for (const column of [approvalStatus,rejectionReason,phone,address,email,website,taxNumber,revision,accessVersion,primaryAdminId,platformPlanVersionId]) expect(column.nullable || "default" in column).toBe(true);
         expect(platformPlanVersionId.nullable).toBe(true);
         expect(currency).toBeDefined();
         expect(columns).toEqual(table.columns);
