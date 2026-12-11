@@ -67,21 +67,15 @@ class DriverShell extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) => navigationShell.goBranch(
+      bottomNavigationBar: _BottomNav(
+        selected: navigationShell.currentIndex,
+        onSelected: (index) => navigationShell.goBranch(
           index,
           initialLocation: index == navigationShell.currentIndex,
         ),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.local_shipping_outlined),
-            label: context.tr('nav_tasks'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outlined),
-            label: context.tr('nav_profile'),
-          ),
+        items: [
+          (Icons.local_shipping_outlined, context.tr('nav_tasks')),
+          (Icons.person_outlined, context.tr('nav_profile')),
         ],
       ),
     );
@@ -94,4 +88,119 @@ void _retry(WidgetRef ref) {
   ref.invalidate(tasksListProvider);
   ref.invalidate(parcelDetailProvider);
   unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+}
+
+/// The two-destination bar on navy (OD-130, OD-166): the selected item is an
+/// amber pill with a navy icon and label; the other is muted. Tabs for
+/// TalkBack ("Tasks, tab 1 of 2"). With large text the label goes under the
+/// icon inside the pill, so it is never cut.
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({
+    required this.selected,
+    required this.onSelected,
+    required this.items,
+  });
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final List<(IconData, String)> items;
+
+  // Navigation labels grow up to 150%, like the platform's own bars, and
+  // go under the icon when they would not fit beside it: never cut.
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.5,
+    child: Builder(builder: _bar),
+  );
+
+  Widget _bar(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final stacked = MediaQuery.textScalerOf(context).scale(12) > 14;
+    return Material(
+      key: const Key('shell.nav'),
+      color: FleetoraColors.navy,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: [
+              for (final (index, (icon, label)) in items.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: index == selected,
+                    button: true,
+                    inMutuallyExclusiveGroup: true,
+                    label: label,
+                    hint: MaterialLocalizations.of(context)
+                        .tabLabel(tabIndex: index + 1, tabCount: items.length),
+                    onTap: () => onSelected(index),
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: Key('shell.nav.$index'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => onSelected(index),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Center(
+                          heightFactor: 1,
+                          child: _NavPill(
+                            icon: icon,
+                            label: label,
+                            selected: index == selected,
+                            stacked: stacked,
+                            // Stacked (large text): the 12 navigation role.
+                            style: stacked ? text.labelMedium : text.labelLarge,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPill extends StatelessWidget {
+  const _NavPill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.stacked,
+    required this.style,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool stacked;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? FleetoraColors.navy : FleetoraColors.navyMuted;
+    final children = [
+      Icon(icon, size: 22, color: color),
+      SizedBox(width: stacked ? 0 : 8, height: stacked ? 2 : 0),
+      Flexible(
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: style?.copyWith(color: color),
+        ),
+      ),
+    ];
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: stacked ? 12 : 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: selected ? FleetoraColors.amber : null,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: stacked
+          ? Column(mainAxisSize: MainAxisSize.min, children: children)
+          : Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
 }

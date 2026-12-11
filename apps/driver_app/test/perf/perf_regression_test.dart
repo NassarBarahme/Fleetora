@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 
 /// Measured in `tool/perf/driver_perf_test.dart`; these keep the fixes.
@@ -73,6 +74,7 @@ void main() {
 
   testWidgets('moving the search cursor rebuilds no task card', (tester) async {
     await _signedIn(tester, backend);
+    await openSearch(tester);
     await tester.enterText(find.byKey(const Key('tasks.search')), 'Recipient');
     await tester.pumpAndSettle();
     var cardBuilds = 0;

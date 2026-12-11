@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import 'location_fakes.dart';
 
@@ -48,7 +49,8 @@ void main() {
     'Tasks shows "off" with a start control; start needs the consent screen first',
     (tester) async {
       await open(tester);
-      expect(find.text('Location sharing: off'), findsOneWidget);
+      // The strip under the app bar (OD-166).
+      expect(find.text('Location sharing off'), findsOneWidget);
       await tapKey(tester, 'sharing.start');
       for (final heading in [
         'What is collected',
@@ -68,7 +70,7 @@ void main() {
       await tapKey(tester, 'consent.accept');
       expect(harness.source.accessRequests, 1);
       expect(backend.paths, contains('POST /driver/location/sharing'));
-      expect(find.text('Location sharing: on'), findsOneWidget);
+      expect(find.text('Location sharing on'), findsOneWidget);
       expect(find.byKey(const Key('sharing.stop')), findsOneWidget);
     },
   );
@@ -79,16 +81,18 @@ void main() {
       ..sessionId = 'session-1'
       ..revision = 1;
     await open(tester);
-    expect(find.text('Location sharing: on'), findsOneWidget);
+    expect(find.text('Location sharing on'), findsOneWidget);
     await tester.tap(find.text('Profile').last);
     await tester.pumpAndSettle();
-    expect(find.text('Location sharing: on'), findsOneWidget);
+    // Profile: the title and an "On" badge, from the same state.
+    expect(find.text('Location sharing'), findsOneWidget);
+    expect(find.text('On'), findsOneWidget);
     await tapKey(tester, 'sharing.stop');
     expect(
       backend.paths,
       contains('DELETE /driver/location/sharing/session-1'),
     );
-    expect(find.text('Location sharing: off'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
     expect(harness.source.cancelled, isTrue);
   });
 
@@ -100,12 +104,7 @@ void main() {
       ..sessionId = 'session-1'
       ..revision = 1;
     await open(tester);
-    await tester.tap(find.text('Profile').last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Log out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Log out'));
-    await tester.pumpAndSettle();
+    await signOutFromProfile(tester);
     final stop = backend.paths.indexOf(
       'DELETE /driver/location/sharing/session-1',
     );
@@ -179,6 +178,58 @@ void main() {
     expect(backend.paths, isNot(contains('GET /driver/location/sharing')));
   });
 
+  group('OD-166 location strip under the app bar', () {
+    BoxDecoration stripBox(WidgetTester tester) =>
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byKey(const Key('sharing.card')),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    testWidgets('off: neutral tint, an outlined dot and "Turn on"', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(stripBox(tester).color, FleetoraColors.neutral.background);
+      expect(find.text('Turn on'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('sharing.card'))).height,
+        greaterThanOrEqualTo(40),
+      );
+    });
+
+    testWidgets('on: soft green tint, a filled dot and "Stop"', (tester) async {
+      server
+        ..sharing = true
+        ..sessionId = 'session-1'
+        ..revision = 1;
+      await open(tester);
+      expect(stripBox(tester).color, FleetoraColors.success.background);
+      final dot = tester.widget<Container>(
+        find.byKey(const Key('sharing.dot')),
+      );
+      expect(
+        (dot.decoration! as BoxDecoration).color,
+        FleetoraColors.success.foreground,
+      );
+      expect(find.text('Stop'), findsOneWidget);
+      // Named by the full action for TalkBack.
+      expect(find.bySemanticsLabel('Stop sharing location'), findsOneWidget);
+    });
+
+    testWidgets('a suspended driver gets no start control', (tester) async {
+      await open(tester, identity: me(suspended: true));
+      expect(find.text('Location sharing off'), findsOneWidget);
+      expect(find.byKey(const Key('sharing.start')), findsNothing);
+    });
+  });
+
   for (final code in ['en', 'ar']) {
     testWidgets(
       '$code at 360dp and 200% text: indicator, card and consent fit',
@@ -192,7 +243,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(
           find.text(
-            code == 'ar' ? 'مشاركة الموقع: متوقفة' : 'Location sharing: off',
+            code == 'ar' ? 'مشاركة الموقع متوقفة' : 'Location sharing off',
           ),
           findsOneWidget,
         );
@@ -204,7 +255,7 @@ void main() {
             TextDirection.rtl,
           );
         }
-        await tester.tap(find.byType(NavigationDestination).last);
+        await tester.tap(find.byKey(const Key('shell.nav.1')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tapKey(tester, 'sharing.start');

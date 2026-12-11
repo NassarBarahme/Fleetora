@@ -34,7 +34,7 @@ export 'src/theme/fleetora_colors.dart' show FleetoraColors, ToneColors;
 export 'src/theme/contrast.dart' show contrastRatio;
 export 'src/theme/fleetora_theme.dart' show FleetoraTheme;
 export 'src/theme/fleetora_typography.dart'
-    show FleetoraTypography, FleetoraMotion;
+    show FleetoraTypography, FleetoraMotion, FleetoraRadius;
 export 'src/widgets/action_bar.dart'
     show ActionBar, ActionSpec, ConfirmationSpec;
 export 'src/widgets/confirm_dialog.dart' show showConfirmDialog;

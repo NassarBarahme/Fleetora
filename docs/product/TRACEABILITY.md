@@ -1152,6 +1152,21 @@ Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two
 | OD-165 moving the search cursor does not rebuild the task list | `lib/features/tasks/tasks_page.dart` (`_query`) | `perf_regression_test.dart` "moving the search cursor …" (1) |
 | OD-165 controllers, notifiers, painters, timers and the location stream are released | existing code (no leak found; now pinned by tests) | `test/perf/leak_test.dart` (3); measurements in `tool/perf/driver_perf_test.dart` (not in CI) |
 
+## OD-166 - Driver app redesign (`feature/driver-app-ui-redesign`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| One tab row = status filter + server counts ("All" from its own `pageSize=1` read); summary card removed | `lib/features/tasks/task_summary.dart` (`taskSummaryProvider`, `TaskFilterTabs`) | `test/tasks/task_summary_test.dart` (7) |
+| Search hidden behind the app bar; closed search keeps a removable chip; meta line with result count | `lib/features/tasks/tasks_page.dart` | `test/tasks/task_search_test.dart` "OD-166 …" (+ 13 existing) |
+| Location strip (on/off/lost, suspended) and the Profile location card from one source | `lib/features/location/sharing_card.dart` | `test/location/sharing_card_test.dart` "OD-166 location strip" (3) + existing; `test/profile/profile_page_test.dart` |
+| Card anatomy rows A–D, quick actions hidden without phone/address or for final tasks, existing launchers | `lib/features/tasks/tasks_page.dart` (`TaskCard`, `_BadgeRow`, `_CodPill`), `lib/features/tasks/task_launch.dart` | `test/tasks/task_card_test.dart` (anatomy, statuses, COD, quick actions, final status) |
+| Skeleton loading, static (reduced motion) and announced | `tasks_page.dart` (`_Skeletons`) | `test/tasks/tasks_page_test.dart`, `test/a11y/accessibility_test.dart` |
+| Details: tracking number with Copy under the title, header block, section cards, landmark highlight, Notes only when present, COD method, text secondary action | `lib/features/tasks/task_details_page.dart`, core `ActionSpec.variant` | `test/tasks/task_details_test.dart` "OD-166 …" (4) + existing; `quick_actions_test.dart` |
+| Profile: initials header, account badge, App card (language, version over a channel), confirmed danger-outline Log out | `lib/features/profile/profile_page.dart`, `lib/core/widgets/layout.dart`, `lib/core/app_info/app_version.dart`, `MainActivity.kt` | `test/profile/profile_page_test.dart` (10) |
+| Bottom navigation pill, tabs for TalkBack, labels ≤ 150% | `lib/app/driver_shell.dart` | `test/app_flow_test.dart`, `accessibility_test.dart` |
+| No overflow at 200%, AR and EN, 360dp; TalkBack walk (now also: no button without a tap action) | all screens | `accessibility_test.dart` (7), 200% tests in `task_summary_test`, `profile_page_test`, `tasks_page_test`, `task_details_test`, `sharing_card_test`, `task_actions_test` |
+| Core 0.7.0: two weights, `FleetoraRadius`, `StatusBadge.icon`, `navy`/`dangerOutline`, `ActionSpec.variant` | `packages/fleetora_core` | core `theme_test`, `status_badge_test`, `fleetora_button_test`, `action_bar_test` (159 in core) |
+
 ## OD-167 - Live map stream (`fix/live-map-stream`, 2026-12-10)
 
 | Rule | Implementation | Tests |

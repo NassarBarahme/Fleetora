@@ -279,6 +279,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(buttonOf(tester, 'Record failed delivery').onPressed, isNotNull);
   });
+
+  testWidgets('0.7.0: an action can choose its variant (a text secondary)', (
+    tester,
+  ) async {
+    await pumpBar(
+      tester,
+      ActionBar(
+        primary: ActionSpec(label: 'Confirm delivery', onPressed: () async {}),
+        secondary: ActionSpec(
+          label: 'Record failed delivery',
+          variant: FleetoraButtonVariant.ghost,
+          onPressed: () async {},
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<FleetoraButton>(
+            find.widgetWithText(FleetoraButton, 'Record failed delivery'),
+          )
+          .variant,
+      FleetoraButtonVariant.ghost,
+    );
+    expect(
+      tester
+          .widget<FleetoraButton>(
+            find.widgetWithText(FleetoraButton, 'Confirm delivery'),
+          )
+          .variant,
+      FleetoraButtonVariant.primary,
+    );
+  });
 }
 
 String _unknown(Object _) =>

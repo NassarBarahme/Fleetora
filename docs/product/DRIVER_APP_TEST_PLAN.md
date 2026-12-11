@@ -475,6 +475,34 @@ Settings › Accessibility › Remove animations: on. Pull to refresh on Tasks w
 
 With `docker compose logs -f backend` open: on Tasks, pull down the notification shade and close it; open and close a system dialog (for example the location permission prompt). Expected: no request. Press Home and come back: one `GET /driver/auth/me` and one `GET /driver/location/sharing` (plus the parcel when Task details is open), and the task list only when it is older than 60 s (OD-151).
 
+## Driver app redesign (`feature/driver-app-ui-redesign`, OD-166)
+
+Phone with the app built from this branch (`flutter run -d <phone> --dart-define=API_BASE_URL=http://127.0.0.1:3001` with `adb reverse tcp:3001 tcp:3001`), the seed driver with ASSIGNED, OUT_FOR_DELIVERY (one with COD) and FAILED_DELIVERY parcels, one with a landmark and one without a recipient phone. Check each screen in Arabic, then English, at font size 100%, about 130% and the largest (200% on Android 14+).
+
+### A. Tasks
+
+1. Expected from the top: navy app bar "مهامي" with Search and Refresh at the end; a thin strip "مشاركة الموقع متوقفة" with "تشغيل" (or a green strip "مشاركة الموقع مفعّلة" with a filled dot and "إيقاف"); one row of tabs "الكل 3", "مسند 1", "قيد التوصيل 1", "تعذّر 1"; "آخر تحديث: …"; then the cards. No summary card, no chips, no search field.
+2. The tab numbers equal the web admin's counts for this driver (also above 25). Tap "قيد التوصيل": only those cards, the tab is a navy pill, "النتائج: N" at the end of the meta line. Tap "الكل" again.
+3. Search: tap the search icon. Expected: a one-line field with the keyboard open. Type part of a name: the cards filter. Close search: a chip "بحث: …" stays; its × clears it.
+4. Each card: status badge with icon, priority badge only for urgent/high, the tracking number at the end (a long FL- number shortened in the middle), the name on one line, the address with the landmark (at most two lines), the schedule when set, then under a line "التحصيل 480 ₪" or "بدون تحصيل" with the call and route icons. A parcel without a phone has no call icon. Tap the call icon: the dialer opens; tap the route icon: maps open; tap anywhere else on the card: the details open.
+5. Pull to refresh: three grey placeholder cards appear briefly (no spinner), then the list. With airplane mode on: the offline banner and the toast as before; the strip turns blue "Connection lost…" while sharing.
+6. At 200%: nothing is cut; the tracking number moves to its own line; the call and route icons move under the COD pill; the bottom bar labels sit under their icons.
+
+### B. Task details
+
+1. Open an OUT_FOR_DELIVERY parcel with COD. Expected: "تفاصيل الطرد" with the tracking number and a copy icon under it; the status and priority badges and "آخر تحديث: …"; cards المستلم (name, phone with a call icon), العنوان (address lines, the landmark on a light blue band with a flag, the map, "فتح في الخرائط"), التحصيل (the amount and "طريقة التحصيل: نقداً"), ملاحظات (only when the parcel has instructions or notes), الطرد, محاولات التسليم.
+2. The bottom bar stays while scrolling: a full-width amber "تأكيد التسليم" and a text action "تسجيل تعذر التسليم". The COD dialog, failed sheet and errors behave exactly as before (sections OD-160, OD-161).
+3. TalkBack: the tracking number is read digit by digit; each section label is a header; the copy icon is "نسخ رقم التتبع".
+
+### C. Profile
+
+1. Expected: a card with a navy circle "م د", the name, "059 910 0201" and a green "فعّال" badge; "الموقع" with a card "مشاركة الموقع" + badge, one line, and a full-width button (navy "تشغيل المشاركة" or outlined "إيقاف المشاركة"); "التطبيق" with "اللغة — العربية ›" and "إصدار التطبيق 0.1.0 (1)"; then a red-outlined "تسجيل الخروج" at the end, no large empty area in the middle.
+2. Start and stop sharing here: the Tasks strip shows the same state at once.
+3. Tap "اللغة": the app switches to English (the row reads "Language — English").
+4. Long-press the version: it can be selected and copied.
+5. Tap "تسجيل الخروج": a dialog with Cancel first. Cancel: nothing happens. Confirm: sharing stops, then the sign-in screen.
+6. Suspend the driver in the web admin and reopen Profile: the badge reads "موقوف" with a pause icon; "تشغيل المشاركة" is disabled with the reason under it.
+
 ## Live map stream (`fix/live-map-stream`, OD-167)
 
 Local stack recreated with this branch so the web container gets `FLEETORA_REALTIME_URL` (`.\start-fleetora.bat rebuild`, by the owner), the web app at `http://127.0.0.1:3000` (the backend accepts the socket only from `FRONTEND_URL`, `http://127.0.0.1:3000` by default; `localhost:3000` is a different origin), signed in as the Company Admin on `/app/live-map`, and a driver sharing from the phone.

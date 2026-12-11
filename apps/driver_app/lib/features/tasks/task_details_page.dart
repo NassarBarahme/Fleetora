@@ -6,17 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/localization/copy.dart';
-import '../../core/maps_launcher.dart';
+import '../../core/clock.dart';
 import '../../core/networking/resilience.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/layout.dart';
 import 'parcel_number.dart';
 import 'data/idempotency_key.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'task_actions.dart';
+import 'task_launch.dart';
 import 'tasks_list_controller.dart';
 
 /// Builds the read-only map for a pin. The default is the core MapLibre
@@ -67,6 +69,19 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
   /// 409 `COD_REQUIRED` with the full body (OD-147): COD delivery is off for
   /// the company, so Confirm delivery stays disabled on this screen.
   bool _codNotEnabled = false;
+
+  /// When the parcel on screen was last read from the server.
+  DateTime? _loadedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(parcelDetailProvider(widget.id), (_, next) {
+      if (next.hasValue && !next.isLoading && mounted) {
+        setState(() => _loadedAt = ref.read(clockProvider)());
+      }
+    }, fireImmediately: true);
+  }
 
   void _refreshList() => ref.invalidate(tasksListProvider);
 
@@ -175,8 +190,12 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         ? null
         : actionPlanFor(value.task, suspended: suspended);
     final notice = _notice;
+    final tracking = value?.task.trackingNumber;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('details_title'))),
+      appBar: AppBar(
+        title: Text(context.tr('details_title')),
+        bottom: tracking == null ? null : _TrackingBar(tracking: tracking),
+      ),
       bottomNavigationBar: value == null || (plan == null && notice == null)
           ? null
           : Column(
@@ -198,7 +217,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       body: switch (detail) {
         AsyncData(:final value) => RefreshIndicator(
           onRefresh: () => ref.refresh(provider.future),
-          child: _Details(detail: value),
+          child: _Details(detail: value, loadedAt: _loadedAt),
         ),
         AsyncError(:final error) => SingleChildScrollView(
           child: ErrorView(
@@ -283,6 +302,8 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         label: label,
         icon: icon,
         disabledReason: reason,
+        // The secondary is a text action under the full-width primary.
+        variant: FleetoraButtonVariant.ghost,
         // The modal sheet covers the bar while it is open.
         onPressed: () async => unawaited(
           showFailedDeliverySheet(
@@ -351,11 +372,15 @@ String statusKey(String status) =>
     ? 'status_$status'
     : 'status_other';
 
-/// The full tracking number, selectable and with a copy button (OD-153);
-/// the card shows a shortened form. Copies the value exactly as stored.
-class _TrackingHeader extends StatelessWidget {
-  const _TrackingHeader({required this.tracking});
+/// The full tracking number under the title, selectable, LTR and with a copy
+/// button (OD-153); the card shows a shortened form. Copies the value exactly
+/// as stored. Its height follows the text size, so 200% never clips it.
+class _TrackingBar extends StatelessWidget implements PreferredSizeWidget {
+  const _TrackingBar({required this.tracking});
   final String tracking;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: tracking));
@@ -371,65 +396,86 @@ class _TrackingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            // Read digit by digit, left to right; the Copy button next to it
-            // is the accessible way to copy the number.
-            label: trackingNumberSemantics(context, tracking),
-            excludeSemantics: true,
-            child: SelectableText(
-              trackingNumberText(tracking),
-              key: const Key('details.tracking'),
-              textDirection: TextDirection.ltr,
-              // Hug the reading start in both directions.
-              textAlign: rtl ? TextAlign.right : TextAlign.left,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              // Read digit by digit, left to right; the Copy button next to
+              // it is the accessible way to copy the number.
+              label: trackingNumberSemantics(context, tracking),
+              excludeSemantics: true,
+              // A 48dp target for TalkBack's long press (select, copy).
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SelectableText(
+                    trackingNumberText(tracking),
+                    key: const Key('details.tracking'),
+                    textDirection: TextDirection.ltr,
+                    // Hug the reading start in both directions.
+                    textAlign: rtl ? TextAlign.right : TextAlign.left,
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: FleetoraColors.navyMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          key: const Key('details.copyTracking'),
-          tooltip: context.tr('details_copyTracking'),
-          icon: const Icon(Icons.copy_outlined),
-          onPressed: () => unawaited(_copy(context)),
-        ),
-      ],
+          IconButton(
+            key: const Key('details.copyTracking'),
+            tooltip: context.tr('details_copyTracking'),
+            color: FleetoraColors.surface,
+            icon: const Icon(Icons.copy_outlined, size: 20),
+            onPressed: () => unawaited(_copy(context)),
+          ),
+        ],
+      ),
     );
   }
 }
 
+/// Header block, then one card per section (OD-166): Recipient, Address,
+/// COD, Notes (only when present), Parcel and Attempts.
 class _Details extends ConsumerWidget {
-  const _Details({required this.detail});
+  const _Details({required this.detail, required this.loadedAt});
   final ParcelDetail detail;
+  final DateTime? loadedAt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final task = detail.task;
-    final tracking = task.trackingNumber;
     final pin = task.pin;
-    // Call and navigate only while the parcel is still the driver's to
-    // deliver (DRIVER_API_V1 §3.2 statuses); a delivered or closed parcel
-    // shows no contact or route (OD-151).
-    final active = TaskStatus.values.any((s) => s.wire == task.status);
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(
+      color: FleetoraColors.mutedForeground,
+    );
+    final active = isActiveTask(task);
+    final loadedAt = this.loadedAt;
+    final landmark = task.destinationLandmark?.trim() ?? '';
+    final notes = [
+      (context.tr('details_instructions'), detail.instructions),
+      (context.tr('details_customerNotes'), detail.customerNotes),
+    ].where((note) => note.$2?.trim().isNotEmpty ?? false).toList();
+    const gap = SizedBox(height: Gaps.cards);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Gaps.screen),
       children: [
-        if (tracking != null) _TrackingHeader(tracking: tracking),
-        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             NamedBadge(
               kind: BadgeKind.status,
               status: task.status,
-              label: context.tr('status_${task.status}'),
+              label: context.tr(statusKey(task.status)),
             ),
             if (task.priority == 'URGENT' || task.priority == 'HIGH')
               NamedBadge(
@@ -439,14 +485,26 @@ class _Details extends ConsumerWidget {
               ),
           ],
         ),
-        if (active) ...[const SizedBox(height: 16), _QuickActions(task: task)],
-        _Section(
-          title: context.tr('details_recipient'),
+        if (loadedAt != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            context
+                .tr('tasks_updated')
+                .replaceAll('TIME', formatTime(loadedAt, context.localeName)),
+            key: const Key('details.updated'),
+            style: muted,
+          ),
+        ],
+        const SizedBox(height: 16),
+        SectionCard(
+          label: context.tr('details_recipient'),
           children: [
-            _Field(
-              label: context.tr('details_recipientName'),
-              value: task.recipientName,
+            Text(
+              task.recipientName ?? '—',
+              key: const Key('details.recipientName'),
+              style: text.titleSmall?.copyWith(color: FleetoraColors.navy),
             ),
+            const SizedBox(height: 8),
             _PhoneField(
               label: context.tr('details_phone'),
               e164: task.recipientPhone,
@@ -462,10 +520,12 @@ class _Details extends ConsumerWidget {
               ),
           ],
         ),
-        _Section(
-          title: context.tr('details_address'),
+        gap,
+        SectionCard(
+          label: context.tr('details_address'),
           children: [
-            Text(task.destination),
+            Text(task.destination, style: text.bodyLarge),
+            const SizedBox(height: 8),
             _Field(
               label: context.tr('details_locality'),
               value: task.destinationLocality,
@@ -474,39 +534,118 @@ class _Details extends ConsumerWidget {
               label: context.tr('details_area'),
               value: task.destinationArea,
             ),
-            _Field(
-              label: context.tr('details_landmark'),
-              value: task.destinationLandmark,
-            ),
-            const SizedBox(height: 8),
+            if (landmark.isNotEmpty) ...[
+              // The landmark is what drivers look for: highlighted.
+              Container(
+                key: const Key('details.landmark'),
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: FleetoraColors.primarySubtle,
+                  borderRadius: BorderRadius.circular(FleetoraRadius.control),
+                ),
+                child: MergeSemantics(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.flag_outlined,
+                        size: 20,
+                        color: FleetoraColors.navy,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(context.tr('details_landmark'), style: muted),
+                            Text(
+                              landmark,
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: FleetoraColors.navy,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (pin != null)
-              ref.watch(pinMapBuilderProvider)(pin, context.tr('details_map'))
+              ClipRRect(
+                borderRadius: BorderRadius.circular(FleetoraRadius.control),
+                child: ref.watch(pinMapBuilderProvider)(
+                  pin,
+                  context.tr('details_map'),
+                ),
+              )
             else
               Text(
                 context.tr('details_noPin'),
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: FleetoraColors.mutedForeground),
+                style: text.bodyMedium?.copyWith(
+                  color: FleetoraColors.mutedForeground,
+                ),
               ),
+            if (canNavigate(task)) ...[
+              const SizedBox(height: 12),
+              FleetoraButton(
+                key: const Key('details.quick.navigate'),
+                label: context.tr('details_navigate'),
+                icon: Icons.directions_outlined,
+                variant: FleetoraButtonVariant.outline,
+                expand: true,
+                onPressed: () => unawaited(openInMaps(context, ref, task)),
+              ),
+            ],
           ],
         ),
-        _Section(
-          title: context.tr('tasks_cod'),
+        gap,
+        SectionCard(
+          label: context.tr('tasks_cod'),
           children: [
-            if (task.hasAmountToCollect)
+            if (task.hasAmountToCollect) ...[
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: MoneyText(
                   task.amountToCollect,
                   task.currency,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: text.titleLarge?.copyWith(
+                    color: FleetoraColors.navy,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              )
-            else
-              Text(context.tr('details_nothingToCollect')),
+              ),
+              const SizedBox(height: 8),
+              _Field(
+                label: context.tr('details_codMethod'),
+                value: context.tr('details_cash'),
+              ),
+            ] else
+              Text(
+                context.tr('tasks_noCod'),
+                key: const Key('details.noCod'),
+                style: text.bodyMedium?.copyWith(
+                  color: FleetoraColors.mutedForeground,
+                ),
+              ),
           ],
         ),
-        _Section(
-          title: context.tr('details_parcel'),
+        if (notes.isNotEmpty) ...[
+          gap,
+          SectionCard(
+            label: context.tr('details_notes'),
+            children: [
+              for (final (label, value) in notes)
+                _Field(label: label, value: value),
+            ],
+          ),
+        ],
+        gap,
+        SectionCard(
+          label: context.tr('details_parcel'),
           children: [
             _Field(
               label: context.tr('details_merchant'),
@@ -526,21 +665,14 @@ class _Details extends ConsumerWidget {
               label: context.tr('details_description'),
               value: detail.description,
             ),
-            _Field(
-              label: context.tr('details_instructions'),
-              value: detail.instructions,
-            ),
-            _Field(
-              label: context.tr('details_customerNotes'),
-              value: detail.customerNotes,
-            ),
           ],
         ),
-        _Section(
-          title: context.tr('details_attempts'),
+        gap,
+        SectionCard(
+          label: context.tr('details_attempts'),
           children: [
             if (detail.attempts.isEmpty)
-              Text(context.tr('details_noAttempts'))
+              Text(context.tr('details_noAttempts'), style: text.bodyMedium)
             else
               for (final attempt in detail.attempts) _Attempt(attempt: attempt),
           ],
@@ -548,37 +680,6 @@ class _Details extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Its own node: only the title is the header, not the section.
-        Semantics(
-          header: true,
-          container: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        const SizedBox(height: 8),
-        // Below the header in reading order, never merged into it.
-        Semantics(
-          container: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// A labelled value; hidden when the server sent nothing.
@@ -608,69 +709,6 @@ class _Field extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Call recipient and Open in maps (OD-151): each only hands an intent to
-/// the phone; nothing is sent to a server and nothing is written, so a
-/// suspended driver (read-only, OD-118) keeps them.
-class _QuickActions extends ConsumerWidget {
-  const _QuickActions({required this.task});
-  final Task task;
-
-  Future<void> _call(BuildContext context, WidgetRef ref, String e164) async {
-    final opened = await ref.read(phoneLauncherProvider)(e164);
-    if (!opened && context.mounted) {
-      _warn(context, 'details_callFailed');
-    }
-  }
-
-  Future<void> _navigate(BuildContext context, WidgetRef ref) async {
-    final uri = navigationUri(task, apple: useAppleMaps);
-    final opened = await ref.read(mapsLauncherProvider)(uri);
-    if (!opened && context.mounted) {
-      _warn(context, 'details_mapsFailed');
-    }
-  }
-
-  static void _warn(BuildContext context, String key) => showToast(
-    context,
-    message: context.tr(key),
-    dismissLabel: context.tr('close'),
-    tone: StatusTone.warning,
-  );
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final phone = task.recipientPhone;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (phone != null) ...[
-          Expanded(
-            child: FleetoraButton(
-              key: const Key('details.quick.call'),
-              label: context.tr('details_callRecipient'),
-              icon: Icons.call_outlined,
-              variant: FleetoraButtonVariant.outline,
-              expand: true,
-              onPressed: () => unawaited(_call(context, ref, phone)),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: FleetoraButton(
-            key: const Key('details.quick.navigate'),
-            label: context.tr('details_navigate'),
-            icon: Icons.directions_outlined,
-            variant: FleetoraButtonVariant.outline,
-            expand: true,
-            onPressed: () => unawaited(_navigate(context, ref)),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -718,6 +756,7 @@ class _PhoneField extends ConsumerWidget {
           if (callable)
             IconButton(
               key: Key('details.call.$tooltipKey'),
+              color: FleetoraColors.navy,
               tooltip: context.tr('details_call').replaceAll('PHONE', display),
               icon: const Icon(Icons.call_outlined),
               onPressed: () async {

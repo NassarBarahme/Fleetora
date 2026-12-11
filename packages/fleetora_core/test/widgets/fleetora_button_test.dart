@@ -103,4 +103,26 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.bySemanticsLabel('Start delivery'), findsOneWidget);
   });
+
+  test('0.7.0 variants: navy (filled, white text) and dangerOutline '
+      '(surface, danger text and border)', () {
+    final navy = FleetoraButton.styleFor(FleetoraButtonVariant.navy);
+    expect(navy.backgroundColor!.resolve({}), FleetoraColors.navy);
+    expect(navy.foregroundColor!.resolve({}), FleetoraColors.surface);
+    final danger = FleetoraButton.styleFor(FleetoraButtonVariant.dangerOutline);
+    expect(danger.backgroundColor!.resolve({}), FleetoraColors.surface);
+    expect(danger.foregroundColor!.resolve({}), FleetoraColors.danger);
+    expect(
+      danger.side!.resolve({}),
+      const BorderSide(color: FleetoraColors.danger),
+    );
+    expect(
+      contrastRatio(FleetoraColors.surface, FleetoraColors.navy),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      contrastRatio(FleetoraColors.danger, FleetoraColors.surface),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
 }

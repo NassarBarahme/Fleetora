@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../location/location_fakes.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import '../tasks/task_details_test.dart' show overrides;
 
@@ -113,6 +114,7 @@ void main() {
       overrides: overrides,
     );
     // Tasks: search, clear, refresh, scroll to the next page.
+    await openSearch(tester);
     await tester.enterText(find.byKey(const Key('tasks.search')), 'Street 1');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tasks.search.clear')));
@@ -144,12 +146,7 @@ void main() {
     await tester.tap(find.byType(BackButtonIcon));
     await tester.pumpAndSettle();
     // Profile, then sign out to the sign-in screen.
-    await tester.tap(find.text('Profile').last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Log out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Log out'));
-    await tester.pumpAndSettle();
+    await signOutFromProfile(tester);
     expect(find.byKey(const Key('login.phone')), findsOneWidget);
     expect(await _unmount(tester, container, allocations), isEmpty);
   });

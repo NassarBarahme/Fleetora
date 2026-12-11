@@ -2,6 +2,17 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.7.0 — 2026-12-10
+
+Driver app redesign (OD-166, DESIGN_SYSTEM_MOBILE.md).
+
+- Typography: two weights only, regular 400 and semibold 600. Labels (`label*`) move from 500 to 600 and `display*`/`headline*` from 700 to 600. Sizes and line heights are unchanged.
+- `FleetoraRadius`: `control` 8 (`--radius`) and `card` 12 (`rounded-xl`). The card theme uses `FleetoraRadius.card` (was 10).
+- `StatusBadge` takes an optional `icon`: a 14dp outlined icon in the tone color replaces the dot. The label is semibold and stays on one line (ellipsis).
+- `FleetoraButtonVariant.navy` (filled navy, white text) and `FleetoraButtonVariant.dangerOutline` (danger text and border on the surface).
+- `ActionSpec.variant`: an action can choose its button variant; without it the bar keeps primary and secondary.
+- Migration note: additive except the visual changes above (weights, card radius), which every consumer picks up. Driver app: picks up 0.7.0 by path. Merchant app: not a consumer, unaffected.
+
 ## 0.6.0 — 2026-12-10
 
 - `showConfirmDialog` ignores a second confirm tap in the same frame and every tap while the confirm is pending, so `onConfirm` runs once (OD-161). Before, two taps before the rebuild could run it twice.
