@@ -22,6 +22,7 @@ import {
 } from '../parcels/parcel-store.js';
 import { recordCodCollection } from '../parcels/cod-collection.js';
 import { custodyHeld } from '../parcels/custody-hold.js';
+import { ProofsService } from '../proofs/proofs.service.js';
 import {
   assertCollectible,
   deliveryPayloadHash,
@@ -73,6 +74,7 @@ export class DriverParcelService {
     @Inject(DriverTasksService) private readonly reads: DriverTasksService,
     @Inject(ParcelStore) private readonly store: ParcelStore,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(ProofsService) private readonly proofs: ProofsService,
   ) {}
 
   /** Read per request, so the flag never needs a code change (OD-147). */
@@ -113,6 +115,9 @@ export class DriverParcelService {
                 note: note ?? null,
                 amount: input.amount ?? null,
                 currency: input.currency ?? null,
+                // OD-235: only when sent, so earlier requests keep their hash.
+                ...(input.recipientName !== undefined ? { recipientName: input.recipientName } : {}),
+                ...(input.proofId !== undefined ? { proofId: input.proofId } : {}),
               },
             ),
           }
@@ -130,9 +135,12 @@ export class DriverParcelService {
           parcel.feePayer,
           parcel.pricingMode,
         );
+        const proofInput = { recipientName: input.recipientName, proofId: input.proofId };
         if (total === 0n) {
           if (cod && input.amount !== undefined)
             throw new BadRequestException('This parcel has nothing to collect');
+          // OD-235: null for policy NONE or the flag off (today's behavior).
+          const proof = await this.proofs.deliveryProof(tx, actor.sub, parcel, proofInput);
           await this.operations.recordAttempt(
             tx,
             actor,
@@ -141,6 +149,7 @@ export class DriverParcelService {
             undefined,
             note,
           );
+          if (proof) await this.proofs.attachDeliveryProof(tx, actor.sub, parcel, proof);
           return undefined;
         }
         if (
@@ -150,11 +159,15 @@ export class DriverParcelService {
           !idempotency
         )
           throw codRequired();
-        return this.deliverWithCollection(tx, actor, parcel, total, {
+        // The COD rules come first (OD-145..OD-147), then the proof.
+        const proof = await this.proofs.deliveryProof(tx, actor.sub, parcel, proofInput);
+        const collection = await this.deliverWithCollection(tx, actor, parcel, total, {
           amount: input.amount,
           currency: input.currency,
           note,
         });
+        if (proof) await this.proofs.attachDeliveryProof(tx, actor.sub, parcel, proof);
+        return collection;
       },
       idempotency,
     );

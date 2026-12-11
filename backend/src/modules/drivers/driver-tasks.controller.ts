@@ -9,7 +9,10 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
+  Headers,
 } from '@nestjs/common';
 import { DriverEndpoint } from '../auth/decorators/driver-endpoint.decorator.js';
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
@@ -33,6 +36,8 @@ import {
   CustodyPendingQueryDto,
 } from './driver-custody.dto.js';
 import { DriverCustodyService } from './driver-custody.service.js';
+import { DriverProofService } from './driver-proof.service.js';
+import { ProofUploadInterceptor, type UploadedProof } from '../proofs/proof-upload.interceptor.js';
 
 /**
  * Driver API v1: the signed-in driver's tasks and parcels (PR-2, DRIVER_API_V1
@@ -46,7 +51,21 @@ export class DriverTasksController {
     @Inject(DriverTasksService) private readonly service: DriverTasksService,
     @Inject(DriverParcelService) private readonly actions: DriverParcelService,
     @Inject(DriverCustodyService) private readonly custody: DriverCustodyService,
+    @Inject(DriverProofService) private readonly proofs: DriverProofService,
   ) {}
+
+  /** OD-235: one delivery photo (multipart field "photo", JPEG, at most 1.5 MB). */
+  @Post('parcels/:id/proof')
+  @Header('Cache-Control', 'private, no-store')
+  @UseInterceptors(ProofUploadInterceptor)
+  uploadProof(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UploadedFile() file: UploadedProof | undefined,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    return this.proofs.upload(actor, id, file, idempotencyKey);
+  }
 
   /** v1.1 custody (OD-230): parcels waiting for this driver's receipt confirmation. */
   @Get('custody/pending')

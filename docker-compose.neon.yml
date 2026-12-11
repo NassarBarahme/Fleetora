@@ -19,6 +19,9 @@ services:
       SIGNIN_RATE_LIMIT_KEY: ${SIGNIN_RATE_LIMIT_KEY:-}
       # OD-147: off outside local development; enabling it is an owner decision (Phase 7 cash controls).
       DRIVER_COD_DELIVERY_ENABLED: "false"
+      # OD-235: proof of delivery off for the Neon compose.
+      DRIVER_POD_ENABLED: "false"
+      POD_ENCRYPTION_KEY: ""
       # OD-156: off until the web dialog is live; enabling it is an owner decision.
       STAFF_COD_DELIVERY_ENFORCED: "false"
       # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).

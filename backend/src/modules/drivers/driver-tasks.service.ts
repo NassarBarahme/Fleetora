@@ -23,6 +23,7 @@ import {
 import { driverSearch } from './driver-search.js';
 import { businessDay, historyRange } from './driver-history-range.js';
 import { DriverTasksRepository } from './driver-tasks.repository.js';
+import { ProofsService } from '../proofs/proofs.service.js';
 
 /** Driver API v1 PR-2 reads (DRIVER_API_V1 §3.2, OD-115, OD-118). */
 @Injectable()
@@ -30,6 +31,7 @@ export class DriverTasksService {
   constructor(
     @Inject(DriverTasksRepository)
     private readonly repository: DriverTasksRepository,
+    @Inject(ProofsService) private readonly proofs: ProofsService,
   ) {}
 
   /**
@@ -74,8 +76,13 @@ export class DriverTasksService {
       query.pageSize,
       driverSearch(query.q),
     );
+    // OD-235: additive and only when a proof is needed, so policy NONE and the
+    // flag off keep the v1 task shape exactly.
+    const policies = this.proofs.enabled
+      ? await this.proofs.policiesFor(companyId, await this.repository.merchantsOf(companyId, rows.map((row) => row.id)))
+      : new Map<string, string>();
     return {
-      items: rows.map(toDriverTask),
+      items: rows.map((row) => withProofRequirement(toDriverTask(row), policies.get(row.id))),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -131,10 +138,24 @@ export class DriverTasksService {
         message: 'Parcel not found',
         code: 'PARCEL_NOT_FOUND',
       });
-    const [merchantName, attempts] = await Promise.all([
+    const [merchantName, attempts, policy, proof] = await Promise.all([
       this.repository.merchantName(companyId, row.merchantId),
       this.repository.attempts(companyId, row.id),
+      this.proofs.enabled
+        ? this.proofs.policyFor(this.repository.orm, companyId, row.merchantId)
+        : undefined,
+      // Read only with the feature on: the v1 read keeps its query count.
+      this.proofs.enabled ? this.proofs.driverView(companyId, row.id) : null,
     ]);
-    return toDriverParcel(row, merchantName, attempts);
+    // OD-235: both additive, only when they apply.
+    return {
+      ...withProofRequirement(toDriverParcel(row, merchantName, attempts), policy),
+      ...(proof ? { deliveryProof: proof } : {}),
+    };
   }
+}
+
+/** OD-235: `proofRequirement` only when the parcel needs a proof. */
+function withProofRequirement<T extends object>(item: T, policy: string | undefined) {
+  return policy && policy !== 'NONE' ? { ...item, proofRequirement: policy } : item;
 }

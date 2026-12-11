@@ -355,12 +355,15 @@ model Company {
   taxNumber String?
   // OD-232: start-delivery requires the driver's confirmed custody; off keeps OD-116 exactly.
   requireCustodyBeforeStart Boolean @default(false)
+  // OD-235: the company's proof-of-delivery default (NONE, RECIPIENT_NAME, PHOTO).
+  proofOfDeliveryPolicy String @default("NONE")
   revision Int @default(1)
   accessVersion Int @default(0)
   primaryAdminId String?
   primaryAdmin User? @relation("CompanyPrimaryAdmin", fields: [primaryAdminId,id], references: [id,companyId], onDelete: Restrict)
   @@check(expression: "\"revision\" > 0 AND \"accessVersion\" >= 0", name: "company_access_revision")
   @@check(expression: "(\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254) AND (\"website\" IS NULL OR (length(\"website\") <= 2048 AND \"website\" ~* '^https?://')) AND (\"taxNumber\" IS NULL OR length(\"taxNumber\") BETWEEN 1 AND 40)", name: "company_profile_contact")
+  @@check(expression: "\"proofOfDeliveryPolicy\" IN ('NONE','RECIPIENT_NAME','PHOTO')", name: "company_proof_policy")
   @@check(expression: "\"approvalStatus\" <> 'REJECTED' OR (\"rejectionReason\" IS NOT NULL AND length(btrim(\"rejectionReason\")) BETWEEN 1 AND 500)", name: "company_rejection_reason")
   merchantParcelRequests MerchantParcelRequest[]
   merchantAccessEvents MerchantAccessEvent[]
@@ -420,6 +423,9 @@ model Company {
   payments SettlementPayment[] @relation("SettlementPaymentCompany")
   monetaryRequests MonetaryRequest[]
   custodyHolds ShipmentCustodyHold[]
+  proofPhotos ProofPhoto[]
+  deliveryProofs DeliveryProof[]
+  merchantProofPolicies MerchantProofPolicy[]
 
   @@map("companies")
   currencyCodCollections CodCollection[] @relation("CodCollectionCompanyCurrency")
@@ -776,6 +782,8 @@ model Shipment {
   worker     Worker?           @relation("ShipmentFulfilledBy", fields: [workerId, companyId], references: [id, companyId])
   history    ShipmentHistory[]
   custodyHold ShipmentCustodyHold?
+  proofPhotos ProofPhoto[]
+  deliveryProofs DeliveryProof[]
   proof      ProofOfDelivery?
   executions AIExecution[]
   merchant Merchant? @relation(fields: [merchantId, companyId], references: [id, companyId], onDelete: Restrict)
@@ -814,6 +822,72 @@ model ShipmentCustodyHold {
   @@index([companyId])
   @@check(expression: "\"attemptCount\" >= 0", name: "shipment_custody_hold_attempts")
   @@map("shipment_custody_holds")
+}
+
+// OD-235: a per-merchant proof-of-delivery override, a side table so merchant rows (spread by
+// staff responses) keep their shape. No UI sets it yet.
+model MerchantProofPolicy {
+  merchantId String @id
+  companyId String
+  policy String
+  updatedAt DateTime @default(now())
+  merchant Merchant @relation(fields: [merchantId, companyId], references: [id, companyId], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@unique([merchantId, companyId])
+  @@index([companyId])
+  @@check(expression: "\"policy\" IN ('NONE','RECIPIENT_NAME','PHOTO')", name: "merchant_proof_policy_value")
+  @@map("merchant_proof_policies")
+}
+
+// OD-235: a delivery photo uploaded by the driver. The file is encrypted at rest under a random
+// storage key; a purged row keeps only the tombstone (purgedAt) and no key or size.
+model ProofPhoto {
+  id String @id @default(uuid())
+  companyId String
+  shipmentId String
+  actorId String
+  workerId String
+  idempotencyKey String
+  payloadHash String
+  storageKey String?
+  byteSize Int?
+  width Int?
+  height Int?
+  createdAt DateTime @default(now())
+  attachedAt DateTime?
+  purgedAt DateTime?
+  shipment Shipment @relation(fields: [shipmentId, companyId], references: [id, companyId], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliveryProof DeliveryProof?
+  @@unique([companyId, actorId, idempotencyKey])
+  @@unique([storageKey])
+  @@unique([id, companyId])
+  @@index([companyId, shipmentId])
+  @@index([createdAt])
+  @@check(expression: "(\"byteSize\" IS NULL OR \"byteSize\" > 0) AND (\"width\" IS NULL OR \"width\" > 0) AND (\"height\" IS NULL OR \"height\" > 0)", name: "proof_photo_sizes")
+  @@map("proof_photos")
+}
+
+// OD-235: the proof recorded with one delivered attempt: the recipient's name and, for PHOTO, the
+// attached photo. Purged after the retention period (recipientName cleared, purgedAt set).
+model DeliveryProof {
+  id String @id @default(uuid())
+  companyId String
+  shipmentId String
+  attemptId String @unique
+  recipientName String?
+  photoId String?
+  actorId String
+  createdAt DateTime @default(now())
+  purgedAt DateTime?
+  shipment Shipment @relation(fields: [shipmentId, companyId], references: [id, companyId], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  photo ProofPhoto? @relation(fields: [photoId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@unique([photoId, companyId])
+  @@index([companyId, shipmentId])
+  @@index([createdAt])
+  @@check(expression: "\"recipientName\" IS NULL OR length(\"recipientName\") BETWEEN 2 AND 80", name: "delivery_proof_recipient")
+  @@map("delivery_proofs")
 }
 
 model ShipmentHistory {
@@ -979,6 +1053,7 @@ model AIExecution {
 
 // Staff-managed business records, deliberately independent of User accounts.
 model Merchant {
+  proofPolicy MerchantProofPolicy?
   parcelRequests MerchantParcelRequest[]
   accessEvents MerchantAccessEvent[]
   memberships MerchantMembership[]

@@ -57,7 +57,7 @@ function pngEndsCleanly(bytes: Buffer): boolean {
 }
 
 /** True when the JPEG segments are well formed and the EOI marker is the last two bytes. */
-function jpegEndsCleanly(bytes: Buffer): boolean {
+export function jpegEndsCleanly(bytes: Buffer): boolean {
   let at = 2;
   while (at + 2 <= bytes.length) {
     if (bytes[at] !== 0xff) return false;

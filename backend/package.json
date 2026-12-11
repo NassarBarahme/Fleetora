@@ -12,6 +12,7 @@
   "scripts": {
     "platform:bootstrap": "node dist/platform-bootstrap.js",
     "dev:seed": "node dist/dev-seed.js",
+    "pod:purge": "node dist/pod-purge.js",
     "data:link-zone-towns": "node dist/zone-town-autolink.js",
     "build": "nest build",
     "build:isolated": "node test/build-isolated.cjs",

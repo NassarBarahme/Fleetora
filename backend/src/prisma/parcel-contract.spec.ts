@@ -25,7 +25,9 @@ describe('parcel persistence compatibility and invariants', () => {
         // OD-57 adds only a nullable link to the platform plan catalogue.
         // OD-212 adds only the nullable email, website and taxNumber.
         // OD-232 adds only the driver custody switch, NOT NULL DEFAULT false.
-        const { currency, approvalStatus, rejectionReason, phone, address, email, website, taxNumber, revision, accessVersion, primaryAdminId, platformPlanVersionId, requireCustodyBeforeStart, ...columns } = tables.companies.columns;
+        // OD-235 adds only the proof-of-delivery default, NOT NULL DEFAULT 'NONE'.
+        const { currency, approvalStatus, rejectionReason, phone, address, email, website, taxNumber, revision, accessVersion, primaryAdminId, platformPlanVersionId, requireCustodyBeforeStart, proofOfDeliveryPolicy, ...columns } = tables.companies.columns;
+        expect(proofOfDeliveryPolicy).toMatchObject({ nativeType: 'text', nullable: false, default: { kind: 'literal', value: 'NONE' } });
         expect(requireCustodyBeforeStart).toMatchObject({ nativeType: 'bool', nullable: false, default: { kind: 'literal', value: false } });
         for (const column of [approvalStatus,rejectionReason,phone,address,email,website,taxNumber,revision,accessVersion,primaryAdminId,platformPlanVersionId]) expect(column.nullable || "default" in column).toBe(true);
         expect(platformPlanVersionId.nullable).toBe(true);

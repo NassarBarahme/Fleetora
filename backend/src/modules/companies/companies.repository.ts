@@ -37,6 +37,7 @@ import {
 import type {
   CompanyCustodySettingDto,
   CompanyPageDto,
+  CompanyProofPolicyDto,
   CompanyProfileDto,
   CompanyTransitionDto,
   CreateCompanyDto,
@@ -66,6 +67,8 @@ function profile(company: Company, platformPlan: LinkedPlan | null) {
     currency: company.currency,
     // OD-232: the driver custody switch (additive).
     requireCustodyBeforeStart: company.requireCustodyBeforeStart,
+    // OD-235: the proof-of-delivery default (additive).
+    proofOfDeliveryPolicy: company.proofOfDeliveryPolicy,
     platformPlan,
     revision: company.revision,
     createdAt: company.createdAt.toString(),
@@ -523,6 +526,32 @@ export class CompaniesRepository {
         revision: updated.revision,
         previous: company.requireCustodyBeforeStart,
         requireCustodyBeforeStart: updated.requireCustodyBeforeStart,
+      });
+      return { company: await this.view(updated, tx) };
+    });
+  }
+  /** OD-235: the company proof-of-delivery default; same rules as the custody switch (OD-232). */
+  async saveProofPolicy(actor: TokenPayload, input: CompanyProofPolicyDto) {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    return this.transaction(async (tx) => {
+      const company = await this.lockCompany(tx, actor.orgId);
+      await this.lockUser(tx, actor.sub);
+      await this.owner(actor, company, tx, true);
+      if (company.revision !== input.revision)
+        throw new ConflictException('Company changed. Refresh before trying again');
+      if (!decideCompanyAccess(company, 'company.profile').allowed)
+        throw new ConflictException('Company transition is not allowed');
+      await enforceSubscriptionPhase(tx, company.id, 'company.profile', 'company');
+      const updated = await tx.orm.public.Company.where({ id: company.id }).update({
+        proofOfDeliveryPolicy: input.proofOfDeliveryPolicy,
+        revision: company.revision + 1,
+      });
+      if (!updated)
+        throw new ConflictException('Company changed. Refresh before trying again');
+      await this.audit(tx, actor.sub, company.id, 'COMPANY_PROOF_POLICY_CHANGED', {
+        revision: updated.revision,
+        previous: company.proofOfDeliveryPolicy,
+        proofOfDeliveryPolicy: updated.proofOfDeliveryPolicy,
       });
       return { company: await this.view(updated, tx) };
     });

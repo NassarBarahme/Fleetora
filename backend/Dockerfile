@@ -31,6 +31,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# OD-235: encrypted delivery photos; owned by node so a named volume mounted here is writable.
+RUN mkdir -p /app/var/pod-proofs && chown node:node /app/var/pod-proofs
 USER node
 EXPOSE 3001
 CMD ["node", "dist/main.js"]

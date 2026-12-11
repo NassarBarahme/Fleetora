@@ -383,3 +383,60 @@ Staff (no UI yet):
 ```
 
 `state` is `NOT_APPLICABLE`, `AWAITING_DRIVER`, `CONFIRMED_BY_DRIVER` or `OVERRIDDEN_BY_ADMIN`. `override` is null unless the state is `OVERRIDDEN_BY_ADMIN`. Staff history items carry `source` (`MANUAL`, `SCAN`, `ADMIN_OVERRIDE` or null).
+
+## 11. Proof of delivery — Available behind `DRIVER_POD_ENABLED` (`feature/pod-backend`, OD-235, OD-236)
+
+Additive only. With the flag off, or with policy `NONE` (the default), every endpoint and shape above is unchanged.
+
+### 11.1 Policy and requirement
+
+The company default `proofOfDeliveryPolicy` is `NONE`, `RECIPIENT_NAME` or `PHOTO`. A per-merchant override exists in the model, with no UI yet. A parcel's requirement is the override, then the default. The driver sees:
+
+- `proofRequirement` on `GET /driver/tasks` items and on `GET /driver/parcels/:id`, only when it is `RECIPIENT_NAME` or `PHOTO`. An absent field means no proof is needed.
+- `flags.proofOfDeliveryPolicy` in `GET /driver/app-config`, only while the feature is on.
+- `deliveryProof: { recipientName, recordedAt, photo: boolean }` on `GET /driver/parcels/:id` after a delivery with proof. It never carries the photo.
+
+### 11.2 Upload — `POST /driver/parcels/:id/proof`
+
+Multipart, with one JPEG in the field `photo` (at most 1.5 MB, 200..4096 px) and the header `Idempotency-Key: <16..100 of A-Za-z0-9_->`. The parcel must be the driver's own, OUT_FOR_DELIVERY, and its requirement must be `PHOTO`. The server re-encodes the photo (at most 1600 px, no metadata) and stores it encrypted. The same key with the same bytes returns the same `proofId`.
+
+`201 data`: `{ "proofId": "…" }`
+
+| Code | HTTP | When |
+| --- | --- | --- |
+| `PROOF_DISABLED` | 409 | The feature is off |
+| `PROOF_KEY_REQUIRED` | 400 | No or malformed `Idempotency-Key` |
+| `PROOF_FILE_REQUIRED` | 400 | No single `photo` part |
+| `PROOF_EMPTY` | 400 | Empty file |
+| `PROOF_TOO_LARGE` | 413 | Over 1.5 MB |
+| `PROOF_TYPE` | 415 | Not `image/jpeg`, or not JPEG bytes |
+| `PROOF_INVALID_IMAGE` | 400 | Damaged, or data after the image |
+| `PROOF_DIMENSIONS` | 400 | Shorter side under 200 px or longer side over 4096 px |
+| `PROOF_NOT_REQUIRED` | 409 | The parcel's requirement is not `PHOTO` |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | The key was used for another photo or parcel |
+| `PARCEL_NOT_FOUND` / `INVALID_TRANSITION` / `DRIVER_SUSPENDED` | 404 / 409 / 403 | As in §5 |
+
+### 11.3 Delivered with proof
+
+`POST /driver/parcels/:id/delivered` also accepts `recipientName` (string) and `proofId` (uuid). Both are ignored for `NONE`.
+
+| Requirement | Needs | Missing | Wrong |
+| --- | --- | --- | --- |
+| `RECIPIENT_NAME` | `recipientName`, 2..80 characters after trimming | 409 `PROOF_REQUIRED` | 409 `PROOF_INVALID` |
+| `PHOTO` | `recipientName` and the `proofId` of an unattached photo of this parcel uploaded by this driver | 409 `PROOF_REQUIRED` | 409 `PROOF_INVALID` |
+
+With an amount to collect, the COD rules of §3.3 come first (`COD_REQUIRED`, `AMOUNT_MISMATCH`, …), then the proof. The delivery, the collection and the proof are one write. The COD idempotent replay is unchanged.
+
+```json
+{ "revision": 4, "amount": "480.00", "currency": "ILS", "idempotencyKey": "…", "recipientName": "سارة", "proofId": "…" }
+```
+
+### 11.4 Staff
+
+- `PATCH /company/settings/proof` `{ revision, proofOfDeliveryPolicy }` with `x-fleetora-company-context`: COMPANY_ADMIN only, audited. `GET /company/profile` returns `proofOfDeliveryPolicy`.
+- `GET /parcels/:id` carries `proof: { recipientName, recordedAt, photo: { takenAt, byteSize } | null, purged }` for COMPANY_ADMIN and OPERATIONS only, when a proof exists.
+- `GET /parcels/:id/proof/photo`: the decrypted JPEG, sent with `Cache-Control: private, no-store`, `nosniff` and a sandbox CSP. It is for COMPANY_ADMIN and OPERATIONS; ACCOUNTANT and WAREHOUSE get 403, and another company gets 404. Each view is audited (`PROOF_PHOTO_VIEWED`, ids only).
+
+### 11.5 Retention
+
+`npm run pod:purge`, run daily. After `DRIVER_POD_RETENTION_DAYS` (default 180) the photo file and its size are deleted and the recipient name is cleared. One `PROOF_PURGED` history row stays as a tombstone, and the delivery itself stays. Unattached uploads are deleted after one day.

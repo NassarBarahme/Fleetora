@@ -10,9 +10,11 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
@@ -163,6 +165,27 @@ export class ParcelsController {
   ) {
     expectedCompany(actor, expected);
     return this.operations.location(actor, id, input);
+  }
+  /** OD-235: the delivery photo, decrypted, never cached; COMPANY_ADMIN and OPERATIONS; audited. */
+  @Get(':id/proof/photo')
+  async proofPhoto(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+    @Res() response: Response,
+  ) {
+    expectedCompany(actor, expected);
+    const bytes = await this.operations.proofPhoto(actor, id);
+    response
+      .status(200)
+      .set({
+        'Content-Type': 'image/jpeg',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Content-Disposition': 'inline',
+      })
+      .send(bytes);
   }
   /** OD-231: COMPANY_ADMIN hands custody to the assigned driver, with a reason. */
   @Post(':id/custody-override') custodyOverride(

@@ -29,8 +29,17 @@ const TRACKING_SEPARATORS = '[[:space:]\u2010-\u2015-]';
 export class DriverTasksRepository {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  private get orm() {
+  get orm() {
     return this.prisma.db.orm.public;
+  }
+
+  /** OD-235: the merchant of each parcel of a task page (one query). */
+  async merchantsOf(companyId: string, ids: readonly string[]) {
+    if (!ids.length) return [];
+    return this.orm.Shipment.where({ companyId })
+      .where((shipment) => shipment.id.in([...ids]))
+      .select('id', 'merchantId')
+      .all();
   }
 
   /** The persisted driver account of this user in this company, with its Worker. */

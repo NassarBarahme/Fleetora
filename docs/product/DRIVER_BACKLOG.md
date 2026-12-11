@@ -1,7 +1,7 @@
 # Driver backlog — deferred items
 
 - **Status:** deferred, not scheduled. Each item needs its own task and, where marked, an owner decision before work starts.
-- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232). Item 42 added 2026-12-11 (`feature/driver-app-custody`, OD-233). Items 39 and 41 closed 2026-12-11 (`feature/custody-admin-web`, OD-234).
+- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232). Item 42 added 2026-12-11 (`feature/driver-app-custody`, OD-233). Items 39 and 41 closed 2026-12-11 (`feature/custody-admin-web`, OD-234). Items 43–47 added 2026-12-11 (`feature/pod-backend`, OD-235/OD-236).
 
 | # | Item | Where | Notes |
 | --- | --- | --- | --- |
@@ -46,3 +46,8 @@
 | 40 | Camera scanner for tracking numbers | driver app | OD-229 decision 1.1: manual entry first. Needs a package review (size, licence, Play services), the camera permission asked only on tap, and new Data safety answers. The API already accepts `source: "SCAN"` (OD-230); the app has a `ScanSource` hook for it. |
 | 41 | ~~Staff `location` endpoint still sets DRIVER custody~~ **Closed (OD-234): with the switch on, a staff move to the driver waits for the driver's confirmation or an admin override; switch off unchanged** | `POST /parcels/:id/location` | OD-232 open owner decision: COMPANY_ADMIN, OPERATIONS and WAREHOUSE (from warehouse custody) can set DRIVER custody without the driver's confirmation or a reason, which also satisfies the custody switch. Phase 5 says it should stop; changing it changes the admin web. |
 | 42 | Receive parcels shows the first 100 waiting parcels | driver app `pendingCustodyProvider` | The strip shows the server's total. The screen lists page 1 of `GET /driver/custody/pending` with `pageSize=100` and does not page. A number beyond the first 100 can still be added by hand and confirmed. Paging is needed only if a driver ever waits for more than 100 parcels. |
+| 43 | Admin web: proof policy setting and proof viewer | `frontend/` company settings and parcel details | OD-236: `PATCH /company/settings/proof` (COMPANY_ADMIN) and the staff `proof` field and `GET /parcels/:id/proof/photo` (COMPANY_ADMIN, OPERATIONS) have no UI yet. The history shows `PROOF_PURGED` with the generic sentence until the web names it. |
+| 44 | Merchant proof override UI | admin web, `merchant_proof_policies` | OD-235 decision 2.2: the model supports an override per merchant; nothing sets it except the database. |
+| 45 | GPS at delivery | driver app + backend | OD-235 decision 2.5: deferred to Phase 10; nothing records a location at delivery. |
+| 46 | Object storage for delivery photos | `backend/src/modules/proofs/proof-storage.ts` | OD-236: local encrypted disk behind `ProofStorage`. An S3-compatible implementation (same region, server-side encryption plus the AES-GCM envelope, lifecycle rule as a second retention guard) replaces it for multi-instance deployments. |
+| 47 | A scheduler for the proof purge | backend | OD-236: there is no scheduler; `npm run pod:purge` must be run daily by cron or a scheduled container. |
