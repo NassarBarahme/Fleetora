@@ -33,6 +33,8 @@
 | Error reports | `ErrorReporter` seam, `NoopErrorReporter` by default; reports redacted by `redactForReport` (tokens, phones, tracking numbers…), no stack in release; a failing reporter never breaks error handling (OD-227) | `lib/core/errors/error_reporter.dart`, `lib/core/security/redact.dart`, tested in `test/security/error_reporter_test.dart` |
 | Screen content | `FLAG_SECURE` on the app window when `BuildConfig.BUILD_TYPE` is not `debug` (release and profile; Flutter's profile build is debuggable, so `BuildConfig.DEBUG` cannot decide), set before the Flutter view exists (OD-163) | `android/app/src/main/kotlin/com/fleetora/driver/MainActivity.kt`, `android/app/build.gradle.kts` (`buildConfig = true`) |
 
+| Delivery photo (OD-237) | The in-app camera only, never the gallery or the system camera app. The plugin's capture file is deleted right after it is read. The photo is compressed on the phone by `Bitmap.compress` (1280 px, JPEG 80, no EXIF or location) and kept only in memory. It is zero-filled and its decoded preview evicted on retake, back, cancel and after upload, and after more than 60 s in the background. It is never written to shared storage or logged, and FLAG_SECURE covers the camera and preview. It is uploaded once per tap; a manual retry reuses the Idempotency-Key. The server re-encodes and encrypts the photo at rest (OD-236). | `lib/features/proof/`, `MainActivity.kt` (`com.fleetora.driver/photo`), tested in `test/proof/proof_flow_test.dart` |
+
 The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `error_reporter_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`, `secure_window_test.dart`, and `test/release/release_readiness_test.dart` (flavors, shrinking, signing example, icon and splash tokens).
 
 ## 3. Not protected yet
@@ -83,6 +85,7 @@ The checks that keep this true run in CI: `test/security/android_manifest_test.d
 | url_launcher | 6.3.3 | BSD-3-Clause | flutter.dev | none |
 | geolocator | 14.2.0 | MIT | baseflow.com | none |
 | permission_handler | 13.1.1 | MIT | baseflow.com | none |
+| camera (OD-237) | 0.12.2 (pinned) | BSD-3-Clause | flutter.dev | none known; with camera_android_camerax 0.7.6+4, camera_avfoundation 0.11.1 and camera_platform_interface 2.15.1 |
 | fleetora_core (path) | 0.9.0 | — (internal) | — | — |
 | maplibre (via core) | 0.3.6 | BSD-3-Clause | maplibre.org | none |
 | crypto (via core) | 3.0.7 | BSD-3-Clause | dart.dev | none |

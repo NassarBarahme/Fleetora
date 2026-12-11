@@ -20,6 +20,7 @@ import 'parcel_number.dart';
 import 'data/idempotency_key.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
+import '../proof/proof_page.dart';
 import 'task_actions.dart';
 import 'task_launch.dart';
 import 'tasks_list_controller.dart';
@@ -100,6 +101,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     String? reason,
     String? note,
     CodCollection? collection,
+    DeliveryProofInput? proof,
     bool rethrowUncertain = false,
   }) async {
     final task = detail.task;
@@ -115,6 +117,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
           task.parcelId,
           revision: task.revision,
           collection: collection,
+          proof: proof,
         ),
         DriverAction.failed => repository.failed(
           task.parcelId,
@@ -295,7 +298,10 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
   /// for every retry inside it until a final answer (success or a refusal);
   /// a new dialog is a new attempt with a new key. Nothing is kept or
   /// replayed after the dialog closes (BR-123).
-  Future<void> _confirmCod(ParcelDetail detail) async {
+  Future<void> _confirmCod(
+    ParcelDetail detail, {
+    DeliveryProofInput? proof,
+  }) async {
     final task = detail.task;
     final tr = context.tr;
     final collection = CodCollection(
@@ -310,6 +316,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
           detail,
           DriverAction.delivered,
           collection: collection,
+          proof: proof,
           rethrowUncertain: true,
         );
         uncertain = null;
@@ -351,6 +358,25 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     }
   }
 
+  /// OD-237: a parcel that needs proof opens the proof screen first; COD
+  /// then follows with its own dialog (OD-160), otherwise the proof screen's
+  /// confirmation sends the delivery. Cancelled: nothing is sent.
+  Future<void> _deliverWithProof(ParcelDetail detail) async {
+    final task = detail.task;
+    final proof = await Navigator.of(context).push<DeliveryProofInput>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProofPage(task: task, collects: task.hasAmountToCollect),
+      ),
+    );
+    if (proof == null || !mounted) return;
+    if (task.hasAmountToCollect) {
+      await _confirmCod(detail, proof: proof);
+    } else {
+      await _write(detail, DriverAction.delivered, proof: proof);
+    }
+  }
+
   /// OD-133: Start and Confirm ask through ConfirmDialog, which runs the
   /// write; Record failed delivery opens its reason sheet, which is its
   /// confirmation and runs the write. A COD delivery has its own dialog.
@@ -381,6 +407,23 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
                 _write(detail, action, reason: choice, note: note),
           ),
         ),
+      );
+    }
+    // OD-237: proof first. The COD-off reason (OD-177) still disables it.
+    if (action == DriverAction.delivered &&
+        detail.task.proofRequirement.needsName) {
+      final codOff =
+          detail.task.hasAmountToCollect &&
+          ref.read(codDeliveryFlagProvider) == false;
+      return ActionSpec(
+        label: label,
+        icon: icon,
+        disabledReason: codOff
+            ? context.tr('cod_disabledNotice')
+            : _codNotEnabled && detail.task.hasAmountToCollect
+            ? context.tr('error_codNotEnabled')
+            : reason,
+        onPressed: () async => unawaited(_deliverWithProof(detail)),
       );
     }
     if (action == DriverAction.delivered && detail.task.hasAmountToCollect) {
@@ -585,6 +628,11 @@ class _Details extends ConsumerWidget {
         if (custodyNotice case final notice?) ...[
           const SizedBox(height: 16),
           notice,
+        ],
+        // OD-237: the recorded proof, name and time only; never the photo.
+        if (detail.deliveryProof case final proof?) ...[
+          const SizedBox(height: 16),
+          _RecordedProof(proof: proof),
         ],
         const SizedBox(height: 16),
         SectionCard(
@@ -982,4 +1030,54 @@ class _CustodyNotice extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// "تم توثيق التسليم": the recipient and the time; the photo is never shown.
+class _RecordedProof extends StatelessWidget {
+  const _RecordedProof({required this.proof});
+  final RecordedProof proof;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(
+      color: FleetoraColors.mutedForeground,
+    );
+    final name = proof.recipientName;
+    return SectionCard(
+      key: const Key('details.recordedProof'),
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.verified_outlined,
+              size: 20,
+              color: FleetoraColors.success.foreground,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  context.tr('proof_recorded'),
+                  style: text.titleSmall,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (name != null)
+          Text(
+            '${context.tr('proof_recipient')}: $name',
+            style: text.bodyMedium,
+          ),
+        Text(
+          '${context.tr('proof_recordedAt')}: ${formatIsoDateTime(proof.recordedAt, context.localeName)}',
+          style: muted,
+        ),
+        if (proof.photo) Text(context.tr('proof_photoAttached'), style: muted),
+      ],
+    );
+  }
 }

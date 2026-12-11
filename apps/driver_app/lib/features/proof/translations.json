@@ -1,0 +1,190 @@
+{
+  "proof_title": {
+    "en": "Proof of delivery",
+    "ar": "إثبات التسليم"
+  },
+  "proof_recipient": {
+    "en": "Recipient",
+    "ar": "المستلم"
+  },
+  "proof_nameLabel": {
+    "en": "Recipient's name",
+    "ar": "اسم المستلم"
+  },
+  "proof_nameRequired": {
+    "en": "Enter the name of the person who received the parcel.",
+    "ar": "اكتب اسم من استلم الطرد."
+  },
+  "proof_nameShort": {
+    "en": "The name is too short: at least 2 letters.",
+    "ar": "الاسم قصير جداً، حرفان على الأقل."
+  },
+  "proof_nameLong": {
+    "en": "The name is too long: at most 80 characters.",
+    "ar": "الاسم طويل جداً، 80 حرفاً على الأكثر."
+  },
+  "proof_nameInvalid": {
+    "en": "Use letters only for the name.",
+    "ar": "اكتب الاسم بالحروف فقط."
+  },
+  "proof_photo": {
+    "en": "Delivery photo",
+    "ar": "صورة التسليم"
+  },
+  "proof_photoHint": {
+    "en": "Take a photo of the parcel as you hand it over. It goes to your company and is not kept on your phone.",
+    "ar": "صوّر الطرد عند تسليمه. تُرسل الصورة إلى الشركة ولا تُحفظ على هاتفك."
+  },
+  "proof_takePhoto": {
+    "en": "Take photo",
+    "ar": "التقاط صورة"
+  },
+  "proof_retake": {
+    "en": "Retake",
+    "ar": "إعادة التقاط"
+  },
+  "proof_usePhoto": {
+    "en": "Use photo",
+    "ar": "استخدام الصورة"
+  },
+  "proof_photoReady": {
+    "en": "Photo ready. It is uploaded when you confirm.",
+    "ar": "الصورة جاهزة، تُرفع عند التأكيد."
+  },
+  "proof_uploaded": {
+    "en": "Photo uploaded.",
+    "ar": "رُفعت الصورة."
+  },
+  "proof_uploading": {
+    "en": "Uploading the photo…",
+    "ar": "جارٍ رفع الصورة…"
+  },
+  "proof_uploadFailed": {
+    "en": "The photo could not be uploaded. It is still here; try again.",
+    "ar": "تعذّر رفع الصورة. الصورة ما زالت هنا، أعد المحاولة."
+  },
+  "proof_uploadRejected": {
+    "en": "The server did not accept this photo. Take it again.",
+    "ar": "لم يقبل الخادم هذه الصورة. التقطها من جديد."
+  },
+  "proof_uploadNotNeeded": {
+    "en": "This photo is no longer needed. Go back and refresh the parcel.",
+    "ar": "لم تعد هذه الصورة مطلوبة. ارجع وحدّث الطرد."
+  },
+  "proof_needName": {
+    "en": "Enter the recipient's name first.",
+    "ar": "اكتب اسم المستلم أولاً."
+  },
+  "proof_needPhoto": {
+    "en": "Take the delivery photo first.",
+    "ar": "التقط صورة التسليم أولاً."
+  },
+  "proof_continue": {
+    "en": "Continue",
+    "ar": "متابعة"
+  },
+  "proof_photoExpired": {
+    "en": "The photo was removed to protect it because the app stayed in the background. Take it again.",
+    "ar": "حُذفت الصورة لحمايتها لأن التطبيق بقي في الخلفية. التقطها من جديد."
+  },
+  "proof_cameraTitle": {
+    "en": "Delivery photo",
+    "ar": "تصوير التسليم"
+  },
+  "proof_reviewTitle": {
+    "en": "Review photo",
+    "ar": "معاينة الصورة"
+  },
+  "proof_cameraStarting": {
+    "en": "Starting the camera…",
+    "ar": "جارٍ تشغيل الكاميرا…"
+  },
+  "proof_previewLabel": {
+    "en": "Camera preview",
+    "ar": "معاينة الكاميرا"
+  },
+  "proof_reviewLabel": {
+    "en": "The delivery photo taken",
+    "ar": "صورة التسليم الملتقطة"
+  },
+  "proof_capture": {
+    "en": "Take the photo",
+    "ar": "التقاط الصورة"
+  },
+  "proof_flashOn": {
+    "en": "Turn flash on",
+    "ar": "تشغيل الفلاش"
+  },
+  "proof_flashOff": {
+    "en": "Turn flash off",
+    "ar": "إيقاف الفلاش"
+  },
+  "proof_captureFailed": {
+    "en": "The photo could not be taken. Try again.",
+    "ar": "تعذّر التقاط الصورة. حاول مرة أخرى."
+  },
+  "proof_rationaleTitle": {
+    "en": "The camera is needed for the delivery photo",
+    "ar": "نحتاج الكاميرا لتصوير التسليم"
+  },
+  "proof_rationaleBody": {
+    "en": "The camera is used inside the app only to photograph the parcel at delivery. The app does not open your gallery or keep the photo on your phone.",
+    "ar": "تُستخدم الكاميرا داخل التطبيق فقط لتصوير الطرد عند التسليم. لا نصل إلى معرض الصور ولا نحفظ الصورة على هاتفك."
+  },
+  "proof_rationaleContinue": {
+    "en": "Continue",
+    "ar": "متابعة"
+  },
+  "proof_deniedTitle": {
+    "en": "Camera not allowed",
+    "ar": "لم يُسمح باستخدام الكاميرا"
+  },
+  "proof_deniedBody": {
+    "en": "This delivery needs a photo, which needs the camera. Allow it and try again.",
+    "ar": "لا يمكن إثبات هذا التسليم بصورة دون الكاميرا. اسمح بها ثم أعد المحاولة."
+  },
+  "proof_askAgain": {
+    "en": "Allow camera",
+    "ar": "السماح بالكاميرا"
+  },
+  "proof_openSettings": {
+    "en": "Open settings",
+    "ar": "فتح الإعدادات"
+  },
+  "proof_blockedTitle": {
+    "en": "The camera is blocked in the phone settings",
+    "ar": "الكاميرا مرفوضة في إعدادات الهاتف"
+  },
+  "proof_blockedBody": {
+    "en": "Open the app settings, allow the camera, then come back here.",
+    "ar": "افتح إعدادات التطبيق واسمح بالكاميرا، ثم ارجع إلى هنا."
+  },
+  "proof_unavailableTitle": {
+    "en": "No camera available",
+    "ar": "لا تتوفر كاميرا"
+  },
+  "proof_unavailableBody": {
+    "en": "This phone's camera cannot be used right now. Contact your company to complete the delivery.",
+    "ar": "لا يمكن تشغيل كاميرا هذا الهاتف الآن. تواصل مع الشركة لإتمام التسليم."
+  },
+  "proof_recorded": {
+    "en": "Delivery documented",
+    "ar": "تم توثيق التسليم"
+  },
+  "proof_recordedAt": {
+    "en": "Time",
+    "ar": "الوقت"
+  },
+  "proof_photoAttached": {
+    "en": "A delivery photo is attached.",
+    "ar": "أُرفقت صورة التسليم."
+  },
+  "proof_rejected": {
+    "en": "The proof of delivery was not accepted. Enter it again.",
+    "ar": "لم يُقبل إثبات التسليم. أعد إدخاله."
+  },
+  "proof_back": {
+    "en": "Back",
+    "ar": "رجوع"
+  }
+}

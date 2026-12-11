@@ -1305,3 +1305,20 @@ Owner decisions OD-235 (2.1–2.6, including the launch gate in DRIVER_APP_RELEA
 | OD-236 staff metadata and photo stream (COMPANY_ADMIN, OPERATIONS; audited; no-store) | `parcel-domain.ts` (`viewProofs`), `parcel-operations.repository.ts` (`details`, `proofPhoto`), `parcels.controller.ts` | "details carry proof metadata …" |
 | OD-236 retention purge with tombstone, idempotent; `npm run pod:purge` | `proofs.service.ts` (`purge`), `src/pod-purge.ts`, `package.json` | "purges files and metadata after the retention days …" (fake clock) |
 | OD-236 no personal data in logs | `proofs.service.ts`, `driver-proof.service.ts` | "no recipient name, tracking number or photo bytes reach the logs …" |
+
+## OD-237 - Driver app proof of delivery (`feature/driver-app-pod`, 2026-12-11)
+
+Layout: [DESIGN_SYSTEM_MOBILE.md](DESIGN_SYSTEM_MOBILE.md) §17. Tests: `apps/driver_app/test/proof/proof_rules_test.dart` (2), `proof_flow_test.dart` (15), `test/security/android_manifest_test.dart` (camera permissions, +1).
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-237 requirement parsing (absent or unknown = none) and the recorded proof on details | `lib/features/proof/proof_rules.dart`, `lib/features/tasks/data/task.dart` (`proofRequirement`, `RecordedProof`) | `proof_rules_test.dart`; "none or unknown …", "RECIPIENT_NAME …" (recorded proof) |
+| OD-237 proof screen: name rules (Arabic and Latin, 2..80, trimmed), PHOTO section, primary with reasons | `lib/features/proof/proof_page.dart` | `proof_rules_test.dart`; "RECIPIENT_NAME …", "PHOTO …" |
+| OD-237 in-app camera (back camera, 64dp capture, flash when present, preview, retake, use) behind `ProofCamera` | `lib/features/proof/camera_page.dart`, `proof_devices.dart` (`PluginProofCamera`, `camera` 0.12.2) | "PHOTO: … capture, preview, retake, use …" with a fake camera |
+| OD-237 camera permission: rationale, denied, blocked, no camera, never a crash | `camera_page.dart`, `proof_devices.dart` (`PluginCameraPermission`) | "rationale before the system prompt …", "permanently denied …", "no camera …" |
+| OD-237 compression 1280 px / JPEG 80 / no metadata, under 1.5 MB | `proof_devices.dart` (`ChannelPhotoCompressor`, `checkedJpeg`), `MainActivity.kt` (`com.fleetora.driver/photo`) | "compression limits …" (the native re-encode is checked on a phone, DRIVER_APP_TEST_PLAN) |
+| OD-237 upload with progress, failure and manual retry with the same Idempotency-Key; delivered only with a valid proof | `proof_repository.dart`, `proof_page.dart`, `tasks_repository.dart` (`DeliveryProofInput`) | "PHOTO …" (multipart field, header), "a failed upload keeps the photo …", "a refused proof …" |
+| OD-237 order with COD: proof, then the COD dialog; one delivered call | `task_details_page.dart` (`_deliverWithProof`, `_confirmCod`) | "proof first, then the COD dialog …" |
+| OD-237 privacy: the photo is wiped on retake, back, cancel, after upload and after 60 s in the background; no files | `camera_page.dart`, `proof_page.dart`, `PluginProofCamera.capture` | "back from the proof screen wipes the photo …", "a photo left more than 60 s …", "PHOTO …" (wiped after upload) |
+| OD-237 manifest: `CAMERA` only, plugin audio and storage removed, camera not required | `android/app/src/main/AndroidManifest.xml` | `android_manifest_test.dart` |
+| OD-166 200% text at 360dp (AR/EN) and the TalkBack walk | as above | "ar/en: the proof screen and the camera states do not overflow", "the TalkBack walk passes …"; screens reviewed in three passes (`tool/screens/render_screens_test.dart`) |

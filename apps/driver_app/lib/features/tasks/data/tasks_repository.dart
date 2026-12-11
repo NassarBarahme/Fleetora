@@ -30,11 +30,14 @@ abstract interface class TasksRepository {
   /// DRIVER_API_V1 §3.3. Each write sends the parcel's current [revision] and
   /// returns the updated ParcelDetail. Never replayed automatically.
   Future<ParcelDetail> startDelivery(String id, {required int revision});
+
+  /// [proof] is sent only when the parcel needs one (DRIVER_API_V1 §11.3).
   Future<ParcelDetail> delivered(
     String id, {
     required int revision,
     String? note,
     CodCollection? collection,
+    DeliveryProofInput? proof,
   });
   Future<ParcelDetail> failed(
     String id, {
@@ -69,6 +72,14 @@ class CodCollection {
   final String amount;
   final String currency;
   final String idempotencyKey;
+}
+
+/// The proof sent with a delivery (OD-235): the recipient's name and, for a
+/// PHOTO requirement, the id of the uploaded photo.
+class DeliveryProofInput {
+  const DeliveryProofInput({required this.recipientName, this.proofId});
+  final String recipientName;
+  final String? proofId;
 }
 
 /// Longest note the server accepts (DRIVER_API_V1 §3.3).
@@ -147,6 +158,7 @@ class ApiTasksRepository implements TasksRepository {
     required int revision,
     String? note,
     CodCollection? collection,
+    DeliveryProofInput? proof,
   }) => _write(id, 'delivered', {
     'revision': revision,
     'note': ?note,
@@ -154,6 +166,10 @@ class ApiTasksRepository implements TasksRepository {
       'amount': collection.amount,
       'currency': collection.currency,
       'idempotencyKey': collection.idempotencyKey,
+    },
+    if (proof != null) ...{
+      'recipientName': proof.recipientName,
+      'proofId': ?proof.proofId,
     },
   });
 
@@ -270,6 +286,7 @@ class MockTasksRepository implements TasksRepository {
     required int revision,
     String? note,
     CodCollection? collection,
+    DeliveryProofInput? proof,
   }) async {
     // The server checks the key first: a replay returns the parcel as it is.
     final request = collection == null
