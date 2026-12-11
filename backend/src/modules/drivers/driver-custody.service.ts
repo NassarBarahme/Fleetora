@@ -14,6 +14,7 @@ import type { TokenPayload } from '../auth/token/token.payload.js';
 import { enterCompany } from '../companies/company-access.gate.js';
 import type { ParcelRow, ParcelTransaction } from '../parcels/parcel-store.js';
 import { ParcelStore, now } from '../parcels/parcel-store.js';
+import { custodyHeld, releaseCustodyHold } from '../parcels/custody-hold.js';
 import { custodyTrackingInput } from './driver-custody-input.js';
 import type {
   CustodyBatchDto,
@@ -143,9 +144,10 @@ export class DriverCustodyService {
         });
         if (!gate.decision.allowed) throw new UnauthorizedException();
         const workerId = await lockActiveDriver(this.prisma, tx, actor, companyId);
+        const switchOn = gate.company?.requireCustodyBeforeStart === true;
         const results: CustodyItemResult[] = [];
         for (const item of items)
-          results.push(await this.decide(tx, actor, companyId, workerId, item, source));
+          results.push(await this.decide(tx, actor, companyId, workerId, item, source, switchOn));
         return results;
       });
     } catch (error: unknown) {
@@ -169,6 +171,7 @@ export class DriverCustodyService {
     workerId: string,
     item: CustodyItemDto,
     source: CustodySource,
+    switchOn: boolean,
   ): Promise<CustodyItemResult> {
     const typed = item.trackingNumber.trim();
     const input = custodyTrackingInput(typed);
@@ -184,7 +187,9 @@ export class DriverCustodyService {
       revision: parcel.revision,
     };
     // Checked before the revision, so a retry of a confirmation that won replays.
-    if (parcel.custody === 'DRIVER') return { ...found, result: 'ALREADY_CONFIRMED' };
+    // OD-234: a staff move under the switch is held until this confirmation.
+    const held = switchOn && (await custodyHeld(tx.orm.public, parcel));
+    if (parcel.custody === 'DRIVER' && !held) return { ...found, result: 'ALREADY_CONFIRMED' };
     if (!RECEIVABLE_STATUSES.includes(parcel.status)) return { ...found, result: 'NOT_READY' };
     if (item.revision !== undefined && item.revision !== parcel.revision)
       return { ...found, result: 'REVISION_CONFLICT' };
@@ -201,6 +206,7 @@ export class DriverCustodyService {
       responsibleActorId: actor.sub,
     });
     if (!updated) return { ...found, result: 'REVISION_CONFLICT' };
+    if (held) await releaseCustodyHold(tx, parcel);
     await this.store.event(
       tx,
       updated,

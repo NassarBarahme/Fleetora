@@ -419,6 +419,7 @@ model Company {
   allocations SettlementAllocation[]
   payments SettlementPayment[] @relation("SettlementPaymentCompany")
   monetaryRequests MonetaryRequest[]
+  custodyHolds ShipmentCustodyHold[]
 
   @@map("companies")
   currencyCodCollections CodCollection[] @relation("CodCollectionCompanyCurrency")
@@ -774,6 +775,7 @@ model Shipment {
   requester  User              @relation("ShipmentRequestedBy", fields: [requestedBy], references: [id])
   worker     Worker?           @relation("ShipmentFulfilledBy", fields: [workerId, companyId], references: [id, companyId])
   history    ShipmentHistory[]
+  custodyHold ShipmentCustodyHold?
   proof      ProofOfDelivery?
   executions AIExecution[]
   merchant Merchant? @relation(fields: [merchantId, companyId], references: [id, companyId], onDelete: Restrict)
@@ -794,6 +796,24 @@ model Shipment {
   @@map("shipments")
   @@check(expression: "\"currency\" IN ('ILS','USD','EUR','JOD') AND \"feePayer\" IN ('MERCHANT','CUSTOMER') AND \"returnFeePolicy\" IN ('NONE','ON_MERCHANT_HANDOFF')", name:"shipment_fee_policy")
   @@check(expression: "(\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" IS NOT NULL AND \"longitude\" IS NOT NULL AND \"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)", name:"shipment_coordinates")
+}
+
+// OD-234: with requireCustodyBeforeStart on, a staff location move that places a parcel with
+// its driver is not a receipt confirmation. The hold holds while the parcel keeps this status
+// and attempt count in DRIVER custody; the driver's confirmation or an admin override removes it.
+model ShipmentCustodyHold {
+  shipmentId String @id
+  companyId String
+  status String
+  attemptCount Int
+  actorId String
+  createdAt DateTime @default(now())
+  shipment Shipment @relation(fields: [shipmentId, companyId], references: [id, companyId], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@unique([shipmentId, companyId])
+  @@index([companyId])
+  @@check(expression: "\"attemptCount\" >= 0", name: "shipment_custody_hold_attempts")
+  @@map("shipment_custody_holds")
 }
 
 model ShipmentHistory {

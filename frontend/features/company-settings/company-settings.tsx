@@ -16,6 +16,7 @@ import { companyErrors } from "@/features/companies/company-copy";
 import { HeadquartersCard } from "@/features/company-hq/hq-card";
 import { onHeadquartersEditorRequest } from "@/features/company-hq/hq-client";
 import { BrandingSection } from "./branding-section";
+import { CustodySection } from "./custody-section";
 import { PROFILE_FORM_ID, ProfileSection } from "./profile-section";
 import { SettingsHeader } from "./settings-header";
 import { SubscriptionSection, type UsageState } from "./subscription-section";
@@ -118,6 +119,8 @@ function Settings() {
     { id: "profile", label: c("Profile", "بيانات الشركة"), content: <ProfileSection company={company} values={draft} onChange={setDraft} onSubmit={() => void save()} disabled={busy || readOnly}
       notice={readOnly ? c("The company is read-only, so its details cannot be changed.", "الشركة للقراءة فقط، لذلك لا يمكن تعديل بياناتها.") : notice} /> },
     { id: "headquarters", label: c("Headquarters", "المقر"), content: <HeadquartersCard user={user} /> },
+    // OD-234: setCompany only, so unsaved profile edits stay in the form.
+    { id: "custody", label: c("Custody", "العهدة"), content: <CustodySection company={company} readOnly={readOnly} onSaved={setCompany} /> },
     { id: "subscription", label: c("Subscription", "الاشتراك"), content: <SubscriptionSection company={company} subscription={user.company?.subscription} usage={usage} retry={() => { setUsage({ status: "loading" }); setUsageKey(value => value + 1); }} /> },
   ];
   return <main className="mx-auto max-w-5xl space-y-6">

@@ -10,6 +10,8 @@ export type Company = {
   email?: string | null;
   website?: string | null;
   taxNumber?: string | null;
+  /** OD-232/OD-234: the driver custody switch (company profile responses). */
+  requireCustodyBeforeStart?: boolean;
   approvalStatus: "PENDING" | "ACTIVE" | "REJECTED";
   suspended: boolean;
   status: string;
@@ -76,6 +78,7 @@ export function isCompany(value: unknown): value is Company {
     (value.phone === null || typeof value.phone === "string") &&
     (value.address === null || typeof value.address === "string") &&
     [value.email, value.website, value.taxNumber].every((text) => text === undefined || text === null || typeof text === "string") &&
+    (value.requireCustodyBeforeStart === undefined || typeof value.requireCustodyBeforeStart === "boolean") &&
     ["PENDING", "ACTIVE", "REJECTED"].includes(String(value.approvalStatus)) &&
     typeof value.suspended === "boolean" &&
     typeof value.status === "string" &&

@@ -21,6 +21,7 @@ import {
   type ParcelTransaction,
 } from '../parcels/parcel-store.js';
 import { recordCodCollection } from '../parcels/cod-collection.js';
+import { custodyHeld } from '../parcels/custody-hold.js';
 import {
   assertCollectible,
   deliveryPayloadHash,
@@ -273,10 +274,12 @@ export class DriverParcelService {
           });
         // OD-232: with the company switch on, start-delivery needs the custody the
         // driver confirmed (or an admin override); off keeps OD-116 exactly.
+        // OD-234: a staff move to the driver under the switch is not enough.
         if (
           action === 'start-delivery' &&
           gate.company?.requireCustodyBeforeStart &&
-          parcel.custody !== 'DRIVER'
+          (parcel.custody !== 'DRIVER' ||
+            (await custodyHeld(tx.orm.public, parcel)))
         )
           throw new ConflictException({
             message: 'Confirm receipt of this parcel before starting delivery',

@@ -3,13 +3,14 @@ import { SETTINGS_SECTIONS, sectionFromHash } from "./settings-sections";
 import { isProfileDirty, profilePayload, profileValuesOf } from "./settings-form";
 import { guardedNavigation } from "./leave-guard";
 
-test("OD-211 sections are Branding, Profile, Headquarters, Subscription, with no Operations or Notifications", () => {
-  expect([...SETTINGS_SECTIONS]).toEqual(["branding", "profile", "headquarters", "subscription"]);
+test("OD-211 sections are Branding, Profile, Headquarters, Custody (OD-234), Subscription, with no Operations or Notifications", () => {
+  expect([...SETTINGS_SECTIONS]).toEqual(["branding", "profile", "headquarters", "custody", "subscription"]);
 });
 
 test("the URL hash selects a section; unknown or empty hashes fall back to the first section", () => {
   expect(sectionFromHash("#headquarters")).toBe("headquarters");
   expect(sectionFromHash("#subscription")).toBe("subscription");
+  expect(sectionFromHash("#custody")).toBe("custody");
   expect(sectionFromHash("headquarters")).toBe("headquarters");
   expect(sectionFromHash("")).toBe("branding");
   expect(sectionFromHash("#operations")).toBe("branding");

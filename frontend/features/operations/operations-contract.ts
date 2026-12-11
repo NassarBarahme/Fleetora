@@ -1,4 +1,5 @@
 import { parseMerchantJourney, type MerchantJourney } from "@/features/merchants/merchant-journey";
+import { readCustody, type CustodyInfo } from "@/features/custody/custody-model";
 import { validMoneyInput } from "./money";
 import type { AttentionCounts, DashboardActivity } from "./today-work";
 import { PARCEL_LIST_STATUSES, bulkFailureReason, type BulkFailureReason } from "./parcels-list";
@@ -34,7 +35,9 @@ export type Operation = {
     | "cancel"
     | "payment"
     | "reversal"
-    | "bulkAssignment";
+    | "bulkAssignment"
+    /** OD-231/OD-234: COMPANY_ADMIN custody override with a reason. */
+    | "custody-override";
   query?: Record<string, string>;
   input?: Record<string, unknown>;
 };
@@ -113,6 +116,8 @@ export type HistoryEvent = {
   newWorkerName: string | null;
   reason: string | null;
   note: string | null;
+  /** OD-230/OD-231: MANUAL, SCAN or ADMIN_OVERRIDE on custody events; null otherwise. */
+  source?: string | null;
   changes: HistoryChange[];
 };
 export type Data =
@@ -154,6 +159,8 @@ export type Data =
       actions: ParcelRowActions;
       /** OD-156: delivery needs the collection, recorded by a Company Admin. */
       deliveryRequiresCollection: boolean;
+      /** OD-234: staff only; null when the switch is off and nothing was recorded. */
+      custody: CustodyInfo | null;
     }
   | { kind: "settlement"; settlement: Row; lines: Row[]; payments: Row[] }
   | { kind: "preview"; preview: Row; lines: Row[] }
@@ -541,7 +548,8 @@ export function readHistoryEvent(value: unknown): HistoryEvent | null {
       return null;
     changes.push({ field: change.field, from, to });
   }
-  if (actor === undefined || text.some((item) => item === undefined))
+  const source = value.source === undefined ? null : optionalText(value.source);
+  if (actor === undefined || source === undefined || text.some((item) => item === undefined))
     return null;
   const [
     occurredAt,
@@ -567,6 +575,7 @@ export function readHistoryEvent(value: unknown): HistoryEvent | null {
     newWorkerName,
     reason,
     note,
+    source,
     changes,
   };
 }
@@ -923,8 +932,10 @@ export function parseData(
       returnRecord =
         value.returnRecord === null ? null : readFinancial(value.returnRecord);
     const actions = readRowActions(value.actions);
+    const custody = readCustody(value.custody);
     return parcel &&
       actions &&
+      custody !== "invalid" &&
       parcel.id === operation.id &&
       events &&
       attempts &&
@@ -943,6 +954,7 @@ export function parseData(
           allowedTransitions: value.allowedTransitions,
           actions,
           deliveryRequiresCollection: value.deliveryRequiresCollection === true,
+          custody,
         }
       : null;
   }
@@ -1015,6 +1027,7 @@ export function writeFields(operation: Operation): Record<string, unknown> {
     "parcels:assignment": ["revision", "workerId", "note"],
     "parcels:bulkAssignment": ["workerId", "items", "note"],
     "parcels:attempts": ["revision", "outcome", "reason", "note"],
+    "parcels:custody-override": ["revision", "reason"],
     "parcels:location": [
       "revision",
       "custody",
@@ -1116,6 +1129,7 @@ export function operationEndpoint(operation: Operation): string | null {
       "assignment",
       "attempts",
       "location",
+      "custody-override",
     ],
     returns: ["create", "transition"],
     collections: ["create", "remittance"],
