@@ -30,8 +30,8 @@ export function UserMenu({ user }: { user: SessionUser }) {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" aria-label={`${t("Account menu")}: ${user.name}`} className="min-h-10 min-w-10 max-w-64 gap-2 px-2 text-foreground hover:bg-accent focus-visible:ring-offset-surface">
           <UserRound aria-hidden="true" className="size-5" />
-          <bdi className="hidden min-w-0 truncate text-start lg:block">{user.name}</bdi>
-          <ChevronDown aria-hidden="true" className="hidden size-4 lg:block" />
+          <bdi className="hidden min-w-0 truncate text-start xl:block">{user.name}</bdi>
+          <ChevronDown aria-hidden="true" className="hidden size-4 xl:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-var(--space-6))]">

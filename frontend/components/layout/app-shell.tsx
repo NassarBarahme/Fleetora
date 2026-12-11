@@ -15,6 +15,9 @@ import { canAccessWorkspaceRoute, canCreateParcels, matchesWorkspaceRoute, works
 import styles from "./app-shell.module.css";
 import { BannerSlot } from "./banner-slot";
 import { UserMenu } from "./user-menu";
+import { GlobalSearch } from "./global-search";
+import { RequestsBadge, RequestsNavLink } from "./requests-badge";
+import { useRequestCount } from "@/features/search/use-request-counts";
 import { roleLabelFor } from "./role-label";
 
 type NavigationItem = {
@@ -184,7 +187,7 @@ function LanguageChoice() {
 }
 
 /** The account block of the mobile navigation (below 1024px); the desktop equivalent is the header user menu. */
-function MobileAccount({ user, accountActions, onNavigate }: { user: SessionUser; accountActions: ReactNode; onNavigate?: () => void }) {
+function MobileAccount({ user, accountActions, requests, onNavigate }: { user: SessionUser; accountActions: ReactNode; requests: number | null; onNavigate?: () => void }) {
   const { t } = useLocale();
   return (
     <div className="min-w-0 shrink-0 border-t border-sidebar-border px-3 pt-3">
@@ -195,6 +198,7 @@ function MobileAccount({ user, accountActions, onNavigate }: { user: SessionUser
           <p className="mt-1 truncate text-xs text-sidebar-muted">{roleLabelFor(user, t)}</p>
         </div>
       </div>
+      <RequestsNavLink total={requests} onNavigate={onNavigate} />
       <NavigationLink item={{ href: "/app/account", label: "Account & security", icon: Settings2, group: null }} onNavigate={onNavigate} />
       <LanguageChoice />
       {accountActions}
@@ -203,7 +207,7 @@ function MobileAccount({ user, accountActions, onNavigate }: { user: SessionUser
   );
 }
 
-function MobileNavigation({ user, accountActions }: { user: SessionUser; accountActions: ReactNode }) {
+function MobileNavigation({ user, accountActions, requests }: { user: SessionUser; accountActions: ReactNode; requests: number | null }) {
   const { t } = useLocale();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -264,7 +268,7 @@ function MobileNavigation({ user, accountActions }: { user: SessionUser; account
             </Button>
           </div>
           <WorkspaceNavigation user={user} onNavigate={() => setOpen(false)} />
-          <MobileAccount user={user} accountActions={accountActions} onNavigate={() => setOpen(false)} />
+          <MobileAccount user={user} accountActions={accountActions} requests={requests} onNavigate={() => setOpen(false)} />
         </div>
       </dialog>
     </>
@@ -307,6 +311,7 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
   const allowed = canAccessWorkspaceRoute(user, pathname);
   const mapPage = pathname === "/app/live-map";
   const companyName = user.company?.name;
+  const requests = useRequestCount(user);
   useEffect(() => {
     document.title = `${pageTitle} | ${companyName ?? "Fleetora"}`;
     document.documentElement.lang = locale;
@@ -325,10 +330,12 @@ export function AppShell({ user, accountActions, children }: { user: SessionUser
         <header className="flex h-16 shrink-0 items-center border-b border-border bg-surface px-4 text-foreground sm:px-6 lg:px-8">
           <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
             <div className="shrink-0 lg:hidden">
-              <MobileNavigation user={user} accountActions={accountActions} />
+              <MobileNavigation user={user} accountActions={accountActions} requests={requests} />
             </div>
             <h1 className={styles.headerTitle} title={pageTitle}>{pageTitle}</h1>
-            <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+            <GlobalSearch user={user} />
+            <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+              <RequestsBadge total={requests} />
               {canCreateParcels(user) && <NewParcelAction />}
               <div className="hidden lg:block">
                 <UserMenu user={user} />
