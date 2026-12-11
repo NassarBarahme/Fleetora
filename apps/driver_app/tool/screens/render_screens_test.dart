@@ -131,6 +131,43 @@ List<Map<String, Object?>> _history() => [
   ),
 ];
 
+List<Map<String, Object?>> _pending() => [
+  {
+    'parcelId': 'p-0002',
+    'trackingNumber': '5448604107',
+    'status': 'ASSIGNED',
+    'priority': 'URGENT',
+    'recipientName':
+        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+    'destinationLocality': 'نابلس',
+    'destinationArea': 'رفيديا',
+    'pieces': 1,
+    'revision': 1,
+  },
+  {
+    'parcelId': 'p-0004',
+    'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
+    'status': 'ASSIGNED',
+    'priority': 'NORMAL',
+    'recipientName': 'محمود دويكات',
+    'destinationLocality': 'جنين',
+    'destinationArea': 'المركز',
+    'pieces': 2,
+    'revision': 1,
+  },
+  {
+    'parcelId': 'p-0005',
+    'trackingNumber': '1234567897',
+    'status': 'FAILED_DELIVERY',
+    'priority': 'NORMAL',
+    'recipientName': 'تسنيم مرعي',
+    'destinationLocality': 'طولكرم',
+    'destinationArea': null,
+    'pieces': 1,
+    'revision': 2,
+  },
+];
+
 class _Scene {
   _Scene(
     this.backend, {
@@ -139,6 +176,7 @@ class _Scene {
     this.tasks,
     this.history,
     this.config,
+    this.custody,
   });
   final FakeBackend backend;
   final bool suspended;
@@ -146,6 +184,8 @@ class _Scene {
   final List<Map<String, Object?>>? tasks;
   final List<Map<String, Object?>>? history;
   final Map<String, Object?>? config;
+  final List<Map<String, Object?>>? custody;
+  final held = <Object?>{};
   final harness = SharingHarness()..now = historyNow;
 
   List<Override> get sceneOverrides => [
@@ -184,6 +224,43 @@ class _Scene {
       ..on('GET /driver/tasks/history', serveHistory(history ?? _history()))
       ..on('GET /driver/summary/day', (_) => ok(daySummaryJson()))
       ..on('GET $appConfigPath', (_) => ok(config ?? appConfigJson()))
+      // OD-233: three parcels wait for receipt, one with a long FL- number.
+      ..on('GET /driver/custody/pending', (_) {
+        final items = [
+          for (final item in custody ?? _pending())
+            if (!held.contains(item['trackingNumber'])) item,
+        ];
+        return ok({
+          'items': items,
+          'total': items.length,
+          'page': 1,
+          'pageSize': 100,
+        });
+      })
+      ..on('POST /driver/custody/confirm-batch', (call) {
+        final items = ((call.body! as Map)['items']! as List)
+            .cast<Map<String, Object?>>();
+        for (final (i, item) in items.indexed) {
+          if (i % 4 == 0 || i % 4 == 3) held.add(item['trackingNumber']);
+        }
+        return ok({
+          'results': [
+            for (final (i, item) in items.indexed)
+              {
+                'trackingNumber': item['trackingNumber'],
+                'result': const [
+                  'CONFIRMED',
+                  'NOT_FOUND_OR_NOT_YOURS',
+                  'NOT_READY',
+                  'ALREADY_CONFIRMED',
+                ][i % 4],
+                'parcelId': null,
+                'revision': null,
+              },
+          ],
+          'confirmed': 1,
+        });
+      })
       ..on(
         'GET /driver/parcels/p-0001',
         (_) => ok({
@@ -337,6 +414,128 @@ void main() {
             .last,
       );
       await _shot(tester, 'cod_off_$suffix');
+    });
+
+    testWidgets('receive $suffix', (tester) async {
+      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
+      await _shot(tester, 'tasks_strip_$suffix');
+      await tester.tap(find.byKey(const Key('custody.strip')));
+      await _shot(tester, 'receive_$suffix');
+      await tester.enterText(
+        find.byKey(const Key('custody.field')),
+        '5448604108',
+      );
+      await _shot(tester, 'receive_invalid_$suffix');
+      await tester.enterText(find.byKey(const Key('custody.field')), '7');
+      await tester.enterText(find.byKey(const Key('custody.field')), '');
+      await tester.tap(find.byKey(const Key('custody.selectAll')));
+      await tester.pumpAndSettle();
+      await _shot(tester, 'receive_selected_$suffix');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ActionBar),
+          matching: find.byType(FleetoraButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _shot(tester, 'receive_confirm_dialog_$suffix');
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FleetoraButton),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await _shot(tester, 'receive_results_$suffix');
+      await tester.fling(
+        find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .last,
+        const Offset(0, -4000),
+        4000,
+      );
+      await _shot(tester, 'receive_results_end_$suffix');
+    });
+
+    testWidgets('custody notice details $suffix', (tester) async {
+      final backend = FakeBackend();
+      final scene = _Scene(
+        backend,
+        config: {
+          ...appConfigJson(),
+          'flags': {
+            'codDeliveryEnabled': true,
+            'requireCustodyBeforeStart': true,
+          },
+        },
+        custody: [
+          {..._pending().first, 'parcelId': 'p-0001'},
+        ],
+      );
+      await _pump(tester, scene, locale: locale, scale: scale);
+      backend.on(
+        'GET /driver/parcels/p-0001',
+        (_) => ok({
+          ...parcelJson(1, status: 'ASSIGNED'),
+          'trackingNumber': '5448604107',
+          'recipientName': 'تسنيم مرعي',
+          'amountToCollect': '0.00',
+        }),
+      );
+      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
+      await _shot(tester, 'custody_notice_$suffix');
+    });
+
+    testWidgets('custody required dialog $suffix', (tester) async {
+      final backend = FakeBackend();
+      await _pump(tester, _Scene(backend), locale: locale, scale: scale);
+      backend
+        ..on(
+          'GET /driver/parcels/p-0001',
+          (_) => ok({
+            ...parcelJson(1, status: 'ASSIGNED'),
+            'trackingNumber': '5448604107',
+            'recipientName': 'تسنيم مرعي',
+            'amountToCollect': '0.00',
+          }),
+        )
+        ..on(
+          'POST /driver/parcels/p-0001/start-delivery',
+          (_) => refuse(409, code: 'CUSTODY_REQUIRED'),
+        );
+      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ActionBar),
+          matching: find.byType(FleetoraButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FleetoraButton),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      await _shot(tester, 'custody_required_dialog_$suffix');
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FleetoraButton),
+            )
+            .last,
+      );
+      await _shot(tester, 'receive_prefilled_$suffix');
     });
 
     if (scale != 1.0) continue;

@@ -1,7 +1,7 @@
 # Driver backlog — deferred items
 
 - **Status:** deferred, not scheduled. Each item needs its own task and, where marked, an owner decision before work starts.
-- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232).
+- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232). Item 42 added 2026-12-11 (`feature/driver-app-custody`, OD-233).
 
 | # | Item | Where | Notes |
 | --- | --- | --- | --- |
@@ -45,3 +45,4 @@
 | 39 | Admin web UI for the custody switch and the override | `frontend/` company settings and parcel details | OD-232 `PATCH /company/settings/custody` (toggle, COMPANY_ADMIN) and OD-231 `POST /parcels/:id/custody-override` (action with a mandatory reason, COMPANY_ADMIN) have no UI yet. The history already shows both with the existing sentences; a label for `source` is optional. |
 | 40 | Camera scanner for tracking numbers | driver app | OD-229 decision 1.1: manual entry first. Needs a package review (size, licence, Play services), the camera permission asked only on tap, and new Data safety answers. The API already accepts `source: "SCAN"` (OD-230); the app has a `ScanSource` hook for it. |
 | 41 | Staff `location` endpoint still sets DRIVER custody | `POST /parcels/:id/location` | OD-232 open owner decision: COMPANY_ADMIN, OPERATIONS and WAREHOUSE (from warehouse custody) can set DRIVER custody without the driver's confirmation or a reason, which also satisfies the custody switch. Phase 5 says it should stop; changing it changes the admin web. |
+| 42 | Receive parcels shows the first 100 waiting parcels | driver app `pendingCustodyProvider` | The strip shows the server's total. The screen lists page 1 of `GET /driver/custody/pending` with `pageSize=100` and does not page. A number beyond the first 100 can still be added by hand and confirmed. Paging is needed only if a driver ever waits for more than 100 parcels. |

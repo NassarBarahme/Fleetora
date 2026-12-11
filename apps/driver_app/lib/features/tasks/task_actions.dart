@@ -43,6 +43,7 @@ class ActionFailure {
     this.refreshIdentity = false,
     this.refreshList = false,
     this.codNotEnabled = false,
+    this.custodyRequired = false,
   });
 
   /// Copy key of the error, never the server's message.
@@ -59,6 +60,10 @@ class ActionFailure {
   /// 409 `COD_REQUIRED` with the full body: COD delivery is off for the
   /// company (OD-147). Confirm delivery stays disabled; no retry.
   final bool codNotEnabled;
+
+  /// 409 `CUSTODY_REQUIRED` (DRIVER_API_V1 §10.5, OD-233): the company needs
+  /// the receipt confirmed first; the screen offers Receive parcel.
+  final bool custodyRequired;
 }
 
 /// True when a write's outcome is unknown: the request may have been saved.
@@ -89,6 +94,10 @@ ActionFailure actionFailureOf(Object error) {
       messageKey: 'error_invalidTransition',
       reload: true,
       refreshList: true,
+    ),
+    'CUSTODY_REQUIRED' => const ActionFailure(
+      messageKey: 'custody_required',
+      custodyRequired: true,
     ),
     'COD_REQUIRED' => const ActionFailure(
       messageKey: 'error_codNotEnabled',

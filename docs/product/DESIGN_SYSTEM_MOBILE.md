@@ -341,3 +341,46 @@ No new color tokens: the icon and the splash use the existing `FleetoraColors.na
 | Launch screen before Android 12 | Navy with the pin at 144dp in the middle (`drawable/launch_background.xml`). |
 | After the first frame | The window behind Flutter is `background`, so there is no white or black flash. |
 | Source | `tools/driver_brand_assets.py` (standard-library Python) writes every asset; do not edit them by hand. Run `python tools/driver_brand_assets.py --preview <folder>` to see the icon at 48, 96 and 192 px. |
+
+## 16. Custody: entry strip and Receive parcels (OD-233)
+
+Every rule of §13.1 applies. Rendered at 360x800 dp in Arabic and English at 1.0, 1.3 and 2.0 and reviewed against this section.
+
+### 16.1 Entry strip on Tasks
+
+- Directly under the location strip: one full-width row of at least 48dp in the info tint. It has an outlined inventory icon, then "N طرود بانتظار استلامك" / "N parcels waiting for you to receive" ("طرد واحد بانتظار استلامك" for one), 14 semibold, and a chevron at the end. The chevron mirrors in RTL.
+- The whole row is one button stop, read as its text, and opens Receive parcels.
+- It is shown only when the server lists parcels waiting for the driver. It is absent while loading, when the list is empty, when the read fails, for a suspended driver and with sample data. It never becomes an error strip.
+
+### 16.2 Receive parcels ("استلام الطرود")
+
+1. **App bar:** back and the title.
+2. **Entry card** (a §13.1 card):
+   - The field is labelled "رقم التتبع". It is LTR with the number keyboard, and its placeholder is `544 860 4107`, LTR isolated.
+   - A keyboard icon button at the end switches to the letters keyboard for legacy `FL-` numbers and back.
+   - The input is grouped 3-3-4 while typing or pasting; spaces, dashes and Arabic-Indic digits are accepted.
+   - One line under the field, with icon and text, announced when it changes: "N من 10 أرقام" (muted), "رقم التتبع غير صحيح، تحقّق من الأرقام." (danger), "الرقم صحيح، اضغط إضافة." (success) or "هذا الرقم في القائمة بالفعل." (warning).
+   - "إضافة" / "Add" is a navy button, enabled only for a valid number. It sits beside the field at 100% text and goes under it, full width, from 130%.
+   - A Scan button appears under it only when a camera scanner is plugged in (§16.3).
+3. **Notices:**
+   - After a confirmation, a NoticeBox with the counts: "تم تأكيد: N. لم يُؤكَّد: M.", success tone when nothing failed, warning tone otherwise.
+   - A failed request shows a danger NoticeBox that says nothing was saved.
+4. **List:**
+   - The section label "بانتظار الاستلام", then a 48dp "تحديد الكل" row: a tri-state checkbox, with "المحدد: N من M" at the end.
+   - One compact card per parcel, 12dp apart. Each has a checkbox at the start and the tracking number in 14 semibold, LTR, 3-3-4. Legacy numbers wrap rather than lose characters.
+   - Under the number: the recipient name on one line and "locality · area" muted.
+   - A number added by hand shows "أُضيف يدويًا" and a remove button.
+   - After a confirmation, a result line with icon and text: success for confirmed or already confirmed (the checkbox becomes a check mark), warning for not ready or changed, danger for not found or not valid.
+   - Each card is one TalkBack stop with its checked state. Failed cards stay selected for a retry.
+5. **Docked ActionBar:** the amber primary "تأكيد استلام (N)" / "Confirm receipt (N)". It is disabled with the reason "اختر طرداً واحداً على الأقل." when nothing is selected, and it asks through the ConfirmDialog ("تأكيد الاستلام").
+6. **States:** loading uses the polite loading state. Empty: "لا توجد طرود بانتظار استلامك." with "يمكنك إضافة رقم تتبع يدويًا.". A failed list shows ErrorView with Try again. Manual entry works in every state.
+
+### 16.3 Scanner hook
+
+`ScanSource` (`lib/features/custody/scan_source.dart`) has `wire` (`MANUAL` or `SCAN`) and `read()`. Manual entry is the only source today. `cameraScanSourceProvider` is null in this release. A later branch overrides it, and the Scan button and the `SCAN` source then appear with no other change.
+
+### 16.4 Start delivery and custody
+
+- When the server answers start-delivery with `CUSTODY_REQUIRED`, a calm ConfirmDialog opens. It reads "يجب تأكيد استلام الطرد أولاً", then "أكّد أنك استلمت الطرد، ثم ابدأ التوصيل." with the tracking number, and its primary is "استلام الطرد". The primary opens Receive parcels with the number in the field.
+- When `flags.requireCustodyBeforeStart` is true and the parcel is in the pending list, Task details shows the same notice under the header block (warning NoticeBox with the inventory icon), followed by a full-width outline "استلام الطرد". Start delivery stays in the bar, disabled, with the same sentence (the §14.4 pattern).
+- When the flag is false or unknown, or the list is unknown, nothing changes.

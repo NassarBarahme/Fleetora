@@ -1,0 +1,158 @@
+{
+  "custody_title": {
+    "en": "Receive parcels",
+    "ar": "استلام الطرود"
+  },
+  "custody_stripOne": {
+    "en": "1 parcel waiting for you to receive",
+    "ar": "طرد واحد بانتظار استلامك"
+  },
+  "custody_stripMany": {
+    "en": "COUNT parcels waiting for you to receive",
+    "ar": "COUNT طرود بانتظار استلامك"
+  },
+  "custody_numberHint": {
+    "en": "544 860 4107",
+    "ar": "544 860 4107"
+  },
+  "custody_add": {
+    "en": "Add",
+    "ar": "إضافة"
+  },
+  "custody_digits": {
+    "en": "COUNT of 10 digits",
+    "ar": "COUNT من 10 أرقام"
+  },
+  "custody_invalid": {
+    "en": "This tracking number is not valid. Check the digits.",
+    "ar": "رقم التتبع غير صحيح، تحقّق من الأرقام."
+  },
+  "custody_ready": {
+    "en": "The number is valid. Tap Add.",
+    "ar": "الرقم صحيح، اضغط إضافة."
+  },
+  "custody_legacyIncomplete": {
+    "en": "Type the rest of the number.",
+    "ar": "أكمل رقم التتبع."
+  },
+  "custody_duplicate": {
+    "en": "This number is already in the list.",
+    "ar": "هذا الرقم في القائمة بالفعل."
+  },
+  "custody_keyboardLetters": {
+    "en": "Letters keyboard, for numbers that start with FL-",
+    "ar": "لوحة الأحرف، للأرقام التي تبدأ بـ FL-"
+  },
+  "custody_keyboardDigits": {
+    "en": "Number keyboard",
+    "ar": "لوحة الأرقام"
+  },
+  "custody_pending": {
+    "en": "Waiting for receipt",
+    "ar": "بانتظار الاستلام"
+  },
+  "custody_selectAll": {
+    "en": "Select all",
+    "ar": "تحديد الكل"
+  },
+  "custody_selected": {
+    "en": "Selected: COUNT of TOTAL",
+    "ar": "المحدد: COUNT من TOTAL"
+  },
+  "custody_confirm": {
+    "en": "Confirm receipt (COUNT)",
+    "ar": "تأكيد استلام (COUNT)"
+  },
+  "custody_confirmTitle": {
+    "en": "Confirm receipt",
+    "ar": "تأكيد الاستلام"
+  },
+  "custody_confirmConsequence": {
+    "en": "You confirm you physically received these parcels (COUNT). They become your custody.",
+    "ar": "تؤكّد أنك استلمت هذه الطرود فعلياً (COUNT). تصبح في عهدتك."
+  },
+  "custody_noneSelected": {
+    "en": "Select at least one parcel.",
+    "ar": "اختر طرداً واحداً على الأقل."
+  },
+  "custody_manual": {
+    "en": "Added by hand",
+    "ar": "أُضيف يدويًا"
+  },
+  "custody_remove": {
+    "en": "Remove number",
+    "ar": "إزالة الرقم"
+  },
+  "custody_empty": {
+    "en": "No parcels are waiting for you.",
+    "ar": "لا توجد طرود بانتظار استلامك."
+  },
+  "custody_emptyHint": {
+    "en": "You can still add a tracking number.",
+    "ar": "يمكنك إضافة رقم تتبع يدويًا."
+  },
+  "custody_loading": {
+    "en": "Loading parcels…",
+    "ar": "جارٍ تحميل الطرود…"
+  },
+  "custody_summary": {
+    "en": "Confirmed: CONFIRMED. Not confirmed: FAILED.",
+    "ar": "تم تأكيد: CONFIRMED. لم يُؤكَّد: FAILED."
+  },
+  "custody_done": {
+    "en": "Receipt confirmed for COUNT parcels.",
+    "ar": "تم تأكيد استلام الطرود (COUNT)."
+  },
+  "custody_failedRequest": {
+    "en": "Nothing was saved. The parcels stay selected so you can try again.",
+    "ar": "لم يُحفظ شيء. تبقى الطرود محددة لإعادة المحاولة."
+  },
+  "custody_resultLabel": {
+    "en": "Result: RESULT",
+    "ar": "النتيجة: RESULT"
+  },
+  "custody_result_CONFIRMED": {
+    "en": "Receipt confirmed",
+    "ar": "تم تأكيد الاستلام"
+  },
+  "custody_result_ALREADY_CONFIRMED": {
+    "en": "Already confirmed",
+    "ar": "مؤكَّد مسبقًا"
+  },
+  "custody_result_NOT_FOUND_OR_NOT_YOURS": {
+    "en": "Not found, or not your parcel",
+    "ar": "غير موجود أو ليس من طرودك"
+  },
+  "custody_result_INVALID_NUMBER": {
+    "en": "Not a valid tracking number",
+    "ar": "رقم تتبع غير صحيح"
+  },
+  "custody_result_NOT_READY": {
+    "en": "Can't be received in its current status",
+    "ar": "لا يمكن استلامه في حالته الحالية"
+  },
+  "custody_result_REVISION_CONFLICT": {
+    "en": "The parcel changed. Try again",
+    "ar": "تغيّر الطرد، أعد المحاولة"
+  },
+  "custody_required": {
+    "en": "Confirm receipt of this parcel first",
+    "ar": "يجب تأكيد استلام الطرد أولاً"
+  },
+  "custody_requiredBody": {
+    "en": "Confirm that you received the parcel, then start the delivery.",
+    "ar": "أكّد أنك استلمت الطرد، ثم ابدأ التوصيل."
+  },
+  "custody_receive": {
+    "en": "Receive parcel",
+    "ar": "استلام الطرد"
+  },
+  "custody_scan": {
+    "en": "Scan code",
+    "ar": "مسح الرمز"
+  },
+  "custody_pieces": {
+    "en": "Pieces: COUNT",
+    "ar": "القطع: COUNT"
+  }
+}
