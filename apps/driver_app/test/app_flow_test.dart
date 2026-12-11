@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
+import 'support/ui.dart';
 import 'support/task_fixtures.dart';
 
 final phoneField = find.byKey(const Key('login.phone'));
@@ -267,12 +268,7 @@ void main() {
         ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}));
       final store = MemoryTokens(Tokens.fromJson(tokenPair('1')));
       await pumpApp(tester, backend, store);
-      await tester.tap(find.text('Profile').last);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Log out'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Log out'));
-      await tester.pumpAndSettle();
+      await signOutFromProfile(tester);
       expect(backend.calls.last.path, '/driver/auth/logout');
       expect(backend.calls.last.bearer, 'refresh-1');
       expect(find.text('Driver sign in'), findsOneWidget);
@@ -297,7 +293,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
       );
       expect(find.text('Your account is no longer active'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const Key('shell.nav')), findsNothing);
       expect(backend.paths, isNot(contains('GET /driver/tasks')));
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
@@ -331,7 +327,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
       );
       expect(find.textContaining('Your account is suspended.'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const Key('shell.nav')), findsOneWidget);
     });
   });
 
@@ -384,16 +380,15 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
         settle: false,
       );
-      // The spinner never settles: pump frames until the tasks route is up.
-      final tasksLoading = find.text('Loading your tasks…');
+      // Pump frames until the tasks route is up: three skeleton cards,
+      // announced once as loading (OD-166).
+      final tasksLoading = find.byKey(const Key('tasks.skeletons'));
       for (var i = 0; i < 20 && tasksLoading.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        find.widgetWithText(LoadingState, 'Loading your tasks…'),
-        findsOneWidget,
-      );
+      expect(tasksLoading, findsOneWidget);
+      expect(find.bySemanticsLabel('Loading your tasks…'), findsOneWidget);
       expect(find.byType(EmptyState), findsNothing);
       pending.complete(emptyTasks());
       await tester.pumpAndSettle();
@@ -564,7 +559,7 @@ void main() {
       final phone = tester.widget<Text>(find.text('059 910 0202'));
       expect(phone.textDirection, TextDirection.ltr);
       expect(
-        Directionality.of(tester.element(find.text('رقم الهاتف'))),
+        Directionality.of(tester.element(find.text('059 910 0202'))),
         TextDirection.rtl,
       );
       expect(tester.takeException(), isNull);

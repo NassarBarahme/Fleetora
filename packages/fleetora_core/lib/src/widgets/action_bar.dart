@@ -33,6 +33,7 @@ class ActionSpec {
     this.icon,
     this.disabledReason,
     this.confirmation,
+    this.variant,
   });
   final String label;
   final Future<void> Function() onPressed;
@@ -44,6 +45,10 @@ class ActionSpec {
 
   /// When set, pressing asks first and the dialog runs [onPressed] (OD-133).
   final ConfirmationSpec? confirmation;
+
+  /// The button variant (0.7.0); the bar's default when null: primary for
+  /// the primary action, secondary for the secondary one.
+  final FleetoraButtonVariant? variant;
 }
 
 /// Bottom action bar of a record screen (DESIGN_SYSTEM_MOBILE.md §8.2): the
@@ -104,7 +109,7 @@ class _ActionBarState extends State<ActionBar> {
         child: FleetoraButton(
           label: action.label,
           icon: action.icon,
-          variant: variant,
+          variant: action.variant ?? variant,
           expand: true,
           // The dialog shows its own progress; the bar shows it only for
           // actions that run directly.

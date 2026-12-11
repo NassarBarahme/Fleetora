@@ -82,6 +82,26 @@ void main() {
       expect(find.textContaining('حصّل ${String.fromCharCode(0x2066)}5.250 JOD${String.fromCharCode(0x2069)} نقدًا'), findsOneWidget);
     });
 
+    // DRIVER_BACKLOG 21 (OD-228): TalkBack reads the amount with the currency's
+    // name, not its sign or code, in both languages; the screen still shows it.
+    for (final (locale, currency, amount, spoken, shown) in [
+      (const Locale('en'), 'JOD', '5.250', 'Collect 5.250 Jordanian dinars in cash', 'JOD'),
+      (const Locale('en'), 'ILS', '12.5', 'Collect 12.50 shekels in cash', '₪'),
+      (const Locale('ar'), 'JOD', '5.250', 'حصّل 5.250 دينار أردني نقدًا', 'JOD'),
+      (const Locale('ar'), 'ILS', '12.5', 'حصّل 12.50 شيكل نقدًا', '₪'),
+    ]) {
+      testWidgets('${locale.languageCode} $currency: TalkBack reads "$spoken"', (tester) async {
+        final handle = tester.ensureSemantics();
+        await openCod(tester, backend, codDetail(amount, currency: currency), locale: locale);
+        final node = tester.getSemantics(find.byKey(const Key('confirmDialog.consequence')));
+        expect(node.label, startsWith(spoken));
+        expect(node.label, isNot(contains(shown)));
+        // Sighted drivers still see the amount as formatted (OD-123).
+        expect(find.textContaining(shown), findsOneWidget);
+        handle.dispose();
+      });
+    }
+
     testWidgets('Cancel sends nothing; a parcel with nothing to collect keeps the plain body', (tester) async {
       await openCod(tester, backend, codDetail('5.250', currency: 'JOD'));
       await confirmDialog(tester, 'Cancel');

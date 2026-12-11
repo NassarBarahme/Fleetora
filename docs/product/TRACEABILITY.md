@@ -1154,3 +1154,139 @@ Verification (2026-12-10): the new spec failed 22 of 29 before the code. Full is
 | OD-220 "New requests" count in the header (99+, hidden at zero), in the mobile navigation below 1024px, polled every 60 seconds and on window focus, no SSE; never requested for warehouse staff | `components/layout/requests-badge.tsx`, `features/search/use-request-counts.ts` | `global-search.browser.spec.ts` (roles, cap, zero, 60 s clock, focus); `search.action.spec.ts` |
 
 Verification (2026-12-10): backend unit 1850 passed (130 files); PostgreSQL integration (disposable PG18, all 40 specs): 581 passed, 1 skipped, 1 failed (`company-details` BR-049 plan aggregate, platform analytics, untouched by this change; it passes alone, 8 of 8, so it looks order-dependent); the new integration spec 8 of 8; `typecheck`, `typecheck:test`, lint clean. Frontend: `tsc`, `tsc -p tests/tsconfig.server.json`, ESLint, `test:actions` 879 passed (16 new). Browser: the new spec failed before the code and passes after, 17 of 17. Not run: the full browser suite and `next build` for this branch (the runs were stopped when the machine ran low on memory); the previous branch's full run is recorded above. Docker build and Flutter are left to CI.
+
+## OD-162 - Driver app security (`feature/driver-app-security`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Tokens only in platform secure storage (Keystore-wrapped AES-GCM), never in prefs, logs or dart-defines | core `DeviceTokenStore` (unchanged; reviewed) | `session_wipe_test.dart` (tokens removed); `redact_test.dart` (tokens never logged) |
+| Logging: redaction helper; release logs one redacted line, no stack; no Dio logger | `apps/driver_app/lib/core/security/redact.dart` (`redact`, `reportError`, `installErrorReporting`), `lib/main.dart` | `test/security/redact_test.dart` (7), `release_config_test.dart` "the app client has no Dio logger" |
+| Android: no backup, extraction rules excluding all domains, cleartext only in the debug config to 127.0.0.1 / 10.0.2.2 / localhost, only the launcher exported, minimum permissions, no background location | `android/app/src/main/AndroidManifest.xml`, `main/res/xml/data_extraction_rules.xml`, `main/res/xml/network_security_config.xml`, `debug/res/xml/network_security_config.xml`, `debug/AndroidManifest.xml` | `test/security/android_manifest_test.dart` (6) |
+| Release refuses a non-HTTPS API URL before any request; debug keeps HTTP | `lib/core/session/driver_session.dart` (`appConfigFrom`) | `release_config_test.dart` (2) |
+| Sign-out and session end (401 + refresh refused, 403 token mismatch, offboarded) leave no tokens, tasks, parcel data or sharing | existing session, sharing and autoDispose providers (already correct; now pinned by tests) | `test/security/session_wipe_test.dart` (4) |
+| Release build notes, threat model, open decisions D1–D4, release checklist, dependency review | [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) | profile build with `--obfuscate --split-debug-info` verified; release blocked by the signing guard by design |
+
+## OD-163..OD-165 - Driver app FLAG_SECURE, accessibility and performance (`feature/driver-app-a11y-perf`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-163 FLAG_SECURE on the window in release and profile, never debug; decided by the build type name | `apps/driver_app/android/app/src/main/kotlin/com/fleetora/driver/MainActivity.kt`, `android/app/build.gradle.kts` (`buildConfig = true`) | `test/security/secure_window_test.dart` (2); profile APK build compiles it; phone check in DRIVER_APP_TEST_PLAN (D) |
+| OD-164 pinning reconsidered before production, root detection rejected for now, app lock deferred to Phase 7 | documentation only: [DRIVER_APP_SECURITY.md](DRIVER_APP_SECURITY.md) §1, §3, §4, §6; DRIVER_BACKLOG 18 | — |
+| OD-165 every interactive element named, a header per screen, no repeated announcement, 48dp targets, text contrast (Arabic and English) | `lib/features/tasks/tasks_page.dart` (card as button), `task_details_page.dart` (section headers and field stops), `lib/features/location/sharing_card.dart` (reading order), `lib/core/widgets/feedback.dart` (language name in its locale) | `test/a11y/accessibility_test.dart` "TalkBack walk" (4: sign-in and tasks → details → COD dialog → failed sheet → toast → Profile, ar and en) |
+| OD-165 badges named (status, priority, outcome), tracking number digit by digit LTR, amounts with the currency's name | `lib/core/widgets/a11y.dart` (`NamedBadge`, `trackingNumberSemantics`, `moneySemantics`), `tracking_number_text.dart`, `MoneyText` in `feedback.dart`, copy keys `a11y_*` and `currency_*` | `accessibility_test.dart` (label checks), `test/tasks/task_card_test.dart` "a long FL- number … announced" |
+| OD-165 live regions: offline banner, toasts, dialog errors | core `ConnectionBanner`, SnackBar, `showConfirmDialog` (unchanged; verified) | `accessibility_test.dart` (banner and toast live regions) |
+| OD-165 200% text on Tasks, Task details, dialogs and the location card; reduced motion | layouts unchanged (verified) | `accessibility_test.dart` "200% text" (2), "reduced motion" (1); existing Tasks 200% tests |
+| OD-165 no re-read after the notification shade or a system dialog; account, parcel and sharing re-read only after the app was paused | `lib/app/app.dart` (`didChangeAppLifecycleState`) | `test/perf/perf_regression_test.dart` "requests on resume" (2); existing `resilience_test.dart` lifecycle test |
+| OD-165 moving the search cursor does not rebuild the task list | `lib/features/tasks/tasks_page.dart` (`_query`) | `perf_regression_test.dart` "moving the search cursor …" (1) |
+| OD-165 controllers, notifiers, painters, timers and the location stream are released | existing code (no leak found; now pinned by tests) | `test/perf/leak_test.dart` (3); measurements in `tool/perf/driver_perf_test.dart` (not in CI) |
+
+## OD-166 - Driver app redesign (`feature/driver-app-ui-redesign`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| One tab row = status filter + server counts ("All" from its own `pageSize=1` read); summary card removed | `lib/features/tasks/task_summary.dart` (`taskSummaryProvider`, `TaskFilterTabs`) | `test/tasks/task_summary_test.dart` (7) |
+| Search hidden behind the app bar; closed search keeps a removable chip; meta line with result count | `lib/features/tasks/tasks_page.dart` | `test/tasks/task_search_test.dart` "OD-166 …" (+ 13 existing) |
+| Location strip (on/off/lost, suspended) and the Profile location card from one source | `lib/features/location/sharing_card.dart` | `test/location/sharing_card_test.dart` "OD-166 location strip" (3) + existing; `test/profile/profile_page_test.dart` |
+| Card anatomy rows A–D, quick actions hidden without phone/address or for final tasks, existing launchers | `lib/features/tasks/tasks_page.dart` (`TaskCard`, `_BadgeRow`, `_CodPill`), `lib/features/tasks/task_launch.dart` | `test/tasks/task_card_test.dart` (anatomy, statuses, COD, quick actions, final status) |
+| Skeleton loading, static (reduced motion) and announced | `tasks_page.dart` (`_Skeletons`) | `test/tasks/tasks_page_test.dart`, `test/a11y/accessibility_test.dart` |
+| Details: tracking number with Copy under the title, header block, section cards, landmark highlight, Notes only when present, COD method, text secondary action | `lib/features/tasks/task_details_page.dart`, core `ActionSpec.variant` | `test/tasks/task_details_test.dart` "OD-166 …" (4) + existing; `quick_actions_test.dart` |
+| Profile: initials header, account badge, App card (language, version over a channel), confirmed danger-outline Log out | `lib/features/profile/profile_page.dart`, `lib/core/widgets/layout.dart`, `lib/core/app_info/app_version.dart`, `MainActivity.kt` | `test/profile/profile_page_test.dart` (10) |
+| Bottom navigation pill, tabs for TalkBack, labels ≤ 150% | `lib/app/driver_shell.dart` | `test/app_flow_test.dart`, `accessibility_test.dart` |
+| No overflow at 200%, AR and EN, 360dp; TalkBack walk (now also: no button without a tap action) | all screens | `accessibility_test.dart` (7), 200% tests in `task_summary_test`, `profile_page_test`, `tasks_page_test`, `task_details_test`, `sharing_card_test`, `task_actions_test` |
+| Core 0.7.0: two weights, `FleetoraRadius`, `StatusBadge.icon`, `navy`/`dangerOutline`, `ActionSpec.variant` | `packages/fleetora_core` | core `theme_test`, `status_badge_test`, `fleetora_button_test`, `action_bar_test` (159 in core) |
+
+## OD-167 - Live map stream (`fix/live-map-stream`, 2026-12-10)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Root cause: a browser-reachable realtime origin from the server-only runtime `FLEETORA_REALTIME_URL`; loopback HTTP only on a non-production deployment, HTTPS in production | `frontend/features/fleet/fleet.server.ts` (`publicRealtimeEndpoint`), `docker-compose.yml` (frontend `FLEETORA_REALTIME_URL`) | `frontend/features/fleet/fleet.action.spec.ts` "OD-167 …" (+ existing endpoint tests) |
+| Reconnect with backoff 1–30 s and jitter, reset on success, immediate retry on visibility and online, a new ticket per attempt, never giving up | `fleet-connection.ts` (`reconnectDelay`), `use-fleet.ts` | `fleet-connection.action.spec.ts` "reconnect backoff" (3) |
+| Snapshot polling 15 s down / 60 s up, one at a time, paused when hidden, stopped on unmount; stale responses ignored | `fleet-connection.ts` (`PollScheduler`, `SnapshotGate`, `pollDelay`), `use-fleet.ts` | "connection modes and polling" (4), "poll scheduler (fake timers)" (2), "stale responses" (1) |
+| Chip: Live / Reconnecting / Updating every 15 s / Connection lost only without fresh data; last update hh:mm:ss; polite live region | `fleet-connection.ts` (`liveMode`, `liveChip`), `components/live-fleet.tsx` | "connection chip" (2) |
+| Markers: online normal; stale or stopped sharing with a last point grey with tooltip "آخر موقع قبل …" (owner decision 2026-12-11; stricter privacy deferred to Phase 10); no point none; list text; 15 s relative recompute | `fleet-connection.ts` (`markerKind`, `driverLocationText`), `fleet-map-data.ts`, `components/fleet-map.tsx`, `components/driver-panel.tsx` | "markers and list text" (5), `fleet-map-data.action.spec.ts` "OD-167 …" |
+| HQ badge does not hide a driver at headquarters | `components/fleet-map.tsx` (bottom anchor) | browser check only (DRIVER_APP_TEST_PLAN) |
+
+## OD-169..OD-173 - Driver API v1.1 (`feature/driver-api-v1-1`, 2026-12-11)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-169 history: the driver's own recorded outcomes (attempt actor = driver user, company from the token), minimized fields, collection only when this driver recorded it, failure reason | `backend/src/modules/drivers/driver-tasks.repository.ts` (`history`), `driver-task.mapper.ts` (`toDriverHistoryItem`), `driver-tasks.service.ts`, `driver-tasks.controller.ts` (`GET /driver/tasks/history`) | `backend/test/driver-api-v1-1.auth-integration.spec.ts` "lists only my recorded outcomes …" (other driver, other company, staff-recorded, no phone/street/HQ) |
+| OD-169 order newest first, `id` tie-break, exact pages; status filter with `total` and `totals` | same | "orders newest first with id as the tie-break …", "filters by status …" |
+| OD-169 window: business dates, default 30 days, inclusive, 90-day cap (`HISTORY_RANGE_TOO_LARGE`), `INVALID_DATE_RANGE`, `INVALID_DATE`; instants, not text | `driver-history-range.ts` | `driver-history-range.spec.ts` (4); integration "uses business dates …" |
+| OD-169 additive index `parcel_attempts (companyId, actorId, createdAt)` | `src/prisma/contract.prisma`, `migrations/app/20261211T0603_driver_history_index` (one createIndex) | full migration chain + strict verification in the integration runner; EXPLAIN recorded in OD-169 |
+| OD-170 search: tracking any form, Arabic fold, words, phone suffix and street on tasks only, bounded by the driver's rows, with filter/order/paging; 2..64 characters | `driver-search.ts`, `driver-tasks.dto.ts` (`q`), `driver-tasks.repository.ts` (`tasks`, `history`) | `driver-search.spec.ts` (4); integration "matches every documented form …", "works with the status filter …", "costs no extra query …", history "searches tracking, name, locality and area, never phone or street" |
+| OD-171 day summary: open counts now, outcomes and own collections of the business day, server money strings, one currency, one query | `driver-tasks.repository.ts` (`daySummary`), `driver-task.mapper.ts` (`toDriverDaySummary`), `GET /driver/summary/day` | integration "counts open work now …", "splits days at local midnight (23:30 and 00:30 …)", "returns zeros …" |
+| OD-172 app-config: versions per platform validated at startup, COD flag per request, `private, max-age=300`, soft enforcement | `driver-app-config.ts`, `driver-app-config.controller.ts`, `driver-identity.module.ts`, `backend/.env.example`, `docker-compose.yml`, `docker-compose.neon.yml` | `driver-app-config.spec.ts` (5); integration "returns versions per platform …", "an invalid version stops startup" |
+| OD-173 account states per endpoint (suspended read, offboarded 403 except app-config, staff 403, revoked 401) | `driver-tasks.service.ts` (`driver`), `driver-app-config.controller.ts` | integration OD-118 cases for history, summary and app-config |
+| v1 contract unchanged | — | `driver-tasks`, `driver-actions`, `driver-cod-delivery`, `driver-location`, `driver-identity` integration specs untouched and passing |
+
+## OD-174..OD-177 - Driver app v1.1 (`feature/driver-app-v1-1`, 2026-12-11)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-174 three-item bar, measured label stacking, tab state and scroll kept | `apps/driver_app/lib/app/driver_shell.dart`, `lib/app/app.dart` (History branch) | `test/history/history_page_test.dart` "OD-174: three items …", "each tab keeps its state and scroll position"; existing shell tests moved to index 2 for Profile |
+| OD-175 History: summary card, period and outcome tabs with server totals, day headers, cards, read-only details without phone/street/actions, states, in memory only | `lib/features/history/` (`history_page.dart`, `history_details_page.dart`, `history_controller.dart`, `history_dates.dart`, `data/`) | `history_page_test.dart` (19: grouping incl. midnight and DST, models, summary values/zero/error, filters and totals, cards, details, empty/error/footer retry, skeletons, search, 200% text AR/EN, TalkBack walk AR/EN) |
+| OD-176 server search: 400 ms debounce, 2 characters, cancellation, server counts, skeletons, paging | `lib/features/tasks/tasks_page.dart`, `tasks_list_controller.dart` (`TasksQuery`), `task_summary.dart`, `data/tasks_repository.dart`; core `ApiClient.request(cancelToken:)` | `test/tasks/task_search_test.dart` (16), `test/perf/perf_regression_test.dart`; core `api_client_test.dart` "0.8.0: a cancelled read …" |
+| OD-177 app config: after sign-in and on resume ≤ 5 min, in memory; semver; update gate below/equal/above, fail open on error, timeout and unknown version; store-link hook; Back consumed | `lib/features/app_config/` (`app_config.dart`, `semver.dart`, `update_required_page.dart`), `lib/core/app_info/app_version.dart`, `lib/app/app.dart`, `driver_shell.dart` | `test/app_config/app_config_test.dart` (semver 3, gate 4 + Back + fail open ×3 + store hook + cadence, 200% and TalkBack AR/EN) |
+| OD-177 COD flag false / true / unknown in Task details | `lib/features/tasks/task_details_page.dart` | `app_config_test.dart` "COD flag in Task details" (3) |
+| Core 0.8.0 `businessDateOf`, `addCalendarDays` | `packages/fleetora_core/lib/src/formatting/date_time.dart` | core `formatting_test.dart` "0.8.0 …" (2) |
+
+## OD-221 - Flaky BR-049 analytics test and ISO timestamps compared as text (`fix/flaky-br049-and-iso-sorts`, 2026-12-11)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Live analytics cutoff from PostgreSQL's clock in the snapshot statement; explicit historical `at` unchanged | `backend/src/modules/platform/platform-analytics.repository.ts` (`overview`, `databaseNow`) | `backend/test/company-details.auth-integration.spec.ts` "OD-221 the live cutoff is the database clock…" (app clock pinned an hour behind; failed before the fix), "BR-049 an unavailable plan aggregate…" 20 of 20 runs |
+| ISO instants compared exactly (fraction length, `Z` vs offset, microseconds); ties stable; invalid last | `frontend/lib/date-time.ts` (`instantKey`, `compareInstantsDesc`) | `frontend/features/plans/iso-instant-order.action.spec.ts` (5) |
+| Company History timeline newest first by instant | `frontend/features/companies/company-timeline-model.ts` | same spec, "company History timeline order" (2) |
+| Last payment by instant | `frontend/features/plans/subscription-view.ts` (`lastPayment`) | same spec, "last payment by instant"; existing `subscription-view.action.spec.ts` |
+
+Sweep for the same pattern (sorting or comparing timestamp strings), with verdicts:
+
+| Place | Verdict |
+| --- | --- |
+| `frontend/features/companies/company-timeline-model.ts` (sort by `at`) | **Fixed** (ISO text compared with `<`/`>`) |
+| `frontend/features/plans/subscription-view.ts` (`lastPayment`, `createdAt >`) | **Fixed** |
+| `frontend/features/companies/company-quick-actions-model.ts` (`extendCheck`, `endsOn <`/`<=`) | Safe: `YYYY-MM-DD` calendar dates, fixed width |
+| `frontend/features/plans/subscription-view.ts` (`daysBetween`) | Safe: numeric `Date.UTC` of `YYYY-MM-DD` |
+| `frontend/features/fleet/components/fleet-preview.tsx` (latest location via `Date.parse`) | Safe: numeric instants (millisecond display) |
+| `frontend/features/fleet/fleet-connection.ts` (`time < serverTime`) | Safe: numbers from `Date.parse` |
+| `frontend/features/fleet/fleet-display.ts`, `frontend/features/operations/components/operations-dashboard.tsx` (`receivedAt`) | Safe: numbers |
+| `backend/src/modules/companies/company-history.ts` | Safe: `Temporal.Instant.compare` (OD-152) |
+| `backend/src/modules/fleet/telemetry-policy.ts`, `fleet-tickets.service.ts` | Safe: epoch numbers |
+| Backend SQL orderings and filters (audit log, history, driver history, analytics) | Safe: `timestamptz` compared in PostgreSQL; `to_char` output is display only |
+| Other `.sort`/`localeCompare` in both apps (names, ids, keys, severity) | Not timestamps |
+
+
+## OD-222..OD-228 - Driver app release readiness (`feature/driver-app-release-readiness`, 2026-12-11)
+
+Android only; iOS out of scope. Guide: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md).
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-222 flavors dev/staging/prod, prod id unchanged, suffixes, labels EN/AR per flavor | `apps/driver_app/android/app/build.gradle.kts` (`productFlavors`), `android/app/src/{main,dev,staging}/res/values{,-ar}/strings.xml`, `AndroidManifest.xml` (`@string/app_name`) | `test/release/release_readiness_test.dart` "OD-222 flavors" (3); built APKs checked with `aapt2 dump badging` (ids, labels) |
+| OD-222 per-flavor dart-defines, examples committed, real files ignored, no invented URL | `apps/driver_app/config/*.example.json`, `apps/driver_app/.gitignore` | `release_readiness_test.dart` "config examples …" |
+| OD-222 calm configuration screen (empty, invalid or http URL outside debug), AR/EN, no request, no crash | `lib/app/app.dart` (`ConfigurationErrorPage`), `l10n/translations.json` (`configuration*`) | `test/security/release_config_test.dart` (8, of which 5 new) |
+| OD-223 versioning: semver name, build number from `--build-number`, next-number scripts, CI run number | `pubspec.yaml`, `build.gradle.kts`, `tools/driver_version.ps1`, `tools/driver_version.sh`, `.github/workflows/ci.yml` | `release_readiness_test.dart` "OD-223"; both scripts run on 0, 41, the limit and invalid inputs; dev/staging/prod APKs with `--build-number=7` report `0.1.0` / `7` |
+| OD-224 adaptive icon (navy, amber pin, monochrome), legacy PNGs, Android 12+ splash and earlier launch screen, tokens from `FleetoraColors` | `tools/driver_brand_assets.py`, `android/app/src/main/res/` (`drawable/ic_launcher_*`, `mipmap-*`, `values*/styles.xml`, `values/colors.xml`, `drawable/launch_background.xml`) | `release_readiness_test.dart` "OD-224 brand assets" (3); previews rendered at 48/96/192 px |
+| OD-225 R8 + resource shrinking on release, keep rules; not on profile | `build.gradle.kts`, `android/app/proguard-rules.pro` | `release_readiness_test.dart` "release shrinks …"; unsigned local release build: R8 mapping keeps every plugin entry class |
+| OD-225 permission audit, `ACCESS_WIFI_STATE` removed | `android/app/src/main/AndroidManifest.xml` | `test/security/android_manifest_test.dart` "OD-225 …"; merged manifest of the profile build |
+| OD-225 signing plumbing: refusal kept, example file, ignores | `android/key.properties.example`, `android/.gitignore` | `release_readiness_test.dart` "release keeps refusing …", "key.properties.example …" |
+| OD-226 CI job `driver-app` "Driver app (analyze, test, dev debug APK)" | `.github/workflows/ci.yml` | its commands run locally as written |
+| OD-227 `ErrorReporter` seam, no-op default, `redactForReport` (tokens, phones, tracking numbers), calm error widget | `lib/core/errors/error_reporter.dart`, `lib/core/security/redact.dart`, `lib/main.dart` | `test/security/error_reporter_test.dart` (9) |
+| OD-228 core 0.9.0 `consequenceSemanticsLabel`; COD dialog read with the currency's name | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`, `apps/driver_app/lib/features/tasks/task_details_page.dart` | core `confirm_dialog_test.dart` "0.9.0 …" (2); app `cod_delivery_test.dart` "TalkBack reads …" (4, failed before the change); `a11y/accessibility_test.dart` COD dialog |
+| OD-228 core ships two font weights only | `packages/fleetora_core/pubspec.yaml`, `assets/fonts/` | core `theme_test.dart` "DRIVER_BACKLOG 22 (0.9.0) …" |
+
+## OD-229..OD-232 - Custody confirmation backend (`feature/custody-backend`, 2026-12-11)
+
+Owner decisions OD-229 (1.1–1.6). API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. Integration spec: `backend/test/driver-custody.auth-integration.spec.ts` (20 tests).
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-230 tracking input: Latin digits, spaces and dashes ignored, case ignored, 10 digits + first digit + Luhn (`isTrackingNumber`), legacy `FL-` | `backend/src/modules/drivers/driver-custody-input.ts` | `driver-custody-input.spec.ts` (5); integration "normalizes …", "accepts legacy FL- …", "400 INVALID_NUMBER …" |
+| OD-230 pending list (own ASSIGNED/FAILED_DELIVERY not in DRIVER custody, OD-136 order, paged, minimized, suspended may read) | `driver-custody.service.ts` (`pending`), `driver-tasks.repository.ts` (`pendingCustody`), `driver-tasks.controller.ts` | "lists only this driver's …", "is a read: …" |
+| OD-230 confirm one / batch (≤25), result codes, idempotent replay, revision, concurrency, one transaction under the company lock, OD-118 | `driver-custody.service.ts`, `driver-custody.dto.ts`, `driver-parcel.service.ts` (`lockActiveDriver`, shared), `driver-tasks.repository.ts` (`custodyParcelId`) | "CONFIRMED: …", "idempotent replay …", "404 NOT_FOUND_OR_NOT_YOURS is identical …", "409 NOT_READY …", "409 REVISION_CONFLICT …; concurrent …", "OD-118: …", batch "returns one result per item …", "validates the request …" |
+| OD-230 history `PHYSICAL_RECEIPT_CONFIRMED` with actor, instant, `source`; additive `shipment_history.source` + check; staff history returns `source` | `contract.prisma`, migration `20261211T1308_custody_confirmation`, `parcel-store.ts` (`event`), `parcel-history.ts` | `custody-confirmation-contract.spec.ts` (2); `parcel-contract.spec.ts`; integration "CONFIRMED: …", override test (`details.events`) |
+| OD-231 admin override, COMPANY_ADMIN only, reason 1..500, `CUSTODY_RECORDED` + `ADMIN_OVERRIDE` | `parcel-domain.ts` (`overrideCustody`), `parcel.dto.ts` (`CustodyOverrideDto`), `parcels.controller.ts`, `parcel-operations.repository.ts` (`custodyOverride`) | "COMPANY_ADMIN with a reason …", "requires a reason …", "other roles 403 …" |
+| OD-232 switch column (default false), `PATCH /company/settings/custody` (COMPANY_ADMIN, revision, boolean, audited, OD-97), profile field | `contract.prisma`, `companies.dto.ts`, `companies.controller.ts`, `companies.service.ts`, `companies.repository.ts` | "PATCH /company/settings/custody: …"; `parcel-contract.spec.ts`, `custody-confirmation-contract.spec.ts` |
+| OD-232 start-delivery `CUSTODY_REQUIRED` when on; unchanged when off (same 19 queries) | `driver-parcel.service.ts`, `company-access.gate.ts` (`readCompanyAccess` selects the flag) | "defaults to off …", "on: 409 CUSTODY_REQUIRED …"; `driver-actions.auth-integration.spec.ts` unchanged (incl. the query count) |
+| OD-232 `GET /driver/app-config` `flags.requireCustodyBeforeStart` | `driver-app-config.ts`, `driver-app-config.controller.ts`, `driver-auth.service.ts`, `driver-identity.repository.ts` | "is exposed to the driver …"; `driver-api-v1-1.auth-integration.spec.ts` app-config test updated for the additive flag |

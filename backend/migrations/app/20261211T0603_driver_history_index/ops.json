@@ -1,0 +1,41 @@
+[
+  {
+    "id": "index.parcel_attempts.parcel_attempts_actor_history_7c575303",
+    "label": "Create index \"parcel_attempts_actor_history_7c575303\" on \"parcel_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "parcel_attempts_actor_history_7c575303",
+        "table": "parcel_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"parcel_attempts_actor_history_7c575303\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"parcel_attempts_actor_history_7c575303\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"parcel_attempts_actor_history_7c575303\"",
+        "sql": "CREATE INDEX \"parcel_attempts_actor_history_7c575303\" ON \"public\".\"parcel_attempts\" (\"companyId\", \"actorId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"parcel_attempts_actor_history_7c575303\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"parcel_attempts_actor_history_7c575303\""
+        ]
+      }
+    ]
+  }
+]

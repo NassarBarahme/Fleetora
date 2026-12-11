@@ -16,16 +16,24 @@ export class PlatformAnalyticsRepository {
     @Inject(PlatformRepository) private readonly platform: PlatformRepository,
   ) {}
 
-  async overview(actor: TokenPayload, now = Temporal.Now.instant()) {
-    const asOf = now.toString();
-    const currentMonth = Temporal.PlainDate.from(businessDate(now)).with({ day: 1 });
-    const firstMonth = currentMonth.subtract({ months: 11 }).toString();
-    const from = businessDayStart(firstMonth).toString();
+  /**
+   * [at] fixes a historical cutoff. Without it the cutoff is the database's
+   * own clock when this snapshot is taken (OD-221): `createdAt` is written
+   * by PostgreSQL, so an application-server clock that lags it (measured 1-5 ms
+   * on Windows; seconds across hosts) would drop companies created just before
+   * the request.
+   */
+  async overview(actor: TokenPayload, at?: Temporal.Instant) {
     const raw = this.prisma.db.raw;
 
     return this.prisma.db.transaction(async tx => {
       // Both sections see the same committed companies and use the same creation cutoff.
       await tx.execute(raw.sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`.affectedCount().build());
+      const now = at ?? await this.databaseNow(tx);
+      const asOf = now.toString();
+      const currentMonth = Temporal.PlainDate.from(businessDate(now)).with({ day: 1 });
+      const firstMonth = currentMonth.subtract({ months: 11 }).toString();
+      const from = businessDayStart(firstMonth).toString();
       await this.platform.identity(actor, tx);
       const registrations = await this.readSection(tx, 'registrations', async () => {
         const months = await tx.query(raw.sql`
@@ -83,6 +91,16 @@ export class PlatformAnalyticsRepository {
       this.logger.warn('Platform Overview analytics snapshot unavailable');
       throw new ServiceUnavailableException('Platform analytics unavailable');
     });
+  }
+
+  /** PostgreSQL's clock, read in the statement that takes the snapshot: never before the
+   *  start of a transaction whose rows this snapshot can see. */
+  private async databaseNow(tx: Transaction): Promise<Temporal.Instant> {
+    const [row] = await tx.query(this.prisma.db.raw.sql`
+      SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS now
+    `.returnsRow({ now: 'pg/text@1' }).build());
+    if (!row) throw new Error('Database clock unavailable');
+    return Temporal.Instant.from(row.now);
   }
 
   private async readSection<T extends object>(

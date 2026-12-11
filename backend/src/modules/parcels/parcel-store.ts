@@ -266,6 +266,8 @@ export class ParcelStore {
       oldWorkerName: string | null;
       newWorkerName: string | null;
     },
+    /** OD-230/OD-231: how a custody confirmation was made; omitted for every other event. */
+    source?: 'MANUAL' | 'SCAN' | 'ADMIN_OVERRIDE',
   ) {
     await tx.orm.public.ShipmentHistory.create({
       shipmentId: parcel.id,
@@ -277,6 +279,7 @@ export class ParcelStore {
       custody: parcel.custody,
       locationLabel: parcel.locationLabel,
       ...driverChange,
+      ...(source ? { source } : {}),
     });
   }
 }

@@ -159,6 +159,25 @@ void main() {
       api.dispose();
     });
 
+    test('0.8.0: a cancelled read stops and fails as network', () async {
+      final started = Completer<void>();
+      final token = CancelToken();
+      final api = client(MemoryTokens(), (request) async {
+        expect(request.cancelToken, same(token));
+        started.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return reply({'late': true});
+      });
+      final assertion = expectLater(
+        api.request('/driver/tasks', cancelToken: token),
+        throwsA(failureOf(FailureKind.network)),
+      );
+      await started.future;
+      token.cancel();
+      await assertion;
+      api.dispose();
+    });
+
     test('response from a prior session is discarded', () async {
       final api = client(MemoryTokens(), (request) async {
         await Future<void>.delayed(const Duration(milliseconds: 30));

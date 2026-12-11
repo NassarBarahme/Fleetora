@@ -10,6 +10,7 @@ import { useLocale } from "@/lib/i18n";
 import type { FleetDriver } from "../fleet.types";
 import { isDriverOnline } from "../fleet-state";
 import { driverVehicle, relativeLocation, validTelephone } from "../fleet-display";
+import { driverLocationText, markerKind } from "../fleet-connection";
 import { FleetIcon } from "./fleet-icons";
 import styles from "./fleet-map.module.css";
 
@@ -35,11 +36,13 @@ export function DriverPanel({ drivers, now, freshnessSeconds, selectedId, loadin
       {!loading && available && !drivers.length && <EmptyState title={t("No drivers have been added yet")} hint={t("Add drivers to your company to see your fleet here.")} action={<Button asChild variant="outline"><Link href="/app/drivers">{t("Add driver")}</Link></Button>} />}
       {!loading && drivers.length > 0 && !visible.length && <EmptyState title={t("No drivers match your search and filters.")} hint={locale === "ar" ? "جرّب اسمًا أو فلترًا آخر." : "Try another name or filter."} action={<Button variant="outline" onClick={() => { setSearch(""); setFilter("all"); }}>{locale === "ar" ? "إعادة ضبط الفلاتر" : "Reset filters"}</Button>} />}
       <ul className="space-y-1">{visible.slice(0, visibleLimit).map(driver => {
+        // OD-167: [connected] is "data is arriving" (stream or fresh polling).
         const online = isDriverOnline(driver, now, freshnessSeconds);
-        const status = online ? connected ? t("Online now") : t("Recent location — updates paused") : driver.tracking.location ? t("Previous location") : t("Has not shared a location");
+        const kind = markerKind(driver, now, freshnessSeconds, connected);
+        const status = kind === "online" ? t("Online now") : kind === "stale" ? t("Offline") : t("No location");
         return <li key={driver.id}><button type="button" aria-pressed={driver.id === selectedId} onClick={() => onSelect(driver.id)} className={`flex w-full items-start gap-3 rounded-lg border p-3 text-right outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${driver.id === selectedId ? "border-primary bg-primary-subtle" : "border-transparent hover:bg-secondary"}`}>
           <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-brand-navy">{driver.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("")}<span className={`absolute bottom-0 start-0 size-3 rounded-full border-2 border-surface ${online && connected ? "bg-success" : "bg-muted-foreground"}`} /></span>
-          <span className="min-w-0 flex-1 text-start"><span className="block truncate text-sm font-semibold">{driver.name}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{driverVehicle(driver, locale)}{driver.vehicle && <> · <bdi>{driver.vehicle.plateNumber}</bdi></>}</span><span className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${online && connected ? "text-success" : "text-muted-foreground"}`}><span>{status}</span>{driver.tracking.location && <span className="text-muted-foreground">{relativeLocation(driver.tracking.location.receivedAt, now, locale)}</span>}</span></span>
+          <span className="min-w-0 flex-1 text-start"><span className="block truncate text-sm font-semibold">{driver.name}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{driverVehicle(driver, locale)}{driver.vehicle && <> · <bdi>{driver.vehicle.plateNumber}</bdi></>}</span><span className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${online && connected ? "text-success" : "text-muted-foreground"}`}><span>{status}</span>{kind === "online" && <span className="text-muted-foreground">{relativeLocation(driver.tracking.location!.receivedAt, now, locale)}</span>}{kind === "stale" && <span className="text-muted-foreground">{driverLocationText(driver, now, freshnessSeconds, connected, locale)}</span>}</span></span>
         </button></li>;
       })}</ul>
       {visible.length > visibleLimit && <div className="p-3 text-center"><p className="mb-3 text-xs text-muted-foreground">{t("Showing {shown} of {total} drivers", { shown: visibleLimit.toLocaleString(locale), total: visible.length.toLocaleString(locale) })}</p><Button variant="outline" className="w-full" onClick={() => setVisibleLimit(limit => limit + 100)}>{t("Show more drivers")}</Button></div>}

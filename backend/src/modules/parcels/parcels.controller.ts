@@ -29,6 +29,7 @@ import {
   AttemptDto,
   BulkAssignmentDto,
   LocationDto,
+  CustodyOverrideDto,
   PageDto,
   ParcelEditDto,
   ParcelInputDto,
@@ -162,5 +163,15 @@ export class ParcelsController {
   ) {
     expectedCompany(actor, expected);
     return this.operations.location(actor, id, input);
+  }
+  /** OD-231: COMPANY_ADMIN hands custody to the assigned driver, with a reason. */
+  @Post(':id/custody-override') custodyOverride(
+    @GetCurrentUser() actor: TokenPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: CustodyOverrideDto,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+  ) {
+    expectedCompany(actor, expected);
+    return this.operations.custodyOverride(actor, id, input);
   }
 }

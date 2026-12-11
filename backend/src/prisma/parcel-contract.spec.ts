@@ -24,7 +24,9 @@ describe('parcel persistence compatibility and invariants', () => {
         // OD-02 adds only the company currency, its (id,currency) key and its check.
         // OD-57 adds only a nullable link to the platform plan catalogue.
         // OD-212 adds only the nullable email, website and taxNumber.
-        const { currency, approvalStatus, rejectionReason, phone, address, email, website, taxNumber, revision, accessVersion, primaryAdminId, platformPlanVersionId, ...columns } = tables.companies.columns;
+        // OD-232 adds only the driver custody switch, NOT NULL DEFAULT false.
+        const { currency, approvalStatus, rejectionReason, phone, address, email, website, taxNumber, revision, accessVersion, primaryAdminId, platformPlanVersionId, requireCustodyBeforeStart, ...columns } = tables.companies.columns;
+        expect(requireCustodyBeforeStart).toMatchObject({ nativeType: 'bool', nullable: false, default: { kind: 'literal', value: false } });
         for (const column of [approvalStatus,rejectionReason,phone,address,email,website,taxNumber,revision,accessVersion,primaryAdminId,platformPlanVersionId]) expect(column.nullable || "default" in column).toBe(true);
         expect(platformPlanVersionId.nullable).toBe(true);
         expect(currency).toBeDefined();

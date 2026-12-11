@@ -2,12 +2,11 @@ Bundled fonts (OD-126). SIL Open Font License 1.1: see Inter-OFL.txt and NotoSan
 Inter 4.1 static TTFs: https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip (extras/ttf/).
 Noto Sans Arabic hinted static TTFs: https://github.com/notofonts/notofonts.github.io/tree/main/fonts/NotoSansArabic/hinted/ttf
 
+Shipped weights: Regular 400 and SemiBold 600 only, the two the type scale uses
+(0.7.0, OD-166). Medium and Bold were removed in 0.9.0 (OD-228).
+
 SHA-256:
-288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f  Inter-Bold.ttf
-97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872  Inter-Medium.ttf
 40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82  Inter-Regular.ttf
 78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3  Inter-SemiBold.ttf
-4e5462d2e8be880317b9f49b5b2da109ddb6a3563d91cc604b67f3535832a555  NotoSansArabic-Bold.ttf
-5aaa32f0fe7fdd828342aea06a3c645edb51bcea2620af68b4c385a3b9fb0c42  NotoSansArabic-Medium.ttf
 bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48  NotoSansArabic-Regular.ttf
 c3fba0d014108e86247cf19ea2fd7f28e53b13f0f6180c755a2b4d7da404d18e  NotoSansArabic-SemiBold.ttf

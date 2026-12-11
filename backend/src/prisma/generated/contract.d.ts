@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d'>;
+  StorageHashBase<'7ccd64374ba51b8a8cc3ae96b7ce75e60da794c50e7b9ead01b41f65e2d1805a'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -289,6 +289,7 @@ export type FieldOutputTypes = {
       readonly email: CodecTypes['pg/text@1']['output'] | null;
       readonly website: CodecTypes['pg/text@1']['output'] | null;
       readonly taxNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly requireCustodyBeforeStart: CodecTypes['pg/bool@1']['output'];
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly accessVersion: CodecTypes['pg/int4@1']['output'];
       readonly primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
@@ -1002,6 +1003,7 @@ export type FieldOutputTypes = {
       readonly note: CodecTypes['pg/text@1']['output'] | null;
       readonly custody: CodecTypes['pg/text@1']['output'] | null;
       readonly locationLabel: CodecTypes['pg/text@1']['output'] | null;
+      readonly source: CodecTypes['pg/text@1']['output'] | null;
       readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly StaffAccessEvent: {
@@ -1152,6 +1154,7 @@ export type FieldInputTypes = {
       readonly email: CodecTypes['pg/text@1']['input'] | null;
       readonly website: CodecTypes['pg/text@1']['input'] | null;
       readonly taxNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly requireCustodyBeforeStart: CodecTypes['pg/bool@1']['input'];
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly accessVersion: CodecTypes['pg/int4@1']['input'];
       readonly primaryAdminId: CodecTypes['pg/text@1']['input'] | null;
@@ -1865,6 +1868,7 @@ export type FieldInputTypes = {
       readonly note: CodecTypes['pg/text@1']['input'] | null;
       readonly custody: CodecTypes['pg/text@1']['input'] | null;
       readonly locationLabel: CodecTypes['pg/text@1']['input'] | null;
+      readonly source: CodecTypes['pg/text@1']['input'] | null;
       readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly StaffAccessEvent: {
@@ -2021,6 +2025,7 @@ export type StorageColumnTypes = {
       readonly platformPlanVersionId: CodecTypes['pg/text@1']['output'] | null;
       readonly primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
       readonly rejectionReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly requireCustodyBeforeStart: CodecTypes['pg/bool@1']['output'];
       readonly revision: CodecTypes['pg/int4@1']['output'];
       readonly suspended: CodecTypes['pg/bool@1']['output'];
       readonly taxNumber: CodecTypes['pg/text@1']['output'] | null;
@@ -2653,6 +2658,7 @@ export type StorageColumnTypes = {
       readonly oldWorkerName: CodecTypes['pg/text@1']['output'] | null;
       readonly sequence: CodecTypes['pg/int8@1']['output'];
       readonly shipmentId: CodecTypes['pg/text@1']['output'];
+      readonly source: CodecTypes['pg/text@1']['output'] | null;
       readonly toStatus: CodecTypes['pg/text@1']['output'] | null;
     };
     readonly shipments: {
@@ -2884,6 +2890,7 @@ export type StorageColumnInputTypes = {
       readonly platformPlanVersionId: CodecTypes['pg/text@1']['input'] | null;
       readonly primaryAdminId: CodecTypes['pg/text@1']['input'] | null;
       readonly rejectionReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly requireCustodyBeforeStart: CodecTypes['pg/bool@1']['input'];
       readonly revision: CodecTypes['pg/int4@1']['input'];
       readonly suspended: CodecTypes['pg/bool@1']['input'];
       readonly taxNumber: CodecTypes['pg/text@1']['input'] | null;
@@ -3516,6 +3523,7 @@ export type StorageColumnInputTypes = {
       readonly oldWorkerName: CodecTypes['pg/text@1']['input'] | null;
       readonly sequence: CodecTypes['pg/int8@1']['input'];
       readonly shipmentId: CodecTypes['pg/text@1']['input'];
+      readonly source: CodecTypes['pg/text@1']['input'] | null;
       readonly toStatus: CodecTypes['pg/text@1']['input'] | null;
     };
     readonly shipments: {
@@ -3865,6 +3873,7 @@ export namespace Models {
     email: CodecTypes['pg/text@1']['output'] | null;
     website: CodecTypes['pg/text@1']['output'] | null;
     taxNumber: CodecTypes['pg/text@1']['output'] | null;
+    requireCustodyBeforeStart: CodecTypes['pg/bool@1']['output'];
     revision: CodecTypes['pg/int4@1']['output'];
     accessVersion: CodecTypes['pg/int4@1']['output'];
     primaryAdminId: CodecTypes['pg/text@1']['output'] | null;
@@ -4334,6 +4343,7 @@ export namespace Models {
     note: CodecTypes['pg/text@1']['output'] | null;
     custody: CodecTypes['pg/text@1']['output'] | null;
     locationLabel: CodecTypes['pg/text@1']['output'] | null;
+    source: CodecTypes['pg/text@1']['output'] | null;
     occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     shipment: public_Shipment;
     readonly [RelationKeys]?: 'shipment';
@@ -5506,6 +5516,15 @@ type ContractBase = Omit<
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
+                };
+                readonly requireCustodyBeforeStart: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                 };
                 readonly revision: {
                   readonly nativeType: 'int4';
@@ -9343,6 +9362,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'parcel_attempts_actor_history_7c575303';
+                  readonly prefix: 'parcel_attempts_actor_history';
+                  readonly columns: readonly ['companyId', 'actorId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'parcel_attempts_companyId_idx_33acc5ed';
                   readonly prefix: 'parcel_attempts_companyId_idx';
                   readonly columns: readonly ['companyId'];
@@ -11082,6 +11107,11 @@ type ContractBase = Omit<
                   readonly nullable: true;
                 };
                 readonly locationLabel: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly source: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -13082,6 +13112,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly requireCustodyBeforeStart: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly revision: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -13771,6 +13805,9 @@ type ContractBase = Omit<
                 readonly email: { readonly column: 'email' };
                 readonly website: { readonly column: 'website' };
                 readonly taxNumber: { readonly column: 'taxNumber' };
+                readonly requireCustodyBeforeStart: {
+                  readonly column: 'requireCustodyBeforeStart';
+                };
                 readonly revision: { readonly column: 'revision' };
                 readonly accessVersion: { readonly column: 'accessVersion' };
                 readonly primaryAdminId: { readonly column: 'primaryAdminId' };
@@ -19414,6 +19451,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly source: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly occurredAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -19454,6 +19495,7 @@ type ContractBase = Omit<
                 readonly note: { readonly column: 'note' };
                 readonly custody: { readonly column: 'custody' };
                 readonly locationLabel: { readonly column: 'locationLabel' };
+                readonly source: { readonly column: 'source' };
                 readonly occurredAt: { readonly column: 'occurredAt' };
               };
             };

@@ -6,11 +6,22 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
-import { toDriverParcel, toDriverTask } from './driver-task.mapper.js';
+import { Temporal } from 'temporal-polyfill';
+import { businessDate } from '../../common/business-time.js';
+import {
+  toDriverDaySummary,
+  toDriverHistoryItem,
+  toDriverParcel,
+  toDriverTask,
+} from './driver-task.mapper.js';
 import {
   DRIVER_TASK_STATUSES,
+  type DriverDaySummaryQueryDto,
+  type DriverHistoryQueryDto,
   type DriverTasksQueryDto,
 } from './driver-tasks.dto.js';
+import { driverSearch } from './driver-search.js';
+import { businessDay, historyRange } from './driver-history-range.js';
 import { DriverTasksRepository } from './driver-tasks.repository.js';
 
 /** Driver API v1 PR-2 reads (DRIVER_API_V1 §3.2, OD-115, OD-118). */
@@ -41,7 +52,16 @@ export class DriverTasksService {
         message: 'Driver offboarded',
         code: 'DRIVER_OFFBOARDED',
       });
-    return { companyId: actor.orgId, workerId: account.worker.id };
+    return {
+      companyId: actor.orgId,
+      userId: actor.sub,
+      workerId: account.worker.id,
+    };
+  }
+
+  /** The same resolution for other driver reads (custody pending list, OD-230). */
+  driverOf(actor: TokenPayload) {
+    return this.driver(actor);
   }
 
   async tasks(actor: TokenPayload, query: DriverTasksQueryDto) {
@@ -52,6 +72,7 @@ export class DriverTasksService {
       query.status ? [query.status] : DRIVER_TASK_STATUSES,
       query.page,
       query.pageSize,
+      driverSearch(query.q),
     );
     return {
       items: rows.map(toDriverTask),
@@ -59,6 +80,47 @@ export class DriverTasksService {
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  /**
+   * v1.1 history: this driver's recorded outcomes in a business-date window
+   * (default 30 days, at most 90). Suspended drivers may read (OD-118).
+   */
+  async history(actor: TokenPayload, query: DriverHistoryQueryDto) {
+    const driver = await this.driver(actor);
+    const window = historyRange(query);
+    const { totals, items } = await this.repository.history({
+      ...driver,
+      window,
+      status: query.status,
+      search: driverSearch(query.q),
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+    const total =
+      query.status === 'DELIVERED'
+        ? totals.delivered
+        : query.status === 'FAILED_DELIVERY'
+          ? totals.failed
+          : totals.all;
+    return {
+      items: items.map(toDriverHistoryItem),
+      total,
+      totals,
+      page: query.page,
+      pageSize: query.pageSize,
+      from: window.from,
+      to: window.to,
+    };
+  }
+
+  /** v1.1 day summary for one business date (default today, Asia/Hebron, OD-29). */
+  async daySummary(actor: TokenPayload, query: DriverDaySummaryQueryDto) {
+    const driver = await this.driver(actor);
+    const date = query.date ?? businessDate(Temporal.Now.instant());
+    const window = businessDay(date);
+    const row = await this.repository.daySummary({ ...driver, window });
+    return toDriverDaySummary(date, row);
   }
 
   async parcel(actor: TokenPayload, id: string) {

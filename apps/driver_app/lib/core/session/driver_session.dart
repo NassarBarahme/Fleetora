@@ -1,4 +1,5 @@
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../networking/resilience.dart';
@@ -15,14 +16,21 @@ const driverAuthPaths = AuthPaths(
 
 const driverMePath = '/driver/auth/me';
 
-/// `--dart-define=API_BASE_URL`; null when missing or not allowed (HTTP in release).
-final appConfigProvider = Provider<AppConfig?>((ref) {
+/// [url] as the API origin, or null when it is not allowed (OD-162): release
+/// builds accept only https; debug keeps http for the local backend. Null
+/// shows the configuration screen and no request is ever sent.
+AppConfig? appConfigFrom(String url, {bool release = kReleaseMode}) {
   try {
-    return AppConfig(AppConfig.configuredUrl);
+    return AppConfig(url, release: release);
   } on FormatException {
     return null;
   }
-});
+}
+
+/// `--dart-define=API_BASE_URL`; null when missing or not allowed (HTTP in release).
+final appConfigProvider = Provider<AppConfig?>(
+  (ref) => appConfigFrom(AppConfig.configuredUrl),
+);
 
 final clientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);

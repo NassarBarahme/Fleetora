@@ -271,6 +271,10 @@ export class LocationDto extends RevisionDto {
   locationSource!: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;
 }
+/** OD-231: `POST /parcels/:id/custody-override`; the reason is mandatory and audited. */
+export class CustodyOverrideDto extends RevisionDto {
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+}
 export class ReturnInputDto extends RevisionDto {
   @IsUUID() parcelId!: string;
   @IsIn([

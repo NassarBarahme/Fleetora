@@ -183,3 +183,28 @@ export function formatClock(hour: number, minute: number, locale: Locale): strin
   const period = hour < 12 ? locale === "ar" ? "ص" : "AM" : locale === "ar" ? "م" : "PM";
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${period}`;
 }
+
+const ISO_INSTANT = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * OD-221 (the OD-152 bug class): an ISO-8601 instant as epoch nanoseconds,
+ * so instants compare exactly whatever their fraction length ("…:00.5Z",
+ * "…:00.123Z", trailing zeros dropped) or offset ("Z", "+00:00"). Server
+ * timestamps carry microseconds, which `Date.parse` alone would drop.
+ * Null for anything that is not a full instant with a zone.
+ */
+export function instantKey(value: string | null | undefined): bigint | null {
+  const match = value ? ISO_INSTANT.exec(value) : null;
+  if (!match) return null;
+  const [, base, fraction = "", zone] = match;
+  const millis = Date.parse(`${base}${zone}`);
+  if (!Number.isFinite(millis)) return null;
+  return BigInt(millis) * BigInt(1_000_000) + BigInt(fraction.padEnd(9, "0"));
+}
+
+/** Sort comparator, newest first; equal instants return 0 (stable sorts keep their order); invalid values last. */
+export function compareInstantsDesc(a: string | null | undefined, b: string | null | undefined): number {
+  const x = instantKey(a), y = instantKey(b);
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  return x === y ? 0 : x > y ? -1 : 1;
+}

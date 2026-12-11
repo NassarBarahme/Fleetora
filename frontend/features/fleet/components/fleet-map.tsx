@@ -10,6 +10,7 @@ import { isDriverOnline } from "../fleet-state";
 import { fleetMapStyle, OPENFREE_ROADMAP_STYLE, PALESTINE_CENTER, PALESTINE_BOUNDS } from "../map-configuration";
 import { localizeRoadmapStyle, settlementMapStyle } from "../roadmap-style";
 import { fleetMapData, validMapCoordinate } from "../fleet-map-data";
+import { driverLocationText } from "../fleet-connection";
 import { FleetIcon } from "./fleet-icons";
 import { headquartersAddressLine } from "@/features/company-hq/hq-address";
 import { useProtectedSession } from "@/features/auth/session/session-context";
@@ -114,6 +115,15 @@ export default function FleetMap(props: FleetMapProps) {
         });
         map.on("click", "drivers", event => { if (event.features?.[0]?.properties?.id) latest.current.onSelect?.(String(event.features[0].properties.id)); });
         for (const layer of ["clusters", "drivers"]) { map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; }); }
+        // OD-167: a grey (stale) marker says when its location was last seen.
+        const staleTip = new libre.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: styles.tooltip });
+        map.on("mousemove", "drivers", (event) => {
+          const feature = event.features?.[0];
+          const title = feature?.properties?.title;
+          if (!feature || feature.properties?.online === true || typeof title !== "string" || !title || feature.geometry.type !== "Point") { staleTip.remove(); return; }
+          staleTip.setLngLat(feature.geometry.coordinates as [number, number]).setText(title).addTo(map);
+        });
+        map.on("mouseleave", "drivers", () => staleTip.remove());
         const manualMove = (event: { originalEvent?: Event }) => { if (event.originalEvent) latest.current.onManualMove?.(); };
         map.on("dragstart", manualMove); map.on("zoomstart", manualMove); map.on("rotatestart", manualMove);
         map.on("click", () => { if (latest.current.preview) latest.current.onPreviewClick?.(); });
@@ -133,7 +143,9 @@ export default function FleetMap(props: FleetMapProps) {
             const information = new libre.Popup({ offset: 25, closeButton: false }).setDOMContent(popup);
             information.on("open", () => latest.current.onHeadquartersPopupChange?.(true));
             information.on("close", () => latest.current.onHeadquartersPopupChange?.(false));
-            headquartersMarker = new libre.Marker({ element }).setLngLat([hq.longitude, hq.latitude]).setPopup(information).addTo(map);
+            // OD-167: the badge stands above its point (bottom anchor), so a
+            // driver located at or near headquarters is never hidden under it.
+            headquartersMarker = new libre.Marker({ element, anchor: "bottom", offset: [0, -4] }).setLngLat([hq.longitude, hq.latitude]).setPopup(information).addTo(map);
           }
         };
         markerUpdater.current = updateMarkers;
@@ -173,12 +185,12 @@ export default function FleetMap(props: FleetMapProps) {
         const coordinates: [number, number] = animate ? [previous[0] + (target[0] - previous[0]) * progress, previous[1] + (target[1] - previous[1]) * progress] : target;
         lastPositions.current.set(driver.id, coordinates);
       }
-      source.setData(fleetMapData(props.drivers, { now: props.now, freshnessSeconds: props.freshnessSeconds, connected: props.connected, selectedId: props.selectedId, positions: lastPositions.current }));
+      source.setData(fleetMapData(props.drivers, { now: props.now, freshnessSeconds: props.freshnessSeconds, connected: props.connected, selectedId: props.selectedId, positions: lastPositions.current, title: driver => driverLocationText(driver, props.now, props.freshnessSeconds, props.connected, locale) }));
       if (progress < 1) frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [props.drivers, props.selectedId, props.now, props.freshnessSeconds, props.connected, ready]);
+  }, [props.drivers, props.selectedId, props.now, props.freshnessSeconds, props.connected, ready, locale]);
 
   useEffect(() => { if (ready) { markerUpdater.current?.(); if (!headquartersFramed.current && props.headquarters) { mapRef.current?.jumpTo({ center: [props.headquarters.longitude, props.headquarters.latitude], zoom: props.preview ? 10 : 11 }); headquartersFramed.current = true; } } }, [props.headquarters, props.preview, ready, town]);
   useEffect(() => {

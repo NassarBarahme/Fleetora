@@ -1252,6 +1252,13 @@
                   "kind": "scalar"
                 }
               },
+              "requireCustodyBeforeStart": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "revision": {
                 "nullable": false,
                 "type": {
@@ -2211,6 +2218,9 @@
                 },
                 "rejectionReason": {
                   "column": "rejectionReason"
+                },
+                "requireCustodyBeforeStart": {
+                  "column": "requireCustodyBeforeStart"
                 },
                 "revision": {
                   "column": "revision"
@@ -11337,6 +11347,13 @@
                   "kind": "scalar"
                 }
               },
+              "source": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "toStatus": {
                 "nullable": true,
                 "type": {
@@ -11406,6 +11423,9 @@
                 },
                 "shipmentId": {
                   "column": "shipmentId"
+                },
+                "source": {
+                  "column": "source"
                 },
                 "toStatus": {
                   "column": "toStatus"
@@ -13505,6 +13525,15 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": true
+                },
+                "requireCustodyBeforeStart": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
                 },
                 "revision": {
                   "codecId": "pg/int4@1",
@@ -18651,6 +18680,16 @@
               "indexes": [
                 {
                   "columns": [
+                    "companyId",
+                    "actorId",
+                    "createdAt"
+                  ],
+                  "name": "parcel_attempts_actor_history_7c575303",
+                  "prefix": "parcel_attempts_actor_history",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "companyId"
                   ],
                   "name": "parcel_attempts_companyId_idx_33acc5ed",
@@ -20972,6 +21011,13 @@
               ]
             },
             "shipment_history": {
+              "checks": [
+                {
+                  "expression": "\"source\" IS NULL OR \"source\" IN ('MANUAL','SCAN','ADMIN_OVERRIDE')",
+                  "name": "shipment_history_source_6c678b59",
+                  "prefix": "shipment_history_source"
+                }
+              ],
               "columns": {
                 "actorId": {
                   "codecId": "pg/text@1",
@@ -21050,6 +21096,11 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "source": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "toStatus": {
                   "codecId": "pg/text@1",
@@ -22910,7 +22961,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d"
+    "storageHash": "7ccd64374ba51b8a8cc3ae96b7ce75e60da794c50e7b9ead01b41f65e2d1805a"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",

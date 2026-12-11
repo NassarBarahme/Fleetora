@@ -37,17 +37,17 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 
 | Material role | Size | Weight | Use |
 | --- | --- | --- | --- |
-| `headline*`, `display*` | 24 | 600–700 | Rare screen hero (e.g. sign-in title) |
+| `headline*`, `display*` | 24 | 600 | Rare screen hero (e.g. sign-in title) |
 | `titleLarge` | 20 | 600 | App bar and page title |
 | `titleMedium` | 18 | 600 | Dialog title |
 | `titleSmall` | 16 | 600 | Section title, card title |
 | `bodyLarge` | 16 | 400 | Text inputs, long text |
 | `bodyMedium` | 14 | 400 | Body and operational data |
 | `bodySmall` | 12 | 400 | Metadata |
-| `labelLarge` | 14 | 500 | Buttons |
-| `labelMedium`, `labelSmall` | 12 | 500 | Badges, navigation labels |
+| `labelLarge` | 14 | 600 | Buttons |
+| `labelMedium`, `labelSmall` | 12 | 600 | Badges, navigation labels, section labels |
 
-- **Weights:** 400, 500, 600 and 700 only.
+- **Weights:** two only since core 0.7.0 (OD-166): regular 400 and semibold 600. The bundled 500 and 700 files are no longer used by the type roles.
 - **Line height:** Latin 1.4. Arabic 1.5 for headings and labels, 1.75 for paragraphs (`body*`).
 - **Letter spacing:** never forced (0).
 - **Digits:** Latin in both languages for dates, money, phones and tracking numbers.
@@ -57,7 +57,7 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 
 | Item | Mobile rule |
 | --- | --- |
-| Radii | Cards and dialogs 10 (`rounded-lg`); controls and inputs 8 (`--radius`); badges and dots fully round only |
+| Radii | Cards 12 (`rounded-xl`, `FleetoraRadius.card`, one value everywhere, OD-166); dialogs 10 (`rounded-lg`); controls and inputs 8 (`--radius`, `FleetoraRadius.control`); badges, pills and dots fully round only |
 | Spacing | The DESIGN_SYSTEM.md quarter-rem scale only. Screen padding 16; card inset 16 (accepted mobile exception to the web 20–24, OD-135); control gap 8–12; section gap 24 |
 | Touch targets | At least **48dp** in both dimensions for every interactive element. This is stricter than the web's 44px. |
 | Focus | A visible **2px `FleetoraColors.focusRing` (#3273B5)** border on every focused control, for keyboards and switch access. Inputs use the same 2px focused border. |
@@ -85,9 +85,9 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 
 ## 5. StatusBadge (OD-128)
 
-- `StatusBadge(status:, label:)` shows the localized label with a 6dp dot in the tone color, in medium weight (500) at 12, on the tone's soft background and border.
+- `StatusBadge(status:, label:, icon:)` shows the localized label, semibold (600) at 12, one line, on the tone's soft background and border, after a 6dp dot in the tone color or, with `icon` (core 0.7.0), a 14dp outlined icon in that color. The driver app always passes an icon (OD-166): assigned `assignment`, out for delivery `local_shipping`, failed `report`, delivered `check_circle`, priority `flag`.
 - Tones come only from `statusTone`, which mirrors `frontend/components/ui/status-map.ts`. Unknown statuses are neutral.
-- The dot is decorative; the label is the accessible text. Never color alone.
+- The dot is decorative; the label is the accessible text. Never color alone. In the driver app a badge is announced with what it is about: "الحالة: قيد التوصيل" / "Status: Out for delivery", "الأولوية: …" / "Priority: …", "النتيجة: …" / "Outcome: …" (app `NamedBadge`, OD-165).
 - Never derive a permission or a transition from a tone. Never build a feature-local badge or color map.
 
 ## 6. States (OD-129)
@@ -108,7 +108,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 ## 7. Shell and navigation (OD-130)
 
 - **App bar:** navy with white title (`titleLarge`). At most one Refresh action per screen.
-- **Bottom navigation:** `NavigationBar` on navy with exactly two destinations, **Tasks** (المهام) and **Profile** (الملف الشخصي). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
+- **Bottom navigation:** `NavigationBar` on navy with three destinations, **Tasks** (المهام), **History** (السجل) and **Profile** (الملف الشخصي) (OD-174; two before v1.1). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
 - **Language switch:** on the sign-in screen and on Profile; it shows the other language's name.
 - **Log out:** on Profile. The offboarded screen replaces the whole app and carries the same action, because Profile is not reachable there (accepted exception to OD-24, OD-135).
 - **Account-state banners** sit under the app bar, above content: suspended (warning) and connection (§6).
@@ -117,6 +117,8 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 ## 8. Layouts
 
 ### 8.1 Task list (Tasks tab)
+
+The driver app's current layout is §13 (OD-166): the summary card and the chips below are one tab row, search opens from the app bar, and loading shows skeleton cards. The rules below still apply where §13 does not change them.
 
 1. **App bar:** "مهامي" / "My tasks" and one Refresh icon button with a tooltip.
 2. **Banners**, when they apply: connection, suspended, sample data (mock source only).
@@ -133,6 +135,8 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 6. **Pagination (OD-134):** infinite scroll with page size 25 (DRIVER_API_V1 §1). While the next page loads, a footer loader sits under the last card. If it fails, a footer retry row ("إعادة المحاولة" / "Try again", with the mapped error) replaces the loader; items already loaded always stay. A failure of the first page uses `ErrorState`.
 
 ### 8.2 Task details (with DRIVER_API_V1 §3.2–3.3)
+
+The driver app's current layout is §13.4 (OD-166): sections are cards, the quick actions live in the Recipient and Address cards, and the failed action is a text action. Actions, confirmations and errors below are unchanged.
 
 1. **App bar:** back button and the tracking number.
 2. **Header:** status and priority badges.
@@ -212,7 +216,7 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 4. Every label is verb + object and every term matches the §9 glossary. AR/EN keys have parity (`design_rules_test.dart`).
 5. It works in Arabic RTL and English LTR. Phones, money, dates and tracking numbers stay LTR.
 6. It has no overflow at 200% text on a 360dp-wide screen.
-7. Every interactive element is at least 48dp, shows the 2px focus ring and has an accessible name (tooltip for icon buttons).
+7. Every interactive element is at least 48dp, shows the 2px focus ring and has an accessible name (tooltip for icon buttons). It passes the §12 TalkBack rules.
 8. Status is never shown by color alone. Badges use `StatusBadge`.
 9. Icons are Material outlined only.
 10. Writes never auto-replay. An unknown outcome reloads and compares `revision` before offering a retry.
@@ -224,3 +228,116 @@ Dates follow OD-21/OD-124 and money follows OD-123; both use the `fleetora_core`
 - Outside v1 and not designed here: tablet layouts, and the offline queue UI (FR-DR-06).
 - Dark mode is out of scope (§3).
 - OD-132 was replaced by the OD-04 delivery + COD flow (OD-160).
+
+## 12. Accessibility with TalkBack (OD-165, applied in the driver app)
+
+Arabic is checked first, then English. These rules are what the driver app does today; `apps/driver_app/test/a11y/accessibility_test.dart` walks sign-in, Tasks (also offline), Task details, the COD confirm dialog, the failed-delivery sheet, a toast and Profile in both languages and fails when one breaks.
+
+| Rule | How |
+| --- | --- |
+| Every control has a name | Text buttons use their label, icon buttons their tooltip, fields their label. The walk fails on any node with a tap action or a button/text-field role and no label or tooltip, and on the Flutter `labeledTapTargetGuideline`. |
+| One header per screen, read first | The app bar title is the screen header. A dialog names its route (Android reads "تنبيه" / "Alert" and the title). Section titles in Task details are their own header nodes, read before the section's fields; each field is one stop (label, then value). |
+| Reading order follows the layout | A text that sits under a state line is its own node, so it is read after it (location card). Cards are one stop, announced as a button. |
+| Tracking numbers | Read one character at a time, in left-to-right order: "رقم التتبع 1 0 0 0 0 0 0 0 0 7" / "Tracking number 1 0 0 …". Display stays 3-3-4 (OD-27) and LTR. |
+| Amounts | Read with the currency's name: "117 شيكل" / "117 shekels", "5.250 دينار أردني" / "5.250 Jordanian dinars", USD "دولار أمريكي" / "US dollars", EUR "يورو" / "euros"; another currency keeps its code. The visible text stays `formatMoney` (OD-123). The COD confirm dialog reads the amount the same way through core 0.9.0 `consequenceSemanticsLabel` (OD-228, DRIVER_BACKLOG 21 closed). |
+| Live regions | Polite, read once: the connection banner (§6), the location sharing state, notices, loading states, toasts (SnackBar) and a confirm dialog's error. A success closes the dialog and the toast announces the result. |
+| No duplicate announcements | Two neighbouring nodes never carry the same text. Android's back button repeats "رجوع" as label and tooltip by Flutter design (TalkBack does not read tooltips), and is left as is. |
+| The other language's name | The language button's label carries its own locale, so TalkBack reads "English" / "العربية" in that language. |
+| Touch targets | 48dp in both dimensions (`androidTapTargetGuideline`). |
+| Contrast | Text meets 4.5:1 (`textContrastGuideline` on every walked screen; token pairs in core `contrast_test.dart`). |
+| Text size | 200% on a 360dp screen: Tasks, Task details (every section), the COD dialog, the failed-delivery sheet and the location card show no overflow, in Arabic and English. |
+| Reduced motion | With "Remove animations", loading shows the static icon, never a spinner (`FleetoraMotion`, §3). |
+
+## 13. Driver app layout (OD-166)
+
+Owner layout spec after real-device feedback (Samsung SM A06, 720x1600, Arabic). It refines §7 and §8 for the driver app; where they differ, this section wins. Values stay DESIGN_SYSTEM.md tokens.
+
+### 13.1 Global rules
+
+| Item | Rule |
+| --- | --- |
+| Grid | 8dp. Screen margins 16; 12 between cards; card inset 16 |
+| Card | One card everywhere: radius 12, 1px `FleetoraColors.border`, no shadow, surface color |
+| Type | Screen title 20, card title 16, body 14, caption 12; regular and semibold only; tabular figures for numbers |
+| Icons | Material outlined only; status is icon plus text, never color alone |
+| Direction | Logical start/end; RTL first, English mirrors; numbers, phones, money and tracking numbers LTR |
+| Size | Touch targets ≥ 48dp; text up to 200% without clipping (the bottom navigation labels grow up to 150% and stack under the icon) |
+
+### 13.2 Tasks (top to bottom)
+
+1. **App bar** (navy, 56dp): "مهامي" / "My tasks" at the start; Search and Refresh icon buttons at the end.
+2. **Location strip** (≥ 40dp, full width, directly under the app bar, one line): sharing on = success tint, a filled dot, "مشاركة الموقع مفعّلة" / "Location sharing on" and a text button "إيقاف" / "Stop"; off = neutral tint, an outlined dot, "مشاركة الموقع متوقفة" / "Location sharing off" and "تشغيل" / "Turn on" (absent for a suspended driver); points not reaching the server = the info tint with the OD-161 message. Other sharing messages show as a notice under the strip. Consent, permissions and stop are unchanged. Hidden with sample data.
+3. **Tab row** (48dp, scrolls sideways, never wraps): "الكل", "مسند", "قيد التوصيل", "تعذّر" / "All", "Assigned", "Out for delivery", "Failed", each with its server count inside ("مسند 1"). The selected tab is a navy pill with white text; the others plain text with a muted count. Counts are the server `total` of `pageSize=1` reads per status and one without a status for "All"; never a sum on the phone. It replaces the summary card and the chips of OD-154. TalkBack reads "Assigned: 1" with its selected state.
+4. **Search**: hidden by default; Search opens one line (≥ 44dp, filled, thin token border, clear button, autofocus) with the placeholder "الاسم أو رقم التتبع أو آخر أرقام الهاتف" / "Name, tracking number or last phone digits". Since v1.1 the server searches (OD-176): 400 ms after the last keystroke, from 2 characters (under 2 a caption "اكتب حرفين على الأقل للبحث." / "Type at least 2 characters to search."), skeleton cards while it loads, counts and results from the server. Closed with a query, a removable chip "بحث: …" / "Search: …" keeps it visible.
+5. **Meta line** (caption): "آخر تحديث: …" at the start; "النتائج: N" / "Results: N" at the end when filtered or searched (the server total).
+6. **List**: the card below, 12dp apart. Loading = three static skeleton cards in a polite live region ("جارٍ تحميل مهامك…"), never a spinner. Empty = icon, title, hint and one action (Refresh when unfiltered, Show all when filtered; No match: Clear search). Error with retry, footer loader and footer retry as §8.1.
+
+### 13.3 Task card (one component, inset 16)
+
+| Row | Content |
+| --- | --- |
+| A | Status badge (icon + text, never shortened) and, for URGENT or HIGH only, the priority badge; the tracking number at the end (caption, muted, LTR, one line, middle ellipsis for the long FL- form). When the badges and the number do not fit at full size, the number moves to its own line, still at the end |
+| B | Recipient name, 16 semibold, one line, ellipsis |
+| C | Location icon + address: locality, area, street line, landmark, in that order, each part kept in its own direction, a part already written in the street line not repeated; at most two lines. The scheduled time follows with a clock icon when set |
+| D | Under a 1px divider: the COD pill "التحصيل 480 ₪" (navy on `primarySubtle`, semibold, server string, read with the currency name) or the caption "بدون تحصيل" / "No collection"; at the end Call and Open in maps (48dp icon buttons, the OD-151 launchers), hidden without a phone or an address and for a final status. With large text they take their own line |
+
+The whole card opens the details. TalkBack: rows A–C are one button stop; Call and Open in maps are their own stops.
+
+### 13.4 Task details
+
+- App bar: back, "تفاصيل الطرد" / "Parcel details", and under it the full tracking number (selectable, one line that scrolls sideways, read digit by digit) with a Copy icon button.
+- Header block: status and priority badges, then "آخر تحديث: …" (when the parcel was read).
+- Section cards, each with a small muted label inside: Recipient (name; phone LTR with a call icon button; secondary phone), Address (street line, locality, area, the landmark highlighted on `primarySubtle` with a flag icon, the pin map or the no-pin note, a full-width outline "فتح في الخرائط"), COD (amount in 20 semibold and "طريقة التحصيل: نقداً", or "بدون تحصيل"), Notes (instructions and customer notes, only when present), Parcel, Attempts.
+- Docked `ActionBar`: one full-width amber primary per status and "تسجيل تعذر التسليم" as a text action (`ActionSpec.variant` ghost) where allowed. COD dialog (OD-160) unchanged. A suspended driver has no action bar.
+
+### 13.5 Profile
+
+- Header card: 56dp navy circle with the driver's initials (white, from the name, no photo, no network), name 20 semibold, phone LTR, and the account status badge (active: success tone, check icon; suspended: the `SUSPENDED` tone of `status-map.ts`, pause icon). The suspended explanation is the shell's banner.
+- Section label "الموقع" / "Location", then one card: "مشاركة الموقع" with an "مفعّلة" / "متوقفة" badge at the end, one explanation line, and a full-width 48dp button: outline "إيقاف المشاركة" when on, navy "تشغيل المشاركة" when off. The same state as the Tasks strip.
+- Section label "التطبيق" / "App", then one grouped card with 48dp rows and 1px dividers: "اللغة" with the current language and a chevron (switches to the other language); "إصدار التطبيق" with version and build (from the Android build config, selectable).
+- At the end: a full-width 48dp danger-outline "تسجيل الخروج" with the logout icon, confirmed in the core ConfirmDialog (Cancel first), then the existing sign-out (sharing stops first).
+
+### 13.6 Bottom navigation
+
+Navy bar with three items (OD-174): Tasks, History, Profile. The selected item is an amber pill with a navy icon and label; the others use `navyMuted`. Each is a tab for TalkBack ("History, tab 2 of 3"). Labels grow up to 150% and move under the icon when any label would not fit beside its icon in an equal share of the bar (measured, never broken inside a word); at 360dp in Arabic that is already the case at 100%. Each tab keeps its own state and scroll position.
+
+## 14. Driver app v1.1 screens (OD-174..OD-177)
+
+Every rule of §13.1 applies. Screens rendered at 360x800 dp in Arabic and English at 1.0, 1.3 and 2.0 text scale and reviewed against this section.
+
+### 14.1 History (السجل)
+
+Top to bottom: the navy app bar "السجل" / "History" with Search at the end; the day-summary card (§14.2); one horizontally scrolling tab row with the period pills "اليوم", "7 أيام", "30 يوم" / "Today", "7 days", "30 days", a 1px divider, then the outcome pills "الكل", "تم التسليم", "تعذّر" / "All", "Delivered", "Failed" with the server totals inside (`totals` of the history response, never a count on the phone); the Tasks search field (§13.2 item 4, placeholder "الاسم أو رقم التتبع أو المنطقة") and chip; the meta line (last update, results); then the list.
+
+- **Day headers** (SectionLabel, 12 semibold, muted): "اليوم · 11/12" / "Today · 11/12", "أمس · 10/12" / "Yesterday · 10/12", older days "08/12/2026" (OD-21 heading rule). Days are Asia/Hebron calendar dates (OD-124); the server order (newest first) is kept.
+- **History card** (inset 16, the §13.1 card): Row A the outcome badge (icon + text, read "النتيجة: …") and the tracking number at the end (§13.3 row A rules, middle ellipsis for a long FL-); Row B the recipient name (16 semibold, one line); Row C location icon + "locality · area" (muted, at most two lines); Row D under a divider the finish time with a clock icon at the start and, for a COD parcel only, a pill at the end: "حُصّل 480 ₪" / "Collected 480 ₪" (success tint, payments icon, read with the currency name) or "لم يُحصّل" / "Not collected" (neutral tint). The whole card opens the read-only details.
+- **States:** three static skeleton cards while the first page loads; empty "لا توجد مهام منتهية في هذه الفترة." with the hint "تظهر هنا المهام التي تسلّمها أو تسجّل تعذّر تسليمها."; no search match "لا توجد مهام منتهية تطابق البحث." with Clear search; Error with Try again; footer loader and footer retry as OD-134 (pages of 25). Online only: nothing is cached on the phone; offline shows the shell's connection banner (§6) and the screen's own error.
+- **Read-only details:** the Task details layout (§13.4): title "تفاصيل الطرد" with the tracking number and Copy under it, the outcome badge, "وقت الإنهاء: dd/MM/yyyy, h:mm" and an info notice "للعرض فقط: هذه المهمة منتهية." / "Read only: this task is finished."; section cards Recipient (name only), Address (locality and area only), COD (amount to collect, the collected amount and "طريقة التحصيل: نقداً" or "لم يُحصّل", or "بدون تحصيل"), Outcome (the failure reason, when failed). Never a phone, street, landmark, map, Open in maps, or action bar: the history does not carry them (OD-169). Nothing is fetched to open it.
+
+### 14.2 Day-summary card
+
+One §13.1 card with the small label "اليوم" / "Today" and four figures from `GET /driver/summary/day`: "تم التسليم" / "Delivered", "تعذّر" / "Failed", "حُصّل اليوم" / "Collected today" and "متبقٍ للتحصيل" / "Still to collect" (open COD tasks). Values 16 semibold navy, tabular figures, money from the server strings (OD-123), each figure one TalkBack stop "label: value". Two columns; above 140% text one figure per line (label at the start, value at the end) so an amount never breaks from its sign. Loading keeps the card's height with a polite "جارٍ تحميل ملخص اليوم…"; a failure shows one muted line "تعذّر تحميل ملخص اليوم." with a Try again text button, never zeros. Pull-to-refresh reloads it with the list.
+
+### 14.3 Update gate
+
+Full screen on the surface background, no app bar and no bottom bar; Back does nothing. Centered: the outlined system-update icon (48, navy), the title "يلزم تحديث التطبيق" / "App update required" (20 semibold, a header), one muted line "هذه النسخة لم تعد مدعومة. ثبّت آخر نسخة من التطبيق أو تواصل مع الشركة.", then one card with two rows "النسخة المثبتة" / "Installed version" and "النسخة المطلوبة" / "Required version" (versions LTR, semibold, tabular). An amber full-width "تحديث التطبيق" / "Update the app" button appears only when the server sends an `https` store link (none today, OD-177 hook). Shown only when the config and the installed version are both known and valid and the installed version is lower; any doubt lets the driver in.
+
+### 14.4 Notice patterns
+
+- **COD collection off (OD-177):** in the COD section of Task details, above the amount, a warning-tone NoticeBox with the info icon: "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة." / "Cash collection isn't enabled right now. Contact your company."; Confirm delivery stays in the action bar, disabled, with the same sentence as its one-line reason; Record failed delivery stays available. Only when the server's flag is false; unknown or true changes nothing.
+- **Read-only notice:** info tone with the lock icon, under the header block of a read-only screen.
+- **Search minimum:** a caption under the search field, never a toast.
+
+## 15. Launcher icon and splash (OD-224, driver app)
+
+No new color tokens: the icon and the splash use the existing `FleetoraColors.navy` (`#0B1F33`), `amber` (`#F5A524`) and `background` (`#F5F7FA`). Android reads them from `android/app/src/main/res/values/colors.xml` (`fleetora_navy`, `fleetora_amber`, `fleetora_background`), and `test/release/release_readiness_test.dart` fails if they drift from the Dart tokens.
+
+| Item | Rule |
+| --- | --- |
+| Mark | An original geometric location pin: a circle (radius 17 on the 108-unit icon canvas) joined to its tip by its two tangents, with a round hole (radius 6.5). Amber on navy. No text, no letters, no existing logo or third-party artwork. |
+| Adaptive icon (Android 8+) | Background layer: the navy color. Foreground: the amber pin (vector), inside the 66-unit safe circle so every launcher mask keeps it whole. Monochrome layer: the same pin, tinted by Android 13+ themed icons. |
+| Legacy icon (Android 7) | 48–192 px PNGs: a navy rounded square with the pin drawn 1.35× larger, because there is no launcher crop. |
+| Splash, Android 12+ | `windowSplashScreenBackground` navy, `windowSplashScreenAnimatedIcon` the pin (the icon's foreground). Same in light and dark mode. |
+| Launch screen before Android 12 | Navy with the pin at 144dp in the middle (`drawable/launch_background.xml`). |
+| After the first frame | The window behind Flutter is `background`, so there is no white or black flash. |
+| Source | `tools/driver_brand_assets.py` (standard-library Python) writes every asset; do not edit them by hand. Run `python tools/driver_brand_assets.py --preview <folder>` to see the icon at 48, 96 and 192 px. |

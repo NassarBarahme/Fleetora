@@ -77,6 +77,12 @@ export class DriverAuthService {
     if (!workerId) throw new UnauthorizedException('Driver account required');
     return workerId;
   }
+  /** OD-232: the driver's own company switch; the company comes from the token only. */
+  async requiresCustodyBeforeStart(actor: TokenPayload) {
+    return actor.orgId
+      ? this.repository.requiresCustodyBeforeStart(actor.orgId)
+      : false;
+  }
   async logout(actor: TokenPayload, refreshToken: string) {
     if (actor.orgId)
       await this.repository.endSession(

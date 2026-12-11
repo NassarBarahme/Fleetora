@@ -215,8 +215,9 @@ export async function lockCompany(
 
 /** Reads the access-relevant company state inside the caller's transaction. */
 export function readCompanyAccess(tx: CompanyTransaction, companyId: string) {
+  // requireCustodyBeforeStart (OD-232) rides along so driver start-delivery needs no extra read.
   return tx.orm.public.Company.where({ id: companyId })
-    .select('id', 'suspended', 'approvalStatus', 'accessVersion')
+    .select('id', 'suspended', 'approvalStatus', 'accessVersion', 'requireCustodyBeforeStart')
     .first();
 }
 

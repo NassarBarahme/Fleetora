@@ -35,3 +35,8 @@ test("only valid real heading enables an arrow and selection preserves the drive
   const point: FleetDriver = { ...driver, tracking: { ...driver.tracking, location: { ...driver.tracking.location!, heading: 90 } } };
   expect(fleetMapData([point], { ...options, selectedId: driver.id }).features[0].properties).toMatchObject({ id: driver.id, selected: true, hasHeading: true, heading: 90 });
 });
+test("OD-167: each point carries its tooltip; updates reuse the same source (no re-created markers)", () => {
+  const data = fleetMapData([driver], { ...options, now: now + 120_000, title: item => `title:${item.id}` });
+  expect(data.features[0].properties).toMatchObject({ id: driver.id, online: false, title: "title:real-driver" });
+  expect(fleetMapData([driver], options).features[0].properties.title).toBe("");
+});
