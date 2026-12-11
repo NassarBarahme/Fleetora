@@ -67,6 +67,11 @@ services:
       DRIVER_COD_DELIVERY_ENABLED: "true"
       # OD-156: staff DELIVERED on a COD parcel needs the collection (COMPANY_ADMIN); local only.
       STAFF_COD_DELIVERY_ENFORCED: "true"
+      # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).
+      DRIVER_APP_MIN_VERSION_ANDROID: ${DRIVER_APP_MIN_VERSION_ANDROID:-}
+      DRIVER_APP_MIN_VERSION_IOS: ${DRIVER_APP_MIN_VERSION_IOS:-}
+      DRIVER_APP_LATEST_VERSION_ANDROID: ${DRIVER_APP_LATEST_VERSION_ANDROID:-}
+      DRIVER_APP_LATEST_VERSION_IOS: ${DRIVER_APP_LATEST_VERSION_IOS:-}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USER: ${MAIL_USER:-}

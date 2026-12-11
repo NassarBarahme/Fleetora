@@ -15,7 +15,11 @@ import { DriverEndpoint } from '../auth/decorators/driver-endpoint.decorator.js'
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
-import { DriverTasksQueryDto } from './driver-tasks.dto.js';
+import {
+  DriverDaySummaryQueryDto,
+  DriverHistoryQueryDto,
+  DriverTasksQueryDto,
+} from './driver-tasks.dto.js';
 import { DriverTasksService } from './driver-tasks.service.js';
 import {
   DriverDeliveredDto,
@@ -44,6 +48,26 @@ export class DriverTasksController {
     @Query() query: DriverTasksQueryDto,
   ) {
     return this.service.tasks(actor, query);
+  }
+
+  /** v1.1: this driver's recorded outcomes (DRIVER_API_V1 §9.1). */
+  @Get('tasks/history')
+  @Header('Cache-Control', 'private, no-store')
+  history(
+    @GetCurrentUser() actor: TokenPayload,
+    @Query() query: DriverHistoryQueryDto,
+  ) {
+    return this.service.history(actor, query);
+  }
+
+  /** v1.1: this driver's day (DRIVER_API_V1 §9.3). */
+  @Get('summary/day')
+  @Header('Cache-Control', 'private, no-store')
+  daySummary(
+    @GetCurrentUser() actor: TokenPayload,
+    @Query() query: DriverDaySummaryQueryDto,
+  ) {
+    return this.service.daySummary(actor, query);
   }
 
   @Get('parcels/:id')

@@ -4,6 +4,7 @@
 - **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 merged to `main` (PR #81, `feature/driver-api-actions`), PR-4 on `feature/driver-api-location` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
 - **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection (except the cash collection on delivery behind `DRIVER_COD_DELIVERY_ENABLED`, §3.3, OD-147), custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
+- **v1.1 (§9, OD-169..OD-173):** history, server search, day summary and app configuration, all additive.
 
 ## 1. Conventions
 
@@ -174,3 +175,110 @@ A 401 without a code always means "session ended or token invalid". A 400 withou
 ## 8. Deployment note (rate limiting)
 
 `TRUST_PROXY` is off by default: the server uses the TCP peer address and ignores `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the hop count (1..5) or a comma-separated list of proxy addresses / CIDR ranges (`loopback`, `linklocal`, `uniquelocal` also accepted) so each phone is rate limited by its own address. `true` is refused.
+
+## 9. v1.1 additions — Available (`feature/driver-api-v1-1`)
+
+Additive only (OD-169..OD-173). Every v1 endpoint, query and response shape above is unchanged; an app built before v1.1 keeps working and never sends `q`. Common rules for the new reads:
+
+- Signed-in driver only; the company and the driver come from the token and the persisted driver account (§1). A staff token is 403 `DRIVER_REQUIRED`; revoked access is 401.
+- Suspended drivers read everything here (OD-118 read-only, OD-173); offboarded drivers get 403 `DRIVER_OFFBOARDED` on history, search and the day summary, but may read `app-config` (like `auth/me`).
+- No rate limit beyond the v1 reads (v1 has none on `GET /driver/tasks` and `GET /driver/parcels/:id`); nothing here writes.
+- Money is a server decimal string in the company currency with a `currency` field (OD-123; one currency per company, OD-02). The app formats it and never adds amounts.
+- Business days are Asia/Hebron calendar dates (OD-29, `backend/src/common/business-time.ts`); bounds are compared as instants, never as text (OD-152).
+
+### 9.1 History — `GET /driver/tasks/history`
+
+The outcomes this driver recorded (OD-169): every DELIVERED and FAILED attempt whose actor is the signed-in driver user (`parcel_attempts`, the immutable record the driver actions write). A failed parcel stays an open task in `GET /driver/tasks` while its failed attempt is also in the history; a parcel failed twice and then delivered has three entries. Attempts recorded by staff on the driver's parcel are not the driver's and are not listed.
+
+| Query | Rule |
+| --- | --- |
+| `status?` | `DELIVERED` \| `FAILED_DELIVERY` (other values 400) |
+| `from?`, `to?` | `YYYY-MM-DD` business dates, both inclusive. Default `to` = today, `from` = `to` − 29 days (30 days). More than 90 days inclusive: 400 `HISTORY_RANGE_TOO_LARGE` with `details: { maxDays: 90 }`; `from` after `to`: 400 `INVALID_DATE_RANGE`; an impossible date (2026-02-30): 400 `INVALID_DATE`; a wrong format: 400 (validation, no code). |
+| `q?` | Search, §9.2 (history form: tracking number, recipient name, locality, area; never phone or street). |
+| `page`, `pageSize` | §1 (pages of 25 by default, OD-134). |
+
+Order: `finalizedAt` newest first, then `id` descending (stable; pages of an unchanged list are exact).
+
+`200 data`: `{ items: HistoryItem[], total, totals: { all, delivered, failed }, page, pageSize, from, to }`. `total` is for the current filter; `totals` count the same range and `q` per outcome (no extra request per tab); `from`/`to` echo the resolved range.
+
+`HistoryItem` (data minimization: no phone, street or composed `destination`, landmark, coordinates, notes, merchant, fees or headquarters data):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | The history entry (the attempt). |
+| `parcelId` | uuid | |
+| `trackingNumber` | string \| null | As stored, any format (OD-27, legacy `FL-` kept, OD-168). |
+| `status` | `DELIVERED` \| `FAILED_DELIVERY` | The outcome of this entry, not the parcel's current status. |
+| `finalizedAt` | ISO-8601 UTC | When the driver recorded it. |
+| `recipientName`, `destinationLocality`, `destinationArea` | string \| null | |
+| `amountToCollect` | decimal string | `collectionTotal()` of the parcel. |
+| `currency` | `ILS` \| `USD` \| `EUR` \| `JOD` | |
+| `collectedAmount`, `collectionMethod` | decimal string \| null, `CASH` \| … \| null | Only on a DELIVERED entry whose collection this driver recorded. |
+| `failureReason` | OD-120 code \| null | Only on FAILED_DELIVERY entries. |
+
+Example: `GET /driver/tasks/history?status=DELIVERED&from=2026-12-05&to=2026-12-11`
+
+```json
+{ "items": [{ "id": "…", "parcelId": "…", "trackingNumber": "5448604107", "status": "DELIVERED",
+  "finalizedAt": "2026-12-11T08:14:03.512000Z", "recipientName": "سارة", "destinationLocality": "Nablus",
+  "destinationArea": "Rafidia", "amountToCollect": "480.00", "currency": "ILS", "collectedAmount": "480.00",
+  "collectionMethod": "CASH", "failureReason": null }],
+  "total": 1, "totals": { "all": 3, "delivered": 1, "failed": 2 }, "page": 1, "pageSize": 25,
+  "from": "2026-12-05", "to": "2026-12-11" }
+```
+
+### 9.2 Search — `q` on `GET /driver/tasks` and `GET /driver/tasks/history`
+
+`q` is optional. After trimming it must be 2..64 characters, else 400 (validation, no code); old apps that send no `q` are unaffected. Matching is case-insensitive and only within the caller's own rows (the open tasks of §3.2, or the history of §9.1); `status`, the OD-136 order, paging and `total` apply together with `q` (OD-170).
+
+| Form | Tasks | History |
+| --- | --- | --- |
+| Tracking number, spaces and dashes ignored on both sides, part of the number allowed: `544860`, `544 860 4107`, `FL-19F4` | yes | yes |
+| Recipient name: Arabic letter variants (أ إ آ → ا, ة → ه, ى → ي) and tashkeel folded as the company lookup search does; Latin case-insensitive; every word must match | yes | yes |
+| Locality, area | yes | yes |
+| Street (the composed `destination`, which also holds the landmark) | yes | no |
+| Recipient phone by suffix: a phone-like query with at least 4 digits matches the end of `recipientPhone`; a national number `059 912 3456` also matches its E.164 form | yes | no |
+
+Arabic-Indic and Persian digits are read as Latin digits. A tracking or phone match does not need every word to match.
+
+### 9.3 Day summary — `GET /driver/summary/day?date=YYYY-MM-DD`
+
+`date` is a business date (default today in Asia/Hebron); an invalid date is 400. One query, no per-task reads (OD-171).
+
+`200 data`:
+
+```json
+{ "date": "2026-12-11", "timeZone": "Asia/Hebron",
+  "assigned": 2, "outForDelivery": 1, "deliveredToday": 2, "failedToday": 1,
+  "cod": { "currency": "ILS", "expectedOpen": "187.50", "collectedToday": "480.00", "codDeliveriesToday": 1 } }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `assigned`, `outForDelivery` | The driver's open tasks in that status now (whatever `date` is). |
+| `deliveredToday`, `failedToday` | DELIVERED / FAILED entries of §9.1 recorded on `date` (the same rows the history lists for that day). |
+| `cod.expectedOpen` | Sum of `amountToCollect` over the driver's open tasks (ASSIGNED, OUT_FOR_DELIVERY, FAILED_DELIVERY) now. |
+| `cod.collectedToday`, `cod.codDeliveriesToday` | Sum and count of the collections this driver recorded on `date` (one per COD delivery). |
+| `cod.currency` | The company currency. A company has exactly one currency (OD-02), so there is one entry. |
+
+### 9.4 App configuration — `GET /driver/app-config`
+
+`Cache-Control: private, max-age=300`. Any signed-in driver with an account may read it, including suspended and offboarded drivers (no company or personal data); a staff token is 403 `DRIVER_REQUIRED`, revoked access 401 (OD-172, OD-173).
+
+```json
+{ "android": { "minSupportedVersion": "1.2.0", "latestVersion": "1.4.0" },
+  "ios": { "minSupportedVersion": null, "latestVersion": null },
+  "flags": { "codDeliveryEnabled": false } }
+```
+
+- Versions come from `DRIVER_APP_MIN_VERSION_ANDROID`, `DRIVER_APP_MIN_VERSION_IOS`, `DRIVER_APP_LATEST_VERSION_ANDROID`, `DRIVER_APP_LATEST_VERSION_IOS` (semantic versions, build metadata allowed; empty or missing = `null`, meaning no minimum / unknown latest). A value that is not a semantic version, or a minimum above the latest, stops the backend at startup with the variable's name.
+- `flags.codDeliveryEnabled` is `DRIVER_COD_DELIVERY_ENABLED` exactly as the delivered endpoint reads it (OD-147), read on every request. `locationSharingEnabled` is not returned: no such server flag exists.
+- Enforcement is in the app only and soft: no endpoint refuses an old app because of its version.
+
+### 9.5 v1.1 error codes
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `HISTORY_RANGE_TOO_LARGE` | 400 | The history range is more than 90 days; `details: { maxDays: 90 }` |
+| `INVALID_DATE_RANGE` | 400 | `from` is after `to` |
+| `INVALID_DATE` | 400 | A `YYYY-MM-DD` value that is not a calendar date |
