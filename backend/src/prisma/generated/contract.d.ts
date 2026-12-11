@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'7ccd64374ba51b8a8cc3ae96b7ce75e60da794c50e7b9ead01b41f65e2d1805a'>;
+  StorageHashBase<'ed42caa1ae833d90997314dd57ad2c6f4905a8171a9c4d8a15195b5ef098038f'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -988,6 +988,14 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly ShipmentCustodyHold: {
+      readonly shipmentId: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
+      readonly attemptCount: CodecTypes['pg/int4@1']['output'];
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
     readonly ShipmentHistory: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly sequence: CodecTypes['pg/int8@1']['output'];
@@ -1853,6 +1861,14 @@ export type FieldInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly ShipmentCustodyHold: {
+      readonly shipmentId: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+      readonly attemptCount: CodecTypes['pg/int4@1']['input'];
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly ShipmentHistory: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly sequence: CodecTypes['pg/int8@1']['input'];
@@ -2642,6 +2658,14 @@ export type StorageColumnTypes = {
       readonly recordedBy: CodecTypes['pg/text@1']['output'];
       readonly reference: CodecTypes['pg/text@1']['output'];
       readonly settlementId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly shipment_custody_holds: {
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly attemptCount: CodecTypes['pg/int4@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly shipmentId: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
     };
     readonly shipment_history: {
       readonly actorId: CodecTypes['pg/text@1']['output'] | null;
@@ -3508,6 +3532,14 @@ export type StorageColumnInputTypes = {
       readonly reference: CodecTypes['pg/text@1']['input'];
       readonly settlementId: CodecTypes['pg/text@1']['input'];
     };
+    readonly shipment_custody_holds: {
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly attemptCount: CodecTypes['pg/int4@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly shipmentId: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+    };
     readonly shipment_history: {
       readonly actorId: CodecTypes['pg/text@1']['input'] | null;
       readonly custody: CodecTypes['pg/text@1']['input'] | null;
@@ -3900,6 +3932,7 @@ export namespace Models {
     currencySettlementRequests: public_MerchantSettlementRequest[];
     currencySettlements: public_MerchantSettlement[];
     currencyShipments: public_Shipment[];
+    custodyHolds: public_ShipmentCustodyHold[];
     deliveryZoneLocalities: public_DeliveryZoneLocality[];
     deliveryZones: public_DeliveryZone[];
     driverAccessEvents: public_DriverAccessEvent[];
@@ -3958,6 +3991,7 @@ export namespace Models {
       | 'currencySettlementRequests'
       | 'currencySettlements'
       | 'currencyShipments'
+      | 'custodyHolds'
       | 'deliveryZoneLocalities'
       | 'deliveryZones'
       | 'driverAccessEvents'
@@ -4292,6 +4326,7 @@ export namespace Models {
     collection: public_CodCollection | null;
     company: public_Company;
     companyCurrency: public_Company;
+    custodyHold: public_ShipmentCustodyHold | null;
     deliveryZone: public_DeliveryZone | null;
     executions: public_AIExecution[];
     history: public_ShipmentHistory[];
@@ -4312,6 +4347,7 @@ export namespace Models {
       | 'collection'
       | 'company'
       | 'companyCurrency'
+      | 'custodyHold'
       | 'deliveryZone'
       | 'executions'
       | 'history'
@@ -4327,6 +4363,17 @@ export namespace Models {
       | 'returnRecord'
       | 'warehouse'
       | 'worker';
+  };
+  export type public_ShipmentCustodyHold = {
+    shipmentId: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    status: CodecTypes['pg/text@1']['output'];
+    attemptCount: CodecTypes['pg/int4@1']['output'];
+    actorId: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    shipment: public_Shipment;
+    readonly [RelationKeys]?: 'company' | 'shipment';
   };
   export type public_ShipmentHistory = {
     id: CodecTypes['pg/text@1']['output'];
@@ -5063,6 +5110,7 @@ export declare const models: {
     WarehouseEvent: Models.public_WarehouseEvent;
     Zone: Models.public_Zone;
     Shipment: Models.public_Shipment;
+    ShipmentCustodyHold: Models.public_ShipmentCustodyHold;
     ShipmentHistory: Models.public_ShipmentHistory;
     ProofOfDelivery: Models.public_ProofOfDelivery;
     LocationEvent: Models.public_LocationEvent;
@@ -11035,6 +11083,77 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly shipment_custody_holds: {
+              columns: {
+                readonly shipmentId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly status: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly attemptCount: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly actorId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['shipmentId'] };
+              uniques: readonly [{ readonly columns: readonly ['shipmentId', 'companyId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'shipment_custody_holds_companyId_idx_33acc5ed';
+                  readonly prefix: 'shipment_custody_holds_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'shipment_custody_holds';
+                    readonly columns: readonly ['shipmentId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'shipments';
+                    readonly columns: readonly ['id', 'companyId'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'shipment_custody_holds';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly shipment_history: {
               columns: {
                 readonly id: {
@@ -12607,6 +12726,10 @@ type ContractBase = Omit<
     };
     readonly zones: { readonly namespace: 'public' & NamespaceId; readonly model: 'Zone' };
     readonly shipments: { readonly namespace: 'public' & NamespaceId; readonly model: 'Shipment' };
+    readonly shipment_custody_holds: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ShipmentCustodyHold';
+    };
     readonly shipment_history: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ShipmentHistory';
@@ -13331,6 +13454,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id', 'currency'];
                   readonly targetFields: readonly ['companyId', 'currency'];
+                };
+              };
+              readonly custodyHolds: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ShipmentCustodyHold';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
                 };
               };
               readonly deliveryZoneLocalities: {
@@ -19156,6 +19290,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id', 'currency'];
                 };
               };
+              readonly custodyHold: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ShipmentCustodyHold';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['shipmentId', 'companyId'];
+                };
+              };
               readonly deliveryZone: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -19390,6 +19536,75 @@ type ContractBase = Omit<
                 readonly notes: { readonly column: 'notes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly ShipmentCustodyHold: {
+            readonly fields: {
+              readonly shipmentId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly attemptCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly shipment: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Shipment';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['shipmentId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'shipment_custody_holds';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly shipmentId: { readonly column: 'shipmentId' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly status: { readonly column: 'status' };
+                readonly attemptCount: { readonly column: 'attemptCount' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
               };
             };
           };

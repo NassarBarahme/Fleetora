@@ -582,7 +582,14 @@ Builds and commands: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md). Run A and B
 
 API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. The company switch is off by default. While it is off, start-delivery works exactly as before.
 
-### A. Turn the company switch on (local stack, no UI yet)
+### A0. Turn the company switch on from the admin web (OD-234)
+
+1. Sign in to the web as the company admin and open Settings → "العهدة" / "Custody".
+2. Tick "اشتراط تأكيد السائق للاستلام قبل بدء التوصيل". The dialog says "لن يتمكن السائقون من بدء التوصيل قبل تأكيد استلام الطرد"; choose "تفعيل". A success message shows and the state reads "مفعّل".
+3. Untick it to turn it off; this needs no confirmation.
+4. Changing it from another session first gives a calm "changed in another session" message and the latest value.
+
+### A. Turn the company switch on through the API (alternative)
 
 1. Sign in as the company admin: `POST http://127.0.0.1:3001/auth/signin` with the admin's e-mail and password. Keep the `accessToken` in a shell variable; never paste it into files, chats or tickets.
 2. `GET /company/profile` with `Authorization: Bearer <token>`. Note `company.id`, `company.revision` and `company.requireCustodyBeforeStart` (false).
@@ -613,6 +620,14 @@ API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. The company switch is off by def
 4. Confirm, then confirm again in the dialog. Each card shows its result with an icon and text, and the summary line gives the counts. Back on Tasks, the strip and the counts follow.
 5. With airplane mode on, Confirm shows "لم يُحفظ شيء…" and the parcels stay selected. Turn the network back on and confirm again.
 6. Repeat 1–4 in English, at 200% text and with TalkBack. Each card is one stop that is read with its checked state, and results are read as "النتيجة: …".
+
+### E. Admin web: staff moves, badge and override (OD-234)
+
+1. Switch on. In the web, as OPERATIONS, assign a parcel to the driver, or record its custody as Driver ("Record custody / location"). The note "الطرد بانتظار تأكيد السائق" shows, and the header badge reads "بانتظار تأكيد السائق" with a clock icon. On the phone, the parcel is in the receive list, and Start delivery is refused until it is confirmed.
+2. As COMPANY_ADMIN, the same parcel shows "تأكيد العهدة (تجاوز)". The dialog keeps "تأكيد العهدة" disabled until a reason is typed, and the counter shows "N من 500". Submit: "تم تأكيد العهدة بتجاوز." shows, the badge becomes "تجاوز من المدير", the "Where it is now" panel shows the reason and your name, and the timeline shows "تأكيد العهدة بتجاوز من …" with "السبب: …".
+3. As OPERATIONS or WAREHOUSE, the override action is not shown; calling the endpoint directly gives 403.
+4. Driver confirmation: on another held parcel, confirm on the phone. The badge reads "أكّد السائق الاستلام", and the timeline shows "أكّد السائق استلام الطرد من التطبيق: …".
+5. Switch off: a staff move to the driver shows no note and no badge, the driver can start delivery as before, and no override action appears.
 
 ### D. Phone: start-delivery with the switch
 

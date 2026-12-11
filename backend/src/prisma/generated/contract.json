@@ -220,6 +220,10 @@
       "model": "SettlementPayment",
       "namespace": "public"
     },
+    "shipment_custody_holds": {
+      "model": "ShipmentCustodyHold",
+      "namespace": "public"
+    },
     "shipment_history": {
       "model": "ShipmentHistory",
       "namespace": "public"
@@ -1538,6 +1542,21 @@
                 },
                 "to": {
                   "model": "Shipment",
+                  "namespace": "public"
+                }
+              },
+              "custodyHolds": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "ShipmentCustodyHold",
                   "namespace": "public"
                 }
               },
@@ -10807,6 +10826,24 @@
                   "namespace": "public"
                 }
               },
+              "custodyHold": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "shipmentId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "ShipmentCustodyHold",
+                  "namespace": "public"
+                }
+              },
               "deliveryZone": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -11245,6 +11282,112 @@
               },
               "namespaceId": "public",
               "table": "shipments"
+            }
+          },
+          "ShipmentCustodyHold": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "attemptCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "shipmentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "shipment": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "shipmentId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "Shipment",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "attemptCount": {
+                  "column": "attemptCount"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "shipmentId": {
+                  "column": "shipmentId"
+                },
+                "status": {
+                  "column": "status"
+                }
+              },
+              "namespaceId": "public",
+              "table": "shipment_custody_holds"
             }
           },
           "ShipmentHistory": {
@@ -21010,6 +21153,112 @@
                 }
               ]
             },
+            "shipment_custody_holds": {
+              "checks": [
+                {
+                  "expression": "\"attemptCount\" >= 0",
+                  "name": "shipment_custody_hold_attempts_4af2da32",
+                  "prefix": "shipment_custody_hold_attempts"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "attemptCount": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "shipmentId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "shipmentId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "shipment_custody_holds"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "shipments"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "shipment_custody_holds"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "shipment_custody_holds_companyId_idx_33acc5ed",
+                  "prefix": "shipment_custody_holds_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "shipmentId"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "shipmentId",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
             "shipment_history": {
               "checks": [
                 {
@@ -22961,7 +23210,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7ccd64374ba51b8a8cc3ae96b7ce75e60da794c50e7b9ead01b41f65e2d1805a"
+    "storageHash": "ed42caa1ae833d90997314dd57ad2c6f4905a8171a9c4d8a15195b5ef098038f"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",
