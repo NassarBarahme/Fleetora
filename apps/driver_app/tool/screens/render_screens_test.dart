@@ -10,7 +10,9 @@ import 'dart:ui' as ui;
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/app/app.dart';
 import 'package:fleetora_driver/app/localization/locale_state.dart';
+import 'package:fleetora_driver/core/app_info/app_version.dart';
 import 'package:fleetora_driver/core/maps_launcher.dart';
+import 'package:fleetora_driver/features/app_config/app_config.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
@@ -23,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../test/location/location_fakes.dart';
 import '../../test/support/fakes.dart';
+import '../../test/support/history_fixtures.dart';
 import '../../test/support/task_fixtures.dart';
 
 const _dir = String.fromEnvironment('SHOTS_DIR');
@@ -96,23 +99,63 @@ List<Map<String, Object?>> _tasks() => [
   taskJson(4, amount: '0.00', recipientName: 'محمود دويكات'),
 ];
 
+List<Map<String, Object?>> _history() => [
+  historyJson(
+    1,
+    finalizedAt: '2026-12-11T09:12:00.000000Z',
+    amount: '480.00',
+    collected: '480.00',
+    recipientName: 'تسنيم مرعي',
+  ),
+  historyJson(
+    2,
+    status: 'FAILED_DELIVERY',
+    finalizedAt: '2026-12-11T07:40:00.000000Z',
+    amount: '120.00',
+    recipientName:
+        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+    tracking: 'FL-D614F96025324A348B740B9CF4B2DA4B',
+  ),
+  historyJson(
+    3,
+    finalizedAt: '2026-12-10T21:30:00.000000Z',
+    recipientName: 'محمود دويكات',
+  ),
+  historyJson(
+    4,
+    status: 'FAILED_DELIVERY',
+    finalizedAt: '2026-12-08T12:00:00.000000Z',
+    amount: '5.250',
+    currency: 'JOD',
+    reason: 'WRONG_ADDRESS',
+  ),
+];
+
 class _Scene {
   _Scene(
     this.backend, {
     this.suspended = false,
     this.sharing = true,
     this.tasks,
+    this.history,
+    this.config,
   });
   final FakeBackend backend;
   final bool suspended;
   final bool sharing;
   final List<Map<String, Object?>>? tasks;
-  final harness = SharingHarness();
+  final List<Map<String, Object?>>? history;
+  final Map<String, Object?>? config;
+  final harness = SharingHarness()..now = historyNow;
 
   List<Override> get sceneOverrides => [
     ...harness.overrides,
     mapsLauncherProvider.overrideWithValue((_) async => true),
     phoneLauncherProvider.overrideWithValue((_) async => true),
+    // v1.1: an installed version for the gate (the harness fixes the clock).
+    installedVersionProvider.overrideWith(
+      (ref) async => (name: '0.1.0', build: '1'),
+    ),
     // The MapLibre view needs a device: a token-coloured stand-in.
     pinMapBuilderProvider.overrideWithValue(
       (pin, label) => Container(
@@ -138,6 +181,9 @@ class _Scene {
         (_) => ok(me(suspended: suspended, name: 'محمود دويكات')),
       )
       ..on('GET /driver/tasks', serveTasks(tasks ?? _tasks()))
+      ..on('GET /driver/tasks/history', serveHistory(history ?? _history()))
+      ..on('GET /driver/summary/day', (_) => ok(daySummaryJson()))
+      ..on('GET $appConfigPath', (_) => ok(config ?? appConfigJson()))
       ..on(
         'GET /driver/parcels/p-0001',
         (_) => ok({
@@ -194,6 +240,7 @@ void main() {
     ('ar', 1.3),
     ('ar', 2.0),
     ('en', 1.0),
+    ('en', 1.3),
     ('en', 2.0),
   ]) {
     final locale = Locale(code);
@@ -227,7 +274,92 @@ void main() {
       await _shot(tester, 'profile_$suffix');
     });
 
+    testWidgets('history $suffix', (tester) async {
+      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
+      await tester.tap(find.byKey(const Key('shell.nav.1')));
+      await _shot(tester, 'history_$suffix');
+      await tester.fling(
+        find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+        const Offset(0, -700),
+        2000,
+      );
+      await _shot(tester, 'history_scrolled_$suffix');
+    });
+
+    testWidgets('history details $suffix', (tester) async {
+      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
+      await tester.tap(find.byKey(const Key('shell.nav.1')));
+      await tester.pumpAndSettle();
+      final item = find.byKey(const ValueKey('history.h-0002'));
+      await tester.scrollUntilVisible(
+        item,
+        300,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+      await tester.tap(item);
+      await _shot(tester, 'history_details_$suffix');
+    });
+
+    testWidgets('update gate $suffix', (tester) async {
+      await _pump(
+        tester,
+        _Scene(FakeBackend(), config: appConfigJson(androidMin: '1.2.0')),
+        locale: locale,
+        scale: scale,
+      );
+      await _shot(tester, 'update_gate_$suffix');
+    });
+
+    testWidgets('cod off details $suffix', (tester) async {
+      await _pump(
+        tester,
+        _Scene(FakeBackend(), config: appConfigJson(cod: false)),
+        locale: locale,
+        scale: scale,
+      );
+      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('details.codDisabled')),
+        300,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .last,
+      );
+      await _shot(tester, 'cod_off_$suffix');
+    });
+
     if (scale != 1.0) continue;
+
+    testWidgets('history empty $suffix', (tester) async {
+      await _pump(
+        tester,
+        _Scene(FakeBackend(), history: const []),
+        locale: locale,
+        scale: scale,
+      );
+      await tester.tap(find.byKey(const Key('shell.nav.1')));
+      await _shot(tester, 'history_empty_$suffix');
+    });
+
+    testWidgets('tasks search hint $suffix', (tester) async {
+      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
+      await tester.tap(find.byKey(const Key('tasks.searchToggle')));
+      await tester.pumpAndSettle();
+      await _shot(tester, 'tasks_search_open_$suffix');
+      await tester.enterText(find.byKey(const Key('tasks.search')), 'ت');
+      await _shot(tester, 'tasks_search_min_$suffix');
+    });
 
     testWidgets('tasks sharing off $suffix', (tester) async {
       await _pump(
@@ -265,6 +397,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tester.enterText(find.byKey(const Key('tasks.search')), 'تسنيم');
+      await tester.pump(const Duration(milliseconds: 400));
       await _shot(tester, 'tasks_search_$suffix');
     });
 

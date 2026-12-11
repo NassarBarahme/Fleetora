@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,11 +10,11 @@ import '../../core/errors/failure_message.dart';
 import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/widgets/list_parts.dart';
 import '../location/sharing_card.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
 import 'task_launch.dart';
-import 'task_search.dart';
 import 'task_summary.dart';
 import 'tasks_list_controller.dart';
 import 'tracking_number_text.dart';
@@ -22,8 +24,10 @@ import 'tracking_number_text.dart';
 /// that is both the status filter and the server counts (OD-154), the
 /// search field when opened, a meta line, then the cards. The server's order
 /// (OD-136, never re-sorted), infinite scroll with a footer loader or retry
-/// row (OD-134) and pull-to-refresh are unchanged. The search covers the
-/// loaded tasks only (the API has no search parameter).
+/// row (OD-134) and pull-to-refresh are unchanged. The search runs on the
+/// server (`q`, DRIVER_API_V1 §9.2, OD-176): 400 ms after the last keystroke,
+/// from 2 characters, a newer query cancels the older request, and the
+/// counts and results are the server's.
 class TasksPage extends ConsumerStatefulWidget {
   const TasksPage({super.key});
   @override
@@ -32,6 +36,9 @@ class TasksPage extends ConsumerStatefulWidget {
 
 /// OD-151: back in the foreground, a list older than this reloads page 1.
 const foregroundRefreshAge = Duration(seconds: 60);
+
+/// OD-176: the search waits this long after the last keystroke.
+const searchDebounce = Duration(milliseconds: 400);
 
 class _TasksPageState extends ConsumerState<TasksPage> {
   TaskStatus? _filter;
@@ -42,8 +49,14 @@ class _TasksPageState extends ConsumerState<TasksPage> {
   /// the list and the no-match state.
   final _searchKey = GlobalKey();
 
-  /// The query the list was last filtered with.
+  /// The text in the search field.
   String _query = '';
+
+  /// The query the server searches (after the debounce); null = none.
+  String? _applied;
+  Timer? _debounce;
+
+  TasksQuery get _key => TasksQuery(status: _filter, search: _applied);
 
   /// The search field is hidden until the app bar's Search opens it.
   bool _searchOpen = false;
@@ -54,12 +67,15 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     // Only a new query rebuilds the list; moving the cursor or selecting
     // text in the field does not.
     _search.addListener(() {
-      if (_search.text != _query) setState(() => _query = _search.text);
+      if (_search.text != _query) {
+        setState(() => _query = _search.text);
+        _schedule(_search.text);
+      }
     });
     _lifecycle = AppLifecycleListener(
       onResume: () => _report(() async {
         final reloaded = await ref
-            .read(tasksListProvider(_filter).notifier)
+            .read(tasksListProvider(_key).notifier)
             .refreshIfStale(foregroundRefreshAge);
         if (reloaded) ref.invalidate(taskSummaryProvider);
       }()),
@@ -68,16 +84,31 @@ class _TasksPageState extends ConsumerState<TasksPage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _lifecycle.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  /// Applies [text] as the server search 400 ms after the last change; an
+  /// emptied field applies at once. Under 2 characters there is no search.
+  void _schedule(String text) {
+    _debounce?.cancel();
+    final next = searchQueryOrNull(text);
+    if (text.trim().isEmpty) {
+      if (_applied != null) setState(() => _applied = null);
+      return;
+    }
+    _debounce = Timer(searchDebounce, () {
+      if (mounted && next != _applied) setState(() => _applied = next);
+    });
   }
 
   /// Pull-to-refresh and the app bar Refresh: page 1 and the summary totals
   /// again (reads only).
   Future<void> _refresh() {
     ref.invalidate(taskSummaryProvider);
-    return _report(ref.read(tasksListProvider(_filter).notifier).refresh());
+    return _report(ref.read(tasksListProvider(_key).notifier).refresh());
   }
 
   /// A failed reload keeps the loaded tasks and says why in a toast.
@@ -104,35 +135,19 @@ class _TasksPageState extends ConsumerState<TasksPage> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = tasksListProvider(_filter);
+    final provider = tasksListProvider(_key);
     final tasks = ref.watch(provider);
     final sample = ref.watch(tasksSourceProvider) == TasksSource.mock;
-    final updatedAt = tasks.value?.updatedAt;
-    final query = _query;
-    final searching = query.trim().isNotEmpty;
-    final loaded = tasks.value;
-    final visible = loaded == null
-        ? const <Task>[]
-        : [
-            for (final task in loaded.items)
-              if (matchesTask(task, query)) task,
-          ];
-    final partial = searching && (loaded?.hasMore ?? false);
-    // Filtered: the server's total; searched: the loaded matches.
-    final results = loaded == null
+    final searching = _applied != null;
+    // A new search or filter shows skeletons, never the previous results.
+    final loaded = tasks.isLoading ? null : tasks.value;
+    final updatedAt = loaded?.updatedAt;
+    final visible = loaded?.items ?? const <Task>[];
+    // Filtered or searched: the server's total for it.
+    final results = loaded == null || (!searching && _filter == null)
         ? null
-        : searching
-        ? visible.length
-        : _filter != null
-        ? loaded.total
-        : null;
-    final header = _header(
-      context,
-      sample,
-      updatedAt,
-      partial: partial,
-      results: results,
-    );
+        : loaded.total;
+    final header = _header(context, sample, updatedAt, results: results);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('tasks_title')),
@@ -162,28 +177,25 @@ class _TasksPageState extends ConsumerState<TasksPage> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: switch (tasks) {
-          AsyncData(:final value) when visible.isNotEmpty => _TaskList(
-            state: value,
-            items: visible,
-            searching: searching,
-            filter: _filter,
-            header: header,
-          ),
+          AsyncData(:final value) when !tasks.isLoading && visible.isNotEmpty =>
+            _TaskList(state: value, query: _key, header: header),
           _ => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(bottom: Gaps.screen),
             children: [
               ...header,
               switch (tasks) {
-                AsyncData(:final value)
-                    when searching && value.items.isNotEmpty =>
-                  EmptyState(
-                    title: context.tr('tasks_searchEmpty'),
-                    action: StateAction(
-                      label: context.tr('tasks_searchClear'),
-                      onPressed: _search.clear,
-                    ),
+                _ when tasks.isLoading => CardSkeletons(
+                  key: const Key('tasks.skeletons'),
+                  label: context.tr('tasks_loading'),
+                ),
+                AsyncData() when searching => EmptyState(
+                  title: context.tr('tasks_searchEmpty'),
+                  action: StateAction(
+                    label: context.tr('tasks_searchClear'),
+                    onPressed: _search.clear,
                   ),
+                ),
                 AsyncData() => EmptyState(
                   title: context.tr(
                     _filter == null ? 'tasks_empty' : 'tasks_emptyFiltered',
@@ -204,7 +216,10 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                   error: error,
                   onRetry: () => ref.invalidate(provider),
                 ),
-                _ => _Skeletons(label: context.tr('tasks_loading')),
+                _ => CardSkeletons(
+                  key: const Key('tasks.skeletons'),
+                  label: context.tr('tasks_loading'),
+                ),
               },
             ],
           ),
@@ -217,7 +232,6 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     BuildContext context,
     bool sample,
     DateTime? updatedAt, {
-    required bool partial,
     required int? results,
   }) {
     final caption = Theme.of(context).textTheme.bodySmall
@@ -237,12 +251,19 @@ class _TasksPageState extends ConsumerState<TasksPage> {
         const SharingCard(compact: true),
       TaskFilterTabs(
         selected: _filter,
+        search: _applied,
         onSelected: (filter) => setState(() => _filter = filter),
       ),
       if (_searchOpen)
         KeyedSubtree(
           key: _searchKey,
-          child: _SearchField(controller: _search),
+          child: SearchField(
+            controller: _search,
+            fieldKey: const Key('tasks.search'),
+            clearKey: const Key('tasks.search.clear'),
+            label: context.tr('tasks_searchLabel'),
+            hint: context.tr('tasks_searchHint'),
+          ),
         )
       else if (query.isNotEmpty)
         Padding(
@@ -266,12 +287,12 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             ),
           ),
         ),
-      if (_searchOpen && partial)
+      if (_searchOpen && query.isNotEmpty && searchQueryOrNull(query) == null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: Text(
-            context.tr('tasks_searchPartial'),
-            key: const Key('tasks.search.partial'),
+            context.tr('tasks_searchMin'),
+            key: const Key('tasks.search.min'),
             style: caption,
           ),
         ),
@@ -310,134 +331,26 @@ class _TasksPageState extends ConsumerState<TasksPage> {
   }
 }
 
-/// Search over the loaded tasks: tracking number, recipient, phone, address.
-/// One line, 44dp, filled light background without a heavy outline.
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.controller});
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    const none = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(FleetoraRadius.control)),
-      borderSide: BorderSide(color: FleetoraColors.border),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: TextField(
-        key: const Key('tasks.search'),
-        controller: controller,
-        autofocus: true,
-        maxLines: 1,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          isDense: true,
-          constraints: const BoxConstraints(minHeight: 44),
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          filled: true,
-          fillColor: FleetoraColors.surface,
-          border: none,
-          enabledBorder: none,
-          hintText: context.tr('tasks_searchHint'),
-          // The field's accessible name; the hint shows what it covers.
-          labelText: context.tr('tasks_searchLabel'),
-          floatingLabelBehavior: FloatingLabelBehavior.never,
-          prefixIcon: const Icon(Icons.search_outlined, size: 20),
-          suffixIcon: controller.text.isEmpty
-              ? null
-              : IconButton(
-                  key: const Key('tasks.search.clear'),
-                  tooltip: context.tr('tasks_searchClear'),
-                  icon: const Icon(Icons.clear_outlined, size: 20),
-                  onPressed: controller.clear,
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Three placeholder cards while the first page loads, announced once as
-/// loading (polite live region). Static: nothing moves (reduced motion).
-class _Skeletons extends StatelessWidget {
-  const _Skeletons({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget bar(double width, double height) => Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: FleetoraColors.primarySubtle,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-    return Semantics(
-      key: const Key('tasks.skeletons'),
-      liveRegion: true,
-      label: label,
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Gaps.screen),
-        child: Column(
-          children: [
-            for (var i = 0; i < 3; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Gaps.cards),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [bar(96, 20), const Spacer(), bar(72, 12)],
-                        ),
-                        const SizedBox(height: 12),
-                        bar(180, 16),
-                        const SizedBox(height: 8),
-                        bar(240, 12),
-                        const SizedBox(height: 16),
-                        bar(120, 24),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _TaskList extends ConsumerWidget {
   const _TaskList({
     required this.state,
-    required this.items,
-    required this.searching,
-    required this.filter,
+    required this.query,
     required this.header,
   });
   final TasksListState state;
 
-  /// The loaded tasks that match the search (all of them without one).
-  final List<Task> items;
-
-  /// While searching, no next page is fetched by scrolling: the search
-  /// covers only what is loaded (OD-154), and pages are never pulled in to
-  /// search or count.
-  final bool searching;
-  final TaskStatus? filter;
+  /// The filter and server search this list is for; the next page of a
+  /// search is the server's next page of matches (OD-134, OD-176).
+  final TasksQuery query;
 
   /// Location strip, tabs, search and meta line, scrolled with the list.
   final List<Widget> header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(tasksListProvider(filter).notifier);
-    final footer = !searching && (state.loadMoreError != null || state.hasMore);
+    final controller = ref.read(tasksListProvider(query).notifier);
+    final items = state.items;
+    final footer = state.loadMoreError != null || state.hasMore;
     final first = header.length;
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -466,7 +379,8 @@ class _TaskList extends ConsumerWidget {
         if (error != null) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gaps.screen),
-            child: _FooterRetry(
+            child: FooterRetry(
+              key: const Key('tasks.footer.retry'),
               message: failureMessage(error, context.tr),
               onRetry: controller.retryMore,
             ),
@@ -485,32 +399,6 @@ class _TaskList extends ConsumerWidget {
       },
     );
   }
-}
-
-/// OD-134 footer retry row: below the loaded tasks, never instead of them.
-class _FooterRetry extends StatelessWidget {
-  const _FooterRetry({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    key: const Key('tasks.footer.retry'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      NoticeBox(
-        message: message,
-        tone: StatusTone.danger,
-        icon: Icons.error_outlined,
-      ),
-      const SizedBox(height: 8),
-      FleetoraButton(
-        label: context.tr('retry'),
-        icon: Icons.refresh_outlined,
-        onPressed: onRetry,
-      ),
-    ],
-  );
 }
 
 /// One card for every task (OD-166), in four rows:
@@ -582,7 +470,7 @@ class TaskCard extends ConsumerWidget {
                     children: [
                       // Badges at the start, the tracking number at the end;
                       // when they do not fit, the number takes its own line.
-                      _BadgeRow(
+                      BadgeTrackingRow(
                         badges: badges,
                         tracking: trackingText,
                         badgeLabels: [
@@ -726,12 +614,13 @@ class TaskCard extends ConsumerWidget {
   }
 }
 
-/// Row A of the card: the badges at the start and the tracking number at the
+/// Row A of the task and history cards: the badges at the start and the tracking number at the
 /// end on one line when both fit at full size; otherwise the number moves to
 /// its own line, still at the end, so every card reads the same way. Badges
 /// are never shortened; a long FL- number loses its middle only.
-class _BadgeRow extends StatelessWidget {
-  const _BadgeRow({
+class BadgeTrackingRow extends StatelessWidget {
+  const BadgeTrackingRow({
+    super.key,
     required this.badges,
     required this.tracking,
     required this.badgeLabels,

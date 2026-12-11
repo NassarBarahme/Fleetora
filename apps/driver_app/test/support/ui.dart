@@ -13,7 +13,7 @@ Future<void> signOutFromProfile(
 }) async {
   final button = find.byKey(const Key('profile.signOut'));
   if (button.evaluate().isEmpty) {
-    await tester.tap(find.byKey(const Key('shell.nav.1')));
+    await tester.tap(find.byKey(const Key('shell.nav.2')));
     await tester.pumpAndSettle();
   }
   // The Profile list builds lazily: scroll until the button exists.

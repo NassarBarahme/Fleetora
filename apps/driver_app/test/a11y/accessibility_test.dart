@@ -5,12 +5,12 @@ import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/features/tasks/tasks_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/a11y_walk.dart';
 import '../support/fakes.dart';
 import '../support/task_fixtures.dart';
 import '../tasks/task_details_test.dart' show overrides;
@@ -73,74 +73,8 @@ Future<void> _openDetails(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-bool _interactive(SemanticsData data) =>
-    data.hasAction(SemanticsAction.tap) ||
-    data.hasAction(SemanticsAction.longPress) ||
-    data.flagsCollection.isTextField ||
-    data.flagsCollection.isButton;
-
-String _name(SemanticsData data) =>
-    [data.label, data.tooltip].where((s) => s.trim().isNotEmpty).join(' ');
-
-/// The TalkBack walk of what is on screen now.
-List<SemanticsData> _walk(WidgetTester tester) => [
-  for (final node in tester.semantics.simulatedAccessibilityTraversal())
-    if (!node.isInvisible && !node.isMergedIntoParent) node.getSemanticsData(),
-];
-
-Future<void> _expectAccessible(
-  WidgetTester tester,
-  String screen, {
-  bool dialog = false,
-}) async {
-  final walk = _walk(tester);
-  if (const bool.fromEnvironment('A11Y_DUMP')) {
-    for (final data in walk) {
-      final name = _name(data).replaceAll(RegExp(r'\s*\n\s*'), ' / ');
-      debugPrint(
-        'A11Y $screen | $name | '
-        '${data.flagsCollection.toStrings().join(',')} | ${data.textDirection}',
-      );
-    }
-  }
-  final unnamed = [
-    for (final data in walk)
-      if (_interactive(data) && _name(data).trim().isEmpty) data.toString(),
-  ];
-  expect(unnamed, isEmpty, reason: '$screen: interactive nodes without a name');
-  // A button TalkBack cannot activate (its tap hidden by a wrapper).
-  final inert = [
-    for (final data in walk)
-      if (data.flagsCollection.isButton &&
-          data.flagsCollection.isEnabled != Tristate.isFalse &&
-          !data.hasAction(SemanticsAction.tap))
-        _name(data),
-  ];
-  expect(inert, isEmpty, reason: '$screen: buttons without a tap action');
-  // A screen has a header; a dialog names its route instead (Android reads
-  // the dialog's name when it opens).
-  final namedRoute = find.semantics.byPredicate((node) {
-    final flags = node.getSemanticsData().flagsCollection;
-    return flags.scopesRoute && flags.namesRoute && node.label.isNotEmpty;
-  });
-  expect(
-    walk.any((data) => data.flagsCollection.isHeader) ||
-        (dialog && namedRoute.evaluate().isNotEmpty),
-    isTrue,
-    reason: '$screen: no header',
-  );
-  final repeated = [
-    for (var i = 1; i < walk.length; i++)
-      if (walk[i].label.isNotEmpty && walk[i].label == walk[i - 1].label)
-        walk[i].label,
-  ];
-  expect(repeated, isEmpty, reason: '$screen: announced twice in a row');
-  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-  await expectLater(tester, meetsGuideline(textContrastGuideline));
-}
-
-Iterable<String> _labels(WidgetTester tester) => _walk(tester).map(_name);
+Iterable<String> _labels(WidgetTester tester) =>
+    walkSemantics(tester).map(semanticsName);
 
 void main() {
   late FakeBackend backend;
@@ -153,11 +87,11 @@ void main() {
         final semantics = tester.ensureSemantics();
         backend.on('GET /driver/auth/me', (_) => ok(me()));
         await pumpApp(tester, backend, MemoryTokens(), locale: locale);
-        await _expectAccessible(tester, 'sign-in');
+        await expectAccessible(tester, 'sign-in');
         // Errors after an empty submit are read once, from a live region.
         await tester.tap(find.byKey(const Key('login.submit')));
         await tester.pumpAndSettle();
-        await _expectAccessible(tester, 'sign-in errors');
+        await expectAccessible(tester, 'sign-in errors');
         semantics.dispose();
       });
 
@@ -175,7 +109,7 @@ void main() {
           ),
         );
         await _signedIn(tester, backend, locale);
-        await _expectAccessible(tester, 'tasks');
+        await expectAccessible(tester, 'tasks');
         final labels = _labels(tester).toList();
         // Tracking number digit by digit; amounts with the currency's name;
         // status and priority badges named, not only colored.
@@ -211,12 +145,12 @@ void main() {
           tester.getSemantics(find.byKey(const Key('connectionBanner'))),
           isSemantics(isLiveRegion: true),
         );
-        await _expectAccessible(tester, 'tasks offline');
+        await expectAccessible(tester, 'tasks offline');
         container.read(connectivityProvider.notifier).reachable();
         await tester.pumpAndSettle();
 
         await _openDetails(tester);
-        await _expectAccessible(tester, 'details');
+        await expectAccessible(tester, 'details');
         final details = _labels(tester).toList();
         // The COD section is further down the details.
         await tester.scrollUntilVisible(
@@ -247,7 +181,7 @@ void main() {
         // COD dialog: named, readable and its result announced.
         await tester.tap(find.text(ar ? 'تأكيد التسليم' : 'Confirm delivery'));
         await tester.pumpAndSettle();
-        await _expectAccessible(tester, 'COD dialog', dialog: true);
+        await expectAccessible(tester, 'COD dialog', dialog: true);
         // The core dialog reads its text as shown ("117 ₪"): naming the
         // currency there needs a core change (reported, not done here).
         expect(_labels(tester), contains(contains('117 ₪')));
@@ -259,7 +193,7 @@ void main() {
           find.text(ar ? 'تسجيل تعذر التسليم' : 'Record failed delivery'),
         );
         await tester.pumpAndSettle();
-        await _expectAccessible(tester, 'failed sheet');
+        await expectAccessible(tester, 'failed sheet');
         await tester.ensureVisible(find.text(ar ? 'إلغاء' : 'Cancel').last);
         await tester.pumpAndSettle();
         await tester.tap(find.text(ar ? 'إلغاء' : 'Cancel').last);
@@ -292,14 +226,14 @@ void main() {
           ),
           findsOne,
         );
-        await _expectAccessible(tester, 'details toast');
+        await expectAccessible(tester, 'details toast');
         await tester.pumpAndSettle(const Duration(seconds: 5));
 
         await tester.tap(find.byType(BackButtonIcon));
         await tester.pumpAndSettle();
         await tester.tap(find.text(ar ? 'الملف الشخصي' : 'Profile'));
         await tester.pumpAndSettle();
-        await _expectAccessible(tester, 'profile');
+        await expectAccessible(tester, 'profile');
         semantics.dispose();
       });
     });

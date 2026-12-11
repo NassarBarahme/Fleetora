@@ -516,3 +516,38 @@ Local stack recreated with this branch so the web container gets `FLEETORA_REALT
 7. A driver sharing from headquarters (or a few hundred metres away): the driver's marker is visible under the headquarters badge at the default zoom.
 8. Pan and zoom the map and select a driver, then wait for two updates: the map stays where it was and the selection stays.
 
+## Driver app v1.1: History, search, update gate and COD flag (`feature/driver-app-v1-1`, OD-174..OD-177; backend `feature/driver-api-v1-1`, OD-169..OD-173)
+
+Prerequisites: the backend of `feature/driver-api-v1-1` (merged first) with its migration applied, a debug build on the phone (`adb reverse tcp:3001 tcp:3001`), a driver with a few parcels. Only the owner starts or restarts the backend.
+
+### A. API checks (Swagger or curl with the driver's access token)
+
+1. `GET /driver/tasks/history` → `from`/`to` are the last 30 Asia/Hebron days, items have no phone, street, landmark or coordinates; deliver one parcel and fail another in the app, then call again: both appear, newest first.
+2. `?from=2026-09-01&to=2026-12-11` → 400 `HISTORY_RANGE_TOO_LARGE`; `?from=2026-12-11&to=2026-12-10` → 400 `INVALID_DATE_RANGE`.
+3. `GET /driver/tasks?q=` with the last 4 digits of a recipient's phone, part of a tracking number with spaces, and a name typed with أ/ا or ة/ه variants → the parcel; `q=a` → 400.
+4. `GET /driver/summary/day` → today's counts and money strings; compare with the History tab.
+5. `GET /driver/app-config` → `Cache-Control: private, max-age=300`, versions null and `flags.codDeliveryEnabled` true on the local stack (compose sets the COD flag true).
+
+### B. History tab
+
+1. The bottom bar has المهام, السجل, الملف الشخصي; the Arabic labels are whole (Profile's label sits under its icon). Open السجل: the summary card shows today's delivered, failed, collected and still to collect.
+2. Switch اليوم / 7 أيام / 30 يوم and الكل / تم التسليم / تعذّر: the counts inside the pills change with the server totals; day headers read "اليوم · dd/MM", "أمس · dd/MM", then dates.
+3. Open an entry: "تفاصيل الطرد" with the tracking number, the outcome and finish time, locality and area only, no phone or call button, no street, no map and no action buttons; Back returns to the same scroll position.
+4. Scroll Tasks, switch to History and back: each tab keeps its filter and scroll position.
+5. Turn on airplane mode and pull to refresh on History: the connection banner and the error with Try again; nothing old is shown after an app restart offline.
+
+### C. Search on Tasks
+
+1. Open Search: the placeholder mentions the last phone digits. Type one letter: "اكتب حرفين على الأقل للبحث."; type a name: skeleton cards, then results; the tab counts change with the search.
+2. Type quickly and then pause: only one search runs; clear with × or the chip: the full list returns.
+
+### D. Update gate (the env var needs a backend restart by the owner)
+
+1. Set `DRIVER_APP_MIN_VERSION_ANDROID=9.0.0` in the backend environment (e.g. in `.env`, read by `docker-compose.yml` as `${DRIVER_APP_MIN_VERSION_ANDROID:-}`) and restart the backend. Open the app (or bring it back after 5 minutes in the background): "يلزم تحديث التطبيق" with installed 0.1.0 and required 9.0.0; Back does nothing.
+2. Set an invalid value (`9.0`) and restart: the backend refuses to start and names the variable (expected). Set it back to empty and restart: after the next resume the gate is gone.
+3. Stop the backend while the app is open and bring the app back from the background: the gate never appears because of a failed read.
+
+### E. COD flag off
+
+1. Set `DRIVER_COD_DELIVERY_ENABLED=false` for the local backend (not committed) and restart; sign in again (or wait 5 minutes and resume).
+2. Open an OUT_FOR_DELIVERY parcel with an amount to collect: the COD section shows "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة.", Confirm delivery is disabled with the same reason, Record failed delivery works. Set the flag back to true and restart: unchanged behavior after the next config read.

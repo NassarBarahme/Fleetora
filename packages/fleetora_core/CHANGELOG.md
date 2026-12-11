@@ -2,6 +2,13 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.8.0 — 2026-12-11
+
+Driver app v1.1 (server search, OD-176).
+
+- `ApiClient.request` takes an optional `cancelToken` (Dio `CancelToken`), also used for the one replay after a token refresh. A cancelled request fails with `ApiFailure(FailureKind.network)`, like any request that did not complete; the caller that cancelled it ignores the result.
+- Migration note: additive and backward compatible; calls without the parameter behave exactly as before. Driver app: picks up 0.8.0 by path and cancels a superseded task search. Merchant app: not a consumer.
+
 ## 0.7.0 — 2026-12-10
 
 Driver app redesign (OD-166, DESIGN_SYSTEM_MOBILE.md).

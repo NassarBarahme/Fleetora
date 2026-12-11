@@ -9,7 +9,11 @@ import '../core/session/driver_session.dart';
 import '../core/session/return_place.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/activation_info_page.dart';
+import '../features/app_config/app_config.dart';
 import '../features/auth/login_page.dart';
+import '../features/history/data/history.dart';
+import '../features/history/history_details_page.dart';
+import '../features/history/history_page.dart';
 import '../features/location/sharing_controller.dart';
 import '../features/profile/profile_page.dart';
 import '../features/tasks/data/tasks_repository.dart';
@@ -99,6 +103,27 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: ':id',
                     builder: (_, state) =>
                         TaskDetailsPage(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // OD-174: History between Tasks and Profile.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                builder: (_, _) => const HistoryPage(),
+                routes: [
+                  GoRoute(
+                    path: 'entry',
+                    builder: (_, state) {
+                      // In memory only: the entry travels with the route.
+                      final extra = state.extra;
+                      return HistoryDetailsPage(
+                        item: extra is HistoryItem ? extra : null,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -195,6 +220,18 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // OD-177: the app configuration after every sign-in (in memory only).
+    // Without a valid configuration nothing is read at all (OD-162).
+    if (!_configured) return;
+    ref.listenManual(
+      sessionProvider.select((session) => session.asData?.value?.id),
+      (_, driverId) {
+        if (driverId != null) {
+          unawaited(ref.read(driverAppConfigProvider.notifier).refreshIfDue());
+        }
+      },
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -220,6 +257,8 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
       _wasPaused = false;
       ref.invalidate(parcelDetailProvider);
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+      // OD-177: at most once per 5 minutes; a failure never blocks.
+      unawaited(ref.read(driverAppConfigProvider.notifier).refreshIfDue());
       // OD-138: restore or re-check sharing after the app was in the background.
       if (ref.read(tasksSourceProvider) == TasksSource.api &&
           ref.read(sessionProvider).asData?.value != null) {

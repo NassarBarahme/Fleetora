@@ -1,8 +1,11 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/session/driver_session.dart';
+import '../task_search.dart';
 import 'mock_tasks.dart';
 import 'task.dart';
 
@@ -10,10 +13,15 @@ import 'task.dart';
 ///
 /// The order of [listTasks] is the server's (OD-136); callers never re-sort.
 abstract interface class TasksRepository {
+  /// [query] is the v1.1 server search (DRIVER_API_V1 §9.2, OD-176): sent
+  /// as `q` only when set (2..64 characters after trimming). [cancelToken]
+  /// stops a superseded read; its result is ignored.
   Future<TaskPage> listTasks({
     TaskStatus? status,
     int page = 1,
     int pageSize = 25,
+    String? query,
+    CancelToken? cancelToken,
   });
 
   /// 404 `PARCEL_NOT_FOUND` when the parcel is not assigned to this driver.
@@ -66,6 +74,21 @@ class CodCollection {
 /// Longest note the server accepts (DRIVER_API_V1 §3.3).
 const maxActionNoteLength = 1000;
 
+/// DRIVER_API_V1 §9.2: a search needs 2..64 characters after trimming.
+const searchMinLength = 2;
+const searchMaxLength = 64;
+
+/// The trimmed query to send, or null when there is no search to run
+/// (empty or shorter than [searchMinLength]). Longer input is cut to
+/// [searchMaxLength] so the server never refuses a pasted text.
+String? searchQueryOrNull(String? query) {
+  final trimmed = query?.trim() ?? '';
+  if (trimmed.characters.length < searchMinLength) return null;
+  return trimmed.characters.length <= searchMaxLength
+      ? trimmed
+      : trimmed.characters.take(searchMaxLength).toString().trim();
+}
+
 /// `GET /driver/tasks` and `GET /driver/parcels/:id`.
 class ApiTasksRepository implements TasksRepository {
   ApiTasksRepository(this._client);
@@ -76,6 +99,8 @@ class ApiTasksRepository implements TasksRepository {
     TaskStatus? status,
     int page = 1,
     int pageSize = 25,
+    String? query,
+    CancelToken? cancelToken,
   }) async => TaskPage.fromJson(
     objectJson(
       await _client.request(
@@ -84,7 +109,9 @@ class ApiTasksRepository implements TasksRepository {
           if (status != null) 'status': status.wire,
           'page': page,
           'pageSize': pageSize,
+          'q': ?searchQueryOrNull(query),
         },
+        cancelToken: cancelToken,
       ),
     ),
   );
@@ -160,11 +187,13 @@ class MockTasksRepository implements TasksRepository {
 
   /// Simulates a collection already recorded for [id] (409 `COLLECTION_EXISTS`).
   @visibleForTesting
-  void recordCollectionFor(String id) => _collected.add(_find(id)['parcelId']! as String);
+  void recordCollectionFor(String id) =>
+      _collected.add(_find(id)['parcelId']! as String);
 
   /// Simulates the server changing the amount to collect (`AMOUNT_MISMATCH`).
   @visibleForTesting
-  void setAmountFor(String id, String amount) => _find(id)['amountToCollect'] = amount;
+  void setAmountFor(String id, String amount) =>
+      _find(id)['amountToCollect'] = amount;
 
   /// Mutable copies, so sample actions change the sample data in memory only.
   final List<Map<String, Object?>> _parcels = [
@@ -245,8 +274,13 @@ class MockTasksRepository implements TasksRepository {
     // The server checks the key first: a replay returns the parcel as it is.
     final request = collection == null
         ? null
-        : [id, revision, note ?? '', collection.amount, collection.currency]
-              .join('|');
+        : [
+            id,
+            revision,
+            note ?? '',
+            collection.amount,
+            collection.currency,
+          ].join('|');
     if (collection != null) {
       final previous = _requests[collection.idempotencyKey];
       if (previous != null) {
@@ -315,14 +349,18 @@ class MockTasksRepository implements TasksRepository {
     TaskStatus? status,
     int page = 1,
     int pageSize = 25,
+    String? query,
+    CancelToken? cancelToken,
   }) async {
     if (page < 1 || pageSize < 1 || pageSize > 100) {
       throw const ApiFailure(FailureKind.validation, status: 400);
     }
+    final q = searchQueryOrNull(query);
     final matching = [
       for (final parcel in _parcels)
         if (_open.contains(parcel['status']) &&
-            (status == null || parcel['status'] == status.wire))
+            (status == null || parcel['status'] == status.wire) &&
+            (q == null || matchesTask(Task.fromJson(mockTaskOf(parcel)), q)))
           parcel,
     ];
     final start = (page - 1) * pageSize;

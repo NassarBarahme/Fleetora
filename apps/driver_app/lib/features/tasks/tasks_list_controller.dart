@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -51,17 +53,40 @@ class TasksListState {
   );
 }
 
-/// The signed-in driver's tasks for one status filter (null = all).
+/// One list of the Tasks tab: a status filter (null = all) and the server
+/// search (null = none; DRIVER_API_V1 §9.2, OD-176).
+@immutable
+class TasksQuery {
+  const TasksQuery({this.status, this.search});
+  final TaskStatus? status;
+
+  /// The trimmed query sent as `q`; null when there is no search.
+  final String? search;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TasksQuery && other.status == status && other.search == search;
+
+  @override
+  int get hashCode => Object.hash(status, search);
+}
+
+/// The signed-in driver's tasks for one [TasksQuery]. A list that is no
+/// longer shown (another filter, a newer search) is disposed and its
+/// request in flight is cancelled (OD-176).
 final tasksListProvider = AsyncNotifierProvider.autoDispose
-    .family<TasksListController, TasksListState, TaskStatus?>(
+    .family<TasksListController, TasksListState, TasksQuery>(
       TasksListController.new,
       // OD-161: the client retries a GET at most twice; nothing more here.
       retry: noProviderRetry,
     );
 
 class TasksListController extends AsyncNotifier<TasksListState> {
-  TasksListController(this.status);
-  final TaskStatus? status;
+  TasksListController(this.query);
+  final TasksQuery query;
+
+  /// Cancels this list's reads when it is disposed (a superseded search).
+  CancelToken? _cancel;
 
   /// Bumped on every first-page load, so a late next page from an older list
   /// is dropped instead of being appended to a newer one.
@@ -76,6 +101,8 @@ class TasksListController extends AsyncNotifier<TasksListState> {
     );
     if (driverId == null) throw const ApiFailure(FailureKind.unauthorized);
     _generation++;
+    final cancel = _cancel = CancelToken();
+    ref.onDispose(cancel.cancel);
     return _firstPage();
   }
 
@@ -93,7 +120,13 @@ class TasksListController extends AsyncNotifier<TasksListState> {
     try {
       return await ref
           .read(tasksRepositoryProvider)
-          .listTasks(status: status, page: page, pageSize: tasksPageSize);
+          .listTasks(
+            status: query.status,
+            page: page,
+            pageSize: tasksPageSize,
+            query: query.search,
+            cancelToken: _cancel,
+          );
     } on ApiFailure catch (failure) {
       // OD-118: reload the identity so the app shows the offboarded state.
       if (failure.code == 'DRIVER_OFFBOARDED') {
