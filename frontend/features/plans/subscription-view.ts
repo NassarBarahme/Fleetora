@@ -1,3 +1,5 @@
+import { compareInstantsDesc } from "@/lib/date-time";
+
 /** OD-78: "Ends in N days" at 30 days or fewer; Legacy and no end date are always Active. */
 export const ENDING_SOON_DAYS = 30;
 /** OD-99: after the end date the chip shows the subscription phase (GRACE or READ_ONLY) instead of "Ended". */
@@ -20,7 +22,9 @@ export function planChip(current: ChipInput, today: string): PlanChip {
   return { status: daysLeft <= ENDING_SOON_DAYS ? "ENDING_SOON" : "ACTIVE", daysLeft };
 }
 
-/** The newest payment that was not voided. */
+/** The newest payment that was not voided, by instant (OD-221); on a tie the first listed; an unreadable time counts as oldest. */
 export function lastPayment<T extends { createdAt: string; voidedAt: string | null }>(payments: T[]): T | null {
-  return payments.filter((payment) => !payment.voidedAt).reduce<T | null>((latest, payment) => (!latest || payment.createdAt > latest.createdAt ? payment : latest), null);
+  return payments
+    .filter((payment) => !payment.voidedAt)
+    .reduce<T | null>((latest, payment) => (!latest || compareInstantsDesc(payment.createdAt, latest.createdAt) < 0 ? payment : latest), null);
 }
