@@ -43,17 +43,36 @@ android {
     }
 
     defaultConfig {
+        // The store id: prod keeps it unchanged (OD-222).
         applicationId = "com.fleetora.driver"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // OD-223: versionName is the semver in pubspec.yaml; versionCode is the
+        // build number, passed by CI with `--build-number` (pubspec's `+N` is
+        // only the local default). Split APKs add 1000 * ABI index.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // OD-222: one environment per flavor. dev and staging get an id suffix so
+    // the three install side by side; each has its own launcher label
+    // (src/<flavor>/res/values*/strings.xml; prod uses main's). The API URL
+    // and other dart-defines come from config/<flavor>.json
+    // (`--dart-define-from-file`). No versionNameSuffix: the update gate
+    // compares the version name as semver (OD-177).
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+        }
+        create("staging") {
+            dimension = "environment"
+            applicationIdSuffix = ".staging"
+        }
+        create("prod") {
+            dimension = "environment"
+        }
     }
 
     signingConfigs {
@@ -67,9 +86,18 @@ android {
         }
     }
     buildTypes {
+        // OD-225: R8 code shrinking and resource shrinking, stated here rather
+        // than left to the Flutter plugin's default. proguard-rules.pro holds
+        // the app's keep rules; plugins ship their own consumer rules.
         release {
             signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Not on profile: Flutter copies the profile build type into every
+        // plugin library with minify on, and R8 then strips the plugins'
+        // own classes (verified: "Missing class ...GeolocatorPlugin").
     }
 }
 

@@ -239,7 +239,7 @@ Arabic is checked first, then English. These rules are what the driver app does 
 | One header per screen, read first | The app bar title is the screen header. A dialog names its route (Android reads "تنبيه" / "Alert" and the title). Section titles in Task details are their own header nodes, read before the section's fields; each field is one stop (label, then value). |
 | Reading order follows the layout | A text that sits under a state line is its own node, so it is read after it (location card). Cards are one stop, announced as a button. |
 | Tracking numbers | Read one character at a time, in left-to-right order: "رقم التتبع 1 0 0 0 0 0 0 0 0 7" / "Tracking number 1 0 0 …". Display stays 3-3-4 (OD-27) and LTR. |
-| Amounts | Read with the currency's name: "117 شيكل" / "117 shekels", "5.250 دينار أردني" / "5.250 Jordanian dinars", USD "دولار أمريكي" / "US dollars", EUR "يورو" / "euros"; another currency keeps its code. The visible text stays `formatMoney` (OD-123). Exception: the core confirm dialog reads its text as shown (DRIVER_BACKLOG 21). |
+| Amounts | Read with the currency's name: "117 شيكل" / "117 shekels", "5.250 دينار أردني" / "5.250 Jordanian dinars", USD "دولار أمريكي" / "US dollars", EUR "يورو" / "euros"; another currency keeps its code. The visible text stays `formatMoney` (OD-123). The COD confirm dialog reads the amount the same way through core 0.9.0 `consequenceSemanticsLabel` (OD-228, DRIVER_BACKLOG 21 closed). |
 | Live regions | Polite, read once: the connection banner (§6), the location sharing state, notices, loading states, toasts (SnackBar) and a confirm dialog's error. A success closes the dialog and the toast announces the result. |
 | No duplicate announcements | Two neighbouring nodes never carry the same text. Android's back button repeats "رجوع" as label and tooltip by Flutter design (TalkBack does not read tooltips), and is left as is. |
 | The other language's name | The language button's label carries its own locale, so TalkBack reads "English" / "العربية" in that language. |
@@ -327,3 +327,17 @@ Full screen on the surface background, no app bar and no bottom bar; Back does n
 - **COD collection off (OD-177):** in the COD section of Task details, above the amount, a warning-tone NoticeBox with the info icon: "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة." / "Cash collection isn't enabled right now. Contact your company."; Confirm delivery stays in the action bar, disabled, with the same sentence as its one-line reason; Record failed delivery stays available. Only when the server's flag is false; unknown or true changes nothing.
 - **Read-only notice:** info tone with the lock icon, under the header block of a read-only screen.
 - **Search minimum:** a caption under the search field, never a toast.
+
+## 15. Launcher icon and splash (OD-224, driver app)
+
+No new color tokens: the icon and the splash use the existing `FleetoraColors.navy` (`#0B1F33`), `amber` (`#F5A524`) and `background` (`#F5F7FA`). Android reads them from `android/app/src/main/res/values/colors.xml` (`fleetora_navy`, `fleetora_amber`, `fleetora_background`), and `test/release/release_readiness_test.dart` fails if they drift from the Dart tokens.
+
+| Item | Rule |
+| --- | --- |
+| Mark | An original geometric location pin: a circle (radius 17 on the 108-unit icon canvas) joined to its tip by its two tangents, with a round hole (radius 6.5). Amber on navy. No text, no letters, no existing logo or third-party artwork. |
+| Adaptive icon (Android 8+) | Background layer: the navy color. Foreground: the amber pin (vector), inside the 66-unit safe circle so every launcher mask keeps it whole. Monochrome layer: the same pin, tinted by Android 13+ themed icons. |
+| Legacy icon (Android 7) | 48–192 px PNGs: a navy rounded square with the pin drawn 1.35× larger, because there is no launcher crop. |
+| Splash, Android 12+ | `windowSplashScreenBackground` navy, `windowSplashScreenAnimatedIcon` the pin (the icon's foreground). Same in light and dark mode. |
+| Launch screen before Android 12 | Navy with the pin at 144dp in the middle (`drawable/launch_background.xml`). |
+| After the first frame | The window behind Flutter is `background`, so there is no white or black flash. |
+| Source | `tools/driver_brand_assets.py` (standard-library Python) writes every asset; do not edit them by hand. Run `python tools/driver_brand_assets.py --preview <folder>` to see the icon at 48, 96 and 192 px. |

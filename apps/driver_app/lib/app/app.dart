@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -279,16 +280,7 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(context.tr('configuration')),
-              ),
-            ),
-          ),
-        ),
+        home: const ConfigurationErrorPage(),
       );
     }
     return MaterialApp.router(
@@ -299,6 +291,77 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// OD-162 / OD-222: shown instead of the app when `API_BASE_URL` is empty
+/// or not allowed (HTTP outside debug) or `DRIVER_TASKS_SOURCE` is not
+/// valid. Calm and in the driver's words, in Arabic and English; nothing is
+/// requested. The developer hint is left out of release builds.
+class ConfigurationErrorPage extends ConsumerWidget {
+  const ConfigurationErrorPage({super.key, this.release = kReleaseMode});
+  final bool release;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: LanguageButton(
+                onPressed: ref.read(localeProvider.notifier).toggle,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.settings_outlined,
+                        size: 48,
+                        color: FleetoraColors.mutedForeground,
+                      ),
+                      const SizedBox(height: 16),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          context.tr('configurationTitle'),
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        context.tr('configuration'),
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge,
+                      ),
+                      if (!release) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('configurationDeveloperHint'),
+                          key: const Key('configuration.developerHint'),
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall?.copyWith(
+                            color: FleetoraColors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

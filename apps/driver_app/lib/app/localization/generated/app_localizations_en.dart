@@ -13,7 +13,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String text(String key) {
     String _temp0 = intl.Intl.selectLogic(key, {
       'appName': 'Fleetora Driver',
-      'configuration': 'The app is not configured correctly. Check API_BASE_URL (HTTPS in release builds) and DRIVER_TASKS_SOURCE.',
+      'configuration': 'This copy of the app is missing its server settings, so it cannot connect. Install the version of the app your company gave you.',
+      'configurationTitle': 'The app is not set up yet',
+      'configurationDeveloperHint': 'For developers: set API_BASE_URL (HTTPS outside debug builds) and DRIVER_TASKS_SOURCE in config/<flavor>.json.',
       'loading': 'Loading…',
       'retry': 'Try again',
       'language': 'العربية',

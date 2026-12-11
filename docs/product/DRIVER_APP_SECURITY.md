@@ -1,6 +1,6 @@
 # Fleetora driver app — security
 
-- **Status:** written 2026-12-10 with `feature/driver-app-security` (OD-162); decisions D1–D4 taken the same day (OD-163, OD-164, `feature/driver-app-a11y-perf`). Scope: the Android driver app (`apps/driver_app`) and the shared package it uses for tokens and HTTP (`packages/fleetora_core`). The backend stays authoritative for identity, permissions and company isolation ([DRIVER_API_V1.md](DRIVER_API_V1.md)).
+- **Status:** written 2026-12-10 with `feature/driver-app-security` (OD-162); decisions D1–D4 taken the same day (OD-163, OD-164, `feature/driver-app-a11y-perf`). Release readiness added 2026-12-11 (OD-222..OD-228, `feature/driver-app-release-readiness`). Scope: the Android driver app (`apps/driver_app`) and the shared package it uses for tokens and HTTP (`packages/fleetora_core`). The backend stays authoritative for identity, permissions and company isolation ([DRIVER_API_V1.md](DRIVER_API_V1.md)).
 - **Audience:** the driver app owner, release managers and reviewers.
 
 ## 1. Threat model
@@ -14,7 +14,7 @@
 | Screenshots and app switcher | Recent-apps thumbnails, screenshots or screen recording show customer data | FLAG_SECURE on the whole app window in release and profile builds (OD-163): the recent-apps thumbnail is blank and screenshots and recordings show nothing. Tested in `test/security/secure_window_test.dart`. | Debug builds are not protected, by design (testing). Accessibility services (TalkBack) still read the screen, as they must. |
 | Network attacker (Wi-Fi, proxy) | Read or change traffic, steal tokens | Release builds refuse non-HTTPS API URLs before any request (`appConfigFrom`, OD-162). The release network security config refuses cleartext and trusts only system CAs (no user-installed CAs). Debug alone allows HTTP, and only to 127.0.0.1, 10.0.2.2 and localhost. | A mis-issued or attacker-installed system CA is trusted. No certificate pinning (D2, OD-164: reconsidered before production). |
 | Stolen refresh token | Use it from another device | The refresh token is only in secure storage and never logged. Every refresh rotates both tokens; a stolen token stops working after the driver's next refresh, and a new sign-in replaces the session (OD-119). Logout ends both tokens on the server. | Until the driver's next refresh, a stolen token works. Server-side reuse detection is a backend topic, not in this app. |
-| Logs (logcat, crash text) | Read tokens or personal data from logs | No `print`, no Dio logger, the server's `message` is never kept. Flutter and uncaught errors go through `reportError`, which redacts tokens, phones, e-mails, coordinates, amounts, query strings and sensitive fields; release writes one redacted line without a stack trace. | Third-party plugins' own native logs are outside the app's control. |
+| Logs (logcat, crash text) | Read tokens or personal data from logs | No `print`, no Dio logger, the server's `message` is never kept. Flutter and uncaught errors go through `reportError`, which redacts tokens, phones, e-mails, coordinates, amounts, query strings and sensitive fields; release writes one redacted line without a stack trace. The error-reporting seam (OD-227) gets a stricter copy that also hides tracking numbers, and sends nothing (no-op reporter, no vendor SDK). A widget that fails to build shows a calm message, never the error text, in profile and release. | Third-party plugins' own native logs are outside the app's control. A future crash vendor needs the owner's choice and a privacy review (OD-227). |
 | Exported components | Another app starts a component of the driver app | Only the launcher activity is exported. The androidx profile installer receiver is removed; plugin services and activities are `exported="false"`. | — |
 | Configuration mistake | A release built with an HTTP URL or test values | The release guard shows the configuration screen and sends nothing. Release builds require the signing file from outside Git. The mock task source is refused in release. | — |
 
@@ -27,11 +27,13 @@
 | Logs | Redaction helper and global error handlers; no Dio logging | `lib/core/security/redact.dart`, `lib/main.dart` |
 | Backup and transfer | `allowBackup="false"`, `dataExtractionRules` excluding all domains | `AndroidManifest.xml`, `res/xml/data_extraction_rules.xml` |
 | Session end | Sign-out, 401 with refresh refused, 403 token mismatch, offboarding: tokens deleted, tasks and parcel data dropped, location sharing and its notification stopped, sign-in shown (offboarded: the OD-118 screen) | core `ApiClient`/`SessionControllerBase`, `SharingController`, autoDispose providers |
-| Permissions | Location while in use (fine/coarse), foreground service (location), notifications; no background location. MapLibre adds network and Wi-Fi state (normal permissions, needed by the map). | `AndroidManifest.xml`, tested |
+| Permissions | Location while in use (fine/coarse), foreground service (location), notifications; no background location. MapLibre adds network state (its connectivity receiver). MapLibre's Wi-Fi state permission is removed (`tools:node="remove"`): no code the app runs uses it (OD-225). Full list with reasons: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md) §7. | `AndroidManifest.xml`, tested |
 | Foreground service | geolocator's `GeolocatorLocationService`, `foregroundServiceType="location"`, not exported | plugin manifest (merged) |
+| Code size and readability | Release builds: R8 code shrinking and resource shrinking (`isMinifyEnabled`, `isShrinkResources`, `proguard-rules.pro`) and Dart `--obfuscate --split-debug-info`; symbols and `mapping.txt` kept outside Git (OD-225) | `android/app/build.gradle.kts`, `android/app/proguard-rules.pro`, tested |
+| Error reports | `ErrorReporter` seam, `NoopErrorReporter` by default; reports redacted by `redactForReport` (tokens, phones, tracking numbers…), no stack in release; a failing reporter never breaks error handling (OD-227) | `lib/core/errors/error_reporter.dart`, `lib/core/security/redact.dart`, tested in `test/security/error_reporter_test.dart` |
 | Screen content | `FLAG_SECURE` on the app window when `BuildConfig.BUILD_TYPE` is not `debug` (release and profile; Flutter's profile build is debuggable, so `BuildConfig.DEBUG` cannot decide), set before the Flutter view exists (OD-163) | `android/app/src/main/kotlin/com/fleetora/driver/MainActivity.kt`, `android/app/build.gradle.kts` (`buildConfig = true`) |
 
-The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`, `secure_window_test.dart`.
+The checks that keep this true run in CI: `test/security/android_manifest_test.dart`, `redact_test.dart`, `error_reporter_test.dart`, `release_config_test.dart`, `session_wipe_test.dart`, `secure_window_test.dart`, and `test/release/release_readiness_test.dart` (flavors, shrinking, signing example, icon and splash tokens).
 
 ## 3. Not protected yet
 
@@ -50,10 +52,12 @@ The checks that keep this true run in CI: `test/security/android_manifest_test.d
 
 ## 5. Release build notes
 
-- **Signing:** release tasks need `FLEETORA_ANDROID_KEY_PROPERTIES` pointing to a properties file outside Git (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). The build fails without it. No key or signing file is kept in the repository.
-- **Obfuscation:** build releases with `flutter build apk --release --obfuscate --split-debug-info=<symbols dir> --dart-define=API_BASE_URL=https://<api host>` (or `appbundle`). `--split-debug-info` writes one `app.<abi>.symbols` file per ABI.
-- **Symbols:** keep the symbols directory outside the repository, archived per version code with the release record, with access limited to the release managers. They are needed to read obfuscated stack traces: `flutter symbolize -i <trace> -d <symbols file>`. Never upload them with the APK.
-- **Release-like check without keys:** `flutter build apk --profile --obfuscate --split-debug-info=<dir> --dart-define=API_BASE_URL=https://api.fleetora.invalid` builds an AOT, obfuscated APK with the release network security config. Verified 2026-12-10.
+- **Signing:** release tasks need `FLEETORA_ANDROID_KEY_PROPERTIES` pointing to a properties file outside Git (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). The build fails without it. No key or signing file is kept in the repository; `android/key.properties.example` shows the key names with fake values. Creating, backing up and protecting the upload keystore: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md) §3.
+- **Flavors:** `dev`, `staging` and `prod` (OD-222); the URL comes from `config/<flavor>.json`, which is git-ignored. Every build: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md) §4.
+- **Obfuscation:** build releases with `flutter build appbundle --release --flavor prod --obfuscate --split-debug-info=<symbols dir> --dart-define-from-file=config/prod.json`. `--split-debug-info` writes one `app.<abi>.symbols` file per ABI.
+- **Shrinking:** R8 and resource shrinking run on release only (OD-225). They are not enabled on profile: Flutter copies the profile build type into each plugin library with minify on, and R8 then strips the plugins' classes (the build fails with "Missing class …Plugin").
+- **Symbols:** keep the symbols directory and `build/app/outputs/mapping/prodRelease/mapping.txt` (R8) outside the repository, archived per version code with the release record, with access limited to the release managers. They are needed to read obfuscated stack traces: `flutter symbolize -i <trace> -d <symbols file>`. Never upload them with the APK.
+- **Release-like check without keys:** `flutter build apk --profile --flavor prod --obfuscate --split-debug-info=<dir> --dart-define=API_BASE_URL=https://api.fleetora.invalid` builds an AOT, obfuscated APK with the release network security config, without R8 (see Shrinking). Verified 2026-12-10 and 2026-12-11.
 
 ## 6. Release checklist
 
@@ -79,7 +83,7 @@ The checks that keep this true run in CI: `test/security/android_manifest_test.d
 | url_launcher | 6.3.3 | BSD-3-Clause | flutter.dev | none |
 | geolocator | 14.2.0 | MIT | baseflow.com | none |
 | permission_handler | 13.1.1 | MIT | baseflow.com | none |
-| fleetora_core (path) | 0.6.0 | — (internal) | — | — |
+| fleetora_core (path) | 0.9.0 | — (internal) | — | — |
 | maplibre (via core) | 0.3.6 | BSD-3-Clause | maplibre.org | none |
 | crypto (via core) | 3.0.7 | BSD-3-Clause | dart.dev | none |
 | timezone (via core) | 0.11.2 | BSD-2-Clause | tools.dart.dev | none |

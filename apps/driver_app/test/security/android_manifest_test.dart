@@ -59,6 +59,17 @@ void main() {
     }
   });
 
+  test('OD-225: the unused Wi-Fi state permission from MapLibre is removed', () {
+    final removed = {
+      for (final tag in tags(read(main), 'uses-permission'))
+        if (attr(tag, 'tools:node') == 'remove') attr(tag, 'android:name'),
+    };
+    expect(removed, {'android.permission.ACCESS_WIFI_STATE'});
+    // The Wi-Fi lock is the only path that would use it; it stays off.
+    final source = File('lib/features/location/location_source.dart').readAsStringSync();
+    expect(source, contains('enableWifiLock: false'));
+  });
+
   test('backup and device transfer exclude every app data domain', () {
     final rules = read('android/app/src/main/res/xml/data_extraction_rules.xml');
     for (final section in ['cloud-backup', 'device-transfer']) {

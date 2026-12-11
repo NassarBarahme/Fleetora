@@ -13,7 +13,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String text(String key) {
     String _temp0 = intl.Intl.selectLogic(key, {
       'appName': 'Fleetora للسائقين',
-      'configuration': 'التطبيق غير مُعدّ بشكل صحيح. تحقق من API_BASE_URL (HTTPS في نسخ الإصدار) ومن DRIVER_TASKS_SOURCE.',
+      'configuration': 'هذه النسخة من التطبيق تنقصها إعدادات الخادم، لذلك لا يمكنها الاتصال. ثبّت نسخة التطبيق التي زوّدتك بها شركتك.',
+      'configurationTitle': 'التطبيق غير مُعدّ بعد',
+      'configurationDeveloperHint': 'للمطوّرين: اضبط API_BASE_URL (بروتوكول HTTPS خارج نسخ التصحيح) و DRIVER_TASKS_SOURCE في config/<flavor>.json.',
       'loading': 'جارٍ التحميل…',
       'retry': 'إعادة المحاولة',
       'language': 'English',

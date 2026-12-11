@@ -18,3 +18,8 @@ ios/Flutter/flutter_export_environment.sh
 .idea/
 *.env
 artifacts/
+
+# OD-222: per-flavor dart-defines. Commit only config/*.example.json.
+config/dev.json
+config/staging.json
+config/prod.json

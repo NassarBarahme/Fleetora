@@ -103,16 +103,26 @@ void main() {
       expect(card.elevation, 0);
     });
 
-    test('both families are declared with four weights and their OFL licenses '
-        'ship with them', () {
+    test('DRIVER_BACKLOG 22 (0.9.0): both families ship exactly the two '
+        'weights the type scale uses, with their OFL licenses', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
+      final fontFiles = {
+        for (final file in Directory('assets/fonts').listSync())
+          if (file.path.endsWith('.ttf')) file.uri.pathSegments.last,
+      };
+      final declared = RegExp(r'asset: assets/fonts/(\S+\.ttf)')
+          .allMatches(pubspec)
+          .map((m) => m.group(1))
+          .toSet();
+      final expected = {
+        for (final family in ['Inter', 'NotoSansArabic'])
+          for (final weight in ['Regular', 'SemiBold']) '$family-$weight.ttf',
+      };
+      expect(declared, expected);
+      expect(fontFiles, expected, reason: 'no unused font file ships');
+      expect(RegExp(r'weight: (\d+)').allMatches(pubspec).map((m) => m.group(1)).toSet(), {'400', '600'});
       for (final family in ['Inter', 'NotoSansArabic']) {
         expect(pubspec, contains('- family: $family'));
-        for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-          final asset = 'assets/fonts/$family-$weight.ttf';
-          expect(pubspec, contains(asset));
-          expect(File(asset).existsSync(), isTrue, reason: asset);
-        }
         final license = File('assets/fonts/$family-OFL.txt').readAsStringSync();
         expect(license, contains('SIL Open Font License, Version 1.1'));
       }
