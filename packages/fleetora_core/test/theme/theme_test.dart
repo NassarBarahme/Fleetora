@@ -59,11 +59,10 @@ void main() {
             20.0,
             24.0,
           ], contains(style.fontSize));
+          // 0.7.0: two weights only, regular and semibold.
           expect([
             FontWeight.w400,
-            FontWeight.w500,
             FontWeight.w600,
-            FontWeight.w700,
           ], contains(style.fontWeight));
           expect(style.height, greaterThanOrEqualTo(1.4));
         }
@@ -92,19 +91,38 @@ void main() {
       expect(text.bodyMedium!.fontSize, 14);
       expect(text.labelLarge!.fontSize, 14);
       expect(text.bodySmall!.fontSize, 12);
-      expect(text.labelMedium!.fontWeight, FontWeight.w500);
+      expect(text.labelMedium!.fontWeight, FontWeight.w600);
     });
 
-    test('both families are declared with four weights and their OFL licenses '
-        'ship with them', () {
+    test('cards: radius 12 (rounded-xl), a 1px token border and no shadow', () {
+      final card = FleetoraTheme.light().cardTheme;
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(FleetoraRadius.card));
+      expect(FleetoraRadius.card, 12);
+      expect(shape.side, const BorderSide(color: FleetoraColors.border));
+      expect(card.elevation, 0);
+    });
+
+    test('DRIVER_BACKLOG 22 (0.9.0): both families ship exactly the two '
+        'weights the type scale uses, with their OFL licenses', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
+      final fontFiles = {
+        for (final file in Directory('assets/fonts').listSync())
+          if (file.path.endsWith('.ttf')) file.uri.pathSegments.last,
+      };
+      final declared = RegExp(r'asset: assets/fonts/(\S+\.ttf)')
+          .allMatches(pubspec)
+          .map((m) => m.group(1))
+          .toSet();
+      final expected = {
+        for (final family in ['Inter', 'NotoSansArabic'])
+          for (final weight in ['Regular', 'SemiBold']) '$family-$weight.ttf',
+      };
+      expect(declared, expected);
+      expect(fontFiles, expected, reason: 'no unused font file ships');
+      expect(RegExp(r'weight: (\d+)').allMatches(pubspec).map((m) => m.group(1)).toSet(), {'400', '600'});
       for (final family in ['Inter', 'NotoSansArabic']) {
         expect(pubspec, contains('- family: $family'));
-        for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-          final asset = 'assets/fonts/$family-$weight.ttf';
-          expect(pubspec, contains(asset));
-          expect(File(asset).existsSync(), isTrue, reason: asset);
-        }
         final license = File('assets/fonts/$family-OFL.txt').readAsStringSync();
         expect(license, contains('SIL Open Font License, Version 1.1'));
       }
@@ -112,14 +130,6 @@ void main() {
   });
 
   group('OD-127 geometry and controls', () {
-    test('cards: radius 10 with a subtle border and no elevation', () {
-      final card = FleetoraTheme.light().cardTheme;
-      final shape = card.shape! as RoundedRectangleBorder;
-      expect(shape.borderRadius, BorderRadius.circular(10));
-      expect(shape.side.color, FleetoraColors.border);
-      expect(card.elevation, 0);
-    });
-
     test('every themed button keeps a 48dp touch target and a visible 2px '
         '#3273B5 focus ring', () {
       final theme = FleetoraTheme.light();

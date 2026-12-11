@@ -79,6 +79,7 @@ import type {
   AttemptDto,
   BulkAssignmentDto,
   LocationDto,
+  CustodyOverrideDto,
   MerchantEditDto,
   MerchantInputDto,
   PageDto,
@@ -1206,6 +1207,56 @@ export class ParcelOperationsRepository {
           actor,
           'CUSTODY_RECORDED',
           input.note,
+        );
+      },
+    );
+    return this.parcelResult(actor, id);
+  }
+  /**
+   * OD-231: the company administrator records that the assigned driver holds
+   * the parcel when the driver cannot confirm (OD-03 exception, decision 1.3).
+   * Same states as a driver confirmation: ASSIGNED or FAILED_DELIVERY with an
+   * assigned driver, not already in DRIVER custody. One CUSTODY_RECORDED
+   * history row with the administrator, the reason and source ADMIN_OVERRIDE.
+   */
+  async custodyOverride(
+    actor: TokenPayload,
+    id: string,
+    input: CustodyOverrideDto,
+  ) {
+    await this.store.write(
+      actor,
+      'overrideCustody',
+      'inflight',
+      async (tx, companyId) => {
+        const parcel = await this.find(tx, id, companyId);
+        assertRevision(parcel.revision, input.revision);
+        if (!parcel.workerId) throw new ConflictException('Assign a driver first');
+        if (parcel.custody === 'DRIVER')
+          throw new ConflictException('The assigned driver already holds this parcel');
+        if (!['ASSIGNED', 'FAILED_DELIVERY'].includes(parcel.status))
+          throw new ConflictException('Custody cannot be handed over in this status');
+        await tx.orm.public.Shipment.where({
+          companyId,
+          id,
+          revision: parcel.revision,
+        }).update({
+          custody: 'DRIVER',
+          locationLabel: 'Assigned driver custody',
+          locationSource: 'MANUAL_HANDOFF',
+          locationUpdatedAt: now(),
+          responsibleActorId: actor.sub,
+          revision: parcel.revision + 1,
+        });
+        await this.store.event(
+          tx,
+          await this.find(tx, id, companyId),
+          actor,
+          'CUSTODY_RECORDED',
+          input.reason,
+          undefined,
+          undefined,
+          'ADMIN_OVERRIDE',
         );
       },
     );

@@ -21,3 +21,8 @@ services:
       DRIVER_COD_DELIVERY_ENABLED: "false"
       # OD-156: off until the web dialog is live; enabling it is an owner decision.
       STAFF_COD_DELIVERY_ENFORCED: "false"
+      # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).
+      DRIVER_APP_MIN_VERSION_ANDROID: ${DRIVER_APP_MIN_VERSION_ANDROID:-}
+      DRIVER_APP_MIN_VERSION_IOS: ${DRIVER_APP_MIN_VERSION_IOS:-}
+      DRIVER_APP_LATEST_VERSION_ANDROID: ${DRIVER_APP_LATEST_VERSION_ANDROID:-}
+      DRIVER_APP_LATEST_VERSION_IOS: ${DRIVER_APP_LATEST_VERSION_IOS:-}

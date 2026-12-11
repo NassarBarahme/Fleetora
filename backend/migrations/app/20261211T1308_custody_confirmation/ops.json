@@ -1,0 +1,128 @@
+[
+  {
+    "id": "column.public.companies.requireCustodyBeforeStart",
+    "label": "Add column \"requireCustodyBeforeStart\" to \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "requireCustodyBeforeStart",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"requireCustodyBeforeStart\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "requireCustodyBeforeStart"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"requireCustodyBeforeStart\"",
+        "sql": "ALTER TABLE \"public\".\"companies\" ADD COLUMN \"requireCustodyBeforeStart\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"requireCustodyBeforeStart\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "requireCustodyBeforeStart"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.shipment_history.source",
+    "label": "Add column \"source\" to \"shipment_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "source",
+        "table": "shipment_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"source\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipment_history",
+          "source"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"source\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_history\" ADD COLUMN \"source\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"source\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "shipment_history",
+          "source"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.shipment_history.shipment_history_source_6c678b59",
+    "label": "Add check constraint \"shipment_history_source_6c678b59\" on \"shipment_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "shipment_history_source_6c678b59",
+        "table": "shipment_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"shipment_history_source_6c678b59\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_history_source_6c678b59",
+          "public",
+          "\"public\".\"shipment_history\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"shipment_history_source_6c678b59\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_history\" ADD CONSTRAINT \"shipment_history_source_6c678b59\" CHECK (\"source\" IS NULL OR \"source\" IN ('MANUAL','SCAN','ADMIN_OVERRIDE'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"shipment_history_source_6c678b59\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_history_source_6c678b59",
+          "public",
+          "\"public\".\"shipment_history\""
+        ]
+      }
+    ]
+  }
+]

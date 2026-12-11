@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
 import '../support/task_fixtures.dart';
-import 'task_details_test.dart' show dialed, mapped, mapsAvailable, openDetails;
+import 'task_details_test.dart'
+    show dialed, mapped, mapsAvailable, openDetails, reveal;
 
 /// OD-151: Call recipient and Open in maps on Task details. Both only hand
-/// an intent to the phone (no request to any server, never a write).
-const call = Key('details.quick.call');
+/// an intent to the phone (no request to any server, never a write). Since
+/// OD-166, Call sits beside the phone in the Recipient card and Open in maps
+/// closes the Address card.
+const call = Key('details.call.primary');
 const navigate = Key('details.quick.navigate');
 
 Map<String, Object?> detail({
@@ -87,6 +90,9 @@ void main() {
       tester,
     ) async {
       await openDetails(tester, backend, detail());
+      await reveal(tester, find.byKey(navigate));
+      await tester.ensureVisible(find.byKey(navigate));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(navigate));
       await tester.pump();
       expect(mapped.map((u) => u.toString()), [
@@ -104,6 +110,9 @@ void main() {
       ) async {
         mapsAvailable = false;
         await openDetails(tester, backend, detail(), locale: Locale(code));
+        await reveal(tester, find.byKey(navigate));
+        await tester.ensureVisible(find.byKey(navigate));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(navigate));
         await tester.pump();
         expect(find.text(message), findsOneWidget);
@@ -113,7 +122,7 @@ void main() {
     testWidgets('no phone: no Call recipient button', (tester) async {
       await openDetails(tester, backend, detail(phone: null));
       expect(find.byKey(call), findsNothing);
-      expect(find.byKey(navigate), findsOneWidget);
+      await reveal(tester, find.byKey(navigate));
     });
 
     testWidgets('a final (delivered) parcel has no call or navigate', (
@@ -126,8 +135,8 @@ void main() {
     });
 
     for (final code in ['en', 'ar']) {
-      testWidgets('$code at 360dp and 130% text: both fit, 48dp, '
-          'in reading order', (tester) async {
+      testWidgets('$code at 360dp and 130% text: both fit, 48dp; Call in the '
+          'Recipient card comes before Open in maps', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         tester.view.physicalSize = const Size(720, 1600);
@@ -135,16 +144,20 @@ void main() {
         addTearDown(tester.view.reset);
         await openDetails(tester, backend, detail(), locale: Locale(code));
         expect(tester.takeException(), isNull);
-        for (final key in [call, navigate]) {
-          expect(
-            tester.getSize(find.byKey(key)).height,
-            greaterThanOrEqualTo(48),
-          );
-        }
-        final callX = tester.getCenter(find.byKey(call)).dx;
-        final navX = tester.getCenter(find.byKey(navigate)).dx;
-        // Call comes first: left in English, right in Arabic.
-        expect(code == 'ar' ? callX > navX : callX < navX, isTrue);
+        expect(
+          tester.getSize(find.byKey(call)).height,
+          greaterThanOrEqualTo(48),
+        );
+        await reveal(tester, find.byKey(navigate));
+        await tester.ensureVisible(find.byKey(navigate));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byKey(navigate)).height,
+          greaterThanOrEqualTo(48),
+        );
+        // Open in maps spans the Address card.
+        expect(tester.getSize(find.byKey(navigate)).width, greaterThan(200));
       });
     }
   });

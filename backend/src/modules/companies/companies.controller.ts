@@ -42,6 +42,7 @@ import {
 } from './companies.service.js';
 import {
   AcceptCompanyAdminDto,
+  CompanyCustodySettingDto,
   CompanyPageDto,
   CompanyProfileDto,
   CompanyTransitionDto,
@@ -184,6 +185,18 @@ export class CompanyProfileController {
   ) {
     expectedCompany(actor, expected);
     return this.companies.save(actor, input);
+  }
+  /** OD-232: the driver custody switch; COMPANY_ADMIN only, audited, no UI yet. */
+  @CompanyBody('revision', 'requireCustodyBeforeStart')
+  @Patch('settings/custody')
+  @Header('Cache-Control', 'private, no-store')
+  saveCustodySetting(
+    @GetCurrentUser() actor: TokenPayload,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+    @Body() input: CompanyCustodySettingDto,
+  ) {
+    expectedCompany(actor, expected);
+    return this.companies.saveCustodySetting(actor, input);
   }
   @CompanyBody('name', 'phone', 'address', 'revision')
   @AllowCompanyStatus()

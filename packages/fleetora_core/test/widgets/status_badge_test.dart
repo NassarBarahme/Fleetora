@@ -26,7 +26,8 @@ void main() {
         final colors = FleetoraColors.toneColors(tone);
         final text = tester.widget<Text>(find.text('Label $status'));
         expect(text.style?.color, colors.foreground);
-        expect(text.style?.fontWeight, FontWeight.w500);
+        expect(text.style?.fontWeight, FontWeight.w600);
+        expect(text.maxLines, 1);
         expect(text.style?.fontSize, 12);
         final dot = tester.widget<Container>(
           find.byKey(const Key('statusBadge.dot')),
@@ -76,5 +77,28 @@ void main() {
     );
     expect(find.bySemanticsLabel('Assigned to driver'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('with an icon: the icon replaces the dot, in the tone color, '
+      'and the badge never wraps', (tester) async {
+    await pumpInApp(
+      tester,
+      const StatusBadge(
+        status: 'OUT_FOR_DELIVERY',
+        label: 'Out for delivery',
+        icon: Icons.local_shipping_outlined,
+      ),
+      width: 120,
+    );
+    expect(find.byKey(const Key('statusBadge.dot')), findsNothing);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.local_shipping_outlined));
+    expect(icon.color, FleetoraColors.info.foreground);
+    expect(icon.size, 14);
+    // One line: no taller than one line of 12 at its line height.
+    expect(
+      tester.getSize(find.byKey(const Key('statusBadge.box'))).height,
+      lessThan(32),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

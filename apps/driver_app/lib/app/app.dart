@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fleetora_core/fleetora_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +10,11 @@ import '../core/session/driver_session.dart';
 import '../core/session/return_place.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/activation_info_page.dart';
+import '../features/app_config/app_config.dart';
 import '../features/auth/login_page.dart';
+import '../features/history/data/history.dart';
+import '../features/history/history_details_page.dart';
+import '../features/history/history_page.dart';
 import '../features/location/sharing_controller.dart';
 import '../features/profile/profile_page.dart';
 import '../features/tasks/data/tasks_repository.dart';
@@ -66,9 +71,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // details is pushed over the list: keep the page on top.
         if (target == '/login') {
           final shown = router.routerDelegate.currentConfiguration;
-          place.sessionEnded(
-            shown.isEmpty ? path : shown.last.matchedLocation,
-          );
+          place.sessionEnded(shown.isEmpty ? path : shown.last.matchedLocation);
         }
         return target;
       }
@@ -101,6 +104,27 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: ':id',
                     builder: (_, state) =>
                         TaskDetailsPage(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // OD-174: History between Tasks and Profile.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                builder: (_, _) => const HistoryPage(),
+                routes: [
+                  GoRoute(
+                    path: 'entry',
+                    builder: (_, state) {
+                      // In memory only: the entry travels with the route.
+                      final extra = state.extra;
+                      return HistoryDetailsPage(
+                        item: extra is HistoryItem ? extra : null,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -197,6 +221,18 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // OD-177: the app configuration after every sign-in (in memory only).
+    // Without a valid configuration nothing is read at all (OD-162).
+    if (!_configured) return;
+    ref.listenManual(
+      sessionProvider.select((session) => session.asData?.value?.id),
+      (_, driverId) {
+        if (driverId != null) {
+          unawaited(ref.read(driverAppConfigProvider.notifier).refreshIfDue());
+        }
+      },
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -216,12 +252,14 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) _wasPaused = true;
-    if (state == AppLifecycleState.resumed && _configured) {
-      if (_wasPaused) {
-        _wasPaused = false;
-        ref.invalidate(parcelDetailProvider);
-      }
+    // Only after the app was really in the background: the notification
+    // shade or a system dialog (inactive, then resumed) re-reads nothing.
+    if (state == AppLifecycleState.resumed && _configured && _wasPaused) {
+      _wasPaused = false;
+      ref.invalidate(parcelDetailProvider);
       unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
+      // OD-177: at most once per 5 minutes; a failure never blocks.
+      unawaited(ref.read(driverAppConfigProvider.notifier).refreshIfDue());
       // OD-138: restore or re-check sharing after the app was in the background.
       if (ref.read(tasksSourceProvider) == TasksSource.api &&
           ref.read(sessionProvider).asData?.value != null) {
@@ -242,16 +280,7 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(context.tr('configuration')),
-              ),
-            ),
-          ),
-        ),
+        home: const ConfigurationErrorPage(),
       );
     }
     return MaterialApp.router(
@@ -262,6 +291,77 @@ class _FleetoraDriverAppState extends ConsumerState<FleetoraDriverApp>
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// OD-162 / OD-222: shown instead of the app when `API_BASE_URL` is empty
+/// or not allowed (HTTP outside debug) or `DRIVER_TASKS_SOURCE` is not
+/// valid. Calm and in the driver's words, in Arabic and English; nothing is
+/// requested. The developer hint is left out of release builds.
+class ConfigurationErrorPage extends ConsumerWidget {
+  const ConfigurationErrorPage({super.key, this.release = kReleaseMode});
+  final bool release;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: LanguageButton(
+                onPressed: ref.read(localeProvider.notifier).toggle,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.settings_outlined,
+                        size: 48,
+                        color: FleetoraColors.mutedForeground,
+                      ),
+                      const SizedBox(height: 16),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          context.tr('configurationTitle'),
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        context.tr('configuration'),
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge,
+                      ),
+                      if (!release) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('configurationDeveloperHint'),
+                          key: const Key('configuration.developerHint'),
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall?.copyWith(
+                            color: FleetoraColors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

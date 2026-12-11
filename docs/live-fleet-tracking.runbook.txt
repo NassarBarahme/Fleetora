@@ -114,7 +114,7 @@ separate states. A healthy socket alone never makes a driver online.
 Online requires active sharing, a point captured/received in the current sharing
 session, and both clocks within 45 seconds. Offline includes never-shared and
 expired/stopped sharing. Last-known coordinates remain visible and muted when
-stale or transport is disconnected. No-location workers never become map points.
+stale, after sharing stopped or while transport is disconnected. No-location workers never become map points.
 Speed is stored in metres/second and displayed as km/h. Heading is real degrees.
 No synthetic positions, direction, movement, timestamps or operational metrics.
 

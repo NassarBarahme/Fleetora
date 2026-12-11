@@ -69,7 +69,9 @@ void main() {
         );
         expect(header.data, legacy);
         expect(header.textDirection, TextDirection.ltr);
-        expect(header.maxLines, isNull);
+        // One line under the title (OD-166) that scrolls sideways: the whole
+        // value is kept and selectable, never shortened.
+        expect(header.maxLines, 1);
       },
     );
 

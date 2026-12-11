@@ -15,6 +15,7 @@ import type {
   AcceptCompanyAdminDto,
   CreateCompanyDto,
   CompanyPageDto,
+  CompanyCustodySettingDto,
   CompanyProfileDto,
   CompanyTransitionDto,
 } from './companies.dto.js';
@@ -82,6 +83,9 @@ export class CompaniesService {
   }
   save(actor: TokenPayload, input: CompanyProfileDto, resubmit = false) {
     return this.repository.save(actor, input, resubmit);
+  }
+  saveCustodySetting(actor: TokenPayload, input: CompanyCustodySettingDto) {
+    return this.repository.saveCustodySetting(actor, input);
   }
   async transition(
     actor: TokenPayload,

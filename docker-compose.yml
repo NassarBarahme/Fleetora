@@ -67,6 +67,11 @@ services:
       DRIVER_COD_DELIVERY_ENABLED: "true"
       # OD-156: staff DELIVERED on a COD parcel needs the collection (COMPANY_ADMIN); local only.
       STAFF_COD_DELIVERY_ENFORCED: "true"
+      # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).
+      DRIVER_APP_MIN_VERSION_ANDROID: ${DRIVER_APP_MIN_VERSION_ANDROID:-}
+      DRIVER_APP_MIN_VERSION_IOS: ${DRIVER_APP_MIN_VERSION_IOS:-}
+      DRIVER_APP_LATEST_VERSION_ANDROID: ${DRIVER_APP_LATEST_VERSION_ANDROID:-}
+      DRIVER_APP_LATEST_VERSION_IOS: ${DRIVER_APP_LATEST_VERSION_IOS:-}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USER: ${MAIL_USER:-}
@@ -90,6 +95,9 @@ services:
       context: ./frontend
     environment:
       FLEETORA_API_URL: http://backend:3001
+      # OD-167: the API origin the browser reaches for the live map stream
+      # (the container's backend:3001 is not reachable from the browser).
+      FLEETORA_REALTIME_URL: ${FLEETORA_REALTIME_URL:-http://127.0.0.1:3001}
       FLEETORA_ACTIVATION_ENV: ${BACKEND_NODE_ENV:-development}
       FLEETORA_CLIENT_SOURCE_SECRET: ${FLEETORA_CLIENT_SOURCE_SECRET}
       FLEETORA_TRUSTED_CLIENT_IP_HEADER: ${FLEETORA_TRUSTED_CLIENT_IP_HEADER:-}

@@ -46,6 +46,53 @@ Future<bool?> open(
 }
 
 void main() {
+  testWidgets('0.9.0 consequenceSemanticsLabel: read instead of the shown '
+      'consequence, which stays visible', (tester) async {
+    final handle = tester.ensureSemantics();
+    late BuildContext context;
+    await pumpInApp(
+      tester,
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox();
+        },
+      ),
+    );
+    unawaited(
+      showConfirmDialog(
+        context,
+        title: 'Confirm delivery',
+        consequence: 'Collect 5.250 JOD in cash.',
+        consequenceSemanticsLabel: 'Collect 5.250 Jordanian dinars in cash.',
+        confirmLabel: 'Confirm delivery',
+        cancelLabel: 'Cancel',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Collect 5.250 JOD in cash.'), findsOneWidget);
+    final node = tester.getSemantics(
+      find.byKey(const Key('confirmDialog.consequence')),
+    );
+    expect(node.label, 'Collect 5.250 Jordanian dinars in cash.');
+    handle.dispose();
+  });
+
+  testWidgets('without consequenceSemanticsLabel the shown text is read', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    final node = tester.getSemantics(
+      find.byKey(const Key('confirmDialog.consequence')),
+    );
+    expect(
+      node.label,
+      'The parcel moves to Delivery failed and the attempt is saved.',
+    );
+    handle.dispose();
+  });
+
   testWidgets('names the action and its consequence; cancel comes first and '
       'has initial focus', (tester) async {
     await open(tester);

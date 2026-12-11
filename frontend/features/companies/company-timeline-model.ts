@@ -1,5 +1,6 @@
 import type { StatusHistoryEntry } from "./company-contract";
 import type { Subscription } from "@/features/plans/subscription-contract";
+import { compareInstantsDesc } from "@/lib/date-time";
 
 export type TimelineFilter = "ALL" | "STATUS" | "PLAN";
 type Assignment = Subscription["assignments"][number];
@@ -18,5 +19,6 @@ export function companyTimeline(status: StatusHistoryEntry[], plans: Assignment[
       reason: entry.system ? null : entry.reason, actorName: entry.actorName, system: entry.system,
     }))),
   ];
-  return entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  // Newest first by instant (OD-221), not ISO text; ties keep the server order (stable sort).
+  return entries.sort((a, b) => compareInstantsDesc(a.at, b.at));
 }

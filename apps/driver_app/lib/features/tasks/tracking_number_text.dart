@@ -1,7 +1,7 @@
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/localization/copy.dart';
+import '../../core/widgets/a11y.dart';
 
 /// [value] shortened to [keep] visible characters with "…" in the middle:
 /// the start (the `FL-` prefix) and the end stay readable.
@@ -19,8 +19,20 @@ String middleEllipsis(String value, int keep) {
 /// middle, never its prefix or tail. The full number is what is announced,
 /// and Task details shows it whole and copyable.
 class TrackingNumberText extends StatelessWidget {
-  const TrackingNumberText(this.trackingNumber, {super.key, this.textKey});
+  const TrackingNumberText(
+    this.trackingNumber, {
+    super.key,
+    this.textKey,
+    this.alignment = AlignmentDirectional.centerStart,
+    this.shrinkWrap = false,
+  });
   final String trackingNumber;
+
+  /// Where the line sits in its space (the card puts it at the end).
+  final AlignmentGeometry alignment;
+
+  /// As wide as the number (for a Wrap), instead of the whole line.
+  final bool shrinkWrap;
 
   /// Key of the inner [Text], for tests.
   final Key? textKey;
@@ -34,7 +46,8 @@ class TrackingNumberText extends StatelessWidget {
     );
     final scaler = MediaQuery.textScalerOf(context);
     return Semantics(
-      label: '${context.tr('tasks_tracking')} $full',
+      // Read digit by digit, in left-to-right order.
+      label: trackingNumberSemantics(context, trackingNumber),
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -66,7 +79,8 @@ class TrackingNumberText extends StatelessWidget {
             shown = middleEllipsis(full, low);
           }
           return Align(
-            alignment: AlignmentDirectional.centerStart,
+            alignment: alignment,
+            widthFactor: shrinkWrap ? 1 : null,
             child: Text(
               shown,
               key: textKey,

@@ -216,6 +216,26 @@ describe('OD-69..OD-77 platform company details, usage and list on disposable Po
     expect(response.body.data.assignedPlans).not.toHaveProperty('total');
   });
 
+  it('OD-221 the live cutoff is the database clock: a company created just before the request is counted even when the app clock lags', async () => {
+    // Root cause of the old BR-049 flake: asOf came from the Node clock, createdAt from PostgreSQL's,
+    // and on Windows Node's wall clock lags PostgreSQL's by about 1-5 ms. Pin the app clock an hour
+    // behind to make that lag deterministic; the cutoff must not depend on it.
+    const behind = Temporal.Now.instant().subtract({ hours: 1 });
+    const plan = await createPlan();
+    await orm().PlatformPlan.where({ id: plan.id }).update({ currentVersion: 99 });
+    const company = await prisma.Company.create({ name: 'Clock skew fixture', platformPlanVersionId: plan.versionId });
+    companies.push(company.id);
+    const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(behind);
+    try {
+      const response = await call('get', '/platform/analytics/overview').expect(200);
+      // The just-created company is visible: its incomplete plan makes the plan aggregate unavailable.
+      expect(response.body.data.assignedPlans).toEqual({ status: 'unavailable' });
+      expect(Temporal.Instant.compare(Temporal.Instant.from(response.body.data.asOf), behind)).toBeGreaterThan(0);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   // Fixture rows outside the company's own records, created directly (no product API exists for them here).
   async function seed(companyId: string, requestedBy: string) {
     const merchant = (name: string, active: boolean) => orm().Merchant.create({

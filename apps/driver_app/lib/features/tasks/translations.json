@@ -44,8 +44,8 @@
     "ar": "البحث في المهام"
   },
   "tasks_searchHint": {
-    "en": "Tracking number, name, phone or address",
-    "ar": "رقم التتبع أو الاسم أو الهاتف أو العنوان"
+    "en": "Name, tracking number or last phone digits",
+    "ar": "الاسم أو رقم التتبع أو آخر أرقام الهاتف"
   },
   "tasks_searchClear": {
     "en": "Clear search",
@@ -54,10 +54,6 @@
   "tasks_searchEmpty": {
     "en": "No tasks match your search.",
     "ar": "لا توجد مهام تطابق البحث."
-  },
-  "tasks_searchPartial": {
-    "en": "Search covers loaded tasks only.",
-    "ar": "البحث يشمل المهام المحمّلة فقط."
   },
   "tasks_summaryTitle": {
     "en": "Open tasks",
@@ -116,8 +112,8 @@
     "ar": "جارٍ تحميل مهام أخرى…"
   },
   "details_title": {
-    "en": "Task details",
-    "ar": "تفاصيل المهمة"
+    "en": "Parcel details",
+    "ar": "تفاصيل الطرد"
   },
   "details_loading": {
     "en": "Loading the task…",
@@ -386,5 +382,105 @@
   "action_notSaved": {
     "en": "The action was not saved. Check your connection and try again.",
     "ar": "لم يُحفظ الإجراء. تحقق من الاتصال وحاول مرة ثانية."
+  },
+  "a11y_status": {
+    "en": "Status: VALUE",
+    "ar": "الحالة: VALUE"
+  },
+  "a11y_priority": {
+    "en": "Priority: VALUE",
+    "ar": "الأولوية: VALUE"
+  },
+  "a11y_outcome": {
+    "en": "Outcome: VALUE",
+    "ar": "النتيجة: VALUE"
+  },
+  "currency_ILS": {
+    "en": "shekels",
+    "ar": "شيكل"
+  },
+  "currency_JOD": {
+    "en": "Jordanian dinars",
+    "ar": "دينار أردني"
+  },
+  "currency_USD": {
+    "en": "US dollars",
+    "ar": "دولار أمريكي"
+  },
+  "currency_EUR": {
+    "en": "euros",
+    "ar": "يورو"
+  },
+  "tasks_searchOpen": {
+    "en": "Search tasks",
+    "ar": "البحث في المهام"
+  },
+  "tasks_searchClose": {
+    "en": "Close search",
+    "ar": "إغلاق البحث"
+  },
+  "tasks_searchChip": {
+    "en": "Search: QUERY",
+    "ar": "بحث: QUERY"
+  },
+  "tasks_searchChipClear": {
+    "en": "Remove search",
+    "ar": "إزالة البحث"
+  },
+  "tab_ALL": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "tab_ASSIGNED": {
+    "en": "Assigned",
+    "ar": "مسند"
+  },
+  "tab_OUT_FOR_DELIVERY": {
+    "en": "Out for delivery",
+    "ar": "قيد التوصيل"
+  },
+  "tab_FAILED_DELIVERY": {
+    "en": "Failed",
+    "ar": "تعذّر"
+  },
+  "tasks_results": {
+    "en": "Results: COUNT",
+    "ar": "النتائج: COUNT"
+  },
+  "tasks_emptyHint": {
+    "en": "Tasks appear here when your company assigns them to you.",
+    "ar": "تظهر المهام هنا عندما تُسندها إليك شركتك."
+  },
+  "tasks_noCod": {
+    "en": "No collection",
+    "ar": "بدون تحصيل"
+  },
+  "details_notes": {
+    "en": "Notes",
+    "ar": "ملاحظات"
+  },
+  "details_codMethod": {
+    "en": "Collection method",
+    "ar": "طريقة التحصيل"
+  },
+  "details_cash": {
+    "en": "Cash",
+    "ar": "نقداً"
+  },
+  "a11y_account": {
+    "en": "Account status: VALUE",
+    "ar": "حالة الحساب: VALUE"
+  },
+  "a11y_sharing": {
+    "en": "Location sharing: VALUE",
+    "ar": "مشاركة الموقع: VALUE"
+  },
+  "tasks_searchMin": {
+    "en": "Type at least 2 characters to search.",
+    "ar": "اكتب حرفين على الأقل للبحث."
+  },
+  "cod_disabledNotice": {
+    "en": "Cash collection isn't enabled right now. Contact your company.",
+    "ar": "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة."
   }
 }

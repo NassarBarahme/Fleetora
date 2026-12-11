@@ -138,5 +138,41 @@
   "sharing_check": {
     "en": "Check sharing",
     "ar": "تحقّق من المشاركة"
+  },
+  "strip_on": {
+    "en": "Location sharing on",
+    "ar": "مشاركة الموقع مفعّلة"
+  },
+  "strip_off": {
+    "en": "Location sharing off",
+    "ar": "مشاركة الموقع متوقفة"
+  },
+  "strip_start": {
+    "en": "Turn on",
+    "ar": "تشغيل"
+  },
+  "sharing_title": {
+    "en": "Location sharing",
+    "ar": "مشاركة الموقع"
+  },
+  "sharing_badgeOn": {
+    "en": "On",
+    "ar": "مفعّلة"
+  },
+  "sharing_badgeOff": {
+    "en": "Off",
+    "ar": "متوقفة"
+  },
+  "sharing_badgeUnknown": {
+    "en": "Unknown",
+    "ar": "غير معروفة"
+  },
+  "sharing_stopButton": {
+    "en": "Stop sharing",
+    "ar": "إيقاف المشاركة"
+  },
+  "sharing_startButton": {
+    "en": "Start sharing",
+    "ar": "تشغيل المشاركة"
   }
 }

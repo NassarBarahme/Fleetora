@@ -2,6 +2,32 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.9.0 — 2026-12-11
+
+Driver app release readiness (OD-228, DRIVER_BACKLOG 21 and 22).
+
+- `showConfirmDialog` takes an optional `consequenceSemanticsLabel`: screen readers read it instead of the shown `consequence`, for text that reads badly as shown (an amount with a currency sign or code). The consequence text now has the key `confirmDialog.consequence`. Without the parameter the dialog is unchanged.
+- Bundled fonts: only the two weights the type scale uses since 0.7.0 ship, Regular 400 and SemiBold 600, for Inter and Noto Sans Arabic. The Medium 500 and Bold 700 files (about 1.35 MB) are removed. Text asking for 500 or 700 is drawn with the nearest shipped weight; the package's own styles never ask for them.
+- Migration note: the dialog change is additive. Font removal: a consumer that sets `FontWeight.w500` or `w700` on a Fleetora font now gets 400 or 600; the driver app sets neither. Driver app: picks up 0.9.0 by path and passes the spoken amount in its COD dialog. Merchant app: not a consumer, unaffected.
+
+## 0.8.0 — 2026-12-11
+
+Driver app v1.1 (server search, OD-176).
+
+- `ApiClient.request` takes an optional `cancelToken` (Dio `CancelToken`), also used for the one replay after a token refresh. A cancelled request fails with `ApiFailure(FailureKind.network)`, like any request that did not complete; the caller that cancelled it ignores the result.
+- Migration note: additive and backward compatible; calls without the parameter behave exactly as before. Driver app: picks up 0.8.0 by path and cancels a superseded task search. Merchant app: not a consumer.
+
+## 0.7.0 — 2026-12-10
+
+Driver app redesign (OD-166, DESIGN_SYSTEM_MOBILE.md).
+
+- Typography: two weights only, regular 400 and semibold 600. Labels (`label*`) move from 500 to 600 and `display*`/`headline*` from 700 to 600. Sizes and line heights are unchanged.
+- `FleetoraRadius`: `control` 8 (`--radius`) and `card` 12 (`rounded-xl`). The card theme uses `FleetoraRadius.card` (was 10).
+- `StatusBadge` takes an optional `icon`: a 14dp outlined icon in the tone color replaces the dot. The label is semibold and stays on one line (ellipsis).
+- `FleetoraButtonVariant.navy` (filled navy, white text) and `FleetoraButtonVariant.dangerOutline` (danger text and border on the surface).
+- `ActionSpec.variant`: an action can choose its button variant; without it the bar keeps primary and secondary.
+- Migration note: additive except the visual changes above (weights, card radius), which every consumer picks up. Driver app: picks up 0.7.0 by path. Merchant app: not a consumer, unaffected.
+
 ## 0.6.0 — 2026-12-10
 
 - `showConfirmDialog` ignores a second confirm tap in the same frame and every tap while the confirm is pending, so `onConfirm` runs once (OD-161). Before, two taps before the rebuild could run it twice.

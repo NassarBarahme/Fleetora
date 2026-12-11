@@ -390,7 +390,7 @@ Local stack rebuilt from this branch (only if you own it); `docker-compose.yml` 
 
 ## Driver app COD delivery (`feature/driver-app-cod`, OD-160)
 
-Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or the phone's LAN address), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
+Android phone or emulator, the app built from this branch against the local backend (`--dart-define=API_BASE_URL=http://10.0.2.2:3001`, or `http://127.0.0.1:3001` on a phone with `adb reverse tcp:3001 tcp:3001`; debug HTTP is limited to the local machine since OD-162), signed in as the seed driver, and the web admin open on the parcel. Use OUT_FOR_DELIVERY parcels with an amount to collect (start delivery first if needed).
 
 ### Flag on (`DRIVER_COD_DELIVERY_ENABLED: "true"`, the local Docker default)
 
@@ -411,7 +411,7 @@ Android phone or emulator, the app built from this branch against the local back
 
 ## Driver app on a bad network (`feature/driver-app-resilience`, OD-161)
 
-Android phone with the app built from this branch against the local backend (the phone's LAN address in `API_BASE_URL`), the seed driver signed in, and the web admin open on the same parcels. Airplane mode is toggled from the quick settings. After each step turn airplane mode off again.
+Android phone with the app built from this branch against the local backend (`API_BASE_URL=http://127.0.0.1:3001` with `adb reverse tcp:3001 tcp:3001`; since OD-162 the debug build allows HTTP only to 127.0.0.1, 10.0.2.2 and localhost), the seed driver signed in, and the web admin open on the same parcels. Airplane mode is toggled from the quick settings. After each step turn airplane mode off again.
 
 1. **Banner:** on Tasks turn airplane mode on and pull to refresh. Expected: after about 2 s a warning strip at the very top, "No connection. Showing what was loaded last; actions need the connection." ("لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها؛ الإجراءات تحتاج إلى اتصال."), with "Try again". It does not blink on and off. Turn airplane mode off and tap "Try again": the strip disappears and the list reloads. TalkBack reads the strip once when it appears.
 2. **Start delivery offline:** open an ASSIGNED task, turn airplane mode on, Start delivery and confirm. Expected: after at most about 10 s the dialog closes with "The action was not saved…" (or the new status if it went through); nothing is sent again on its own. Airplane mode off, check in the web admin: one attempt at most.
@@ -423,3 +423,157 @@ Android phone with the app built from this branch against the local backend (the
 8. **Location sharing offline:** start sharing (Profile or Tasks card), drive or walk, then airplane mode on for 2 minutes. Expected: sharing stays on, the card says "Connection lost. Sharing stays on; your location is sent again when the connection is back." in a calm (blue) box, the notification stays. In the web admin Live Tracking the driver goes stale/offline after about 45 s. Airplane mode off: within about 2 minutes the card message disappears and the admin sees the driver move again; no burst of old points (the route has no history).
 9. **Location start/stop offline:** with airplane mode on tap "Share my location" (after consent) and, separately, "Stop sharing location". Expected: one try each with a clear message, no repeated attempts; airplane mode off and try again works.
 10. **Size and language:** Android font size about 130%, Arabic then English, with airplane mode on. Expected: the strip, its text and "Try again" fit without overflow, right-to-left in Arabic.
+
+## Driver app security (`feature/driver-app-security`, OD-162)
+
+A phone connected with USB debugging and `adb` on the computer. Debug builds reach the local backend only through `adb reverse tcp:3001 tcp:3001` and `API_BASE_URL=http://127.0.0.1:3001` (a LAN address is refused by design). For the log checks build a release-like APK without signing keys: `flutter build apk --profile --obfuscate --split-debug-info=<folder outside the repo> --dart-define=API_BASE_URL=https://<test https backend>`.
+
+1. **Backup refused:** sign in, open a few tasks, then `adb backup -f driver.ab com.fleetora.driver` (accept on the phone). Expected: the file has no app data (a few dozen bytes); on Android 12+ `adb shell bmgr backupnow com.fleetora.driver` reports the package is not eligible / no data. A device-to-device transfer to a new phone does not bring the sign-in back.
+2. **HTTP refused in release-like builds:** build the profile APK with `API_BASE_URL=http://…`. Expected: the app shows "The app is not configured correctly…" and the backend log shows no request from the phone.
+3. **Sign-out wipes data:** with location sharing on and a task open, Profile → Log out. Expected: the sharing notification disappears, the sign-in screen shows, the back button does not return to a task, and after signing in as another driver none of the first driver's tasks appear. `adb shell run-as com.fleetora.driver ls shared_prefs` (debug build) shows no readable token value.
+4. **Session ended by the server:** sign in on a second phone with the same driver (OD-119). Expected on the first phone at its next action: "Your session ended, please sign in again", sharing stopped, no task data left.
+5. **Offboarded:** offboard the driver in the web admin and pull to refresh. Expected: the "account is no longer active" screen with only Log out, sharing stopped.
+6. **Logcat:** run `adb logcat -c`, then use the profile APK: sign in, open tasks, call nothing, start and stop sharing, confirm a delivery, turn airplane mode on and off, sign out. Then `adb logcat -d | findstr /I "eyJ Bearer +970 +972 059 056 052 ₪ JOD"` (PowerShell: `adb logcat -d | Select-String -Pattern 'eyJ','Bearer','\+97[02]','05[0-9]{8}','₪','JOD'`). Expected: no token, phone number or amount from the app (plugin lines about permissions are fine).
+7. **Exported components:** `adb shell dumpsys package com.fleetora.driver | findstr /I exported` (or inspect the merged manifest). Expected: only `.MainActivity` can be started from outside: `adb shell am start -n com.fleetora.driver/com.baseflow.geolocator.GeolocatorLocationService` fails with a permission/security error.
+8. **Permissions:** Settings → Apps → Fleetora Driver → Permissions. Expected: Location offers "Allow only while using the app" (no "Allow all the time"), Notifications, nothing else.
+
+## Driver app accessibility, performance and FLAG_SECURE (`feature/driver-app-a11y-perf`, OD-163..OD-165)
+
+An Android phone with USB debugging, the local backend through `adb reverse tcp:3001 tcp:3001`, and the seed driver with an ASSIGNED parcel, an OUT_FOR_DELIVERY parcel without COD and one with COD. Debug build: `flutter run -d <phone> --dart-define=API_BASE_URL=http://127.0.0.1:3001`. Profile build (release-like, no signing keys): `flutter build apk --profile --obfuscate --split-debug-info=<folder outside the repo> --dart-define=API_BASE_URL=https://<test https backend>`, then `adb install -r build/app/outputs/flutter-apk/app-profile.apk`.
+
+### A. TalkBack in Arabic (debug build)
+
+Settings › System › Languages: العربية; Settings › Accessibility › TalkBack: on. Move with a swipe right (next) and left (previous); double-tap to activate.
+
+1. **Sign-in:** expected order: "Fleetora للسائقين، عنوان" (header), "English" read in English, the title, "رقم الهاتف، مربع تعديل", "كلمة المرور", "إظهار كلمة المرور، زر", "تسجيل الدخول، زر", the activation link. Double-tap Sign in with empty fields: each error is read once.
+2. **Tasks:** "مهامي، عنوان", "تحديث، زر", the sharing state, "مشاركة موقعي، زر", the summary as one stop ("المهام المفتوحة، مسند إلى سائق: 1 …"), "تصفية المهام حسب الحالة", each filter chip with its selected state, "البحث في المهام". Each card is one stop read as a button: recipient, address, "الحالة: قيد التوصيل", "الأولوية: عاجلة" when set, "التحصيل: 117 شيكل" (never "₪" or "JOD" letters), then "رقم التتبع 1 0 0 0 0 0 0 0 0 7" digit by digit. Nothing is read twice in a row.
+3. **Offline banner:** airplane mode on, pull to refresh. Expected: the strip is read once by itself, without moving focus ("لا يوجد اتصال…"), then "إعادة المحاولة، زر". Airplane mode off.
+4. **Task details:** "رجوع" (Android reads the back button's name twice by design), "تفاصيل المهمة، عنوان", the tracking number digit by digit, "نسخ رقم التتبع، زر", "الحالة: …", Call recipient and Open in maps; then "المستلم، عنوان" before "اسم المستلم، …", "هاتف المستلم، 059 912 3456", "اتصال على …، زر"; the address, COD ("117 شيكل"), parcel and attempts sections the same way, each header first.
+5. **Start delivery (ASSIGNED):** double-tap Start delivery. Expected: the dialog is announced ("تنبيه" and the title), focus on "إلغاء". Confirm. Expected: the dialog closes and the toast "بدأ التوصيل." is read once; its "إغلاق" button is reachable.
+6. **Confirm delivery without COD:** the same as step 5 with "تأكيد التسليم"; the result toast is read once.
+7. **COD dialog:** on the COD parcel double-tap "تأكيد التسليم". Expected: the text "حصّل … نقدًا…" is readable. The amount is read with the currency's name ("117 شيكل", "5.250 دينار أردني"), not "₪" or "JOD" (OD-228, DRIVER_BACKLOG 21 closed). Turn on airplane mode and confirm: the error "We couldn't confirm the delivery was saved…" is read once without moving focus. Airplane mode off, Cancel.
+8. **Record failed delivery:** the sheet's title is a header, each reason is a radio button with its state, the note field has its label, Cancel and Record are buttons. Submit a reason: the toast is read once.
+9. **Profile:** name, phone, status, then "مشاركة الموقع: متوقفة" before "لا يُرسَل موقعك.", the share button, "English" in an English voice, Log out.
+10. Repeat steps 2 and 4 in English: the same order, "Status: Out for delivery", "117 shekels", "Tracking number 1 0 0 …".
+
+### B. Text size 200%
+
+Settings › Display › Font size and display size: font size to the maximum (200% on Android 14+), display size default, a phone about 360dp wide. In Arabic, then English:
+
+1. Tasks (summary, chips, search, cards), Task details scrolled to the end (every section and the action bar), the Start/Confirm dialog, the COD dialog, the failed-delivery sheet (scrolled to its buttons) and the Profile location card. Expected: no cut or overlapping text, no yellow-black overflow stripes, every button reachable by scrolling.
+
+### C. Reduced motion
+
+Settings › Accessibility › Remove animations: on. Pull to refresh on Tasks with a slow network (or airplane mode until the first page loads). Expected: a static icon with the loading text, no spinner. Turn it off afterwards.
+
+### D. FLAG_SECURE (OD-163)
+
+1. **Profile build:** open Tasks with cards, press the recent-apps button. Expected: the app's thumbnail is black or blank. Press power + volume down on Task details. Expected: "Couldn't save screenshot" or a black image. `adb exec-out screencap -p > shot.png` gives a black image; a screen recording shows black for the app.
+2. **Debug build:** the same steps. Expected: the thumbnail shows the screen and screenshots work.
+
+### E. Requests on resume (OD-165)
+
+With `docker compose logs -f backend` open: on Tasks, pull down the notification shade and close it; open and close a system dialog (for example the location permission prompt). Expected: no request. Press Home and come back: one `GET /driver/auth/me` and one `GET /driver/location/sharing` (plus the parcel when Task details is open), and the task list only when it is older than 60 s (OD-151).
+
+## Driver app redesign (`feature/driver-app-ui-redesign`, OD-166)
+
+Phone with the app built from this branch (`flutter run -d <phone> --dart-define=API_BASE_URL=http://127.0.0.1:3001` with `adb reverse tcp:3001 tcp:3001`), the seed driver with ASSIGNED, OUT_FOR_DELIVERY (one with COD) and FAILED_DELIVERY parcels, one with a landmark and one without a recipient phone. Check each screen in Arabic, then English, at font size 100%, about 130% and the largest (200% on Android 14+).
+
+### A. Tasks
+
+1. Expected from the top: navy app bar "مهامي" with Search and Refresh at the end; a thin strip "مشاركة الموقع متوقفة" with "تشغيل" (or a green strip "مشاركة الموقع مفعّلة" with a filled dot and "إيقاف"); one row of tabs "الكل 3", "مسند 1", "قيد التوصيل 1", "تعذّر 1"; "آخر تحديث: …"; then the cards. No summary card, no chips, no search field.
+2. The tab numbers equal the web admin's counts for this driver (also above 25). Tap "قيد التوصيل": only those cards, the tab is a navy pill, "النتائج: N" at the end of the meta line. Tap "الكل" again.
+3. Search: tap the search icon. Expected: a one-line field with the keyboard open. Type part of a name: the cards filter. Close search: a chip "بحث: …" stays; its × clears it.
+4. Each card: status badge with icon, priority badge only for urgent/high, the tracking number at the end (a long FL- number shortened in the middle), the name on one line, the address with the landmark (at most two lines), the schedule when set, then under a line "التحصيل 480 ₪" or "بدون تحصيل" with the call and route icons. A parcel without a phone has no call icon. Tap the call icon: the dialer opens; tap the route icon: maps open; tap anywhere else on the card: the details open.
+5. Pull to refresh: three grey placeholder cards appear briefly (no spinner), then the list. With airplane mode on: the offline banner and the toast as before; the strip turns blue "Connection lost…" while sharing.
+6. At 200%: nothing is cut; the tracking number moves to its own line; the call and route icons move under the COD pill; the bottom bar labels sit under their icons.
+
+### B. Task details
+
+1. Open an OUT_FOR_DELIVERY parcel with COD. Expected: "تفاصيل الطرد" with the tracking number and a copy icon under it; the status and priority badges and "آخر تحديث: …"; cards المستلم (name, phone with a call icon), العنوان (address lines, the landmark on a light blue band with a flag, the map, "فتح في الخرائط"), التحصيل (the amount and "طريقة التحصيل: نقداً"), ملاحظات (only when the parcel has instructions or notes), الطرد, محاولات التسليم.
+2. The bottom bar stays while scrolling: a full-width amber "تأكيد التسليم" and a text action "تسجيل تعذر التسليم". The COD dialog, failed sheet and errors behave exactly as before (sections OD-160, OD-161).
+3. TalkBack: the tracking number is read digit by digit; each section label is a header; the copy icon is "نسخ رقم التتبع".
+
+### C. Profile
+
+1. Expected: a card with a navy circle "م د", the name, "059 910 0201" and a green "فعّال" badge; "الموقع" with a card "مشاركة الموقع" + badge, one line, and a full-width button (navy "تشغيل المشاركة" or outlined "إيقاف المشاركة"); "التطبيق" with "اللغة — العربية ›" and "إصدار التطبيق 0.1.0 (1)"; then a red-outlined "تسجيل الخروج" at the end, no large empty area in the middle.
+2. Start and stop sharing here: the Tasks strip shows the same state at once.
+3. Tap "اللغة": the app switches to English (the row reads "Language — English").
+4. Long-press the version: it can be selected and copied.
+5. Tap "تسجيل الخروج": a dialog with Cancel first. Cancel: nothing happens. Confirm: sharing stops, then the sign-in screen.
+6. Suspend the driver in the web admin and reopen Profile: the badge reads "موقوف" with a pause icon; "تشغيل المشاركة" is disabled with the reason under it.
+
+## Live map stream (`fix/live-map-stream`, OD-167)
+
+Local stack recreated with this branch so the web container gets `FLEETORA_REALTIME_URL` (`.\start-fleetora.bat rebuild`, by the owner), the web app at `http://127.0.0.1:3000` (the backend accepts the socket only from `FRONTEND_URL`, `http://127.0.0.1:3000` by default; `localhost:3000` is a different origin), signed in as the Company Admin on `/app/live-map`, and a driver sharing from the phone.
+
+1. Expected within a few seconds: the chip is green "مباشر" with "آخر تحديث: hh:mm:ss"; the sharing driver is under "متصل" with a normal marker that moves as points arrive, without reloading.
+2. In the browser developer tools (Network › WS) the `socket.io` connection to `127.0.0.1:3001` is open.
+3. Block the stream only (developer tools › Network › block request URL `*socket.io*`, or stop nothing on the server): the chip turns amber "جارٍ إعادة الاتصال…", then neutral "تحديث كل 15 ثانية"; "آخر تحديث" keeps changing every 15 s and the marker still moves. It never turns red while the time keeps updating. Unblock: green again within 30 s.
+4. Switch to another tab for a minute and back: one snapshot request right away (Network), no burst; while the tab was hidden there were no requests.
+5. Turn the network off in developer tools for a minute: after about 35 s the chip turns red "الاتصال منقطع" with "إعادة الاتصال"; back online: it recovers by itself.
+6. Stop sharing on the phone for more than 45 s: the driver moves to "غير متصل" with "آخر موقع قبل …" and a grey marker; hovering it shows the same text. A driver who never shared shows "لا يوجد موقع" and no marker.
+7. A driver sharing from headquarters (or a few hundred metres away): the driver's marker is visible under the headquarters badge at the default zoom.
+8. Pan and zoom the map and select a driver, then wait for two updates: the map stays where it was and the selection stays.
+
+## Driver app v1.1: History, search, update gate and COD flag (`feature/driver-app-v1-1`, OD-174..OD-177; backend `feature/driver-api-v1-1`, OD-169..OD-173)
+
+Prerequisites: the backend of `feature/driver-api-v1-1` (merged first) with its migration applied, a debug build on the phone (`adb reverse tcp:3001 tcp:3001`), a driver with a few parcels. Only the owner starts or restarts the backend.
+
+### A. API checks (Swagger or curl with the driver's access token)
+
+1. `GET /driver/tasks/history` → `from`/`to` are the last 30 Asia/Hebron days, items have no phone, street, landmark or coordinates; deliver one parcel and fail another in the app, then call again: both appear, newest first.
+2. `?from=2026-09-01&to=2026-12-11` → 400 `HISTORY_RANGE_TOO_LARGE`; `?from=2026-12-11&to=2026-12-10` → 400 `INVALID_DATE_RANGE`.
+3. `GET /driver/tasks?q=` with the last 4 digits of a recipient's phone, part of a tracking number with spaces, and a name typed with أ/ا or ة/ه variants → the parcel; `q=a` → 400.
+4. `GET /driver/summary/day` → today's counts and money strings; compare with the History tab.
+5. `GET /driver/app-config` → `Cache-Control: private, max-age=300`, versions null and `flags.codDeliveryEnabled` true on the local stack (compose sets the COD flag true).
+
+### B. History tab
+
+1. The bottom bar has المهام, السجل, الملف الشخصي; the Arabic labels are whole (Profile's label sits under its icon). Open السجل: the summary card shows today's delivered, failed, collected and still to collect.
+2. Switch اليوم / 7 أيام / 30 يوم and الكل / تم التسليم / تعذّر: the counts inside the pills change with the server totals; day headers read "اليوم · dd/MM", "أمس · dd/MM", then dates.
+3. Open an entry: "تفاصيل الطرد" with the tracking number, the outcome and finish time, locality and area only, no phone or call button, no street, no map and no action buttons; Back returns to the same scroll position.
+4. Scroll Tasks, switch to History and back: each tab keeps its filter and scroll position.
+5. Turn on airplane mode and pull to refresh on History: the connection banner and the error with Try again; nothing old is shown after an app restart offline.
+
+### C. Search on Tasks
+
+1. Open Search: the placeholder mentions the last phone digits. Type one letter: "اكتب حرفين على الأقل للبحث."; type a name: skeleton cards, then results; the tab counts change with the search.
+2. Type quickly and then pause: only one search runs; clear with × or the chip: the full list returns.
+
+### D. Update gate (the env var needs a backend restart by the owner)
+
+1. Set `DRIVER_APP_MIN_VERSION_ANDROID=9.0.0` in the backend environment (e.g. in `.env`, read by `docker-compose.yml` as `${DRIVER_APP_MIN_VERSION_ANDROID:-}`) and restart the backend. Open the app (or bring it back after 5 minutes in the background): "يلزم تحديث التطبيق" with installed 0.1.0 and required 9.0.0; Back does nothing.
+2. Set an invalid value (`9.0`) and restart: the backend refuses to start and names the variable (expected). Set it back to empty and restart: after the next resume the gate is gone.
+3. Stop the backend while the app is open and bring the app back from the background: the gate never appears because of a failed read.
+
+### E. COD flag off
+
+1. Set `DRIVER_COD_DELIVERY_ENABLED=false` for the local backend (not committed) and restart; sign in again (or wait 5 minutes and resume).
+2. Open an OUT_FOR_DELIVERY parcel with an amount to collect: the COD section shows "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة.", Confirm delivery is disabled with the same reason, Record failed delivery works. Set the flag back to true and restart: unchanged behavior after the next config read.
+
+## Driver app release readiness (`feature/driver-app-release-readiness`, OD-222..OD-228)
+
+Builds and commands: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md). Run A and B on every flavor build you hand out; run C on the store candidate before upload.
+
+### A. Flavors and icon (any debug build)
+
+1. Install the dev, staging and prod debug APKs on one phone: three apps side by side, labeled "فليتورا سائق (تطوير)", "فليتورا سائق (تجريبي)" and "فليتورا سائق" with the phone in Arabic, and "Fleetora Driver (Dev)", "(Staging)", "Fleetora Driver" in English.
+2. Each shows the navy icon with the amber pin, whole under the phone's icon shape. On Android 13+ with themed icons on, the pin follows the wallpaper colors.
+3. Cold start: Android 12+ shows the navy splash with the pin; older phones show the navy launch screen with the pin; then the app appears without a white or black flash.
+4. Profile: the version row shows the version and the build number given to the build (for example "0.1.0 (7)").
+
+### B. Configuration screen
+
+1. Build staging (profile or release) without `config/staging.json` filled in (empty `API_BASE_URL`): the app opens on "التطبيق غير مُعدّ بعد" with the explanation, no crash, no network request; the language button switches to "The app is not set up yet". No developer hint in a release build.
+
+### C. Release smoke test (prod release build, real phone, real backend)
+
+1. Sign in with a driver of a test company; Tasks loads.
+2. Open a task: details, the map preview and the tracking number show. Tap the phone number: the dialer opens with it. Tap "Open in maps": the maps app opens on the address.
+3. Start delivery on an ASSIGNED parcel; record a failed delivery with a note on another; confirm delivery on one without COD.
+4. Turn on location sharing: allow location while in use and notifications; the "sharing location" notification shows; turn the screen off for 2 minutes: the company's live map keeps updating; turn sharing off: the notification goes away.
+5. History and the day summary show today's outcomes; search finds a task by its last phone digits.
+6. Recent apps: the thumbnail is blank; a screenshot is refused or black (FLAG_SECURE).
+7. Sign out: the sign-in screen shows; reopening the app does not show the previous driver's data.
+8. `adb logcat` while doing 1–7 shows no token, phone number or tracking number from the app.

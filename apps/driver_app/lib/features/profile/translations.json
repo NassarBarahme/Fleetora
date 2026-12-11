@@ -22,5 +22,29 @@
   "profile_suspended": {
     "en": "Suspended",
     "ar": "موقوف"
+  },
+  "profile_sectionLocation": {
+    "en": "Location",
+    "ar": "الموقع"
+  },
+  "profile_sectionApp": {
+    "en": "App",
+    "ar": "التطبيق"
+  },
+  "profile_language": {
+    "en": "Language",
+    "ar": "اللغة"
+  },
+  "profile_languageCurrent": {
+    "en": "English",
+    "ar": "العربية"
+  },
+  "profile_version": {
+    "en": "App version",
+    "ar": "إصدار التطبيق"
+  },
+  "signOut_confirmBody": {
+    "en": "Location sharing stops and you need to sign in again.",
+    "ar": "ستتوقف مشاركة موقعك، وستحتاج إلى تسجيل الدخول مرة ثانية."
   }
 }

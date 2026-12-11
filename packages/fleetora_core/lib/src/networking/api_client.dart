@@ -206,6 +206,7 @@ class ApiClient {
     Map<String, String>? headers,
     bool authenticated = true,
     bool replayed = false,
+    CancelToken? cancelToken,
   }) async {
     if (!isApiPath(path)) {
       throw const ApiFailure(FailureKind.validation);
@@ -217,6 +218,7 @@ class ApiClient {
         path,
         data: data,
         queryParameters: query,
+        cancelToken: cancelToken,
         options: Options(
           method: method,
           headers: {
@@ -248,6 +250,7 @@ class ApiClient {
           query: query,
           headers: headers,
           replayed: true,
+          cancelToken: cancelToken,
         );
       }
       await clear();

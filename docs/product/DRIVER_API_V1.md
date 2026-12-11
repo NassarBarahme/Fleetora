@@ -4,6 +4,7 @@
 - **Availability:** sections marked **Available (PR-n)** are implemented: PR-1 merged to `main` (PR #75, `feature/driver-api-auth`), PR-2 merged to `main` (PR #79, `feature/driver-api-reads`), PR-3 merged to `main` (PR #81, `feature/driver-api-actions`), PR-4 on `feature/driver-api-location` (available on `main` once merged). Sections marked **Planned (PR-n)** are the approved contract and are not implemented yet. Build against them; field names will not change without a new decision.
 - **Scope of v1:** sign-in, session, the driver's assigned delivery tasks, start-delivery / delivered / failed, logout, and location sharing. **Not in v1:** COD collection (except the cash collection on delivery behind `DRIVER_COD_DELIVERY_ENABLED`, §3.3, OD-147), custody handover screens, POD upload, push notifications, offline queue, route history (OD-117, OD-121).
 - **v1 is not for production use with COD parcels (OD-117).**
+- **v1.1 (§9, OD-169..OD-173):** history, server search, day summary and app configuration, all additive.
 
 ## 1. Conventions
 
@@ -174,3 +175,193 @@ A 401 without a code always means "session ended or token invalid". A 400 withou
 ## 8. Deployment note (rate limiting)
 
 `TRUST_PROXY` is off by default: the server uses the TCP peer address and ignores `X-Forwarded-For`. Behind a reverse proxy, set `TRUST_PROXY` to the hop count (1..5) or a comma-separated list of proxy addresses / CIDR ranges (`loopback`, `linklocal`, `uniquelocal` also accepted) so each phone is rate limited by its own address. `true` is refused.
+
+## 9. v1.1 additions — Available (`feature/driver-api-v1-1`)
+
+Additive only (OD-169..OD-173). Every v1 endpoint, query and response shape above is unchanged; an app built before v1.1 keeps working and never sends `q`. Common rules for the new reads:
+
+- Signed-in driver only; the company and the driver come from the token and the persisted driver account (§1). A staff token is 403 `DRIVER_REQUIRED`; revoked access is 401.
+- Suspended drivers read everything here (OD-118 read-only, OD-173); offboarded drivers get 403 `DRIVER_OFFBOARDED` on history, search and the day summary, but may read `app-config` (like `auth/me`).
+- No rate limit beyond the v1 reads (v1 has none on `GET /driver/tasks` and `GET /driver/parcels/:id`); nothing here writes.
+- Money is a server decimal string in the company currency with a `currency` field (OD-123; one currency per company, OD-02). The app formats it and never adds amounts.
+- Business days are Asia/Hebron calendar dates (OD-29, `backend/src/common/business-time.ts`); bounds are compared as instants, never as text (OD-152).
+
+### 9.1 History — `GET /driver/tasks/history`
+
+The outcomes this driver recorded (OD-169): every DELIVERED and FAILED attempt whose actor is the signed-in driver user (`parcel_attempts`, the immutable record the driver actions write). A failed parcel stays an open task in `GET /driver/tasks` while its failed attempt is also in the history; a parcel failed twice and then delivered has three entries. Attempts recorded by staff on the driver's parcel are not the driver's and are not listed.
+
+| Query | Rule |
+| --- | --- |
+| `status?` | `DELIVERED` \| `FAILED_DELIVERY` (other values 400) |
+| `from?`, `to?` | `YYYY-MM-DD` business dates, both inclusive. Default `to` = today, `from` = `to` − 29 days (30 days). More than 90 days inclusive: 400 `HISTORY_RANGE_TOO_LARGE` with `details: { maxDays: 90 }`; `from` after `to`: 400 `INVALID_DATE_RANGE`; an impossible date (2026-02-30): 400 `INVALID_DATE`; a wrong format: 400 (validation, no code). |
+| `q?` | Search, §9.2 (history form: tracking number, recipient name, locality, area; never phone or street). |
+| `page`, `pageSize` | §1 (pages of 25 by default, OD-134). |
+
+Order: `finalizedAt` newest first, then `id` descending (stable; pages of an unchanged list are exact).
+
+`200 data`: `{ items: HistoryItem[], total, totals: { all, delivered, failed }, page, pageSize, from, to }`. `total` is for the current filter; `totals` count the same range and `q` per outcome (no extra request per tab); `from`/`to` echo the resolved range.
+
+`HistoryItem` (data minimization: no phone, street or composed `destination`, landmark, coordinates, notes, merchant, fees or headquarters data):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | The history entry (the attempt). |
+| `parcelId` | uuid | |
+| `trackingNumber` | string \| null | As stored, any format (OD-27, legacy `FL-` kept, OD-168). |
+| `status` | `DELIVERED` \| `FAILED_DELIVERY` | The outcome of this entry, not the parcel's current status. |
+| `finalizedAt` | ISO-8601 UTC | When the driver recorded it. |
+| `recipientName`, `destinationLocality`, `destinationArea` | string \| null | |
+| `amountToCollect` | decimal string | `collectionTotal()` of the parcel. |
+| `currency` | `ILS` \| `USD` \| `EUR` \| `JOD` | |
+| `collectedAmount`, `collectionMethod` | decimal string \| null, `CASH` \| … \| null | Only on a DELIVERED entry whose collection this driver recorded. |
+| `failureReason` | OD-120 code \| null | Only on FAILED_DELIVERY entries. |
+
+Example: `GET /driver/tasks/history?status=DELIVERED&from=2026-12-05&to=2026-12-11`
+
+```json
+{ "items": [{ "id": "…", "parcelId": "…", "trackingNumber": "5448604107", "status": "DELIVERED",
+  "finalizedAt": "2026-12-11T08:14:03.512000Z", "recipientName": "سارة", "destinationLocality": "Nablus",
+  "destinationArea": "Rafidia", "amountToCollect": "480.00", "currency": "ILS", "collectedAmount": "480.00",
+  "collectionMethod": "CASH", "failureReason": null }],
+  "total": 1, "totals": { "all": 3, "delivered": 1, "failed": 2 }, "page": 1, "pageSize": 25,
+  "from": "2026-12-05", "to": "2026-12-11" }
+```
+
+### 9.2 Search — `q` on `GET /driver/tasks` and `GET /driver/tasks/history`
+
+`q` is optional. After trimming it must be 2..64 characters, else 400 (validation, no code); old apps that send no `q` are unaffected. Matching is case-insensitive and only within the caller's own rows (the open tasks of §3.2, or the history of §9.1); `status`, the OD-136 order, paging and `total` apply together with `q` (OD-170).
+
+| Form | Tasks | History |
+| --- | --- | --- |
+| Tracking number, spaces and dashes ignored on both sides, part of the number allowed: `544860`, `544 860 4107`, `FL-19F4` | yes | yes |
+| Recipient name: Arabic letter variants (أ إ آ → ا, ة → ه, ى → ي) and tashkeel folded as the company lookup search does; Latin case-insensitive; every word must match | yes | yes |
+| Locality, area | yes | yes |
+| Street (the composed `destination`, which also holds the landmark) | yes | no |
+| Recipient phone by suffix: a phone-like query with at least 4 digits matches the end of `recipientPhone`; a national number `059 912 3456` also matches its E.164 form | yes | no |
+
+Arabic-Indic and Persian digits are read as Latin digits. A tracking or phone match does not need every word to match.
+
+### 9.3 Day summary — `GET /driver/summary/day?date=YYYY-MM-DD`
+
+`date` is a business date (default today in Asia/Hebron); an invalid date is 400. One query, no per-task reads (OD-171).
+
+`200 data`:
+
+```json
+{ "date": "2026-12-11", "timeZone": "Asia/Hebron",
+  "assigned": 2, "outForDelivery": 1, "deliveredToday": 2, "failedToday": 1,
+  "cod": { "currency": "ILS", "expectedOpen": "187.50", "collectedToday": "480.00", "codDeliveriesToday": 1 } }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `assigned`, `outForDelivery` | The driver's open tasks in that status now (whatever `date` is). |
+| `deliveredToday`, `failedToday` | DELIVERED / FAILED entries of §9.1 recorded on `date` (the same rows the history lists for that day). |
+| `cod.expectedOpen` | Sum of `amountToCollect` over the driver's open tasks (ASSIGNED, OUT_FOR_DELIVERY, FAILED_DELIVERY) now. |
+| `cod.collectedToday`, `cod.codDeliveriesToday` | Sum and count of the collections this driver recorded on `date` (one per COD delivery). |
+| `cod.currency` | The company currency. A company has exactly one currency (OD-02), so there is one entry. |
+
+### 9.4 App configuration — `GET /driver/app-config`
+
+`Cache-Control: private, max-age=300`. Any signed-in driver with an account may read it, including suspended and offboarded drivers (no company or personal data); a staff token is 403 `DRIVER_REQUIRED`, revoked access 401 (OD-172, OD-173).
+
+```json
+{ "android": { "minSupportedVersion": "1.2.0", "latestVersion": "1.4.0" },
+  "ios": { "minSupportedVersion": null, "latestVersion": null },
+  "flags": { "codDeliveryEnabled": false } }
+```
+
+- Versions come from `DRIVER_APP_MIN_VERSION_ANDROID`, `DRIVER_APP_MIN_VERSION_IOS`, `DRIVER_APP_LATEST_VERSION_ANDROID`, `DRIVER_APP_LATEST_VERSION_IOS` (semantic versions, build metadata allowed; empty or missing = `null`, meaning no minimum / unknown latest). A value that is not a semantic version, or a minimum above the latest, stops the backend at startup with the variable's name.
+- `flags.codDeliveryEnabled` is `DRIVER_COD_DELIVERY_ENABLED` exactly as the delivered endpoint reads it (OD-147), read on every request. `locationSharingEnabled` is not returned: no such server flag exists.
+- `flags.requireCustodyBeforeStart` (additive, §10): the signed-in driver's own company switch, from the token's company. `false` unless the company admin turned it on. Old apps ignore it.
+- Enforcement is in the app only and soft: no endpoint refuses an old app because of its version.
+
+### 9.5 v1.1 error codes
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `HISTORY_RANGE_TOO_LARGE` | 400 | The history range is more than 90 days; `details: { maxDays: 90 }` |
+| `INVALID_DATE_RANGE` | 400 | `from` is after `to` |
+| `INVALID_DATE` | 400 | A `YYYY-MM-DD` value that is not a calendar date |
+
+## 10. v1.1 custody confirmation — Available (`feature/custody-backend`)
+
+Additive only (OD-229..OD-232). Every v1 and v1.1 endpoint and shape above is unchanged; `GET /driver/tasks` and `GET /driver/parcels/:id` gain no field. An app built before this change keeps working exactly as today while the company switch is off.
+
+"Confirmed custody" is `custody = DRIVER` on a parcel assigned to the driver (OD-03: custody moves only when the receiver confirms). A parcel is **waiting for receipt** when it is assigned to the driver, its status is `ASSIGNED` or `FAILED_DELIVERY`, and it is not in DRIVER custody. Confirming moves custody to DRIVER, keeps the status and adds 1 to `revision`. The history gets one `PHYSICAL_RECEIPT_CONFIRMED` row with the driver, the server instant and `source` (`MANUAL`; `SCAN` is reserved for the camera scanner).
+
+Rules for every endpoint below: signed-in driver only (staff 403 `DRIVER_REQUIRED`, revoked 401, offboarded 403 `DRIVER_OFFBOARDED`). Only the driver's own parcels in the token's company. No headquarters or warehouse address is returned (OD-38). No rate limit, like the v1 task actions; a batch has at most 25 items.
+
+### 10.1 Waiting for receipt — `GET /driver/custody/pending`
+
+Query: `page` (default 1), `pageSize` (1..100, default 50). Order: priority (URGENT, HIGH, NORMAL), then created, then id (OD-136). Suspended drivers may read it (OD-118).
+
+`200 data`: `{ items: PendingItem[], total, page, pageSize }`. `PendingItem`: `parcelId`, `trackingNumber` (as stored, any format), `status` (`ASSIGNED` \| `FAILED_DELIVERY`), `priority`, `recipientName`, `destinationLocality`, `destinationArea`, `pieces`, `revision`. No phone, street, coordinates, money or merchant.
+
+```json
+{ "items": [{ "parcelId": "…", "trackingNumber": "5448604107", "status": "ASSIGNED", "priority": "URGENT",
+  "recipientName": "سارة", "destinationLocality": "Nablus", "destinationArea": "Rafidia", "pieces": 1, "revision": 3 }],
+  "total": 1, "page": 1, "pageSize": 50 }
+```
+
+### 10.2 Tracking number input
+
+The server reads the number the driver typed (or, later, scanned):
+
+- Arabic-Indic and Persian digits become Latin digits. Spaces and dashes are ignored. Case is ignored.
+- Digits only: a valid number has 10 digits, a first digit from 1 to 9, and a correct Luhn check digit (OD-27). `544 860 4107`, `544-860-4107` and `5448604107` are the same number.
+- Otherwise a legacy reference: `FL-` followed by letters and digits (OD-168). `fl 19f4` matches the stored `FL-19F4`.
+- Anything else is `INVALID_NUMBER`, and nothing is looked up.
+
+### 10.3 Confirm one — `POST /driver/custody/confirm`
+
+Body: `{ "trackingNumber": string (max 64), "revision"?: integer ≥ 1, "source"?: "MANUAL" | "SCAN" }` (default `MANUAL`). When `revision` is sent, a stale value is a conflict.
+
+| Result | HTTP | `code` | When |
+| --- | --- | --- | --- |
+| `CONFIRMED` | 200 | — | Custody moved to the driver now |
+| `ALREADY_CONFIRMED` | 200 | — | The driver already holds it. A replay returns this, even with the old `revision`, and writes nothing |
+| `INVALID_NUMBER` | 400 | `INVALID_NUMBER` | §10.2 |
+| `NOT_FOUND_OR_NOT_YOURS` | 404 | `NOT_FOUND_OR_NOT_YOURS` | No parcel of this driver has that number. Another driver's, another company's, an unassigned and a non-existent parcel give the same body |
+| `NOT_READY` | 409 | `NOT_READY` | The driver's parcel is in a status that cannot be received (for example DELIVERED) |
+| `REVISION_CONFLICT` | 409 | `REVISION_CONFLICT` | `revision` is stale |
+
+Plus 403 `DRIVER_SUSPENDED` for a suspended driver (OD-118); nothing changes.
+
+`200 data`: `{ "result": "CONFIRMED", "trackingNumber": "5448604107", "parcelId": "…", "revision": 4 }`. `trackingNumber` is the stored form.
+
+### 10.4 Confirm several — `POST /driver/custody/confirm-batch`
+
+Body: `{ "items": [{ "trackingNumber": string, "revision"?: integer }] (1..25), "source"?: "MANUAL" | "SCAN" }`. More than 25, none, or a non-string number is 400 for the whole request. Items are decided in order in one transaction; a number repeated in the same batch is `ALREADY_CONFIRMED` the second time.
+
+`200 data`: `{ results: [{ trackingNumber, result, parcelId, revision }], confirmed }`. There is one result per item, in the request's order. `result` is one of the values in §10.3. For `NOT_FOUND_OR_NOT_YOURS` and `INVALID_NUMBER`, `trackingNumber` echoes the trimmed input, and `parcelId` and `revision` are `null`. Otherwise `trackingNumber` is the stored number and `revision` is the parcel's current revision. `confirmed` counts the `CONFIRMED` results.
+
+```json
+{ "results": [
+  { "trackingNumber": "5448604107", "result": "CONFIRMED", "parcelId": "…", "revision": 4 },
+  { "trackingNumber": "544 860 4108", "result": "INVALID_NUMBER", "parcelId": null, "revision": null },
+  { "trackingNumber": "1234567897", "result": "NOT_FOUND_OR_NOT_YOURS", "parcelId": null, "revision": null }],
+  "confirmed": 1 }
+```
+
+### 10.5 Company switch and start-delivery
+
+`companies.requireCustodyBeforeStart`, default `false` (OD-232). The driver reads it in `GET /driver/app-config` `flags.requireCustodyBeforeStart` (private cache of 5 minutes, so the server decides in any case).
+
+- `false`: `start-delivery` is exactly as in §3.3. The driver's tap counts as receipt (OD-116).
+- `true`: `start-delivery` on a parcel not in DRIVER custody returns 409 `CUSTODY_REQUIRED` and nothing changes. The status check runs first, so `INVALID_TRANSITION` still wins. After a confirmation (§10.3, or an admin override) the same call succeeds. A FAILED_DELIVERY parcel the driver still holds restarts without a new confirmation.
+
+Staff (no UI yet):
+
+- `PATCH /company/settings/custody` `{ "revision", "requireCustodyBeforeStart": true | false }`, with the `x-fleetora-company-context` header: COMPANY_ADMIN only, audited. `GET /company/profile` returns `requireCustodyBeforeStart`.
+- `POST /parcels/:id/custody-override` `{ "revision", "reason": 1..500 characters }`: COMPANY_ADMIN only (OD-231). Same states as a driver confirmation. It writes a `CUSTODY_RECORDED` history row with the reason and `source: ADMIN_OVERRIDE`.
+
+### 10.6 Custody error codes
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `INVALID_NUMBER` | 400 | The tracking number is not a valid 10-digit number or `FL-` reference (§10.2) |
+| `NOT_FOUND_OR_NOT_YOURS` | 404 | No parcel of this driver has that number; never says whether it exists elsewhere |
+| `NOT_READY` | 409 | The driver's parcel cannot be received in its status |
+| `REVISION_CONFLICT` | 409 | As in §5 |
+| `CUSTODY_REQUIRED` | 409 | `start-delivery` with the company switch on and no confirmed custody |
