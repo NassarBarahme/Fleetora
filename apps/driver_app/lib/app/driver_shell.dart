@@ -8,12 +8,17 @@ import 'package:go_router/go_router.dart';
 import '../core/networking/resilience.dart';
 import '../core/session/driver_session.dart';
 import '../core/widgets/feedback.dart';
+import '../features/app_config/app_config.dart';
+import '../features/app_config/update_required_page.dart';
+import '../features/history/history_controller.dart';
 import '../features/tasks/task_details_page.dart';
 import '../features/tasks/tasks_list_controller.dart';
 import 'localization/copy.dart';
 
-/// Bottom navigation shell (Tasks, Profile) for an active or suspended driver.
-/// OD-161: the connection banner sits at the top of every tab.
+/// Bottom navigation shell (Tasks, History, Profile; OD-174) for an active or
+/// suspended driver. OD-161: the connection banner sits at the top of every
+/// tab. OD-177: when the server's minimum version is above the installed
+/// one, the whole shell is replaced by the update screen.
 class DriverShell extends ConsumerWidget {
   const DriverShell({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
@@ -23,6 +28,15 @@ class DriverShell extends ConsumerWidget {
     final suspended = ref.watch(
       sessionProvider.select((s) => s.asData?.value?.suspended ?? false),
     );
+    final update = ref.watch(updateRequirementProvider);
+    if (update != null) {
+      // Back is consumed here, before the router: the gate cannot be left
+      // and the (unmounted) tab navigators are never asked to pop.
+      return BackButtonListener(
+        onBackButtonPressed: () async => true,
+        child: UpdateRequiredPage(requirement: update),
+      );
+    }
     final connection = ref.watch(connectivityProvider);
     final offline = connection == SyncStatus.offline;
     return Scaffold(
@@ -75,6 +89,7 @@ class DriverShell extends ConsumerWidget {
         ),
         items: [
           (Icons.local_shipping_outlined, context.tr('nav_tasks')),
+          (Icons.history_outlined, context.tr('nav_history')),
           (Icons.person_outlined, context.tr('nav_profile')),
         ],
       ),
@@ -87,12 +102,14 @@ class DriverShell extends ConsumerWidget {
 void _retry(WidgetRef ref) {
   ref.invalidate(tasksListProvider);
   ref.invalidate(parcelDetailProvider);
+  ref.invalidate(historyListProvider);
+  ref.invalidate(daySummaryProvider);
   unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
 }
 
-/// The two-destination bar on navy (OD-130, OD-166): the selected item is an
-/// amber pill with a navy icon and label; the other is muted. Tabs for
-/// TalkBack ("Tasks, tab 1 of 2"). With large text the label goes under the
+/// The three-destination bar on navy (OD-130, OD-166, OD-174): the selected
+/// item is an amber pill with a navy icon and label; the others are muted.
+/// Tabs for TalkBack ("History, tab 2 of 3"). With large text the label goes under the
 /// icon inside the pill, so it is never cut.
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
@@ -112,9 +129,34 @@ class _BottomNav extends StatelessWidget {
     child: Builder(builder: _bar),
   );
 
-  Widget _bar(BuildContext context) {
+  /// Whether every label fits beside its icon in an equal share of
+  /// [width]; otherwise all labels go under their icons (never cut or
+  /// broken inside a word, OD-166 §13.6).
+  bool _fitsBeside(BuildContext context, double width, TextStyle? style) {
+    final share = (width - 16) / items.length;
+    for (final (_, label) in items) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final needed = 16 * 2 + 22 + 8 + painter.width;
+      painter.dispose();
+      if (needed > share) return false;
+    }
+    return true;
+  }
+
+  Widget _bar(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _barFor(context, constraints.maxWidth),
+  );
+
+  Widget _barFor(BuildContext context, double width) {
     final text = Theme.of(context).textTheme;
-    final stacked = MediaQuery.textScalerOf(context).scale(12) > 14;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(12) > 14 ||
+        !_fitsBeside(context, width, text.labelLarge);
     return Material(
       key: const Key('shell.nav'),
       color: FleetoraColors.navy,

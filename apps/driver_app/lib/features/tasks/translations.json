@@ -44,8 +44,8 @@
     "ar": "البحث في المهام"
   },
   "tasks_searchHint": {
-    "en": "Tracking number, name, phone or address",
-    "ar": "رقم التتبع أو الاسم أو الهاتف أو العنوان"
+    "en": "Name, tracking number or last phone digits",
+    "ar": "الاسم أو رقم التتبع أو آخر أرقام الهاتف"
   },
   "tasks_searchClear": {
     "en": "Clear search",
@@ -54,10 +54,6 @@
   "tasks_searchEmpty": {
     "en": "No tasks match your search.",
     "ar": "لا توجد مهام تطابق البحث."
-  },
-  "tasks_searchPartial": {
-    "en": "Search covers loaded tasks only.",
-    "ar": "البحث يشمل المهام المحمّلة فقط."
   },
   "tasks_summaryTitle": {
     "en": "Open tasks",
@@ -478,5 +474,13 @@
   "a11y_sharing": {
     "en": "Location sharing: VALUE",
     "ar": "مشاركة الموقع: VALUE"
+  },
+  "tasks_searchMin": {
+    "en": "Type at least 2 characters to search.",
+    "ar": "اكتب حرفين على الأقل للبحث."
+  },
+  "cod_disabledNotice": {
+    "en": "Cash collection isn't enabled right now. Contact your company.",
+    "ar": "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة."
   }
 }

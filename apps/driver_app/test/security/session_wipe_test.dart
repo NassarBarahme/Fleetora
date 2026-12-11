@@ -22,15 +22,23 @@ void main() {
   late SharingHarness harness;
   late MemoryTokens tokens;
 
-  Future<ProviderContainer> signedInSharingOnDetails(WidgetTester tester) async {
+  Future<ProviderContainer> signedInSharingOnDetails(
+    WidgetTester tester,
+  ) async {
     backend = FakeBackend();
     harness = SharingHarness();
     SharingServer(backend).install();
     tokens = MemoryTokens(Tokens.fromJson(tokenPair('1')));
     backend
       ..on('GET /driver/auth/me', (_) => ok(me()))
-      ..on('GET /driver/tasks', serveTasks([taskJson(7, recipientName: 'Rana Odeh')]))
-      ..on('GET /driver/parcels/p-0007', (_) => ok({...detail('ASSIGNED'), 'recipientName': 'Rana Odeh'}))
+      ..on(
+        'GET /driver/tasks',
+        serveTasks([taskJson(7, recipientName: 'Rana Odeh')]),
+      )
+      ..on(
+        'GET /driver/parcels/p-0007',
+        (_) => ok({...detail('ASSIGNED'), 'recipientName': 'Rana Odeh'}),
+      )
       ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}));
     final container = await pumpApp(
       tester,
@@ -42,7 +50,9 @@ void main() {
         pinMapBuilderProvider.overrideWithValue((_, label) => Text(label)),
       ],
     );
-    await tester.runAsync(() => container.read(sharingProvider.notifier).start());
+    await tester.runAsync(
+      () => container.read(sharingProvider.notifier).start(),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('task.p-0007')));
     await tester.pumpAndSettle();
@@ -54,57 +64,84 @@ void main() {
 
   void expectWiped(WidgetTester tester, ProviderContainer container) {
     expect(tokens.value, isNull, reason: 'tokens removed from storage');
-    expect(container.exists(tasksListProvider(null)), isFalse);
+    expect(container.exists(tasksListProvider(const TasksQuery())), isFalse);
     expect(container.exists(parcelDetailProvider('p-0007')), isFalse);
-    expect(container.exists(taskSummaryProvider), isFalse);
+    expect(container.exists(taskSummaryProvider(null)), isFalse);
     expect(container.read(sharingProvider.notifier).holdsSession, isFalse);
-    expect(harness.source.cancelled, isTrue, reason: 'stream and its notification stopped');
+    expect(
+      harness.source.cancelled,
+      isTrue,
+      reason: 'stream and its notification stopped',
+    );
     expect(harness.timers.every((t) => !t.isActive), isTrue);
     expect(find.text('Driver sign in'), findsOneWidget);
     expect(find.text('Rana Odeh'), findsNothing);
     expect(find.textContaining('1000000007'), findsNothing);
   }
 
-  testWidgets('sign-out wipes tokens, tasks, parcel and sharing', (tester) async {
+  testWidgets('sign-out wipes tokens, tasks, parcel and sharing', (
+    tester,
+  ) async {
     final container = await signedInSharingOnDetails(tester);
-    final stops = backend.paths.where((p) => p.startsWith('DELETE /driver/location/sharing')).length;
+    final stops = backend.paths
+        .where((p) => p.startsWith('DELETE /driver/location/sharing'))
+        .length;
     await signOutFromProfile(tester);
     expectWiped(tester, container);
     // Sharing was stopped on the server before the session ended.
-    expect(backend.paths.where((p) => p.startsWith('DELETE /driver/location/sharing')).length, stops + 1);
+    expect(
+      backend.paths
+          .where((p) => p.startsWith('DELETE /driver/location/sharing'))
+          .length,
+      stops + 1,
+    );
   });
 
-  testWidgets('a session ended by the server (401, refresh refused) wipes the same', (tester) async {
-    final container = await signedInSharingOnDetails(tester);
-    backend
-      ..on('GET /driver/parcels/p-0007', (_) => refuse(401))
-      ..on('POST /driver/auth/refresh', (_) => refuse(401));
-    container.invalidate(parcelDetailProvider('p-0007'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your session ended, please sign in again'), findsOneWidget);
-    expectWiped(tester, container);
-  });
+  testWidgets(
+    'a session ended by the server (401, refresh refused) wipes the same',
+    (tester) async {
+      final container = await signedInSharingOnDetails(tester);
+      backend
+        ..on('GET /driver/parcels/p-0007', (_) => refuse(401))
+        ..on('POST /driver/auth/refresh', (_) => refuse(401));
+      container.invalidate(parcelDetailProvider('p-0007'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Your session ended, please sign in again'),
+        findsOneWidget,
+      );
+      expectWiped(tester, container);
+    },
+  );
 
-  testWidgets('refresh refused as replaced (403 token mismatch) wipes the same', (tester) async {
-    final container = await signedInSharingOnDetails(tester);
-    backend
-      ..on('GET /driver/parcels/p-0007', (_) => refuse(401))
-      ..on('POST /driver/auth/refresh', (_) => refuse(403));
-    container.invalidate(parcelDetailProvider('p-0007'));
-    await tester.pumpAndSettle();
-    expectWiped(tester, container);
-  });
+  testWidgets(
+    'refresh refused as replaced (403 token mismatch) wipes the same',
+    (tester) async {
+      final container = await signedInSharingOnDetails(tester);
+      backend
+        ..on('GET /driver/parcels/p-0007', (_) => refuse(401))
+        ..on('POST /driver/auth/refresh', (_) => refuse(403));
+      container.invalidate(parcelDetailProvider('p-0007'));
+      await tester.pumpAndSettle();
+      expectWiped(tester, container);
+    },
+  );
 
-  testWidgets('offboarded: data and sharing are gone; only sign-out remains (OD-118)', (tester) async {
-    final container = await signedInSharingOnDetails(tester);
-    backend.on('GET /driver/auth/me', (_) => ok(me(offboarded: true)));
-    await tester.runAsync(() => container.read(sessionProvider.notifier).refreshIdentity());
-    await tester.pumpAndSettle();
-    expect(find.text('Your account is no longer active'), findsOneWidget);
-    expect(container.exists(tasksListProvider(null)), isFalse);
-    expect(container.exists(parcelDetailProvider('p-0007')), isFalse);
-    expect(container.read(sharingProvider.notifier).holdsSession, isFalse);
-    expect(harness.source.cancelled, isTrue);
-    expect(find.text('Rana Odeh'), findsNothing);
-  });
+  testWidgets(
+    'offboarded: data and sharing are gone; only sign-out remains (OD-118)',
+    (tester) async {
+      final container = await signedInSharingOnDetails(tester);
+      backend.on('GET /driver/auth/me', (_) => ok(me(offboarded: true)));
+      await tester.runAsync(
+        () => container.read(sessionProvider.notifier).refreshIdentity(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Your account is no longer active'), findsOneWidget);
+      expect(container.exists(tasksListProvider(const TasksQuery())), isFalse);
+      expect(container.exists(parcelDetailProvider('p-0007')), isFalse);
+      expect(container.read(sharingProvider.notifier).holdsSession, isFalse);
+      expect(harness.source.cancelled, isTrue);
+      expect(find.text('Rana Odeh'), findsNothing);
+    },
+  );
 }

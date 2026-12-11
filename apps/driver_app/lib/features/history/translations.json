@@ -1,0 +1,170 @@
+{
+  "history_title": {
+    "en": "History",
+    "ar": "السجل"
+  },
+  "history_summaryTitle": {
+    "en": "Today",
+    "ar": "اليوم"
+  },
+  "history_delivered": {
+    "en": "Delivered",
+    "ar": "تم التسليم"
+  },
+  "history_failed": {
+    "en": "Failed",
+    "ar": "تعذّر"
+  },
+  "history_collected": {
+    "en": "Collected today",
+    "ar": "حُصّل اليوم"
+  },
+  "history_expected": {
+    "en": "Still to collect",
+    "ar": "متبقٍ للتحصيل"
+  },
+  "history_summaryError": {
+    "en": "Couldn't load today's summary.",
+    "ar": "تعذّر تحميل ملخص اليوم."
+  },
+  "history_summaryLoading": {
+    "en": "Loading today's summary…",
+    "ar": "جارٍ تحميل ملخص اليوم…"
+  },
+  "history_rangeLabel": {
+    "en": "Period",
+    "ar": "الفترة"
+  },
+  "history_range_today": {
+    "en": "Today",
+    "ar": "اليوم"
+  },
+  "history_range_week": {
+    "en": "7 days",
+    "ar": "7 أيام"
+  },
+  "history_range_month": {
+    "en": "30 days",
+    "ar": "30 يوم"
+  },
+  "history_statusLabel": {
+    "en": "Outcome",
+    "ar": "النتيجة"
+  },
+  "history_tab_ALL": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "history_tab_DELIVERED": {
+    "en": "Delivered",
+    "ar": "تم التسليم"
+  },
+  "history_tab_FAILED_DELIVERY": {
+    "en": "Failed",
+    "ar": "تعذّر"
+  },
+  "history_searchOpen": {
+    "en": "Search history",
+    "ar": "البحث في السجل"
+  },
+  "history_searchClose": {
+    "en": "Close search",
+    "ar": "إغلاق البحث"
+  },
+  "history_searchLabel": {
+    "en": "Search history",
+    "ar": "البحث في السجل"
+  },
+  "history_searchHint": {
+    "en": "Name, tracking number or area",
+    "ar": "الاسم أو رقم التتبع أو المنطقة"
+  },
+  "history_empty": {
+    "en": "No finished tasks in this period.",
+    "ar": "لا توجد مهام منتهية في هذه الفترة."
+  },
+  "history_emptyHint": {
+    "en": "Tasks you deliver or mark as failed appear here.",
+    "ar": "تظهر هنا المهام التي تسلّمها أو تسجّل تعذّر تسليمها."
+  },
+  "history_searchEmpty": {
+    "en": "No finished tasks match your search.",
+    "ar": "لا توجد مهام منتهية تطابق البحث."
+  },
+  "history_loading": {
+    "en": "Loading your history…",
+    "ar": "جارٍ تحميل السجل…"
+  },
+  "history_loadingMore": {
+    "en": "Loading more…",
+    "ar": "جارٍ تحميل المزيد…"
+  },
+  "history_today": {
+    "en": "Today · DATE",
+    "ar": "اليوم · DATE"
+  },
+  "history_yesterday": {
+    "en": "Yesterday · DATE",
+    "ar": "أمس · DATE"
+  },
+  "history_collectedPill": {
+    "en": "Collected AMOUNT",
+    "ar": "حُصّل AMOUNT"
+  },
+  "history_notCollected": {
+    "en": "Not collected",
+    "ar": "لم يُحصّل"
+  },
+  "history_finishedAt": {
+    "en": "Finished at",
+    "ar": "وقت الإنهاء"
+  },
+  "history_readOnly": {
+    "en": "Read only: this task is finished.",
+    "ar": "للعرض فقط: هذه المهمة منتهية."
+  },
+  "history_outcome": {
+    "en": "Outcome",
+    "ar": "النتيجة"
+  },
+  "history_reason": {
+    "en": "Reason",
+    "ar": "السبب"
+  },
+  "history_toCollect": {
+    "en": "Amount to collect",
+    "ar": "المبلغ المطلوب تحصيله"
+  },
+  "history_collectedAmount": {
+    "en": "Collected",
+    "ar": "المبلغ المحصّل"
+  },
+  "history_notAvailable": {
+    "en": "These details are no longer available. Go back to History.",
+    "ar": "لم تعد هذه التفاصيل متاحة. ارجع إلى السجل."
+  },
+  "history_back": {
+    "en": "Back to History",
+    "ar": "العودة إلى السجل"
+  },
+  "update_title": {
+    "en": "App update required",
+    "ar": "يلزم تحديث التطبيق"
+  },
+  "update_body": {
+    "en": "This version is no longer supported. Install the latest build of the app or contact your company.",
+    "ar": "هذه النسخة لم تعد مدعومة. ثبّت آخر نسخة من التطبيق أو تواصل مع الشركة."
+  },
+  "update_installed": {
+    "en": "Installed version",
+    "ar": "النسخة المثبتة"
+  },
+  "update_required": {
+    "en": "Required version",
+    "ar": "النسخة المطلوبة"
+  },
+  "update_store": {
+    "en": "Update the app",
+    "ar": "تحديث التطبيق"
+  }
+}

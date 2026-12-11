@@ -14,6 +14,27 @@ final tz.Location _hebron = () {
 
 tz.TZDateTime _wall(DateTime instant) => tz.TZDateTime.from(instant, _hebron);
 
+/// The Asia/Hebron calendar date of [instant] as `yyyy-MM-dd` (OD-29), the
+/// form the Fleetora API uses for business dates. DST-aware; never the
+/// device zone.
+String businessDateOf(DateTime instant) {
+  final wall = _wall(instant);
+  return '${wall.year.toString().padLeft(4, '0')}-${_two(wall.month)}-${_two(wall.day)}';
+}
+
+/// [date] (`yyyy-MM-dd`) moved by whole calendar [days]; calendar arithmetic
+/// only, so it is the same on every phone and across DST changes.
+String addCalendarDays(String date, int days) {
+  final match = _calendarOnly.firstMatch(date);
+  if (match == null) throw FormatException('Not a calendar date', date);
+  final moved = DateTime.utc(
+    int.parse(match[1]!),
+    int.parse(match[2]!),
+    int.parse(match[3]!) + days,
+  );
+  return '${moved.year.toString().padLeft(4, '0')}-${_two(moved.month)}-${_two(moved.day)}';
+}
+
 String formatDate(DateTime instant, String locale) {
   final wall = _wall(instant);
   return _calendar(wall.year, wall.month, wall.day);

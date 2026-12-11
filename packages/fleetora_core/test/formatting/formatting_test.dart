@@ -149,6 +149,29 @@ void main() {
       );
     });
 
+    test('0.8.0 businessDateOf: Hebron midnight and DST, not the device', () {
+      // 23:30 and 00:30 local in winter (UTC+2).
+      expect(businessDateOf(DateTime.utc(2026, 12, 1, 21, 30)), '2026-12-01');
+      expect(businessDateOf(DateTime.utc(2026, 12, 1, 22, 30)), '2026-12-02');
+      // Summer (UTC+3): 21:30Z is already the next day.
+      expect(businessDateOf(DateTime.utc(2026, 7, 14, 21, 30)), '2026-07-15');
+      // The DST change days themselves.
+      expect(businessDateOf(DateTime.utc(2026, 3, 27, 21, 59)), '2026-03-27');
+      expect(businessDateOf(DateTime.utc(2026, 3, 27, 22, 0)), '2026-03-28');
+      expect(businessDateOf(DateTime.utc(2026, 10, 23, 20, 59)), '2026-10-23');
+      expect(businessDateOf(DateTime.utc(2026, 10, 23, 21, 0)), '2026-10-24');
+      final instant = DateTime.utc(2026, 1, 14, 23, 30);
+      expect(businessDateOf(instant.toLocal()), businessDateOf(instant));
+    });
+
+    test('0.8.0 addCalendarDays: calendar arithmetic across months and DST', () {
+      expect(addCalendarDays('2026-12-11', -6), '2026-12-05');
+      expect(addCalendarDays('2026-03-01', -1), '2026-02-28');
+      expect(addCalendarDays('2026-03-28', 1), '2026-03-29');
+      expect(addCalendarDays('2026-12-31', 1), '2027-01-01');
+      expect(() => addCalendarDays('11/12/2026', 1), throwsFormatException);
+    });
+
     test('the same instant formats identically whatever its DateTime zone', () {
       final utc = DateTime.utc(2026, 1, 14, 23, 30);
       expect(formatDateTime(utc.toLocal(), 'en'), formatDateTime(utc, 'en'));

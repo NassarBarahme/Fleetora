@@ -52,7 +52,7 @@ void main() {
       locale: locale,
       overrides: [...harness.overrides, ...extra],
     );
-    await tester.tap(find.byKey(const Key('shell.nav.1')));
+    await tester.tap(find.byKey(const Key('shell.nav.2')));
     await tester.pumpAndSettle();
     return container;
   }

@@ -10,6 +10,8 @@ export 'src/errors/api_failure.dart' show ApiFailure, FailureKind;
 export 'src/formatting/date_time.dart'
     show
         businessTimeZone,
+        businessDateOf,
+        addCalendarDays,
         formatDate,
         formatTime,
         formatDateTime,

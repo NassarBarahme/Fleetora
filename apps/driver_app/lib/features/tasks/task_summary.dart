@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,27 +10,37 @@ import 'data/tasks_repository.dart';
 
 /// OD-154: how many open tasks the driver has, from the server's own `total`
 /// (DRIVER_API_V1 §3.2: one `pageSize=1` read per status, and one without a
-/// status for "All", OD-166). Never a count of the items loaded on the phone
-/// and never a sum made here. Reads only; a failure hides the counts and the
-/// list shows its own state.
-final taskSummaryProvider = FutureProvider.autoDispose<Map<TaskStatus?, int>>((
-  ref,
-) async {
-  // Rebuilt per driver, like the list: no other driver's numbers.
-  final driverId = ref.watch(
-    sessionProvider.select((session) => session.asData?.value?.id),
-  );
-  if (driverId == null) throw const ApiFailure(FailureKind.unauthorized);
-  final repository = ref.read(tasksRepositoryProvider);
-  final filters = <TaskStatus?>[null, ...TaskStatus.values];
-  final pages = await Future.wait([
-    for (final status in filters)
-      repository.listTasks(status: status, page: 1, pageSize: 1),
-  ]);
-  return {
-    for (final (index, status) in filters.indexed) status: pages[index].total,
-  };
-}, retry: (_, _) => null);
+/// status for "All", OD-166), for the current server search when there is
+/// one (OD-176: the counts follow `q`). Never a count of the items loaded on
+/// the phone and never a sum made here. Reads only; a failure hides the
+/// counts and the list shows its own state. A superseded search's reads are
+/// cancelled.
+final taskSummaryProvider = FutureProvider.autoDispose
+    .family<Map<TaskStatus?, int>, String?>((ref, search) async {
+      // Rebuilt per driver, like the list: no other driver's numbers.
+      final driverId = ref.watch(
+        sessionProvider.select((session) => session.asData?.value?.id),
+      );
+      if (driverId == null) throw const ApiFailure(FailureKind.unauthorized);
+      final repository = ref.read(tasksRepositoryProvider);
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      final filters = <TaskStatus?>[null, ...TaskStatus.values];
+      final pages = await Future.wait([
+        for (final status in filters)
+          repository.listTasks(
+            status: status,
+            page: 1,
+            pageSize: 1,
+            query: search,
+            cancelToken: cancel,
+          ),
+      ]);
+      return {
+        for (final (index, status) in filters.indexed)
+          status: pages[index].total,
+      };
+    }, retry: (_, _) => null);
 
 /// One control for the status filter and the open-task counts (OD-166): a
 /// horizontally scrollable row of tabs, "All" first, each with its server
@@ -40,13 +51,17 @@ class TaskFilterTabs extends ConsumerWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    this.search,
   });
   final TaskStatus? selected;
   final ValueChanged<TaskStatus?> onSelected;
 
+  /// The applied server search; the counts are for it (OD-176).
+  final String? search;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final counts = ref.watch(taskSummaryProvider).value;
+    final counts = ref.watch(taskSummaryProvider(search)).value;
     final options = <(String, TaskStatus?)>[
       ('ALL', null),
       for (final status in TaskStatus.values) (status.wire, status),
@@ -61,7 +76,7 @@ class TaskFilterTabs extends ConsumerWidget {
         child: Row(
           children: [
             for (final (key, status) in options)
-              _Tab(
+              FilterTab(
                 tabKey: Key('tasks.filter.$key'),
                 countKey: Key('tasks.summary.$key'),
                 label: context.tr('tab_$key'),
@@ -76,8 +91,11 @@ class TaskFilterTabs extends ConsumerWidget {
   }
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({
+/// One pill of a tab row (Tasks, History): navy when selected, an optional
+/// server count inside; one TalkBack node with its tap action.
+class FilterTab extends StatelessWidget {
+  const FilterTab({
+    super.key,
     required this.tabKey,
     required this.countKey,
     required this.label,

@@ -76,6 +76,7 @@ void main() {
     await _signedIn(tester, backend);
     await openSearch(tester);
     await tester.enterText(find.byKey(const Key('tasks.search')), 'Recipient');
+    await tester.pump(searchDebounce);
     await tester.pumpAndSettle();
     var cardBuilds = 0;
     debugOnRebuildDirtyWidget = (element, _) {
@@ -90,8 +91,9 @@ void main() {
       await tester.pump();
     }
     expect(cardBuilds, 0);
-    // Typing still filters at once.
+    // Typing still searches (on the server, after the OD-176 debounce).
     await tester.enterText(find.byKey(const Key('tasks.search')), 'Street 20');
+    await tester.pump(searchDebounce);
     await tester.pumpAndSettle();
     expect(find.byType(TaskCard), findsOneWidget);
   });

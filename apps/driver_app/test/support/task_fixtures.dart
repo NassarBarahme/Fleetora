@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:fleetora_driver/features/tasks/data/task.dart';
+import 'package:fleetora_driver/features/tasks/task_search.dart';
 
 import 'fakes.dart';
 
@@ -75,9 +77,17 @@ Responder serveTasks(
   final size = int.parse(call.query['pageSize'] as String? ?? '25');
   if (failPages.contains(page)) return refuse(503);
   final status = call.query['status'] as String?;
+  // v1.1 `q` (DRIVER_API_V1 §9.2): the server matches; this fake uses the
+  // app's old loaded-tasks matcher as a stand-in and enforces 2..64.
+  final q = call.query['q'] as String?;
+  if (q != null && (q.trim().length < 2 || q.trim().length > 64)) {
+    return refuse(400);
+  }
   final matching = [
     for (final task in all)
-      if (status == null || task['status'] == status) task,
+      if ((status == null || task['status'] == status) &&
+          (q == null || matchesTask(Task.fromJson(task), q)))
+        task,
   ];
   return pageResponse(matching, page, size);
 };

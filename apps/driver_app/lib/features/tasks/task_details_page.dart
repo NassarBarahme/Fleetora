@@ -13,6 +13,7 @@ import '../../core/session/driver_session.dart';
 import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
+import '../app_config/app_config.dart';
 import 'parcel_number.dart';
 import 'data/idempotency_key.dart';
 import 'data/task.dart';
@@ -186,6 +187,8 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       sessionProvider.select((s) => s.asData?.value?.suspended ?? false),
     );
     final value = detail.asData?.value;
+    // Rebuilds the action bar when the COD flag becomes known (OD-177).
+    ref.watch(codDeliveryFlagProvider);
     final plan = value == null
         ? null
         : actionPlanFor(value.task, suspended: suspended);
@@ -194,7 +197,7 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('details_title')),
-        bottom: tracking == null ? null : _TrackingBar(tracking: tracking),
+        bottom: tracking == null ? null : TrackingBar(tracking: tracking),
       ),
       bottomNavigationBar: value == null || (plan == null && notice == null)
           ? null
@@ -316,10 +319,16 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
       );
     }
     if (action == DriverAction.delivered && detail.task.hasAmountToCollect) {
+      // OD-177: the server's flag says COD delivery is off, so the action is
+      // disabled with the reason before the driver taps; unknown (config not
+      // read) and on keep today's behavior.
+      final codOff = ref.read(codDeliveryFlagProvider) == false;
       return ActionSpec(
         label: label,
         icon: icon,
-        disabledReason: _codNotEnabled
+        disabledReason: codOff
+            ? context.tr('cod_disabledNotice')
+            : _codNotEnabled
             ? context.tr('error_codNotEnabled')
             : reason,
         // Like the reason sheet: the modal dialog covers the bar while open.
@@ -375,8 +384,8 @@ String statusKey(String status) =>
 /// The full tracking number under the title, selectable, LTR and with a copy
 /// button (OD-153); the card shows a shortened form. Copies the value exactly
 /// as stored. Its height follows the text size, so 200% never clips it.
-class _TrackingBar extends StatelessWidget implements PreferredSizeWidget {
-  const _TrackingBar({required this.tracking});
+class TrackingBar extends StatelessWidget implements PreferredSizeWidget {
+  const TrackingBar({super.key, required this.tracking});
   final String tracking;
 
   @override
@@ -526,11 +535,11 @@ class _Details extends ConsumerWidget {
           children: [
             Text(task.destination, style: text.bodyLarge),
             const SizedBox(height: 8),
-            _Field(
+            DetailField(
               label: context.tr('details_locality'),
               value: task.destinationLocality,
             ),
-            _Field(
+            DetailField(
               label: context.tr('details_area'),
               value: task.destinationArea,
             ),
@@ -606,6 +615,16 @@ class _Details extends ConsumerWidget {
         SectionCard(
           label: context.tr('tasks_cod'),
           children: [
+            if (task.hasAmountToCollect &&
+                ref.watch(codDeliveryFlagProvider) == false) ...[
+              NoticeBox(
+                key: const Key('details.codDisabled'),
+                message: context.tr('cod_disabledNotice'),
+                tone: StatusTone.warning,
+                icon: Icons.info_outlined,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (task.hasAmountToCollect) ...[
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -619,7 +638,7 @@ class _Details extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              _Field(
+              DetailField(
                 label: context.tr('details_codMethod'),
                 value: context.tr('details_cash'),
               ),
@@ -639,7 +658,7 @@ class _Details extends ConsumerWidget {
             label: context.tr('details_notes'),
             children: [
               for (final (label, value) in notes)
-                _Field(label: label, value: value),
+                DetailField(label: label, value: value),
             ],
           ),
         ],
@@ -647,21 +666,21 @@ class _Details extends ConsumerWidget {
         SectionCard(
           label: context.tr('details_parcel'),
           children: [
-            _Field(
+            DetailField(
               label: context.tr('details_merchant'),
               value: detail.merchantName,
             ),
-            _Field(
+            DetailField(
               label: context.tr('details_pieces'),
               value: '${detail.pieces}',
               ltr: true,
             ),
-            _Field(
+            DetailField(
               label: context.tr('details_weight'),
               value: detail.weight?.toString(),
               ltr: true,
             ),
-            _Field(
+            DetailField(
               label: context.tr('details_description'),
               value: detail.description,
             ),
@@ -683,8 +702,13 @@ class _Details extends ConsumerWidget {
 }
 
 /// A labelled value; hidden when the server sent nothing.
-class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.value, this.ltr = false});
+class DetailField extends StatelessWidget {
+  const DetailField({
+    super.key,
+    required this.label,
+    required this.value,
+    this.ltr = false,
+  });
   final String label;
   final String? value;
   final bool ltr;

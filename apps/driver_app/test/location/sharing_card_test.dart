@@ -255,7 +255,7 @@ void main() {
             TextDirection.rtl,
           );
         }
-        await tester.tap(find.byKey(const Key('shell.nav.1')));
+        await tester.tap(find.byKey(const Key('shell.nav.2')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tapKey(tester, 'sharing.start');

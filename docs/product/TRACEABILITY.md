@@ -1192,3 +1192,13 @@ Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two
 | OD-173 account states per endpoint (suspended read, offboarded 403 except app-config, staff 403, revoked 401) | `driver-tasks.service.ts` (`driver`), `driver-app-config.controller.ts` | integration OD-118 cases for history, summary and app-config |
 | v1 contract unchanged | — | `driver-tasks`, `driver-actions`, `driver-cod-delivery`, `driver-location`, `driver-identity` integration specs untouched and passing |
 
+## OD-174..OD-177 - Driver app v1.1 (`feature/driver-app-v1-1`, 2026-12-11)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-174 three-item bar, measured label stacking, tab state and scroll kept | `apps/driver_app/lib/app/driver_shell.dart`, `lib/app/app.dart` (History branch) | `test/history/history_page_test.dart` "OD-174: three items …", "each tab keeps its state and scroll position"; existing shell tests moved to index 2 for Profile |
+| OD-175 History: summary card, period and outcome tabs with server totals, day headers, cards, read-only details without phone/street/actions, states, in memory only | `lib/features/history/` (`history_page.dart`, `history_details_page.dart`, `history_controller.dart`, `history_dates.dart`, `data/`) | `history_page_test.dart` (19: grouping incl. midnight and DST, models, summary values/zero/error, filters and totals, cards, details, empty/error/footer retry, skeletons, search, 200% text AR/EN, TalkBack walk AR/EN) |
+| OD-176 server search: 400 ms debounce, 2 characters, cancellation, server counts, skeletons, paging | `lib/features/tasks/tasks_page.dart`, `tasks_list_controller.dart` (`TasksQuery`), `task_summary.dart`, `data/tasks_repository.dart`; core `ApiClient.request(cancelToken:)` | `test/tasks/task_search_test.dart` (16), `test/perf/perf_regression_test.dart`; core `api_client_test.dart` "0.8.0: a cancelled read …" |
+| OD-177 app config: after sign-in and on resume ≤ 5 min, in memory; semver; update gate below/equal/above, fail open on error, timeout and unknown version; store-link hook; Back consumed | `lib/features/app_config/` (`app_config.dart`, `semver.dart`, `update_required_page.dart`), `lib/core/app_info/app_version.dart`, `lib/app/app.dart`, `driver_shell.dart` | `test/app_config/app_config_test.dart` (semver 3, gate 4 + Back + fail open ×3 + store hook + cadence, 200% and TalkBack AR/EN) |
+| OD-177 COD flag false / true / unknown in Task details | `lib/features/tasks/task_details_page.dart` | `app_config_test.dart` "COD flag in Task details" (3) |
+| Core 0.8.0 `businessDateOf`, `addCalendarDays` | `packages/fleetora_core/lib/src/formatting/date_time.dart` | core `formatting_test.dart` "0.8.0 …" (2) |

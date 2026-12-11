@@ -108,7 +108,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 ## 7. Shell and navigation (OD-130)
 
 - **App bar:** navy with white title (`titleLarge`). At most one Refresh action per screen.
-- **Bottom navigation:** `NavigationBar` on navy with exactly two destinations, **Tasks** (المهام) and **Profile** (الملف الشخصي). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
+- **Bottom navigation:** `NavigationBar` on navy with three destinations, **Tasks** (المهام), **History** (السجل) and **Profile** (الملف الشخصي) (OD-174; two before v1.1). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
 - **Language switch:** on the sign-in screen and on Profile; it shows the other language's name.
 - **Log out:** on Profile. The offboarded screen replaces the whole app and carries the same action, because Profile is not reachable there (accepted exception to OD-24, OD-135).
 - **Account-state banners** sit under the app bar, above content: suspended (warning) and connection (§6).
@@ -268,8 +268,8 @@ Owner layout spec after real-device feedback (Samsung SM A06, 720x1600, Arabic).
 1. **App bar** (navy, 56dp): "مهامي" / "My tasks" at the start; Search and Refresh icon buttons at the end.
 2. **Location strip** (≥ 40dp, full width, directly under the app bar, one line): sharing on = success tint, a filled dot, "مشاركة الموقع مفعّلة" / "Location sharing on" and a text button "إيقاف" / "Stop"; off = neutral tint, an outlined dot, "مشاركة الموقع متوقفة" / "Location sharing off" and "تشغيل" / "Turn on" (absent for a suspended driver); points not reaching the server = the info tint with the OD-161 message. Other sharing messages show as a notice under the strip. Consent, permissions and stop are unchanged. Hidden with sample data.
 3. **Tab row** (48dp, scrolls sideways, never wraps): "الكل", "مسند", "قيد التوصيل", "تعذّر" / "All", "Assigned", "Out for delivery", "Failed", each with its server count inside ("مسند 1"). The selected tab is a navy pill with white text; the others plain text with a muted count. Counts are the server `total` of `pageSize=1` reads per status and one without a status for "All"; never a sum on the phone. It replaces the summary card and the chips of OD-154. TalkBack reads "Assigned: 1" with its selected state.
-4. **Search**: hidden by default; Search opens one line (≥ 44dp, filled, thin token border, clear button, autofocus) with "Search covers loaded tasks only." under it when more pages exist. Closed with a query, a removable chip "بحث: …" / "Search: …" keeps it visible.
-5. **Meta line** (caption): "آخر تحديث: …" at the start; "النتائج: N" / "Results: N" at the end when filtered (server total) or searched (loaded matches).
+4. **Search**: hidden by default; Search opens one line (≥ 44dp, filled, thin token border, clear button, autofocus) with the placeholder "الاسم أو رقم التتبع أو آخر أرقام الهاتف" / "Name, tracking number or last phone digits". Since v1.1 the server searches (OD-176): 400 ms after the last keystroke, from 2 characters (under 2 a caption "اكتب حرفين على الأقل للبحث." / "Type at least 2 characters to search."), skeleton cards while it loads, counts and results from the server. Closed with a query, a removable chip "بحث: …" / "Search: …" keeps it visible.
+5. **Meta line** (caption): "آخر تحديث: …" at the start; "النتائج: N" / "Results: N" at the end when filtered or searched (the server total).
 6. **List**: the card below, 12dp apart. Loading = three static skeleton cards in a polite live region ("جارٍ تحميل مهامك…"), never a spinner. Empty = icon, title, hint and one action (Refresh when unfiltered, Show all when filtered; No match: Clear search). Error with retry, footer loader and footer retry as §8.1.
 
 ### 13.3 Task card (one component, inset 16)
@@ -299,4 +299,31 @@ The whole card opens the details. TalkBack: rows A–C are one button stop; Call
 
 ### 13.6 Bottom navigation
 
-Navy bar with two items. The selected item is an amber pill with a navy icon and label; the other uses `navyMuted`. Each is a tab for TalkBack ("Tasks, tab 1 of 2"). Labels grow up to 150% and move under the icon when they would not fit beside it.
+Navy bar with three items (OD-174): Tasks, History, Profile. The selected item is an amber pill with a navy icon and label; the others use `navyMuted`. Each is a tab for TalkBack ("History, tab 2 of 3"). Labels grow up to 150% and move under the icon when any label would not fit beside its icon in an equal share of the bar (measured, never broken inside a word); at 360dp in Arabic that is already the case at 100%. Each tab keeps its own state and scroll position.
+
+## 14. Driver app v1.1 screens (OD-174..OD-177)
+
+Every rule of §13.1 applies. Screens rendered at 360x800 dp in Arabic and English at 1.0, 1.3 and 2.0 text scale and reviewed against this section.
+
+### 14.1 History (السجل)
+
+Top to bottom: the navy app bar "السجل" / "History" with Search at the end; the day-summary card (§14.2); one horizontally scrolling tab row with the period pills "اليوم", "7 أيام", "30 يوم" / "Today", "7 days", "30 days", a 1px divider, then the outcome pills "الكل", "تم التسليم", "تعذّر" / "All", "Delivered", "Failed" with the server totals inside (`totals` of the history response, never a count on the phone); the Tasks search field (§13.2 item 4, placeholder "الاسم أو رقم التتبع أو المنطقة") and chip; the meta line (last update, results); then the list.
+
+- **Day headers** (SectionLabel, 12 semibold, muted): "اليوم · 11/12" / "Today · 11/12", "أمس · 10/12" / "Yesterday · 10/12", older days "08/12/2026" (OD-21 heading rule). Days are Asia/Hebron calendar dates (OD-124); the server order (newest first) is kept.
+- **History card** (inset 16, the §13.1 card): Row A the outcome badge (icon + text, read "النتيجة: …") and the tracking number at the end (§13.3 row A rules, middle ellipsis for a long FL-); Row B the recipient name (16 semibold, one line); Row C location icon + "locality · area" (muted, at most two lines); Row D under a divider the finish time with a clock icon at the start and, for a COD parcel only, a pill at the end: "حُصّل 480 ₪" / "Collected 480 ₪" (success tint, payments icon, read with the currency name) or "لم يُحصّل" / "Not collected" (neutral tint). The whole card opens the read-only details.
+- **States:** three static skeleton cards while the first page loads; empty "لا توجد مهام منتهية في هذه الفترة." with the hint "تظهر هنا المهام التي تسلّمها أو تسجّل تعذّر تسليمها."; no search match "لا توجد مهام منتهية تطابق البحث." with Clear search; Error with Try again; footer loader and footer retry as OD-134 (pages of 25). Online only: nothing is cached on the phone; offline shows the shell's connection banner (§6) and the screen's own error.
+- **Read-only details:** the Task details layout (§13.4): title "تفاصيل الطرد" with the tracking number and Copy under it, the outcome badge, "وقت الإنهاء: dd/MM/yyyy, h:mm" and an info notice "للعرض فقط: هذه المهمة منتهية." / "Read only: this task is finished."; section cards Recipient (name only), Address (locality and area only), COD (amount to collect, the collected amount and "طريقة التحصيل: نقداً" or "لم يُحصّل", or "بدون تحصيل"), Outcome (the failure reason, when failed). Never a phone, street, landmark, map, Open in maps, or action bar: the history does not carry them (OD-169). Nothing is fetched to open it.
+
+### 14.2 Day-summary card
+
+One §13.1 card with the small label "اليوم" / "Today" and four figures from `GET /driver/summary/day`: "تم التسليم" / "Delivered", "تعذّر" / "Failed", "حُصّل اليوم" / "Collected today" and "متبقٍ للتحصيل" / "Still to collect" (open COD tasks). Values 16 semibold navy, tabular figures, money from the server strings (OD-123), each figure one TalkBack stop "label: value". Two columns; above 140% text one figure per line (label at the start, value at the end) so an amount never breaks from its sign. Loading keeps the card's height with a polite "جارٍ تحميل ملخص اليوم…"; a failure shows one muted line "تعذّر تحميل ملخص اليوم." with a Try again text button, never zeros. Pull-to-refresh reloads it with the list.
+
+### 14.3 Update gate
+
+Full screen on the surface background, no app bar and no bottom bar; Back does nothing. Centered: the outlined system-update icon (48, navy), the title "يلزم تحديث التطبيق" / "App update required" (20 semibold, a header), one muted line "هذه النسخة لم تعد مدعومة. ثبّت آخر نسخة من التطبيق أو تواصل مع الشركة.", then one card with two rows "النسخة المثبتة" / "Installed version" and "النسخة المطلوبة" / "Required version" (versions LTR, semibold, tabular). An amber full-width "تحديث التطبيق" / "Update the app" button appears only when the server sends an `https` store link (none today, OD-177 hook). Shown only when the config and the installed version are both known and valid and the installed version is lower; any doubt lets the driver in.
+
+### 14.4 Notice patterns
+
+- **COD collection off (OD-177):** in the COD section of Task details, above the amount, a warning-tone NoticeBox with the info icon: "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة." / "Cash collection isn't enabled right now. Contact your company."; Confirm delivery stays in the action bar, disabled, with the same sentence as its one-line reason; Record failed delivery stays available. Only when the server's flag is false; unknown or true changes nothing.
+- **Read-only notice:** info tone with the lock icon, under the header block of a read-only screen.
+- **Search minimum:** a caption under the search field, never a toast.
