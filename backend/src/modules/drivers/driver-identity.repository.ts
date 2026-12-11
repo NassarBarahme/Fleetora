@@ -515,6 +515,13 @@ export class DriverIdentityRepository {
       .first();
     return account?.workerId ?? null;
   }
+  /** OD-232: the company switch the driver app reads in app-config flags. */
+  async requiresCustodyBeforeStart(companyId: string): Promise<boolean> {
+    const company = await this.prisma.db.orm.public.Company.where({ id: companyId })
+      .select('requireCustodyBeforeStart')
+      .first();
+    return company?.requireCustodyBeforeStart === true;
+  }
   /**
    * OD-119 logout: ends the session only when the presented refresh token is the one
    * currently stored for this driver in this company. Bumping authVersion also ends

@@ -153,6 +153,8 @@ export function capabilities(role: string) {
     manageParcels: operations,
     manageReturns: operations,
     warehouseOperations: warehouse,
+    // OD-231: only the company administrator overrides a driver's receipt confirmation.
+    overrideCustody: admin,
     advanceReturns: warehouse,
     viewPickups: warehouse,
     reviewPickups: operations,

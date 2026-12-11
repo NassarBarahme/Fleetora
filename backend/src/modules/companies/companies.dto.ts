@@ -56,6 +56,11 @@ export class CompanyProfileDto extends CompanyFieldsDto {
   @Matches(/^[\p{L}\p{N}][\p{L}\p{N} ./_-]*$/u, { message: 'taxNumber may contain letters, digits, spaces and - . / _ only' })
   taxNumber?: string;
 }
+/** OD-232: `PATCH /company/settings/custody`, COMPANY_ADMIN only; a JSON boolean, never a string. */
+export class CompanyCustodySettingDto {
+  @IsInt() @Min(1) revision!: number;
+  @IsBoolean() requireCustodyBeforeStart!: boolean;
+}
 export class CompanyTransitionDto {
   @IsIn(['approve', 'reject', 'suspend', 'reactivate']) action!:
     'approve' | 'reject' | 'suspend' | 'reactivate';

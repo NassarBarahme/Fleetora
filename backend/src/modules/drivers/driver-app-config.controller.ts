@@ -16,7 +16,8 @@ import { DriverAuthService } from './driver-auth.service.js';
 /**
  * DRIVER_API_V1 v1.1 `GET /driver/app-config`. Any signed-in driver with an
  * account (active, suspended or offboarded, like `auth/me`) may read it: it
- * holds no company or personal data. Revoked access is 401 at the guard.
+ * holds no personal data, and of the company only its own custody switch
+ * (OD-232), resolved from the token. Revoked access is 401 at the guard.
  * Cacheable privately for 5 minutes.
  */
 @DriverEndpoint()
@@ -38,6 +39,8 @@ export class DriverAppConfigController {
         code: 'DRIVER_REQUIRED',
       });
     await this.driver.workerOf(actor);
-    return this.appConfig.current();
+    return this.appConfig.current(
+      await this.driver.requiresCustodyBeforeStart(actor),
+    );
   }
 }

@@ -353,6 +353,8 @@ model Company {
   email String?
   website String?
   taxNumber String?
+  // OD-232: start-delivery requires the driver's confirmed custody; off keeps OD-116 exactly.
+  requireCustodyBeforeStart Boolean @default(false)
   revision Int @default(1)
   accessVersion Int @default(0)
   primaryAdminId String?
@@ -810,10 +812,13 @@ model ShipmentHistory {
   note String?
   custody String?
   locationLabel String?
+  // OD-230/OD-231: how a custody confirmation was made; null for every other event.
+  source String?
   occurredAt DateTime @default(now())
 
   shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
 
+  @@check(expression: "\"source\" IS NULL OR \"source\" IN ('MANUAL','SCAN','ADMIN_OVERRIDE')", name: "shipment_history_source")
   @@index([shipmentId])
   @@map("shipment_history")
 }

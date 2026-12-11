@@ -1,7 +1,7 @@
 # Driver backlog — deferred items
 
 - **Status:** deferred, not scheduled. Each item needs its own task and, where marked, an owner decision before work starts.
-- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`).
+- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232).
 
 | # | Item | Where | Notes |
 | --- | --- | --- | --- |
@@ -40,3 +40,8 @@
 | 34 | Crash-reporting vendor | `lib/core/errors/error_reporter.dart` | OD-227: the seam exists with a no-op reporter; nothing is sent. Choosing a vendor (or none) and its privacy review is an open owner decision; then one `ErrorReporter` class is added and the Data safety answers change. |
 | 35 | Store release prerequisites | [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md) §11 | Production and staging URLs, upload keystore and Play App Signing, privacy policy URL, a deletion-request path for Play, store listing and screenshots, iOS. |
 | 36 | R8 is verified only by an unsigned local release build | `android/app/build.gradle.kts` | Profile cannot shrink (Flutter copies the build type into plugin libraries with minify on and R8 strips them, OD-225). The release keep rules were checked by an unsigned local release build (signing guard bypassed locally, never committed); the release smoke test on a phone (DRIVER_APP_TEST_PLAN, release readiness C) is still needed with the real key. |
+| 37 | Driver-to-driver transfers (BR-020) | driver API + app | OD-229 decision 1.5: not in the custody task. Custody moves only when the receiving driver confirms; reassignment is refused today while a driver holds a parcel. Needs its own backend and app branches ([DRIVER_NEXT_PLAN.md](DRIVER_NEXT_PLAN.md) Feature 1, branch 6). |
+| 38 | Obstacle reporting (AM-04) | driver API + app + staff queue | OD-229 decision 1.6: its own later branch (`backend/driver-obstacles`, then `app/driver-obstacles`). |
+| 39 | Admin web UI for the custody switch and the override | `frontend/` company settings and parcel details | OD-232 `PATCH /company/settings/custody` (toggle, COMPANY_ADMIN) and OD-231 `POST /parcels/:id/custody-override` (action with a mandatory reason, COMPANY_ADMIN) have no UI yet. The history already shows both with the existing sentences; a label for `source` is optional. |
+| 40 | Camera scanner for tracking numbers | driver app | OD-229 decision 1.1: manual entry first. Needs a package review (size, licence, Play services), the camera permission asked only on tap, and new Data safety answers. The API already accepts `source: "SCAN"` (OD-230); the app has a `ScanSource` hook for it. |
+| 41 | Staff `location` endpoint still sets DRIVER custody | `POST /parcels/:id/location` | OD-232 open owner decision: COMPANY_ADMIN, OPERATIONS and WAREHOUSE (from warehouse custody) can set DRIVER custody without the driver's confirmation or a reason, which also satisfies the custody switch. Phase 5 says it should stop; changing it changes the admin web. |

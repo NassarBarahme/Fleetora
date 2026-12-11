@@ -7,6 +7,14 @@
 
 ## Feature 1 — Parcel custody handover and scanning
 
+> **Built (backend), 2026-12-11, `feature/custody-backend` (OD-229..OD-232).** Owner decisions 1.1–1.6 are recorded as OD-229. Deviations from the proposal below, all from those decisions or to stay additive:
+> - No handover entity, no task records and no new parcel status. Confirmed custody is the existing `custody = DRIVER` on a parcel assigned to the driver. The driver confirms by tracking number: `GET /driver/custody/pending`, `POST /driver/custody/confirm`, `POST /driver/custody/confirm-batch` (max 25), replacing the proposed `/driver/handovers` and `/driver/parcels/lookup` endpoints. The warehouse "offer" step is the assignment itself.
+> - The result codes are those of the task (`CONFIRMED`, `ALREADY_CONFIRMED`, `NOT_FOUND_OR_NOT_YOURS`, `INVALID_NUMBER`, `NOT_READY`, plus `REVISION_CONFLICT`). There is no idempotency key: a replay is `ALREADY_CONFIRMED`.
+> - The method goes in a new nullable `shipment_history.source`; the event is the existing `PHYSICAL_RECEIPT_CONFIRMED`.
+> - Admin override: `POST /parcels/:id/custody-override`, COMPANY_ADMIN with a reason (decision 1.3). The staff `location` endpoint is **not** changed (open question, DRIVER_BACKLOG 41).
+> - OD-116 is replaced only where a company turns on `requireCustodyBeforeStart` (decision 1.4, default off): then start-delivery returns 409 `CUSTODY_REQUIRED`.
+> - Not built here: `GET /driver/custody` (the AM-02 box), discrepancy reports, obstacles (decision 1.6), driver-to-driver transfers (decision 1.5) and the scanner (decision 1.1). See DRIVER_BACKLOG 37–41.
+
 **User story.** As a driver, when a warehouse worker, a merchant or another driver hands me parcels, I confirm each one by scanning its label or typing its tracking number, so a parcel counts as mine only once I physically hold it.
 As operations, I see who physically holds every parcel, and assignment alone never moves custody.
 

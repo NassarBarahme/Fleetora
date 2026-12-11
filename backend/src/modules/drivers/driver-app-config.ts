@@ -108,12 +108,14 @@ export class DriverAppConfigService {
     );
   }
 
-  current() {
+  /** `requireCustodyBeforeStart` is the caller's company switch (OD-232), additive in `flags`. */
+  current(requireCustodyBeforeStart = false) {
     return {
       android: { ...this.versions.android },
       ios: { ...this.versions.ios },
       flags: {
         codDeliveryEnabled: this.config.get<string>(COD_FLAG) === 'true',
+        requireCustodyBeforeStart,
       },
     };
   }

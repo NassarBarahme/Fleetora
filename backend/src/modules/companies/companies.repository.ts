@@ -35,6 +35,7 @@ import {
   recordPlanLink,
 } from '../platform-plans/legacy-plan.js';
 import type {
+  CompanyCustodySettingDto,
   CompanyPageDto,
   CompanyProfileDto,
   CompanyTransitionDto,
@@ -63,6 +64,8 @@ function profile(company: Company, platformPlan: LinkedPlan | null) {
     status: company.suspended ? 'SUSPENDED' : company.approvalStatus,
     rejectionReason: company.rejectionReason,
     currency: company.currency,
+    // OD-232: the driver custody switch (additive).
+    requireCustodyBeforeStart: company.requireCustodyBeforeStart,
     platformPlan,
     revision: company.revision,
     createdAt: company.createdAt.toString(),
@@ -491,6 +494,36 @@ export class CompaniesRepository {
         // OD-212: the names of the changed fields only, never their values.
         { revision: updated.revision, changed: changedProfileFields(before, input).join(',') },
       );
+      return { company: await this.view(updated, tx) };
+    });
+  }
+  /**
+   * OD-232: the own company's driver custody switch, under the company lock,
+   * revision-checked, by an active COMPANY_ADMIN of an approved company that
+   * is not READ_ONLY (a configuration edit, OD-97, like the profile).
+   */
+  async saveCustodySetting(actor: TokenPayload, input: CompanyCustodySettingDto) {
+    if (!actor.orgId) throw new ForbiddenException('Company context required');
+    return this.transaction(async (tx) => {
+      const company = await this.lockCompany(tx, actor.orgId);
+      await this.lockUser(tx, actor.sub);
+      await this.owner(actor, company, tx, true);
+      if (company.revision !== input.revision)
+        throw new ConflictException('Company changed. Refresh before trying again');
+      if (!decideCompanyAccess(company, 'company.profile').allowed)
+        throw new ConflictException('Company transition is not allowed');
+      await enforceSubscriptionPhase(tx, company.id, 'company.profile', 'company');
+      const updated = await tx.orm.public.Company.where({ id: company.id }).update({
+        requireCustodyBeforeStart: input.requireCustodyBeforeStart,
+        revision: company.revision + 1,
+      });
+      if (!updated)
+        throw new ConflictException('Company changed. Refresh before trying again');
+      await this.audit(tx, actor.sub, company.id, 'COMPANY_CUSTODY_SETTING_CHANGED', {
+        revision: updated.revision,
+        previous: company.requireCustodyBeforeStart,
+        requireCustodyBeforeStart: updated.requireCustodyBeforeStart,
+      });
       return { company: await this.view(updated, tx) };
     });
   }

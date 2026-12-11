@@ -27,6 +27,12 @@ import {
   DriverStartDeliveryDto,
 } from './driver-parcel.dto.js';
 import { DriverParcelService } from './driver-parcel.service.js';
+import {
+  CustodyBatchDto,
+  CustodyConfirmDto,
+  CustodyPendingQueryDto,
+} from './driver-custody.dto.js';
+import { DriverCustodyService } from './driver-custody.service.js';
 
 /**
  * Driver API v1: the signed-in driver's tasks and parcels (PR-2, DRIVER_API_V1
@@ -39,7 +45,40 @@ export class DriverTasksController {
   constructor(
     @Inject(DriverTasksService) private readonly service: DriverTasksService,
     @Inject(DriverParcelService) private readonly actions: DriverParcelService,
+    @Inject(DriverCustodyService) private readonly custody: DriverCustodyService,
   ) {}
+
+  /** v1.1 custody (OD-230): parcels waiting for this driver's receipt confirmation. */
+  @Get('custody/pending')
+  @Header('Cache-Control', 'private, no-store')
+  pendingCustody(
+    @GetCurrentUser() actor: TokenPayload,
+    @Query() query: CustodyPendingQueryDto,
+  ) {
+    return this.custody.pending(actor, query);
+  }
+
+  /** v1.1 custody (OD-230): confirm receipt of one parcel by its tracking number. */
+  @Post('custody/confirm')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  confirmCustody(
+    @GetCurrentUser() actor: TokenPayload,
+    @Body() input: CustodyConfirmDto,
+  ) {
+    return this.custody.confirmOne(actor, input);
+  }
+
+  /** v1.1 custody (OD-230): up to 25 numbers, one result per item. */
+  @Post('custody/confirm-batch')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  confirmCustodyBatch(
+    @GetCurrentUser() actor: TokenPayload,
+    @Body() input: CustodyBatchDto,
+  ) {
+    return this.custody.confirmBatch(actor, input);
+  }
 
   @Get('tasks')
   @Header('Cache-Control', 'private, no-store')
