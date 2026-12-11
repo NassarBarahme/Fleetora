@@ -44,6 +44,7 @@ import {
   AcceptCompanyAdminDto,
   CompanyCustodySettingDto,
   CompanyPageDto,
+  CompanyProofPolicyDto,
   CompanyProfileDto,
   CompanyTransitionDto,
   CreateCompanyDto,
@@ -197,6 +198,18 @@ export class CompanyProfileController {
   ) {
     expectedCompany(actor, expected);
     return this.companies.saveCustodySetting(actor, input);
+  }
+  /** OD-235: the company proof-of-delivery default; COMPANY_ADMIN only, audited, no UI yet. */
+  @CompanyBody('revision', 'proofOfDeliveryPolicy')
+  @Patch('settings/proof')
+  @Header('Cache-Control', 'private, no-store')
+  saveProofPolicy(
+    @GetCurrentUser() actor: TokenPayload,
+    @Headers('x-fleetora-company-context') expected: string | undefined,
+    @Body() input: CompanyProofPolicyDto,
+  ) {
+    expectedCompany(actor, expected);
+    return this.companies.saveProofPolicy(actor, input);
   }
   @CompanyBody('name', 'phone', 'address', 'revision')
   @AllowCompanyStatus()

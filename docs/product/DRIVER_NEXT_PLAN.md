@@ -100,6 +100,8 @@ New error codes: `HANDOVER_NOT_FOUND`, `ITEM_NOT_IN_HANDOVER`, `ALREADY_CONFIRME
 
 ## Feature 2 — Proof of delivery
 
+> **Built (backend), 2026-12-11, `feature/pod-backend` (OD-235, OD-236).** Owner decisions 2.1–2.6 are recorded as OD-235. The policy is `NONE`, `RECIPIENT_NAME` or `PHOTO`; there are no OTP and no signature. Photos are stored on local encrypted disk behind a storage interface, not object storage, and need no signed links because only staff read them through an authenticated, audited endpoint. Drivers and merchants have no read. There is no relation field; `actualRecipient` is the plain `recipientName`. Retention is a purge command. The error codes are `PROOF_REQUIRED` and `PROOF_INVALID`, not `POD_REQUIRED`. The `ProofOfDelivery` table stays unused. Not built: the merchant read (BR-124 for merchants), the admin web, object storage and the scheduler (DRIVER_BACKLOG 43–47).
+
 **User story.** As a driver, when I hand a parcel over, I record the proof my company requires, such as who actually received it, a photo or a signature, so a delivery can be checked later.
 As a company or merchant, I can see that proof for my own parcels only, never through the public tracking link.
 

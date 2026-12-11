@@ -12,6 +12,7 @@ import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { DriverAppConfigService } from './driver-app-config.js';
 import { DriverAuthService } from './driver-auth.service.js';
+import { ProofsService } from '../proofs/proofs.service.js';
 
 /**
  * DRIVER_API_V1 v1.1 `GET /driver/app-config`. Any signed-in driver with an
@@ -28,6 +29,7 @@ export class DriverAppConfigController {
     @Inject(DriverAppConfigService)
     private readonly appConfig: DriverAppConfigService,
     @Inject(DriverAuthService) private readonly driver: DriverAuthService,
+    @Inject(ProofsService) private readonly proofs: ProofsService,
   ) {}
 
   @Get('app-config')
@@ -41,6 +43,7 @@ export class DriverAppConfigController {
     await this.driver.workerOf(actor);
     return this.appConfig.current(
       await this.driver.requiresCustodyBeforeStart(actor),
+      actor.orgId ? await this.proofs.appConfigPolicy(actor.orgId) : undefined,
     );
   }
 }

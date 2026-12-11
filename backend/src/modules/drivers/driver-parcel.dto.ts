@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsOptional,
+  IsUUID,
   IsString,
   Matches,
   MaxLength,
@@ -44,6 +45,13 @@ export class DriverDeliveredDto extends RevisionDto {
   @IsString()
   @Matches(/^[a-zA-Z0-9_-]{16,100}$/)
   idempotencyKey?: string;
+  /**
+   * OD-235 (additive): the recipient's name and the uploaded photo, checked
+   * against the parcel's proof policy (2..80 after trimming is enforced there,
+   * with 409 PROOF_INVALID); ignored when the policy is NONE or the flag is off.
+   */
+  @IsOptional() @IsString() @MaxLength(200) recipientName?: string;
+  @IsOptional() @IsUUID() proofId?: string;
 }
 
 /** `POST /driver/parcels/:id/failed`: an OD-120 reason; OTHER needs a note. */

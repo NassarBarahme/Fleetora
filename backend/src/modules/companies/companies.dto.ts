@@ -61,6 +61,11 @@ export class CompanyCustodySettingDto {
   @IsInt() @Min(1) revision!: number;
   @IsBoolean() requireCustodyBeforeStart!: boolean;
 }
+/** OD-235: `PATCH /company/settings/proof`, COMPANY_ADMIN only. */
+export class CompanyProofPolicyDto {
+  @IsInt() @Min(1) revision!: number;
+  @IsIn(['NONE', 'RECIPIENT_NAME', 'PHOTO']) proofOfDeliveryPolicy!: 'NONE' | 'RECIPIENT_NAME' | 'PHOTO';
+}
 export class CompanyTransitionDto {
   @IsIn(['approve', 'reject', 'suspend', 'reactivate']) action!:
     'approve' | 'reject' | 'suspend' | 'reactivate';

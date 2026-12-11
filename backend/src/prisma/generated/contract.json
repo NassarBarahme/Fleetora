@@ -52,6 +52,10 @@
       "model": "CompanyPlanAssignment",
       "namespace": "public"
     },
+    "delivery_proofs": {
+      "model": "DeliveryProof",
+      "namespace": "public"
+    },
     "delivery_zone_localities": {
       "model": "DeliveryZoneLocality",
       "namespace": "public"
@@ -118,6 +122,10 @@
     },
     "merchant_pricing_versions": {
       "model": "MerchantPricingVersion",
+      "namespace": "public"
+    },
+    "merchant_proof_policies": {
+      "model": "MerchantProofPolicy",
       "namespace": "public"
     },
     "merchant_settlement_lines": {
@@ -210,6 +218,10 @@
     },
     "proof_of_delivery": {
       "model": "ProofOfDelivery",
+      "namespace": "public"
+    },
+    "proof_photos": {
+      "model": "ProofPhoto",
       "namespace": "public"
     },
     "settlement_allocations": {
@@ -1249,6 +1261,13 @@
                   "kind": "scalar"
                 }
               },
+              "proofOfDeliveryPolicy": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "rejectionReason": {
                 "nullable": true,
                 "type": {
@@ -1560,6 +1579,21 @@
                   "namespace": "public"
                 }
               },
+              "deliveryProofs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryProof",
+                  "namespace": "public"
+                }
+              },
               "deliveryZoneLocalities": {
                 "cardinality": "1:N",
                 "on": {
@@ -1832,6 +1866,21 @@
                   "namespace": "public"
                 }
               },
+              "merchantProofPolicies": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantProofPolicy",
+                  "namespace": "public"
+                }
+              },
               "merchantSettlementRequests": {
                 "cardinality": "1:N",
                 "on": {
@@ -2028,6 +2077,21 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "proofPhotos": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "ProofPhoto",
                   "namespace": "public"
                 }
               },
@@ -2234,6 +2298,9 @@
                 },
                 "primaryAdminId": {
                   "column": "primaryAdminId"
+                },
+                "proofOfDeliveryPolicy": {
+                  "column": "proofOfDeliveryPolicy"
                 },
                 "rejectionReason": {
                   "column": "rejectionReason"
@@ -3301,6 +3368,160 @@
               },
               "namespaceId": "public",
               "table": "company_plan_assignments"
+            }
+          },
+          "DeliveryProof": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "attemptId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "photoId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "purgedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "recipientName": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "shipmentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "photo": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "photoId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "ProofPhoto",
+                  "namespace": "public"
+                }
+              },
+              "shipment": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "shipmentId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "Shipment",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "attemptId": {
+                  "column": "attemptId"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "photoId": {
+                  "column": "photoId"
+                },
+                "purgedAt": {
+                  "column": "purgedAt"
+                },
+                "recipientName": {
+                  "column": "recipientName"
+                },
+                "shipmentId": {
+                  "column": "shipmentId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "delivery_proofs"
             }
           },
           "DeliveryZone": {
@@ -4828,6 +5049,24 @@
                 },
                 "to": {
                   "model": "MerchantPricingVersion",
+                  "namespace": "public"
+                }
+              },
+              "proofPolicy": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "merchantId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "MerchantProofPolicy",
                   "namespace": "public"
                 }
               },
@@ -6896,6 +7135,92 @@
               },
               "namespaceId": "public",
               "table": "merchant_pricing_versions"
+            }
+          },
+          "MerchantProofPolicy": {
+            "fields": {
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "merchantId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "policy": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "merchant": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "merchantId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "Merchant",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "companyId": {
+                  "column": "companyId"
+                },
+                "merchantId": {
+                  "column": "merchantId"
+                },
+                "policy": {
+                  "column": "policy"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "merchant_proof_policies"
             }
           },
           "MerchantSettlement": {
@@ -10074,6 +10399,210 @@
               "table": "proof_of_delivery"
             }
           },
+          "ProofPhoto": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "attachedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "byteSize": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "height": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "payloadHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "purgedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "shipmentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "storageKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "width": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "workerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              },
+              "deliveryProof": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "photoId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryProof",
+                  "namespace": "public"
+                }
+              },
+              "shipment": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "shipmentId",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "Shipment",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "attachedAt": {
+                  "column": "attachedAt"
+                },
+                "byteSize": {
+                  "column": "byteSize"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "height": {
+                  "column": "height"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "payloadHash": {
+                  "column": "payloadHash"
+                },
+                "purgedAt": {
+                  "column": "purgedAt"
+                },
+                "shipmentId": {
+                  "column": "shipmentId"
+                },
+                "storageKey": {
+                  "column": "storageKey"
+                },
+                "width": {
+                  "column": "width"
+                },
+                "workerId": {
+                  "column": "workerId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "proof_photos"
+            }
+          },
           "SettlementAllocation": {
             "fields": {
               "companyId": {
@@ -10844,6 +11373,23 @@
                   "namespace": "public"
                 }
               },
+              "deliveryProofs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "shipmentId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DeliveryProof",
+                  "namespace": "public"
+                }
+              },
               "deliveryZone": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -11032,6 +11578,23 @@
                 },
                 "to": {
                   "model": "ProofOfDelivery",
+                  "namespace": "public"
+                }
+              },
+              "proofPhotos": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "shipmentId",
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "ProofPhoto",
                   "namespace": "public"
                 }
               },
@@ -13566,6 +14129,11 @@
                   "prefix": "company_profile_contact"
                 },
                 {
+                  "expression": "\"proofOfDeliveryPolicy\" IN ('NONE','RECIPIENT_NAME','PHOTO')",
+                  "name": "company_proof_policy_c2a03b05",
+                  "prefix": "company_proof_policy"
+                },
+                {
                   "expression": "\"approvalStatus\" <> 'REJECTED' OR (\"rejectionReason\" IS NOT NULL AND length(btrim(\"rejectionReason\")) BETWEEN 1 AND 500)",
                   "name": "company_rejection_reason_d624501c",
                   "prefix": "company_rejection_reason"
@@ -13663,6 +14231,15 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": true
+                },
+                "proofOfDeliveryPolicy": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NONE"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
                 },
                 "rejectionReason": {
                   "codecId": "pg/text@1",
@@ -14786,6 +15363,177 @@
                   "columns": [
                     "companyId",
                     "sequence"
+                  ]
+                }
+              ]
+            },
+            "delivery_proofs": {
+              "checks": [
+                {
+                  "expression": "\"recipientName\" IS NULL OR length(\"recipientName\") BETWEEN 2 AND 80",
+                  "name": "delivery_proof_recipient_957de523",
+                  "prefix": "delivery_proof_recipient"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "attemptId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "photoId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "purgedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "recipientName": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "shipmentId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "shipmentId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_proofs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "shipments"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_proofs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "photoId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "delivery_proofs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "proof_photos"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "delivery_proofs_companyId_idx_33acc5ed",
+                  "prefix": "delivery_proofs_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "shipmentId"
+                  ],
+                  "name": "delivery_proofs_companyId_shipmentId_idx_259d433a",
+                  "prefix": "delivery_proofs_companyId_shipmentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "delivery_proofs_createdAt_idx_9575dbd7",
+                  "prefix": "delivery_proofs_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "shipmentId",
+                    "companyId"
+                  ],
+                  "name": "delivery_proofs_shipmentId_companyId_idx_ecb554d0",
+                  "prefix": "delivery_proofs_shipmentId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "attemptId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "photoId",
+                    "companyId"
                   ]
                 }
               ]
@@ -17568,6 +18316,102 @@
                   "columns": [
                     "merchantId",
                     "sequence",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
+            "merchant_proof_policies": {
+              "checks": [
+                {
+                  "expression": "\"policy\" IN ('NONE','RECIPIENT_NAME','PHOTO')",
+                  "name": "merchant_proof_policy_value_16a22777",
+                  "prefix": "merchant_proof_policy_value"
+                }
+              ],
+              "columns": {
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "merchantId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "policy": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "merchantId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_proof_policies"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchants"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "merchant_proof_policies"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "merchant_proof_policies_companyId_idx_33acc5ed",
+                  "prefix": "merchant_proof_policies_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "merchantId"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "merchantId",
                     "companyId"
                   ]
                 }
@@ -20855,6 +21699,190 @@
                 }
               ]
             },
+            "proof_photos": {
+              "checks": [
+                {
+                  "expression": "(\"byteSize\" IS NULL OR \"byteSize\" > 0) AND (\"width\" IS NULL OR \"width\" > 0) AND (\"height\" IS NULL OR \"height\" > 0)",
+                  "name": "proof_photo_sizes_41e40c20",
+                  "prefix": "proof_photo_sizes"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "attachedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "byteSize": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "height": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "payloadHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "purgedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "shipmentId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "storageKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "width": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "workerId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "shipmentId",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "proof_photos"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "shipments"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "proof_photos"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "proof_photos_companyId_idx_33acc5ed",
+                  "prefix": "proof_photos_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "shipmentId"
+                  ],
+                  "name": "proof_photos_companyId_shipmentId_idx_259d433a",
+                  "prefix": "proof_photos_companyId_shipmentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "proof_photos_createdAt_idx_9575dbd7",
+                  "prefix": "proof_photos_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "shipmentId",
+                    "companyId"
+                  ],
+                  "name": "proof_photos_shipmentId_companyId_idx_ecb554d0",
+                  "prefix": "proof_photos_shipmentId_companyId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "companyId",
+                    "actorId",
+                    "idempotencyKey"
+                  ]
+                },
+                {
+                  "columns": [
+                    "storageKey"
+                  ]
+                },
+                {
+                  "columns": [
+                    "id",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
             "settlement_allocations": {
               "columns": {
                 "companyId": {
@@ -23210,10 +24238,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ed42caa1ae833d90997314dd57ad2c6f4905a8171a9c4d8a15195b5ef098038f"
+    "storageHash": "4e45c093a9ff8b206d2c29544db75af51ec204037d2e1eb833eb0a41913194eb"
   },
   "execution": {
-    "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",
+    "executionHash": "580d77a3b07148d6a2f067943d0828be1a8a887ae3d99fa385750531ed711e80",
     "mutations": {
       "defaults": [
         {
@@ -23369,6 +24397,17 @@
             "column": "id",
             "namespace": "public",
             "table": "company_plan_assignments"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "delivery_proofs"
           }
         },
         {
@@ -23885,6 +24924,17 @@
             "column": "id",
             "namespace": "public",
             "table": "proof_of_delivery"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "proof_photos"
           }
         },
         {

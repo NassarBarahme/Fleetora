@@ -74,6 +74,7 @@ import {
   releaseCustodyHold,
 } from './custody-hold.js';
 import { custodyView } from './custody-view.js';
+import { ProofsService } from '../proofs/proofs.service.js';
 import { companyCurrency } from './company-currency.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
@@ -141,7 +142,19 @@ export class ParcelOperationsRepository {
     @Optional()
     @Inject(ConfigService)
     private readonly config?: ConfigService,
+    /** OD-235: optional so a repository built without it shows no proof. */
+    @Optional()
+    @Inject(ProofsService)
+    private readonly proofs?: ProofsService,
   ) {}
+  /** OD-235: the decrypted delivery photo, for COMPANY_ADMIN and OPERATIONS (audited). */
+  async proofPhoto(actor: TokenPayload, id: string) {
+    const companyId = company(actor, 'viewProofs');
+    if (!this.proofs) throw new NotFoundException('Proof photo not found');
+    const parcel = await this.store.orm.Shipment.where({ companyId, id }).select('id').first();
+    if (!parcel) throw new NotFoundException('Parcel not found');
+    return this.proofs.staffPhoto(actor, companyId, id);
+  }
   /** OD-156: STAFF_COD_DELIVERY_ENFORCED, off unless exactly "true". */
   private codDeliveryEnforced() {
     return this.config?.get<string>('STAFF_COD_DELIVERY_ENFORCED') === 'true';
@@ -514,9 +527,15 @@ export class ParcelOperationsRepository {
     // OD-234: staff only, and only when relevant, so switch-off companies
     // without custody events see the same response as before.
     const custody = await custodyView(this.store.orm, parcel, events, actors);
+    // OD-235: proof metadata for COMPANY_ADMIN and OPERATIONS only, when one exists.
+    const proof =
+      this.proofs && capabilities(actor.role).viewProofs
+        ? await this.proofs.staffView(companyId, parcel.id)
+        : null;
     return {
       companyId,
       ...(custody ? { custody } : {}),
+      ...(proof ? { proof } : {}),
       parcel: wire(parcel),
       responsibleActor:
         (parcel.responsibleActorId && actors.get(parcel.responsibleActorId)) ||
