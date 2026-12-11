@@ -1202,3 +1202,29 @@ Verification (2026-12-10): the new spec failed 16 of 18 before the code (the two
 | OD-177 app config: after sign-in and on resume ≤ 5 min, in memory; semver; update gate below/equal/above, fail open on error, timeout and unknown version; store-link hook; Back consumed | `lib/features/app_config/` (`app_config.dart`, `semver.dart`, `update_required_page.dart`), `lib/core/app_info/app_version.dart`, `lib/app/app.dart`, `driver_shell.dart` | `test/app_config/app_config_test.dart` (semver 3, gate 4 + Back + fail open ×3 + store hook + cadence, 200% and TalkBack AR/EN) |
 | OD-177 COD flag false / true / unknown in Task details | `lib/features/tasks/task_details_page.dart` | `app_config_test.dart` "COD flag in Task details" (3) |
 | Core 0.8.0 `businessDateOf`, `addCalendarDays` | `packages/fleetora_core/lib/src/formatting/date_time.dart` | core `formatting_test.dart` "0.8.0 …" (2) |
+
+## OD-221 - Flaky BR-049 analytics test and ISO timestamps compared as text (`fix/flaky-br049-and-iso-sorts`, 2026-12-11)
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| Live analytics cutoff from PostgreSQL's clock in the snapshot statement; explicit historical `at` unchanged | `backend/src/modules/platform/platform-analytics.repository.ts` (`overview`, `databaseNow`) | `backend/test/company-details.auth-integration.spec.ts` "OD-221 the live cutoff is the database clock…" (app clock pinned an hour behind; failed before the fix), "BR-049 an unavailable plan aggregate…" 20 of 20 runs |
+| ISO instants compared exactly (fraction length, `Z` vs offset, microseconds); ties stable; invalid last | `frontend/lib/date-time.ts` (`instantKey`, `compareInstantsDesc`) | `frontend/features/plans/iso-instant-order.action.spec.ts` (5) |
+| Company History timeline newest first by instant | `frontend/features/companies/company-timeline-model.ts` | same spec, "company History timeline order" (2) |
+| Last payment by instant | `frontend/features/plans/subscription-view.ts` (`lastPayment`) | same spec, "last payment by instant"; existing `subscription-view.action.spec.ts` |
+
+Sweep for the same pattern (sorting or comparing timestamp strings), with verdicts:
+
+| Place | Verdict |
+| --- | --- |
+| `frontend/features/companies/company-timeline-model.ts` (sort by `at`) | **Fixed** (ISO text compared with `<`/`>`) |
+| `frontend/features/plans/subscription-view.ts` (`lastPayment`, `createdAt >`) | **Fixed** |
+| `frontend/features/companies/company-quick-actions-model.ts` (`extendCheck`, `endsOn <`/`<=`) | Safe: `YYYY-MM-DD` calendar dates, fixed width |
+| `frontend/features/plans/subscription-view.ts` (`daysBetween`) | Safe: numeric `Date.UTC` of `YYYY-MM-DD` |
+| `frontend/features/fleet/components/fleet-preview.tsx` (latest location via `Date.parse`) | Safe: numeric instants (millisecond display) |
+| `frontend/features/fleet/fleet-connection.ts` (`time < serverTime`) | Safe: numbers from `Date.parse` |
+| `frontend/features/fleet/fleet-display.ts`, `frontend/features/operations/components/operations-dashboard.tsx` (`receivedAt`) | Safe: numbers |
+| `backend/src/modules/companies/company-history.ts` | Safe: `Temporal.Instant.compare` (OD-152) |
+| `backend/src/modules/fleet/telemetry-policy.ts`, `fleet-tickets.service.ts` | Safe: epoch numbers |
+| Backend SQL orderings and filters (audit log, history, driver history, analytics) | Safe: `timestamptz` compared in PostgreSQL; `to_char` output is display only |
+| Other `.sort`/`localeCompare` in both apps (names, ids, keys, severity) | Not timestamps |
+
