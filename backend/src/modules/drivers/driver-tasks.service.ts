@@ -59,6 +59,11 @@ export class DriverTasksService {
     };
   }
 
+  /** The same resolution for other driver reads (custody pending list, OD-230). */
+  driverOf(actor: TokenPayload) {
+    return this.driver(actor);
+  }
+
   async tasks(actor: TokenPayload, query: DriverTasksQueryDto) {
     const { companyId, workerId } = await this.driver(actor);
     const { rows, total } = await this.repository.tasks(

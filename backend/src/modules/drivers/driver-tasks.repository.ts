@@ -15,6 +15,8 @@ import {
   FOLD_TO,
 } from '../platform-audit/audit-search.js';
 import type { BusinessWindow } from './driver-history-range.js';
+import type { ParcelTransaction } from '../parcels/parcel-store.js';
+import type { CustodyTrackingInput } from './driver-custody-input.js';
 
 /** Spaces and dashes are ignored in tracking numbers on both sides (v1.1 search). */
 const TRACKING_SEPARATORS = '[[:space:]\u2010-\u2015-]';
@@ -94,6 +96,91 @@ export class DriverTasksRepository {
       rows: ids.flatMap((id) => byId.get(id) ?? []),
       total: ordered?.total ?? 0,
     };
+  }
+
+  /**
+   * OD-230: this driver's parcels waiting for a receipt confirmation: assigned
+   * to the driver's Worker, in a status start-delivery accepts (ASSIGNED,
+   * FAILED_DELIVERY) and not in DRIVER custody. The OD-136 order and paging of
+   * the tasks list, in two queries whatever the page size.
+   */
+  async pendingCustody(
+    companyId: string,
+    workerId: string,
+    page: number,
+    pageSize: number,
+  ) {
+    const [ordered] = await this.prisma.db.runtime().query(
+      this.prisma.db.raw.sql`WITH open AS (
+          SELECT id, "createdAt",
+            CASE priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END AS rank
+          FROM shipments
+          WHERE "companyId"=${companyId} AND "workerId"=${workerId}
+            AND status IN ('ASSIGNED', 'FAILED_DELIVERY') AND custody <> 'DRIVER'
+        ), page AS (
+          SELECT id, rank, "createdAt" FROM open
+          ORDER BY rank, "createdAt", id
+          LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+        )
+        SELECT (SELECT count(*)::int FROM open) AS total,
+          COALESCE((SELECT json_agg(id ORDER BY rank, "createdAt", id) FROM page), '[]'::json) AS ids`
+        .returnsRow({ total: 'pg/int4@1', ids: 'pg/json@1' })
+        .build(),
+    );
+    const ids = pagedIds(ordered?.ids);
+    if (!ids.length) return { rows: [], total: ordered?.total ?? 0 };
+    const rows = await this.orm.Shipment.where({ companyId, workerId })
+      .where((shipment) => shipment.id.in(ids))
+      .select(
+        'id',
+        'trackingNumber',
+        'status',
+        'priority',
+        'recipientName',
+        'destinationLocality',
+        'destinationArea',
+        'pieces',
+        'revision',
+      )
+      .all();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return {
+      rows: ids.flatMap((id) => byId.get(id) ?? []),
+      total: ordered?.total ?? 0,
+    };
+  }
+
+  /**
+   * OD-230: the id of this driver's parcel with this tracking number, inside
+   * the caller's transaction. A 10-digit number matches exactly; a legacy
+   * reference matches the stored value folded without spaces and dashes, upper
+   * case, and only when exactly one of the driver's parcels matches.
+   */
+  async custodyParcelId(
+    tx: ParcelTransaction,
+    companyId: string,
+    workerId: string,
+    input: CustodyTrackingInput,
+  ): Promise<string | null> {
+    if (input.kind === 'NUMBER') {
+      const row = await tx.orm.public.Shipment.where({
+        companyId,
+        workerId,
+        trackingNumber: input.value,
+      })
+        .select('id')
+        .first();
+      return row?.id ?? null;
+    }
+    const rows = await tx.query(
+      this.prisma.db.raw.sql`SELECT id FROM shipments
+        WHERE "companyId"=${companyId} AND "workerId"=${workerId}
+          AND upper(regexp_replace(coalesce("trackingNumber", ''), ${TRACKING_SEPARATORS}, '', 'g'))=${input.value}
+        LIMIT 2`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    return rows.length === 1 ? (rows[0]?.id ?? null) : null;
   }
 
   /**

@@ -247,7 +247,7 @@ export class DriverParcelService {
           },
         );
         if (!gate.decision.allowed) throw new UnauthorizedException();
-        const workerId = await this.activeDriver(tx, actor, companyId);
+        const workerId = await lockActiveDriver(this.prisma, tx, actor, companyId);
         // OD-144: the key is checked before the revision, so a retry of a
         // write that succeeded replays it instead of conflicting.
         if (idempotency && (await replays(tx, companyId, idempotency))) return;
@@ -270,6 +270,17 @@ export class DriverParcelService {
           throw new ConflictException({
             message: 'This action is not allowed for the parcel status',
             code: 'INVALID_TRANSITION',
+          });
+        // OD-232: with the company switch on, start-delivery needs the custody the
+        // driver confirmed (or an admin override); off keeps OD-116 exactly.
+        if (
+          action === 'start-delivery' &&
+          gate.company?.requireCustodyBeforeStart &&
+          parcel.custody !== 'DRIVER'
+        )
+          throw new ConflictException({
+            message: 'Confirm receipt of this parcel before starting delivery',
+            code: 'CUSTODY_REQUIRED',
           });
         const resultId = await perform(tx, parcel);
         if (idempotency && typeof resultId === 'string')
@@ -307,58 +318,60 @@ export class DriverParcelService {
     }
     return this.reads.parcel(actor, id);
   }
-
-  /**
-   * Re-reads the persisted identity under its row lock: an active DRIVER user of
-   * this company on the current session, with its driver account and Worker.
-   * Offboarded is fully denied; suspended is read-only (OD-118).
-   */
-  private async activeDriver(
-    tx: ParcelTransaction,
-    actor: TokenPayload,
-    companyId: string,
-  ) {
-    await tx.execute(
-      this.prisma.db.raw
-        .sql`SELECT "id" FROM "users" WHERE "id"=${actor.sub} FOR UPDATE`
-        .affectedCount()
-        .build(),
-    );
-    const user = await tx.orm.public.User.where({ id: actor.sub })
-      .select('role', 'companyId', 'isActive', 'authVersion')
-      .first();
-    if (
-      !user?.isActive ||
-      user.role !== 'DRIVER' ||
-      user.companyId !== companyId ||
-      user.authVersion !== actor.sessionVersion
-    )
-      throw new UnauthorizedException();
-    const account = await tx.orm.public.DriverAccount.where({
-      userId: actor.sub,
-      companyId,
-    })
-      .select('workerId')
-      .include('worker', (worker) =>
-        worker.where({ companyId }).select('id', 'status', 'offboardedAt'),
-      )
-      .first();
-    if (!account?.worker) throw new UnauthorizedException();
-    if (account.worker.offboardedAt)
-      throw new ForbiddenException({
-        message: 'Driver offboarded',
-        code: 'DRIVER_OFFBOARDED',
-      });
-    if (account.worker.status === 'SUSPENDED')
-      throw new ForbiddenException({
-        message: 'Driver suspended',
-        code: 'DRIVER_SUSPENDED',
-      });
-    return account.worker.id;
-  }
 }
 
-function databaseConflict(error: unknown) {
+/**
+ * Re-reads the persisted identity under its row lock: an active DRIVER user of
+ * this company on the current session, with its driver account and Worker.
+ * Offboarded is fully denied; suspended is read-only (OD-118).
+ * Shared by every driver write (v1 actions, custody confirmation).
+ */
+export async function lockActiveDriver(
+  prisma: PrismaService,
+  tx: ParcelTransaction,
+  actor: TokenPayload,
+  companyId: string,
+) {
+  await tx.execute(
+    prisma.db.raw
+      .sql`SELECT "id" FROM "users" WHERE "id"=${actor.sub} FOR UPDATE`
+      .affectedCount()
+      .build(),
+  );
+  const user = await tx.orm.public.User.where({ id: actor.sub })
+    .select('role', 'companyId', 'isActive', 'authVersion')
+    .first();
+  if (
+    !user?.isActive ||
+    user.role !== 'DRIVER' ||
+    user.companyId !== companyId ||
+    user.authVersion !== actor.sessionVersion
+  )
+    throw new UnauthorizedException();
+  const account = await tx.orm.public.DriverAccount.where({
+    userId: actor.sub,
+    companyId,
+  })
+    .select('workerId')
+    .include('worker', (worker) =>
+      worker.where({ companyId }).select('id', 'status', 'offboardedAt'),
+    )
+    .first();
+  if (!account?.worker) throw new UnauthorizedException();
+  if (account.worker.offboardedAt)
+    throw new ForbiddenException({
+      message: 'Driver offboarded',
+      code: 'DRIVER_OFFBOARDED',
+    });
+  if (account.worker.status === 'SUSPENDED')
+    throw new ForbiddenException({
+      message: 'Driver suspended',
+      code: 'DRIVER_SUSPENDED',
+    });
+  return account.worker.id;
+}
+
+export function databaseConflict(error: unknown) {
   if (!error || typeof error !== 'object') return false;
   return (
     ('code' in error && DB_CONFLICTS.includes(String(error.code))) ||

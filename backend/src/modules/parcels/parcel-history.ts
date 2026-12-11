@@ -43,6 +43,8 @@ export type HistoryRow = {
   note: string | null;
   custody: string | null;
   locationLabel: string | null;
+  /** OD-230/OD-231: MANUAL, SCAN or ADMIN_OVERRIDE on custody confirmations. */
+  source?: string | null;
   occurredAt: unknown;
 };
 export type ParcelHistoryItem = {
@@ -54,6 +56,8 @@ export type ParcelHistoryItem = {
   toStatus: string | null;
   custody: string | null;
   locationLabel: string | null;
+  /** OD-230/OD-231: how a custody confirmation was made; null for other events. */
+  source: string | null;
   /** null means the event was recorded by the system or an unknown actor. */
   actor: HistoryActor | null;
   oldWorkerName: string | null;
@@ -198,6 +202,7 @@ export function presentHistory(
     toStatus: row.toStatus,
     custody: row.custody,
     locationLabel: row.locationLabel,
+    source: row.source ?? null,
     actor: (row.actorId && actors.get(row.actorId)) || null,
     oldWorkerName: row.oldWorkerName,
     newWorkerName: row.newWorkerName,

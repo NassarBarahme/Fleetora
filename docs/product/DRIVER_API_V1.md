@@ -273,6 +273,7 @@ Arabic-Indic and Persian digits are read as Latin digits. A tracking or phone ma
 
 - Versions come from `DRIVER_APP_MIN_VERSION_ANDROID`, `DRIVER_APP_MIN_VERSION_IOS`, `DRIVER_APP_LATEST_VERSION_ANDROID`, `DRIVER_APP_LATEST_VERSION_IOS` (semantic versions, build metadata allowed; empty or missing = `null`, meaning no minimum / unknown latest). A value that is not a semantic version, or a minimum above the latest, stops the backend at startup with the variable's name.
 - `flags.codDeliveryEnabled` is `DRIVER_COD_DELIVERY_ENABLED` exactly as the delivered endpoint reads it (OD-147), read on every request. `locationSharingEnabled` is not returned: no such server flag exists.
+- `flags.requireCustodyBeforeStart` (additive, §10): the signed-in driver's own company switch, from the token's company. `false` unless the company admin turned it on. Old apps ignore it.
 - Enforcement is in the app only and soft: no endpoint refuses an old app because of its version.
 
 ### 9.5 v1.1 error codes
@@ -282,3 +283,85 @@ Arabic-Indic and Persian digits are read as Latin digits. A tracking or phone ma
 | `HISTORY_RANGE_TOO_LARGE` | 400 | The history range is more than 90 days; `details: { maxDays: 90 }` |
 | `INVALID_DATE_RANGE` | 400 | `from` is after `to` |
 | `INVALID_DATE` | 400 | A `YYYY-MM-DD` value that is not a calendar date |
+
+## 10. v1.1 custody confirmation — Available (`feature/custody-backend`)
+
+Additive only (OD-229..OD-232). Every v1 and v1.1 endpoint and shape above is unchanged; `GET /driver/tasks` and `GET /driver/parcels/:id` gain no field. An app built before this change keeps working exactly as today while the company switch is off.
+
+"Confirmed custody" is `custody = DRIVER` on a parcel assigned to the driver (OD-03: custody moves only when the receiver confirms). A parcel is **waiting for receipt** when it is assigned to the driver, its status is `ASSIGNED` or `FAILED_DELIVERY`, and it is not in DRIVER custody. Confirming moves custody to DRIVER, keeps the status and adds 1 to `revision`. The history gets one `PHYSICAL_RECEIPT_CONFIRMED` row with the driver, the server instant and `source` (`MANUAL`; `SCAN` is reserved for the camera scanner).
+
+Rules for every endpoint below: signed-in driver only (staff 403 `DRIVER_REQUIRED`, revoked 401, offboarded 403 `DRIVER_OFFBOARDED`). Only the driver's own parcels in the token's company. No headquarters or warehouse address is returned (OD-38). No rate limit, like the v1 task actions; a batch has at most 25 items.
+
+### 10.1 Waiting for receipt — `GET /driver/custody/pending`
+
+Query: `page` (default 1), `pageSize` (1..100, default 50). Order: priority (URGENT, HIGH, NORMAL), then created, then id (OD-136). Suspended drivers may read it (OD-118).
+
+`200 data`: `{ items: PendingItem[], total, page, pageSize }`. `PendingItem`: `parcelId`, `trackingNumber` (as stored, any format), `status` (`ASSIGNED` \| `FAILED_DELIVERY`), `priority`, `recipientName`, `destinationLocality`, `destinationArea`, `pieces`, `revision`. No phone, street, coordinates, money or merchant.
+
+```json
+{ "items": [{ "parcelId": "…", "trackingNumber": "5448604107", "status": "ASSIGNED", "priority": "URGENT",
+  "recipientName": "سارة", "destinationLocality": "Nablus", "destinationArea": "Rafidia", "pieces": 1, "revision": 3 }],
+  "total": 1, "page": 1, "pageSize": 50 }
+```
+
+### 10.2 Tracking number input
+
+The server reads the number the driver typed (or, later, scanned):
+
+- Arabic-Indic and Persian digits become Latin digits. Spaces and dashes are ignored. Case is ignored.
+- Digits only: a valid number has 10 digits, a first digit from 1 to 9, and a correct Luhn check digit (OD-27). `544 860 4107`, `544-860-4107` and `5448604107` are the same number.
+- Otherwise a legacy reference: `FL-` followed by letters and digits (OD-168). `fl 19f4` matches the stored `FL-19F4`.
+- Anything else is `INVALID_NUMBER`, and nothing is looked up.
+
+### 10.3 Confirm one — `POST /driver/custody/confirm`
+
+Body: `{ "trackingNumber": string (max 64), "revision"?: integer ≥ 1, "source"?: "MANUAL" | "SCAN" }` (default `MANUAL`). When `revision` is sent, a stale value is a conflict.
+
+| Result | HTTP | `code` | When |
+| --- | --- | --- | --- |
+| `CONFIRMED` | 200 | — | Custody moved to the driver now |
+| `ALREADY_CONFIRMED` | 200 | — | The driver already holds it. A replay returns this, even with the old `revision`, and writes nothing |
+| `INVALID_NUMBER` | 400 | `INVALID_NUMBER` | §10.2 |
+| `NOT_FOUND_OR_NOT_YOURS` | 404 | `NOT_FOUND_OR_NOT_YOURS` | No parcel of this driver has that number. Another driver's, another company's, an unassigned and a non-existent parcel give the same body |
+| `NOT_READY` | 409 | `NOT_READY` | The driver's parcel is in a status that cannot be received (for example DELIVERED) |
+| `REVISION_CONFLICT` | 409 | `REVISION_CONFLICT` | `revision` is stale |
+
+Plus 403 `DRIVER_SUSPENDED` for a suspended driver (OD-118); nothing changes.
+
+`200 data`: `{ "result": "CONFIRMED", "trackingNumber": "5448604107", "parcelId": "…", "revision": 4 }`. `trackingNumber` is the stored form.
+
+### 10.4 Confirm several — `POST /driver/custody/confirm-batch`
+
+Body: `{ "items": [{ "trackingNumber": string, "revision"?: integer }] (1..25), "source"?: "MANUAL" | "SCAN" }`. More than 25, none, or a non-string number is 400 for the whole request. Items are decided in order in one transaction; a number repeated in the same batch is `ALREADY_CONFIRMED` the second time.
+
+`200 data`: `{ results: [{ trackingNumber, result, parcelId, revision }], confirmed }`. There is one result per item, in the request's order. `result` is one of the values in §10.3. For `NOT_FOUND_OR_NOT_YOURS` and `INVALID_NUMBER`, `trackingNumber` echoes the trimmed input, and `parcelId` and `revision` are `null`. Otherwise `trackingNumber` is the stored number and `revision` is the parcel's current revision. `confirmed` counts the `CONFIRMED` results.
+
+```json
+{ "results": [
+  { "trackingNumber": "5448604107", "result": "CONFIRMED", "parcelId": "…", "revision": 4 },
+  { "trackingNumber": "544 860 4108", "result": "INVALID_NUMBER", "parcelId": null, "revision": null },
+  { "trackingNumber": "1234567897", "result": "NOT_FOUND_OR_NOT_YOURS", "parcelId": null, "revision": null }],
+  "confirmed": 1 }
+```
+
+### 10.5 Company switch and start-delivery
+
+`companies.requireCustodyBeforeStart`, default `false` (OD-232). The driver reads it in `GET /driver/app-config` `flags.requireCustodyBeforeStart` (private cache of 5 minutes, so the server decides in any case).
+
+- `false`: `start-delivery` is exactly as in §3.3. The driver's tap counts as receipt (OD-116).
+- `true`: `start-delivery` on a parcel not in DRIVER custody returns 409 `CUSTODY_REQUIRED` and nothing changes. The status check runs first, so `INVALID_TRANSITION` still wins. After a confirmation (§10.3, or an admin override) the same call succeeds. A FAILED_DELIVERY parcel the driver still holds restarts without a new confirmation.
+
+Staff (no UI yet):
+
+- `PATCH /company/settings/custody` `{ "revision", "requireCustodyBeforeStart": true | false }`, with the `x-fleetora-company-context` header: COMPANY_ADMIN only, audited. `GET /company/profile` returns `requireCustodyBeforeStart`.
+- `POST /parcels/:id/custody-override` `{ "revision", "reason": 1..500 characters }`: COMPANY_ADMIN only (OD-231). Same states as a driver confirmation. It writes a `CUSTODY_RECORDED` history row with the reason and `source: ADMIN_OVERRIDE`.
+
+### 10.6 Custody error codes
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `INVALID_NUMBER` | 400 | The tracking number is not a valid 10-digit number or `FL-` reference (§10.2) |
+| `NOT_FOUND_OR_NOT_YOURS` | 404 | No parcel of this driver has that number; never says whether it exists elsewhere |
+| `NOT_READY` | 409 | The driver's parcel cannot be received in its status |
+| `REVISION_CONFLICT` | 409 | As in §5 |
+| `CUSTODY_REQUIRED` | 409 | `start-delivery` with the company switch on and no confirmed custody |

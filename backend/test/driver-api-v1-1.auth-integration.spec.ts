@@ -564,10 +564,11 @@ describe('Driver API v1.1 (history, search, day summary, app config) on disposab
       expect(response.body.data).toEqual({
         android: { minSupportedVersion: '1.2.0', latestVersion: '1.4.0+12' },
         ios: { minSupportedVersion: null, latestVersion: null },
-        flags: { codDeliveryEnabled: false },
+        // OD-232 adds the company custody switch (additive; default off).
+        flags: { codDeliveryEnabled: false, requireCustodyBeforeStart: false },
       });
       config.set('DRIVER_COD_DELIVERY_ENABLED', 'true');
-      expect((await get('/driver/app-config', me.token).expect(200)).body.data.flags).toEqual({ codDeliveryEnabled: true });
+      expect((await get('/driver/app-config', me.token).expect(200)).body.data.flags).toEqual({ codDeliveryEnabled: true, requireCustodyBeforeStart: false });
     });
 
     it('is readable while suspended or offboarded; staff 403; revoked 401', async () => {
