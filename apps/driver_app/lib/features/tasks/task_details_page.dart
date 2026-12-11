@@ -265,14 +265,23 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
 
     final label = tr('action_deliver');
     final amount = ltrIsolate(formatMoney(task.amountToCollect, task.currency));
+    // DRIVER_BACKLOG 21 (OD-228): TalkBack reads the amount with the
+    // currency's name ("5.250 Jordanian dinars"), not its sign or code.
+    final spokenAmount = moneySemantics(
+      context,
+      task.amountToCollect,
+      task.currency,
+    );
+    String consequence(String amountText) => withParcelNumber(
+      tr('action_deliverCodConsequence').replaceAll('AMOUNT', amountText),
+      task.trackingNumber,
+      tr,
+    );
     final confirmed = await showConfirmDialog(
       context,
       title: label,
-      consequence: withParcelNumber(
-        tr('action_deliverCodConsequence').replaceAll('AMOUNT', amount),
-        task.trackingNumber,
-        tr,
-      ),
+      consequence: consequence(amount),
+      consequenceSemanticsLabel: consequence(spokenAmount),
       confirmLabel: label,
       cancelLabel: tr('cancel'),
       // The core dialog runs it once, even for two taps in one frame (0.6.0).

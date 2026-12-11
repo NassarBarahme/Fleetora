@@ -1,4 +1,8 @@
+import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../errors/error_reporter.dart';
 
 /// OD-162: removes personal and secret data from text before it is logged:
 /// tokens (JWTs, `Bearer`, token fields), phone numbers, e-mail addresses,
@@ -76,32 +80,113 @@ const _sensitiveKeys = [
   'heading',
 ];
 
-/// Writes [error] to the log (OD-162). Release: one redacted line, no stack
-/// trace. Debug and profile: the redacted message and the stack trace.
+/// [redact] plus tracking numbers (OD-227), for text that may leave the
+/// phone through an [ErrorReporter]: the local log keeps tracking numbers
+/// for support (OD-162), a report never does. Matches the canonical ten
+/// digits and the grouped display form ("100 000 0007", OD-27).
+String redactForReport(String text) => redact(text).replaceAll(
+  RegExp(r'(?<![\d.])[1-9]\d{2}[  ]?\d{3}[  ]?\d{4}(?![\d.])'),
+  '[tracking]',
+);
+
+/// The reporter the global handlers use; [installErrorReporting] sets it.
+ErrorReporter _reporter = const NoopErrorReporter();
+
+/// Writes [error] to the log (OD-162) and hands a redacted [ErrorReport] to
+/// [reporter] (OD-227; the no-op default sends nothing). Release: one
+/// redacted line, no stack trace. Debug and profile: the redacted message
+/// and the stack trace. A failing reporter never breaks error handling.
 void reportError(
   Object error,
   StackTrace? stack, {
   bool release = kReleaseMode,
   void Function(String line) sink = _debugSink,
+  ErrorReporter? reporter,
+  String source = 'flutter',
 }) {
   final message = redact(error.toString());
   if (release) {
     sink('Fleetora error: ${error.runtimeType}: $message');
-    return;
+  } else {
+    sink('Fleetora error: $message');
+    if (stack != null) sink(redact(stack.toString()));
   }
-  sink('Fleetora error: $message');
-  if (stack != null) sink(redact(stack.toString()));
+  try {
+    (reporter ?? _reporter).report(
+      errorReportOf(error, stack, source: source, release: release),
+    );
+  } on Object {
+    // The reporter is optional plumbing: its failure is not the app's.
+  }
 }
 
 void _debugSink(String line) => debugPrint(line);
 
 /// Routes framework and uncaught errors through [reportError], so nothing
-/// sensitive reaches logcat from Flutter's default handlers.
-void installErrorReporting() {
-  FlutterError.onError = (details) =>
-      reportError(details.exception, details.stack);
+/// sensitive reaches logcat or [reporter] from Flutter's default handlers.
+/// A widget that fails to build shows [calmErrorWidget] in profile and
+/// release builds; debug keeps Flutter's red screen for developers.
+void installErrorReporting({
+  ErrorReporter reporter = const NoopErrorReporter(),
+  void Function(String line) sink = _debugSink,
+  bool release = kReleaseMode,
+  bool calmErrors = !kDebugMode,
+}) {
+  _reporter = reporter;
+  FlutterError.onError = (details) => reportError(
+    details.exception,
+    details.stack,
+    release: release,
+    sink: sink,
+    reporter: reporter,
+  );
   PlatformDispatcher.instance.onError = (error, stack) {
-    reportError(error, stack);
+    reportError(
+      error,
+      stack,
+      release: release,
+      sink: sink,
+      reporter: reporter,
+      source: 'platform',
+    );
     return true;
   };
+  if (calmErrors) ErrorWidget.builder = calmErrorWidget;
 }
+
+/// What replaces a widget that failed to build (OD-227): a calm message in
+/// both languages, never the error text. It has no context of its own, so
+/// it carries its own direction and style.
+Widget calmErrorWidget(FlutterErrorDetails details) => const ColoredBox(
+  color: FleetoraColors.background,
+  child: Center(
+    child: Padding(
+      padding: EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'حدث خطأ. ارجع وحاول مرة أخرى.',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: _calmStyle,
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Something went wrong. Go back and try again.',
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            style: _calmStyle,
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
+const _calmStyle = TextStyle(
+  color: FleetoraColors.navy,
+  fontSize: 16,
+  height: 1.5,
+  decoration: TextDecoration.none,
+);

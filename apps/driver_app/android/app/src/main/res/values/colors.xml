@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OD-224: the core theme tokens used by the launcher icon and the splash
+     (FleetoraColors.navy, .amber, .background). Kept equal to the Dart
+     tokens by test/release/release_readiness_test.dart. -->
+<resources>
+    <color name="fleetora_navy">#0B1F33</color>
+    <color name="fleetora_amber">#F5A524</color>
+    <color name="fleetora_background">#F5F7FA</color>
+</resources>

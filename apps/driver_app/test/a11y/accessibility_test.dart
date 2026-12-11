@@ -182,9 +182,10 @@ void main() {
         await tester.tap(find.text(ar ? 'تأكيد التسليم' : 'Confirm delivery'));
         await tester.pumpAndSettle();
         await expectAccessible(tester, 'COD dialog', dialog: true);
-        // The core dialog reads its text as shown ("117 ₪"): naming the
-        // currency there needs a core change (reported, not done here).
-        expect(_labels(tester), contains(contains('117 ₪')));
+        // OD-228 (DRIVER_BACKLOG 21): the amount is read with the
+        // currency's name, never its sign.
+        expect(_labels(tester), contains(contains(ar ? '117 شيكل' : '117 shekels')));
+        expect(_labels(tester), isNot(contains(contains('₪'))));
         await tester.tap(find.text(ar ? 'إلغاء' : 'Cancel'));
         await tester.pumpAndSettle();
 

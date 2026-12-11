@@ -451,7 +451,7 @@ Settings › System › Languages: العربية; Settings › Accessibility �
 4. **Task details:** "رجوع" (Android reads the back button's name twice by design), "تفاصيل المهمة، عنوان", the tracking number digit by digit, "نسخ رقم التتبع، زر", "الحالة: …", Call recipient and Open in maps; then "المستلم، عنوان" before "اسم المستلم، …", "هاتف المستلم، 059 912 3456", "اتصال على …، زر"; the address, COD ("117 شيكل"), parcel and attempts sections the same way, each header first.
 5. **Start delivery (ASSIGNED):** double-tap Start delivery. Expected: the dialog is announced ("تنبيه" and the title), focus on "إلغاء". Confirm. Expected: the dialog closes and the toast "بدأ التوصيل." is read once; its "إغلاق" button is reachable.
 6. **Confirm delivery without COD:** the same as step 5 with "تأكيد التسليم"; the result toast is read once.
-7. **COD dialog:** on the COD parcel double-tap "تأكيد التسليم". Expected: the text "حصّل … نقدًا…" is readable. Known gap: inside this dialog the amount is read as shown ("117 ₪", or "JOD" as letters), DRIVER_BACKLOG 21. Turn on airplane mode and confirm: the error "We couldn't confirm the delivery was saved…" is read once without moving focus. Airplane mode off, Cancel.
+7. **COD dialog:** on the COD parcel double-tap "تأكيد التسليم". Expected: the text "حصّل … نقدًا…" is readable. The amount is read with the currency's name ("117 شيكل", "5.250 دينار أردني"), not "₪" or "JOD" (OD-228, DRIVER_BACKLOG 21 closed). Turn on airplane mode and confirm: the error "We couldn't confirm the delivery was saved…" is read once without moving focus. Airplane mode off, Cancel.
 8. **Record failed delivery:** the sheet's title is a header, each reason is a radio button with its state, the note field has its label, Cancel and Record are buttons. Submit a reason: the toast is read once.
 9. **Profile:** name, phone, status, then "مشاركة الموقع: متوقفة" before "لا يُرسَل موقعك.", the share button, "English" in an English voice, Log out.
 10. Repeat steps 2 and 4 in English: the same order, "Status: Out for delivery", "117 shekels", "Tracking number 1 0 0 …".
@@ -551,3 +551,29 @@ Prerequisites: the backend of `feature/driver-api-v1-1` (merged first) with its 
 
 1. Set `DRIVER_COD_DELIVERY_ENABLED=false` for the local backend (not committed) and restart; sign in again (or wait 5 minutes and resume).
 2. Open an OUT_FOR_DELIVERY parcel with an amount to collect: the COD section shows "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة.", Confirm delivery is disabled with the same reason, Record failed delivery works. Set the flag back to true and restart: unchanged behavior after the next config read.
+
+## Driver app release readiness (`feature/driver-app-release-readiness`, OD-222..OD-228)
+
+Builds and commands: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md). Run A and B on every flavor build you hand out; run C on the store candidate before upload.
+
+### A. Flavors and icon (any debug build)
+
+1. Install the dev, staging and prod debug APKs on one phone: three apps side by side, labeled "فليتورا سائق (تطوير)", "فليتورا سائق (تجريبي)" and "فليتورا سائق" with the phone in Arabic, and "Fleetora Driver (Dev)", "(Staging)", "Fleetora Driver" in English.
+2. Each shows the navy icon with the amber pin, whole under the phone's icon shape. On Android 13+ with themed icons on, the pin follows the wallpaper colors.
+3. Cold start: Android 12+ shows the navy splash with the pin; older phones show the navy launch screen with the pin; then the app appears without a white or black flash.
+4. Profile: the version row shows the version and the build number given to the build (for example "0.1.0 (7)").
+
+### B. Configuration screen
+
+1. Build staging (profile or release) without `config/staging.json` filled in (empty `API_BASE_URL`): the app opens on "التطبيق غير مُعدّ بعد" with the explanation, no crash, no network request; the language button switches to "The app is not set up yet". No developer hint in a release build.
+
+### C. Release smoke test (prod release build, real phone, real backend)
+
+1. Sign in with a driver of a test company; Tasks loads.
+2. Open a task: details, the map preview and the tracking number show. Tap the phone number: the dialer opens with it. Tap "Open in maps": the maps app opens on the address.
+3. Start delivery on an ASSIGNED parcel; record a failed delivery with a note on another; confirm delivery on one without COD.
+4. Turn on location sharing: allow location while in use and notifications; the "sharing location" notification shows; turn the screen off for 2 minutes: the company's live map keeps updating; turn sharing off: the notification goes away.
+5. History and the day summary show today's outcomes; search finds a task by its last phone digits.
+6. Recent apps: the thumbnail is blank; a screenshot is refused or black (FLAG_SECURE).
+7. Sign out: the sign-in screen shows; reopening the app does not show the previous driver's data.
+8. `adb logcat` while doing 1–7 shows no token, phone number or tracking number from the app.

@@ -1,0 +1,8 @@
+# EXAMPLE ONLY (OD-225). Every value below is a fake placeholder.
+# The real file lives OUTSIDE Git, in a protected folder; point the build at it:
+#   $env:FLEETORA_ANDROID_KEY_PROPERTIES = 'D:\secure\fleetora\driver-upload.properties'
+# A release build refuses to start without it. See docs/product/DRIVER_APP_RELEASE.md.
+storeFile=EXAMPLE-absolute-path-to-upload-keystore.jks
+storePassword=EXAMPLE-not-a-real-password
+keyAlias=EXAMPLE-upload
+keyPassword=EXAMPLE-not-a-real-password

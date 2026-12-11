@@ -10,10 +10,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- OD-225: MapLibre declares Wi-Fi state, but no code the app runs uses
+         it (no MapLibre class reads WifiManager; geolocator's Wi-Fi lock is
+         off in location_source.dart). ACCESS_NETWORK_STATE, which MapLibre's
+         connectivity receiver needs, stays. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE"
+        tools:node="remove" />
     <!-- OD-162: no backup or device transfer of app data; HTTPS only. Only the
          debug network security config allows cleartext, to the local machine. -->
     <application
-        android:label="Fleetora Driver"
+        android:label="@string/app_name"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:networkSecurityConfig="@xml/network_security_config"

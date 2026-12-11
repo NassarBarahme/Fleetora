@@ -1228,3 +1228,22 @@ Sweep for the same pattern (sorting or comparing timestamp strings), with verdic
 | Backend SQL orderings and filters (audit log, history, driver history, analytics) | Safe: `timestamptz` compared in PostgreSQL; `to_char` output is display only |
 | Other `.sort`/`localeCompare` in both apps (names, ids, keys, severity) | Not timestamps |
 
+
+## OD-222..OD-228 - Driver app release readiness (`feature/driver-app-release-readiness`, 2026-12-11)
+
+Android only; iOS out of scope. Guide: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md).
+
+| Rule | Implementation | Tests |
+| --- | --- | --- |
+| OD-222 flavors dev/staging/prod, prod id unchanged, suffixes, labels EN/AR per flavor | `apps/driver_app/android/app/build.gradle.kts` (`productFlavors`), `android/app/src/{main,dev,staging}/res/values{,-ar}/strings.xml`, `AndroidManifest.xml` (`@string/app_name`) | `test/release/release_readiness_test.dart` "OD-222 flavors" (3); built APKs checked with `aapt2 dump badging` (ids, labels) |
+| OD-222 per-flavor dart-defines, examples committed, real files ignored, no invented URL | `apps/driver_app/config/*.example.json`, `apps/driver_app/.gitignore` | `release_readiness_test.dart` "config examples …" |
+| OD-222 calm configuration screen (empty, invalid or http URL outside debug), AR/EN, no request, no crash | `lib/app/app.dart` (`ConfigurationErrorPage`), `l10n/translations.json` (`configuration*`) | `test/security/release_config_test.dart` (8, of which 5 new) |
+| OD-223 versioning: semver name, build number from `--build-number`, next-number scripts, CI run number | `pubspec.yaml`, `build.gradle.kts`, `tools/driver_version.ps1`, `tools/driver_version.sh`, `.github/workflows/ci.yml` | `release_readiness_test.dart` "OD-223"; both scripts run on 0, 41, the limit and invalid inputs; dev/staging/prod APKs with `--build-number=7` report `0.1.0` / `7` |
+| OD-224 adaptive icon (navy, amber pin, monochrome), legacy PNGs, Android 12+ splash and earlier launch screen, tokens from `FleetoraColors` | `tools/driver_brand_assets.py`, `android/app/src/main/res/` (`drawable/ic_launcher_*`, `mipmap-*`, `values*/styles.xml`, `values/colors.xml`, `drawable/launch_background.xml`) | `release_readiness_test.dart` "OD-224 brand assets" (3); previews rendered at 48/96/192 px |
+| OD-225 R8 + resource shrinking on release, keep rules; not on profile | `build.gradle.kts`, `android/app/proguard-rules.pro` | `release_readiness_test.dart` "release shrinks …"; unsigned local release build: R8 mapping keeps every plugin entry class |
+| OD-225 permission audit, `ACCESS_WIFI_STATE` removed | `android/app/src/main/AndroidManifest.xml` | `test/security/android_manifest_test.dart` "OD-225 …"; merged manifest of the profile build |
+| OD-225 signing plumbing: refusal kept, example file, ignores | `android/key.properties.example`, `android/.gitignore` | `release_readiness_test.dart` "release keeps refusing …", "key.properties.example …" |
+| OD-226 CI job `driver-app` "Driver app (analyze, test, dev debug APK)" | `.github/workflows/ci.yml` | its commands run locally as written |
+| OD-227 `ErrorReporter` seam, no-op default, `redactForReport` (tokens, phones, tracking numbers), calm error widget | `lib/core/errors/error_reporter.dart`, `lib/core/security/redact.dart`, `lib/main.dart` | `test/security/error_reporter_test.dart` (9) |
+| OD-228 core 0.9.0 `consequenceSemanticsLabel`; COD dialog read with the currency's name | `packages/fleetora_core/lib/src/widgets/confirm_dialog.dart`, `apps/driver_app/lib/features/tasks/task_details_page.dart` | core `confirm_dialog_test.dart` "0.9.0 …" (2); app `cod_delivery_test.dart` "TalkBack reads …" (4, failed before the change); `a11y/accessibility_test.dart` COD dialog |
+| OD-228 core ships two font weights only | `packages/fleetora_core/pubspec.yaml`, `assets/fonts/` | core `theme_test.dart` "DRIVER_BACKLOG 22 (0.9.0) …" |

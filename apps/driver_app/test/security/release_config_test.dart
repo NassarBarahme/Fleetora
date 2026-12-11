@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/app/app.dart';
+import 'package:fleetora_driver/app/localization/generated/app_localizations.dart';
 import 'package:fleetora_driver/app/localization/locale_state.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/session/driver_session.dart';
@@ -45,12 +46,66 @@ void main() {
         UncontrolledProviderScope(container: container, child: const FleetoraDriverApp()),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('The app is not configured correctly.'), findsOneWidget);
+      expect(find.text('The app is not set up yet'), findsOneWidget);
       expect(backend.calls, isEmpty);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(backend.calls, isEmpty);
+    });
+
+    // OD-222: a staging or prod build made without its config file has an
+    // empty API_BASE_URL; it must show the calm screen, not crash.
+    for (final (url, locale, title, body) in [
+      ('', const Locale('ar'), 'التطبيق غير مُعدّ بعد', 'تنقصها إعدادات الخادم'),
+      ('', const Locale('en'), 'The app is not set up yet', 'missing its server settings'),
+      ('not a url', const Locale('en'), 'The app is not set up yet', 'missing its server settings'),
+      ('https://', const Locale('ar'), 'التطبيق غير مُعدّ بعد', 'تنقصها إعدادات الخادم'),
+    ]) {
+      testWidgets('release with API_BASE_URL "$url" (${locale.languageCode}): the calm configuration screen, no request', (
+        tester,
+      ) async {
+        final backend = FakeBackend();
+        final container = ProviderContainer(
+          overrides: [
+            appConfigProvider.overrideWithValue(appConfigFrom(url, release: true)),
+            clientProvider.overrideWith(
+              (ref) => testClient(backend, MemoryTokens(Tokens.fromJson(tokenPair('1')))),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(localeProvider.notifier).set(locale);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(container: container, child: const FleetoraDriverApp()),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(title), findsOneWidget);
+        expect(find.textContaining(body), findsOneWidget);
+        expect(backend.calls, isEmpty);
+      });
+    }
+
+    testWidgets('the developer hint is shown outside release only', (tester) async {
+      for (final release in [true, false]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ConfigurationErrorPage(release: release),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('configuration.developerHint')),
+          release ? findsNothing : findsOneWidget,
+          reason: 'release: $release',
+        );
+      }
     });
   });
 }

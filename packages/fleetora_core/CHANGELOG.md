@@ -2,6 +2,14 @@
 
 Every change to this package adds an entry here (see docs/product/SHARED_PACKAGE.md §4). Breaking changes include a migration note for each consumer.
 
+## 0.9.0 — 2026-12-11
+
+Driver app release readiness (OD-228, DRIVER_BACKLOG 21 and 22).
+
+- `showConfirmDialog` takes an optional `consequenceSemanticsLabel`: screen readers read it instead of the shown `consequence`, for text that reads badly as shown (an amount with a currency sign or code). The consequence text now has the key `confirmDialog.consequence`. Without the parameter the dialog is unchanged.
+- Bundled fonts: only the two weights the type scale uses since 0.7.0 ship, Regular 400 and SemiBold 600, for Inter and Noto Sans Arabic. The Medium 500 and Bold 700 files (about 1.35 MB) are removed. Text asking for 500 or 700 is drawn with the nearest shipped weight; the package's own styles never ask for them.
+- Migration note: the dialog change is additive. Font removal: a consumer that sets `FontWeight.w500` or `w700` on a Fleetora font now gets 400 or 600; the driver app sets neither. Driver app: picks up 0.9.0 by path and passes the spoken amount in its COD dialog. Merchant app: not a consumer, unaffected.
+
 ## 0.8.0 — 2026-12-11
 
 Driver app v1.1 (server search, OD-176).

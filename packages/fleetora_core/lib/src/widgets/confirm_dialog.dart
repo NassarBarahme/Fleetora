@@ -10,12 +10,18 @@ import 'fleetora_button.dart';
 /// disabled and the dialog cannot be dismissed while it is pending; on failure
 /// it stays open with [errorText] and never retries by itself.
 /// Returns true only when confirmed (and [onConfirm] completed).
+///
+/// [consequenceSemanticsLabel] (0.9.0) is what screen readers read instead
+/// of [consequence], for text that is shown in a form that reads badly,
+/// such as an amount with a currency sign or code ("5.250 JOD" read as
+/// "5.250 Jordanian dinars"). Without it the shown text is read.
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
   required String consequence,
   required String confirmLabel,
   required String cancelLabel,
+  String? consequenceSemanticsLabel,
   bool destructive = false,
   Future<void> Function()? onConfirm,
   String Function(Object error)? errorText,
@@ -26,6 +32,7 @@ Future<bool> showConfirmDialog(
     builder: (_) => _ConfirmDialog(
       title: title,
       consequence: consequence,
+      consequenceSemanticsLabel: consequenceSemanticsLabel,
       confirmLabel: confirmLabel,
       cancelLabel: cancelLabel,
       destructive: destructive,
@@ -40,6 +47,7 @@ class _ConfirmDialog extends StatefulWidget {
   const _ConfirmDialog({
     required this.title,
     required this.consequence,
+    required this.consequenceSemanticsLabel,
     required this.confirmLabel,
     required this.cancelLabel,
     required this.destructive,
@@ -48,6 +56,7 @@ class _ConfirmDialog extends StatefulWidget {
   });
   final String title;
   final String consequence;
+  final String? consequenceSemanticsLabel;
   final String confirmLabel;
   final String cancelLabel;
   final bool destructive;
@@ -100,7 +109,12 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.consequence, style: text.bodyMedium),
+              Text(
+                widget.consequence,
+                key: const Key('confirmDialog.consequence'),
+                semanticsLabel: widget.consequenceSemanticsLabel,
+                style: text.bodyMedium,
+              ),
               if (error != null) ...[
                 const SizedBox(height: 12),
                 Semantics(
