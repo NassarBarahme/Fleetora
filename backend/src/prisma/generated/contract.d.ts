@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d'>;
+  StorageHashBase<'10dca7c185dc943d1654f8a2a2db6333bf021e660c64d1014b1961b9726820bf'>;
 export type ExecutionHash =
   ExecutionHashBase<'fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332'>;
 export type ProfileHash =
@@ -9340,6 +9340,12 @@ type ContractBase = Omit<
                   readonly name: 'parcel_ops_index_3_df760367';
                   readonly prefix: 'parcel_ops_index_3';
                   readonly columns: readonly ['companyId', 'shipmentId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'parcel_attempts_actor_history_7c575303';
+                  readonly prefix: 'parcel_attempts_actor_history';
+                  readonly columns: readonly ['companyId', 'actorId', 'createdAt'];
                   readonly unique: false;
                 },
                 {

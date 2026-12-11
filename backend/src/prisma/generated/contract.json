@@ -18651,6 +18651,16 @@
               "indexes": [
                 {
                   "columns": [
+                    "companyId",
+                    "actorId",
+                    "createdAt"
+                  ],
+                  "name": "parcel_attempts_actor_history_7c575303",
+                  "prefix": "parcel_attempts_actor_history",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "companyId"
                   ],
                   "name": "parcel_attempts_companyId_idx_33acc5ed",
@@ -22910,7 +22920,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b041cdc0ed201cfaf3d10bf0ac89954b286fac03a64e224cdd7d5414f8cd064d"
+    "storageHash": "10dca7c185dc943d1654f8a2a2db6333bf021e660c64d1014b1961b9726820bf"
   },
   "execution": {
     "executionHash": "fed1ef26cf1655e21c76fa0c7329a53a11ac2b390d694c3b04cb425debc11332",

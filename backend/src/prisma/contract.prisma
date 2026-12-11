@@ -1029,6 +1029,8 @@ model ParcelAttempt {
   company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
   shipment Shipment @relation(fields:[shipmentId,companyId],references:[id,companyId],onDelete:Restrict)
   @@index([companyId,shipmentId,createdAt], name:"parcel_ops_index_3")
+  // Driver API v1.1 history and day summary: one driver user's outcomes by time.
+  @@index([companyId,actorId,createdAt], name:"parcel_attempts_actor_history")
   @@map("parcel_attempts")
 }
 model ParcelReturn {
