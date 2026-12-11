@@ -1,5 +1,5 @@
 "use client";
-import { BUSINESS_TIME_ZONE } from "@/lib/date-time";
+import { BUSINESS_TIME_ZONE, compareInstantsDesc } from "@/lib/date-time";
 import { formatTrackingNumber } from "@/lib/tracking-number";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useLocale, type TranslationKey } from "@/lib/i18n";
 import { useOperations } from "../use-operations";
+import { useProtectedSession } from "@/features/auth/session/session-context";
+import { CustodyBadge, CustodyOverrideDialog } from "@/features/custody/custody-override-dialog";
+import { awaitingNoteAfter, canOverrideCustody } from "@/features/custody/custody-model";
 import { actorText, describeHistory } from "../parcel-history";
 import type { Data, Failure, Operation, Scope } from "../operations-contract";
 import { parcelMenuActions, parcelPrimaryAction, parcelProgress, type ParcelAction } from "../parcel-actions";
@@ -116,6 +119,11 @@ function ParcelContent({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [saved, setSaved] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const { user } = useProtectedSession();
+  // OD-234: the override dialog, its result, and the last staff move (B3 note).
+  const [overriding, setOverriding] = useState(false);
+  const [overridden, setOverridden] = useState(false);
+  const [lastMove, setLastMove] = useState<Operation | null>(null);
   const ready = result?.status === "ready" && result.data.kind === "parcel" ? result.data : null;
 
   function dialogFor(action: ParcelAction, data: ParcelData): Dialog | null {
@@ -234,6 +242,7 @@ function ParcelContent({
                 <h2 className="flex min-w-0 flex-wrap items-center gap-3 text-xl font-semibold leading-7 text-brand-navy">
                   <bdi dir="ltr">{tracking || "—"}</bdi>
                   <StatusBadge value={status} />
+                  <CustodyBadge info={data.custody} />
                 </h2>
                 {data.merchant && (
                   <Link
@@ -265,6 +274,11 @@ function ParcelContent({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
+                {canOverrideCustody(data.custody, user.role) && (
+                  <Button variant="outline" onClick={() => { setOverridden(false); setOverriding(true); }}>
+                    {t("custody.overrideAction")}
+                  </Button>
+                )}
                 {primary && (
                   <Button variant="primary" onClick={() => run(primary, data)}>
                     {t(primary.label)}
@@ -287,6 +301,17 @@ function ParcelContent({
                 className="mb-5 rounded-md border border-success-border bg-success-subtle p-3 text-sm"
               >
                 {t("Saved successfully.")}
+              </p>
+            )}
+            {overridden && (
+              <p role="status" className="mb-5 rounded-md border border-success-border bg-success-subtle p-3 text-sm">
+                {t("custody.overrideDone")}
+              </p>
+            )}
+            {/* B3 (OD-234): after a move to the driver with the switch on; nothing is blocked. */}
+            {awaitingNoteAfter(lastMove, data.custody) && (
+              <p role="status" className="mb-5 rounded-md border border-in-progress-border bg-in-progress-background p-3 text-sm text-in-progress">
+                {t("custody.awaitingNote")}
               </p>
             )}
             {permissions.manageParcels &&
@@ -424,6 +449,14 @@ function ParcelContent({
                       },
                     ]}
                   />
+                  {data.custody?.override && (
+                    <p className="mt-4 break-words text-sm text-muted-foreground">
+                      {t("custody.overrideMeta", {
+                        reason: data.custody.override.reason ?? "—",
+                        actor: actorText(data.custody.override.actor, locale),
+                      })}
+                    </p>
+                  )}
                   <p className="mt-5 text-xs leading-6 text-muted-foreground">
                     {t("Operational location is a staff record, not live GPS.")}
                   </p>
@@ -660,9 +693,25 @@ function ParcelContent({
                   setDialog(null);
                   retry();
                 }}
-                onSaved={() => {
+                onSaved={(_saved, input) => {
+                  setLastMove({ ...dialog.operation, input });
                   setDialog(null);
                   setSaved(true);
+                  retry();
+                  setHistoryVersion((value) => value + 1);
+                }}
+              />
+            )}
+            {overriding && (
+              <CustodyOverrideDialog
+                scope={scope}
+                parcelId={id}
+                revision={valueNumber(parcel, "revision")}
+                onClose={() => setOverriding(false)}
+                onSaved={() => {
+                  setOverriding(false);
+                  setOverridden(true);
+                  setLastMove(null);
                   retry();
                   setHistoryVersion((value) => value + 1);
                 }}
@@ -698,7 +747,8 @@ function ParcelTimeline({
             <>
               {data.data.items.length ? (
                 <ol className="min-w-0 space-y-6 border-s-2 border-border ps-5">
-                  {data.data.items.map((event) => {
+                  {/* Newest first by instant (OD-152); a stable sort keeps the server's tie order. */}
+                  {[...data.data.items].sort((a, b) => compareInstantsDesc(a.occurredAt, b.occurredAt)).map((event) => {
                     const line = describeHistory(event, locale, currency);
                     return (
                       <li key={event.id} className="relative min-w-0">

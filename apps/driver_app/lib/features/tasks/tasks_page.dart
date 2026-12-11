@@ -11,6 +11,8 @@ import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/list_parts.dart';
+import '../custody/pending_custody.dart';
+import '../custody/receive_strip.dart';
 import '../location/sharing_card.dart';
 import 'data/task.dart';
 import 'data/tasks_repository.dart';
@@ -77,7 +79,11 @@ class _TasksPageState extends ConsumerState<TasksPage> {
         final reloaded = await ref
             .read(tasksListProvider(_key).notifier)
             .refreshIfStale(foregroundRefreshAge);
-        if (reloaded) ref.invalidate(taskSummaryProvider);
+        if (reloaded) {
+          ref
+            ..invalidate(taskSummaryProvider)
+            ..invalidate(pendingCustodyProvider);
+        }
       }()),
     );
   }
@@ -107,7 +113,9 @@ class _TasksPageState extends ConsumerState<TasksPage> {
   /// Pull-to-refresh and the app bar Refresh: page 1 and the summary totals
   /// again (reads only).
   Future<void> _refresh() {
-    ref.invalidate(taskSummaryProvider);
+    ref
+      ..invalidate(taskSummaryProvider)
+      ..invalidate(pendingCustodyProvider);
     return _report(ref.read(tasksListProvider(_key).notifier).refresh());
   }
 
@@ -249,6 +257,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
       else
         // Sharing on/off and its control, directly under the app bar.
         const SharingCard(compact: true),
+      // OD-233: parcels waiting for this driver's receipt; silent otherwise.
+      const ReceiveStrip(),
       TaskFilterTabs(
         selected: _filter,
         search: _applied,

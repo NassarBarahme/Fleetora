@@ -111,6 +111,11 @@ function changeValue(
   return isolate(value);
 }
 function sentenceKey(event: HistoryEvent): TranslationKey {
+  // OD-230/OD-231: custody confirmations name their method.
+  if (event.event === "CUSTODY_RECORDED" && event.source === "ADMIN_OVERRIDE")
+    return "custody.history.override";
+  if (event.event === "PHYSICAL_RECEIPT_CONFIRMED" && (event.source === "MANUAL" || event.source === "SCAN"))
+    return "custody.history.driverConfirmed";
   if (event.event === "STATUS_CHANGED")
     return (
       (event.toStatus && statusSentences[event.toStatus]) ||
@@ -143,9 +148,14 @@ export function describeHistory(
         reason: codeText(event.reason, locale),
       }),
     );
+  // OD-231: an override's note is its mandatory reason.
   if (event.note)
-    details.push(translate(locale, "Note: {note}", { note: event.note }));
-  if (event.event === "CUSTODY_RECORDED" && event.locationLabel)
+    details.push(
+      event.source === "ADMIN_OVERRIDE"
+        ? translate(locale, "Reason: {reason}", { reason: event.note })
+        : translate(locale, "Note: {note}", { note: event.note }),
+    );
+  if (event.event === "CUSTODY_RECORDED" && event.source !== "ADMIN_OVERRIDE" && event.locationLabel)
     details.push(
       translate(locale, "Location: {location}", {
         location: translateMessage(locale, event.locationLabel),

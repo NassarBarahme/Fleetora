@@ -33,19 +33,22 @@ export async function handleCompany(request: NextRequest) {
     const input: unknown = JSON.parse(text);
     if (
       !record(input) ||
-      !["status", "profile", "usage", "save", "resubmit"].includes(
+      !["status", "profile", "usage", "save", "resubmit", "custody"].includes(
         String(input.action),
       ) ||
       typeof input.userId !== "string" ||
       typeof input.companyId !== "string"
     )
       return reply("invalid", 400);
+    // OD-234: the custody switch is its own write with only the revision and the boolean.
+    const custody = input.action === "custody";
     const write = input.action === "save" || input.action === "resubmit",
       fields = [
         "action",
         "userId",
         "companyId",
         ...(write ? ["name", "phone", "address", "revision"] : []),
+        ...(custody ? ["revision", "requireCustodyBeforeStart"] : []),
         // OD-212: the status page resubmission takes only the original three fields.
         ...(input.action === "save" ? ["email", "website", "taxNumber"] : []),
       ];
@@ -58,7 +61,8 @@ export async function handleCompany(request: NextRequest) {
           !Number.isInteger(input.revision) ||
           (typeof input.phone !== "string" && input.phone !== undefined) ||
           (typeof input.address !== "string" && input.address !== undefined) ||
-          ![[input.email, 254], [input.website, 2048], [input.taxNumber, 40]].every(([text, max]) => text === undefined || (typeof text === "string" && text.length <= Number(max)))))
+          ![[input.email, 254], [input.website, 2048], [input.taxNumber, 40]].every(([text, max]) => text === undefined || (typeof text === "string" && text.length <= Number(max))))) ||
+      (custody && (!Number.isInteger(input.revision) || typeof input.requireCustodyBeforeStart !== "boolean"))
     )
       return reply("invalid", 400);
     const jar = {
@@ -95,12 +99,16 @@ export async function handleCompany(request: NextRequest) {
           ? "company/usage"
           : input.action === "resubmit"
             ? "company/status/resubmit"
-            : "company/profile",
+            : custody
+              ? "company/settings/custody"
+              : "company/profile",
     );
     if (!endpoint) return reply("unavailable", 503);
     const response = await requestBackend(endpoint, {
-      method: write ? (input.action === "save" ? "PATCH" : "POST") : "GET",
-      ...(write
+      method: custody ? "PATCH" : write ? (input.action === "save" ? "PATCH" : "POST") : "GET",
+      ...(custody
+        ? { body: { revision: input.revision, requireCustodyBeforeStart: input.requireCustodyBeforeStart } }
+        : write
         ? {
             body: {
               name: input.name,

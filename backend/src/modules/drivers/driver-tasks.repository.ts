@@ -116,7 +116,13 @@ export class DriverTasksRepository {
             CASE priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END AS rank
           FROM shipments
           WHERE "companyId"=${companyId} AND "workerId"=${workerId}
-            AND status IN ('ASSIGNED', 'FAILED_DELIVERY') AND custody <> 'DRIVER'
+            AND status IN ('ASSIGNED', 'FAILED_DELIVERY')
+            AND (custody <> 'DRIVER' OR EXISTS (
+              -- OD-234: a staff move held under the company switch.
+              SELECT 1 FROM shipment_custody_holds h
+              JOIN companies c ON c.id=h."companyId" AND c."requireCustodyBeforeStart"
+              WHERE h."shipmentId"=shipments.id AND h."companyId"=shipments."companyId"
+                AND h.status=shipments.status AND h."attemptCount"=shipments."attemptCount"))
         ), page AS (
           SELECT id, rank, "createdAt" FROM open
           ORDER BY rank, "createdAt", id

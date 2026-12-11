@@ -365,3 +365,21 @@ Staff (no UI yet):
 | `NOT_READY` | 409 | The driver's parcel cannot be received in its status |
 | `REVISION_CONFLICT` | 409 | As in §5 |
 | `CUSTODY_REQUIRED` | 409 | `start-delivery` with the company switch on and no confirmed custody |
+
+### 10.7 Staff moves and the staff custody view (OD-234)
+
+- **Switch off:** unchanged. A staff `POST /parcels/:id/location` with `custody: DRIVER` counts as before.
+- **Switch on:** the same staff move is still accepted and recorded (`CUSTODY_RECORDED`), but it does not confirm custody. The parcel stays waiting for the driver:
+  - it appears in `GET /driver/custody/pending`;
+  - `confirm` / `confirm-batch` answer `CONFIRMED` (not `ALREADY_CONFIRMED`);
+  - `start-delivery` returns 409 `CUSTODY_REQUIRED`;
+  - the COMPANY_ADMIN override is accepted.
+  The wait ends with the driver's confirmation, the override, or any later status change of the parcel.
+- **Staff parcel details** (`GET /parcels/:id`) gain an additive top-level `custody`. It is present only when the switch is on or the parcel has a driver confirmation or an override, and it is never on driver or merchant reads:
+
+```json
+{ "custody": { "state": "OVERRIDDEN_BY_ADMIN", "requireCustodyBeforeStart": true,
+  "override": { "reason": "Phone lost at the dock", "actor": { "name": "…", "role": "COMPANY_ADMIN" }, "occurredAt": "2026-12-11T10:02:03.120Z" } } }
+```
+
+`state` is `NOT_APPLICABLE`, `AWAITING_DRIVER`, `CONFIRMED_BY_DRIVER` or `OVERRIDDEN_BY_ADMIN`. `override` is null unless the state is `OVERRIDDEN_BY_ADMIN`. Staff history items carry `source` (`MANUAL`, `SCAN`, `ADMIN_OVERRIDE` or null).

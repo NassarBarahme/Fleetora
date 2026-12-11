@@ -577,3 +577,61 @@ Builds and commands: [DRIVER_APP_RELEASE.md](DRIVER_APP_RELEASE.md). Run A and B
 6. Recent apps: the thumbnail is blank; a screenshot is refused or black (FLAG_SECURE).
 7. Sign out: the sign-in screen shows; reopening the app does not show the previous driver's data.
 8. `adb logcat` while doing 1–7 shows no token, phone number or tracking number from the app.
+
+## Custody confirmation (`feature/custody-backend`, OD-229..OD-232; `feature/driver-app-custody`, OD-233)
+
+API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. The company switch is off by default. While it is off, start-delivery works exactly as before.
+
+### A0. Turn the company switch on from the admin web (OD-234)
+
+1. Sign in to the web as the company admin and open Settings → "العهدة" / "Custody".
+2. Tick "اشتراط تأكيد السائق للاستلام قبل بدء التوصيل". The dialog says "لن يتمكن السائقون من بدء التوصيل قبل تأكيد استلام الطرد"; choose "تفعيل". A success message shows and the state reads "مفعّل".
+3. Untick it to turn it off; this needs no confirmation.
+4. Changing it from another session first gives a calm "changed in another session" message and the latest value.
+
+### A. Turn the company switch on through the API (alternative)
+
+1. Sign in as the company admin: `POST http://127.0.0.1:3001/auth/signin` with the admin's e-mail and password. Keep the `accessToken` in a shell variable; never paste it into files, chats or tickets.
+2. `GET /company/profile` with `Authorization: Bearer <token>`. Note `company.id`, `company.revision` and `company.requireCustodyBeforeStart` (false).
+3. `PATCH /company/settings/custody` with the same header, `x-fleetora-company-context: <company.id>` and the body `{ "revision": <revision>, "requireCustodyBeforeStart": true }`. The answer shows `requireCustodyBeforeStart: true`. An OPERATIONS or WAREHOUSE token gets 403.
+4. To turn it off, send the same request with `false` and the new revision.
+5. The phone reads the flag through `GET /driver/app-config`, which can be cached for up to 5 minutes. To see it at once, sign out and sign in again.
+
+### B. API checks (driver token)
+
+1. `GET /driver/custody/pending` lists the driver's ASSIGNED and FAILED_DELIVERY parcels not yet in the driver's custody. Items have no phone, street, coordinates or money.
+2. `POST /driver/custody/confirm` `{ "trackingNumber": "544 860 4107" }`, using a number from the list:
+   - 200 `CONFIRMED`; the same call again gives 200 `ALREADY_CONFIRMED`.
+   - Another driver's number gives 404 `NOT_FOUND_OR_NOT_YOURS`, the same body as an unknown number.
+   - A wrong last digit gives 400 `INVALID_NUMBER`.
+3. `POST /driver/custody/confirm-batch` with 26 items gives 400. With a mix of numbers it gives one result per item, in order.
+4. In the admin web, the parcel's history shows "Physical receipt confirmed by <driver>".
+5. Admin override: `POST /parcels/<id>/custody-override` `{ "revision", "reason": "Driver phone broken" }` with the admin token and the company header. The history shows "Custody recorded as Driver custody" with the note. An OPERATIONS token gets 403.
+
+### C. Phone: Receive parcels
+
+1. Assign three parcels to the driver in the web. Pull to refresh on Tasks: under the location strip, "3 طرود بانتظار استلامك" appears with a chevron. With none waiting, or with the network off, it is not there and no error shows.
+2. Tap the strip to open "استلام الطرود".
+   - Type 544860: the line under the field shows "6 من 10 أرقام".
+   - Change the last digit of a real number: "رقم التتبع غير صحيح، تحقّق من الأرقام." shows, and "إضافة" is disabled.
+   - Paste "544-860-4107": the field shows 544 860 4107.
+   - Use the keyboard button to switch to letters and type a legacy FL- number: it is accepted.
+3. Add a listed number: its card is ticked. Add it again: "هذا الرقم في القائمة بالفعل." shows. Select all: "المحدد: 3 من 3" and "تأكيد استلام (3)".
+4. Confirm, then confirm again in the dialog. Each card shows its result with an icon and text, and the summary line gives the counts. Back on Tasks, the strip and the counts follow.
+5. With airplane mode on, Confirm shows "لم يُحفظ شيء…" and the parcels stay selected. Turn the network back on and confirm again.
+6. Repeat 1–4 in English, at 200% text and with TalkBack. Each card is one stop that is read with its checked state, and results are read as "النتيجة: …".
+
+### E. Admin web: staff moves, badge and override (OD-234)
+
+1. Switch on. In the web, as OPERATIONS, assign a parcel to the driver, or record its custody as Driver ("Record custody / location"). The note "الطرد بانتظار تأكيد السائق" shows, and the header badge reads "بانتظار تأكيد السائق" with a clock icon. On the phone, the parcel is in the receive list, and Start delivery is refused until it is confirmed.
+2. As COMPANY_ADMIN, the same parcel shows "تأكيد العهدة (تجاوز)". The dialog keeps "تأكيد العهدة" disabled until a reason is typed, and the counter shows "N من 500". Submit: "تم تأكيد العهدة بتجاوز." shows, the badge becomes "تجاوز من المدير", the "Where it is now" panel shows the reason and your name, and the timeline shows "تأكيد العهدة بتجاوز من …" with "السبب: …".
+3. As OPERATIONS or WAREHOUSE, the override action is not shown; calling the endpoint directly gives 403.
+4. Driver confirmation: on another held parcel, confirm on the phone. The badge reads "أكّد السائق الاستلام", and the timeline shows "أكّد السائق استلام الطرد من التطبيق: …".
+5. Switch off: a staff move to the driver shows no note and no badge, the driver can start delivery as before, and no override action appears.
+
+### D. Phone: start-delivery with the switch
+
+1. Switch off (A.4): Start delivery on an unconfirmed ASSIGNED parcel works as before.
+2. Switch on (A.3), then sign out and in: an unconfirmed parcel's details show the notice "يجب تأكيد استلام الطرد أولاً" with "استلام الطرد", and Start delivery is disabled with the same sentence. "استلام الطرد" opens Receive parcels with the number in the field. After confirming, Start delivery works.
+3. Switch on, with the phone still holding the old flag (before the 5-minute cache ends): Start delivery is answered by the server with the dialog "يجب تأكيد استلام الطرد أولاً". "استلام الطرد" opens the screen with the number prefilled.
+4. A suspended driver has no strip and no actions; the server refuses a confirmation with 403.

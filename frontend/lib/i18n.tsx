@@ -18,10 +18,12 @@ import { merchantDetailArabic, merchantDetailEnglish } from "@/features/merchant
 import { driverPageArabic, driverPageEnglish } from "@/features/drivers/driver-page-copy";
 import { planLimitArabic, planLimitEnglish } from "@/lib/plan-limit-copy";
 import { subscriptionArabic, subscriptionEnglish } from "@/lib/subscription-copy";
+import { custodyArabic, custodyEnglish } from "@/features/custody/custody-copy";
 
 export type Locale = "en" | "ar";
 
 const english = {
+  ...custodyEnglish,
   ...planLimitEnglish,
   ...subscriptionEnglish,
   ...parcelPageEnglish,
@@ -532,6 +534,7 @@ const arabic: Record<TranslationKey, string> = {
   ...driversArabic,
   ...warehousesArabic,
   ...parcelHistoryArabic,
+  ...custodyArabic,
   "Returns & finance": "المرتجعات والمالية",
   "Company resources": "موارد الشركة",
   "Operations dashboard": "لوحة العمليات",

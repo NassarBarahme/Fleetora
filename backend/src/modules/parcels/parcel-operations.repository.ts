@@ -67,6 +67,13 @@ import {
 } from './parcel-store.js';
 import { ParcelLedger } from './parcel-ledger.js';
 import { editNote, presentHistory } from './parcel-history.js';
+import {
+  custodyHeld,
+  custodySwitchOn,
+  placeCustodyHold,
+  releaseCustodyHold,
+} from './custody-hold.js';
+import { custodyView } from './custody-view.js';
 import { companyCurrency } from './company-currency.js';
 import { MerchantPricingService } from '../merchant-pricing/merchant-pricing.service.js';
 import { lockLinkableWarehouse } from '../warehouses/warehouses.repository.js';
@@ -504,8 +511,12 @@ export class ParcelOperationsRepository {
       ...events.map((event) => event.actorId),
     ]);
     const requiresCollection = this.deliveryRequiresCollection(parcel);
+    // OD-234: staff only, and only when relevant, so switch-off companies
+    // without custody events see the same response as before.
+    const custody = await custodyView(this.store.orm, parcel, events, actors);
     return {
       companyId,
+      ...(custody ? { custody } : {}),
       parcel: wire(parcel),
       responsibleActor:
         (parcel.responsibleActorId && actors.get(parcel.responsibleActorId)) ||
@@ -1201,13 +1212,12 @@ export class ParcelOperationsRepository {
           responsibleActorId: actor.sub,
           revision: parcel.revision + 1,
         });
-        await this.store.event(
-          tx,
-          await this.find(tx, id, companyId),
-          actor,
-          'CUSTODY_RECORDED',
-          input.note,
-        );
+        const moved = await this.find(tx, id, companyId);
+        await this.store.event(tx, moved, actor, 'CUSTODY_RECORDED', input.note);
+        // OD-234: with the switch on, placing the parcel with its driver is not
+        // a receipt confirmation; the driver confirms or an admin overrides.
+        if (input.custody === 'DRIVER' && (await custodySwitchOn(tx, companyId)))
+          await placeCustodyHold(tx, moved, actor.sub);
       },
     );
     return this.parcelResult(actor, id);
@@ -1232,7 +1242,12 @@ export class ParcelOperationsRepository {
         const parcel = await this.find(tx, id, companyId);
         assertRevision(parcel.revision, input.revision);
         if (!parcel.workerId) throw new ConflictException('Assign a driver first');
-        if (parcel.custody === 'DRIVER')
+        // OD-234: a staff move under the switch still waits for confirmation.
+        if (
+          parcel.custody === 'DRIVER' &&
+          !((await custodySwitchOn(tx, companyId)) &&
+            (await custodyHeld(tx.orm.public, parcel)))
+        )
           throw new ConflictException('The assigned driver already holds this parcel');
         if (!['ASSIGNED', 'FAILED_DELIVERY'].includes(parcel.status))
           throw new ConflictException('Custody cannot be handed over in this status');
@@ -1258,6 +1273,7 @@ export class ParcelOperationsRepository {
           undefined,
           'ADMIN_OVERRIDE',
         );
+        await releaseCustodyHold(tx, parcel);
       },
     );
     return this.parcelResult(actor, id);

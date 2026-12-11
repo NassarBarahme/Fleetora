@@ -1,0 +1,206 @@
+[
+  {
+    "id": "table.shipment_custody_holds",
+    "label": "Create table \"shipment_custody_holds\"",
+    "summary": "Creates table \"shipment_custody_holds\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "shipment_custody_holds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"shipment_custody_holds\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"shipment_custody_holds\"",
+        "sql": "CREATE TABLE \"public\".\"shipment_custody_holds\" (\n  \"actorId\" text NOT NULL,\n  \"attemptCount\" int4 NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"shipmentId\" text NOT NULL,\n  \"status\" text NOT NULL,\n  PRIMARY KEY (\"shipmentId\"),\n  CONSTRAINT \"shipment_custody_hold_attempts_4af2da32\" CHECK (\"attemptCount\" >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"shipment_custody_holds\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.shipment_custody_holds.shipment_custody_holds_shipmentId_companyId_key",
+    "label": "Add unique constraint on \"shipment_custody_holds\" (shipmentId, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "shipment_custody_holds_shipmentId_companyId_key",
+        "table": "shipment_custody_holds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"shipment_custody_holds_shipmentId_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_shipmentId_companyId_key",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"shipment_custody_holds_shipmentId_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_custody_holds\" ADD CONSTRAINT \"shipment_custody_holds_shipmentId_companyId_key\" UNIQUE (\"shipmentId\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"shipment_custody_holds_shipmentId_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_shipmentId_companyId_key",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.shipment_custody_holds.shipment_custody_holds_companyId_idx_33acc5ed",
+    "label": "Create index \"shipment_custody_holds_companyId_idx_33acc5ed\" on \"shipment_custody_holds\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "shipment_custody_holds_companyId_idx_33acc5ed",
+        "table": "shipment_custody_holds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"shipment_custody_holds_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipment_custody_holds_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"shipment_custody_holds_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"shipment_custody_holds_companyId_idx_33acc5ed\" ON \"public\".\"shipment_custody_holds\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"shipment_custody_holds_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"shipment_custody_holds_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.shipment_custody_holds.shipment_custody_holds_shipmentId_companyId_fkey",
+    "label": "Add foreign key \"shipment_custody_holds_shipmentId_companyId_fkey\" on \"shipment_custody_holds\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "shipment_custody_holds_shipmentId_companyId_fkey",
+        "table": "shipment_custody_holds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"shipment_custody_holds_shipmentId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"shipment_custody_holds_shipmentId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_custody_holds\"\nADD CONSTRAINT \"shipment_custody_holds_shipmentId_companyId_fkey\"\nFOREIGN KEY (\"shipmentId\", \"companyId\")\nREFERENCES \"public\".\"shipments\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"shipment_custody_holds_shipmentId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.shipment_custody_holds.shipment_custody_holds_companyId_fkey",
+    "label": "Add foreign key \"shipment_custody_holds_companyId_fkey\" on \"shipment_custody_holds\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "shipment_custody_holds_companyId_fkey",
+        "table": "shipment_custody_holds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"shipment_custody_holds_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_companyId_fkey",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"shipment_custody_holds_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"shipment_custody_holds\"\nADD CONSTRAINT \"shipment_custody_holds_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"shipment_custody_holds_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "shipment_custody_holds_companyId_fkey",
+          "public",
+          "\"public\".\"shipment_custody_holds\""
+        ]
+      }
+    ]
+  }
+]
