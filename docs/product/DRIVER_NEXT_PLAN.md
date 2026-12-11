@@ -14,6 +14,8 @@
 > - Admin override: `POST /parcels/:id/custody-override`, COMPANY_ADMIN with a reason (decision 1.3). The staff `location` endpoint is **not** changed (open question, DRIVER_BACKLOG 41).
 > - OD-116 is replaced only where a company turns on `requireCustodyBeforeStart` (decision 1.4, default off): then start-delivery returns 409 `CUSTODY_REQUIRED`.
 > - Not built here: `GET /driver/custody` (the AM-02 box), discrepancy reports, obstacles (decision 1.6), driver-to-driver transfers (decision 1.5) and the scanner (decision 1.1). See DRIVER_BACKLOG 37–41.
+>
+> **Built (driver app), 2026-12-11, `feature/driver-app-custody` (OD-233).** The Tasks entry strip, Receive parcels (manual entry with the Luhn check, select all, batch confirmation, per-item results, retry), a `ScanSource` hook without a scanner, and the start-delivery handling (the `CUSTODY_REQUIRED` dialog, plus the notice when the company switch is on). Deviations from the screens proposed below: no "My parcels" (AM-02) screen, no handover source label (there is no handover entity), and confirmation goes through the batch endpoint. Layout: DESIGN_SYSTEM_MOBILE §16.
 
 **User story.** As a driver, when a warehouse worker, a merchant or another driver hands me parcels, I confirm each one by scanning its label or typing its tracking number, so a parcel counts as mine only once I physically hold it.
 As operations, I see who physically holds every parcel, and assignment alone never moves custody.

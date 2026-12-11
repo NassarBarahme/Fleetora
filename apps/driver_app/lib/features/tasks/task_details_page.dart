@@ -4,6 +4,7 @@ import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/clock.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
 import '../app_config/app_config.dart';
+import '../custody/pending_custody.dart';
 import 'parcel_number.dart';
 import 'data/idempotency_key.dart';
 import 'data/task.dart';
@@ -154,6 +156,15 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     }
     if (failure.refreshList) _refreshList();
     if (failure.codNotEnabled) setState(() => _codNotEnabled = true);
+    if (failure.custodyRequired) {
+      // OD-233: a calm dialog, not an error, once the Start dialog has
+      // closed; the strip and the notice learn that the parcel waits.
+      ref.invalidate(pendingCustodyProvider);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_askToReceive(before));
+      });
+      return;
+    }
     if (failure.reload) {
       try {
         final fresh = await ref.refresh(parcelDetailProvider(widget.id).future);
@@ -179,6 +190,37 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     if (mounted) setState(() => _notice = text);
   }
 
+  /// OD-233: "يجب تأكيد استلام الطرد أولاً" with Receive parcel, which
+  /// opens Receive parcels with this parcel's number in the field.
+  Future<void> _askToReceive(Task task) async {
+    final tr = context.tr;
+    final open = await showConfirmDialog(
+      context,
+      title: tr('custody_required'),
+      consequence: withParcelNumber(
+        tr('custody_requiredBody'),
+        task.trackingNumber,
+        tr,
+      ),
+      confirmLabel: tr('custody_receive'),
+      cancelLabel: tr('cancel'),
+      onConfirm: () async {},
+      errorText: (_) => tr('error_server'),
+    );
+    if (open && mounted) _openReceive(task);
+  }
+
+  void _openReceive(Task task) {
+    final number = task.trackingNumber;
+    unawaited(
+      context.push(
+        number == null
+            ? '/tasks/receive'
+            : '/tasks/receive?number=${Uri.encodeQueryComponent(number)}',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = parcelDetailProvider(widget.id);
@@ -194,6 +236,12 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         : actionPlanFor(value.task, suspended: suspended);
     final notice = _notice;
     final tracking = value?.task.trackingNumber;
+    // OD-233: the company requires the receipt first and this parcel waits
+    // for it; flag off or unknown changes nothing.
+    final custodyBlocked =
+        value != null &&
+        plan?.primary == DriverAction.startDelivery &&
+        ref.watch(custodyBlocksStartProvider(value.task.parcelId));
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('details_title')),
@@ -214,13 +262,21 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
                       icon: Icons.error_outlined,
                     ),
                   ),
-                if (plan != null) _actionBar(value, plan),
+                if (plan != null)
+                  _actionBar(value, plan, custodyBlocked: custodyBlocked),
               ],
             ),
       body: switch (detail) {
         AsyncData(:final value) => RefreshIndicator(
           onRefresh: () => ref.refresh(provider.future),
-          child: _Details(detail: value, loadedAt: _loadedAt),
+          child: _Details(
+            detail: value,
+            loadedAt: _loadedAt,
+            // OD-233: under the header, like the COD-off notice (§14.4).
+            custodyNotice: custodyBlocked
+                ? _CustodyNotice(onReceive: () => _openReceive(value.task))
+                : null,
+          ),
         ),
         AsyncError(:final error) => SingleChildScrollView(
           child: ErrorView(
@@ -367,12 +423,20 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     );
   }
 
-  Widget _actionBar(ParcelDetail detail, TaskActionPlan plan) {
+  Widget _actionBar(
+    ParcelDetail detail,
+    TaskActionPlan plan, {
+    bool custodyBlocked = false,
+  }) {
     final secondary = plan.secondary;
     return ActionBar(
       // A new revision is a new bar: no state survives a reload.
       key: ValueKey('actions.${detail.task.revision}'),
-      primary: _spec(detail, plan.primary),
+      primary: _spec(
+        detail,
+        plan.primary,
+        reason: custodyBlocked ? context.tr('custody_required') : null,
+      ),
       secondary: secondary == null ? null : _spec(detail, secondary),
     );
   }
@@ -461,9 +525,14 @@ class TrackingBar extends StatelessWidget implements PreferredSizeWidget {
 /// Header block, then one card per section (OD-166): Recipient, Address,
 /// COD, Notes (only when present), Parcel and Attempts.
 class _Details extends ConsumerWidget {
-  const _Details({required this.detail, required this.loadedAt});
+  const _Details({
+    required this.detail,
+    required this.loadedAt,
+    this.custodyNotice,
+  });
   final ParcelDetail detail;
   final DateTime? loadedAt;
+  final Widget? custodyNotice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -512,6 +581,10 @@ class _Details extends ConsumerWidget {
             key: const Key('details.updated'),
             style: muted,
           ),
+        ],
+        if (custodyNotice case final notice?) ...[
+          const SizedBox(height: 16),
+          notice,
         ],
         const SizedBox(height: 16),
         SectionCard(
@@ -880,4 +953,33 @@ class _Attempt extends StatelessWidget {
       ),
     );
   }
+}
+
+/// OD-233: the receipt notice above Start delivery when the company requires
+/// it: the warning NoticeBox and a full-width outline Receive parcel.
+class _CustodyNotice extends StatelessWidget {
+  const _CustodyNotice({required this.onReceive});
+  final VoidCallback onReceive;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const Key('details.custodyNotice'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      NoticeBox(
+        message: context.tr('custody_required'),
+        tone: StatusTone.warning,
+        icon: Icons.inventory_2_outlined,
+      ),
+      const SizedBox(height: 8),
+      FleetoraButton(
+        key: const Key('details.receive'),
+        label: context.tr('custody_receive'),
+        icon: Icons.inventory_2_outlined,
+        variant: FleetoraButtonVariant.outline,
+        expand: true,
+        onPressed: onReceive,
+      ),
+    ],
+  );
 }

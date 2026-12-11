@@ -62,6 +62,7 @@ class DriverAppConfig {
     required this.android,
     required this.ios,
     required this.codDeliveryEnabled,
+    this.requireCustodyBeforeStart,
   });
 
   factory DriverAppConfig.fromJson(Map<String, Object?> json) {
@@ -70,16 +71,24 @@ class DriverAppConfig {
         ? flags['codDeliveryEnabled']
         : null;
     if (cod is! bool) throw const ApiFailure(FailureKind.invalidResponse);
+    // OD-232 (additive): a server before it sends nothing, which is unknown.
+    final custody = flags is Map<String, Object?>
+        ? flags['requireCustodyBeforeStart']
+        : null;
     return DriverAppConfig(
       android: PlatformVersions.fromJson(json['android']),
       ios: PlatformVersions.fromJson(json['ios']),
       codDeliveryEnabled: cod,
+      requireCustodyBeforeStart: custody is bool ? custody : null,
     );
   }
 
   final PlatformVersions android;
   final PlatformVersions ios;
   final bool codDeliveryEnabled;
+
+  /// The company's switch (DRIVER_API_V1 §10.5); null when not sent.
+  final bool? requireCustodyBeforeStart;
 
   /// Null on platforms the driver app does not ship for.
   PlatformVersions? of(TargetPlatform platform) => switch (platform) {
@@ -161,6 +170,12 @@ class DriverAppConfigController extends Notifier<DriverAppConfig?> {
 /// null while the config is unknown (behavior stays as before).
 final codDeliveryFlagProvider = Provider<bool?>(
   (ref) => ref.watch(driverAppConfigProvider)?.codDeliveryEnabled,
+);
+
+/// OD-233: true only when the server says the company requires a confirmed
+/// receipt before start-delivery; null while unknown (behavior as before).
+final requireCustodyFlagProvider = Provider<bool?>(
+  (ref) => ref.watch(driverAppConfigProvider)?.requireCustodyBeforeStart,
 );
 
 /// Why the app must be updated before use (OD-177).

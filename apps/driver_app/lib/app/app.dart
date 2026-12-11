@@ -11,6 +11,7 @@ import '../core/session/return_place.dart';
 import '../core/widgets/feedback.dart';
 import '../features/auth/activation_info_page.dart';
 import '../features/app_config/app_config.dart';
+import '../features/custody/receive_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/history/data/history.dart';
 import '../features/history/history_details_page.dart';
@@ -100,6 +101,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/tasks',
                 builder: (_, _) => const TasksPage(),
                 routes: [
+                  // Before ':id', which would otherwise match "receive".
+                  GoRoute(
+                    path: 'receive',
+                    builder: (_, state) => ReceivePage(
+                      initialNumber: state.uri.queryParameters['number'],
+                    ),
+                  ),
                   GoRoute(
                     path: ':id',
                     builder: (_, state) =>
