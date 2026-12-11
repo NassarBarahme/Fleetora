@@ -1,0 +1,1100 @@
+[
+  {
+    "id": "table.delivery_proofs",
+    "label": "Create table \"delivery_proofs\"",
+    "summary": "Creates table \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"delivery_proofs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"delivery_proofs\"",
+        "sql": "CREATE TABLE \"public\".\"delivery_proofs\" (\n  \"actorId\" text NOT NULL,\n  \"attemptId\" text NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"photoId\" text,\n  \"purgedAt\" timestamptz,\n  \"recipientName\" text,\n  \"shipmentId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"delivery_proof_recipient_957de523\" CHECK (\"recipientName\" IS NULL OR length(\"recipientName\") BETWEEN 2 AND 80)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"delivery_proofs\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.merchant_proof_policies",
+    "label": "Create table \"merchant_proof_policies\"",
+    "summary": "Creates table \"merchant_proof_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "merchant_proof_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"merchant_proof_policies\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"merchant_proof_policies\"",
+        "sql": "CREATE TABLE \"public\".\"merchant_proof_policies\" (\n  \"companyId\" text NOT NULL,\n  \"merchantId\" text NOT NULL,\n  \"policy\" text NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"merchantId\"),\n  CONSTRAINT \"merchant_proof_policy_value_16a22777\" CHECK (\"policy\" IN ('NONE','RECIPIENT_NAME','PHOTO'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"merchant_proof_policies\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.proof_photos",
+    "label": "Create table \"proof_photos\"",
+    "summary": "Creates table \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"proof_photos\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"proof_photos\"",
+        "sql": "CREATE TABLE \"public\".\"proof_photos\" (\n  \"actorId\" text NOT NULL,\n  \"attachedAt\" timestamptz,\n  \"byteSize\" int4,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"height\" int4,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"payloadHash\" text NOT NULL,\n  \"purgedAt\" timestamptz,\n  \"shipmentId\" text NOT NULL,\n  \"storageKey\" text,\n  \"width\" int4,\n  \"workerId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"proof_photo_sizes_41e40c20\" CHECK ((\"byteSize\" IS NULL OR \"byteSize\" > 0) AND (\"width\" IS NULL OR \"width\" > 0) AND (\"height\" IS NULL OR \"height\" > 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"proof_photos\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.companies.proofOfDeliveryPolicy",
+    "label": "Add column \"proofOfDeliveryPolicy\" to \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "proofOfDeliveryPolicy",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"proofOfDeliveryPolicy\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "proofOfDeliveryPolicy"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"proofOfDeliveryPolicy\"",
+        "sql": "ALTER TABLE \"public\".\"companies\" ADD COLUMN \"proofOfDeliveryPolicy\" text DEFAULT 'NONE' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"proofOfDeliveryPolicy\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "companies",
+          "proofOfDeliveryPolicy"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.companies.company_proof_policy_c2a03b05",
+    "label": "Add check constraint \"company_proof_policy_c2a03b05\" on \"companies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "company_proof_policy_c2a03b05",
+        "table": "companies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"company_proof_policy_c2a03b05\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "company_proof_policy_c2a03b05",
+          "public",
+          "\"public\".\"companies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"company_proof_policy_c2a03b05\"",
+        "sql": "ALTER TABLE \"public\".\"companies\" ADD CONSTRAINT \"company_proof_policy_c2a03b05\" CHECK (\"proofOfDeliveryPolicy\" IN ('NONE','RECIPIENT_NAME','PHOTO'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"company_proof_policy_c2a03b05\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "company_proof_policy_c2a03b05",
+          "public",
+          "\"public\".\"companies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.delivery_proofs.delivery_proofs_attemptId_key",
+    "label": "Add unique constraint on \"delivery_proofs\" (attemptId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "delivery_proofs_attemptId_key",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"delivery_proofs_attemptId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_attemptId_key",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"delivery_proofs_attemptId_key\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_proofs\" ADD CONSTRAINT \"delivery_proofs_attemptId_key\" UNIQUE (\"attemptId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"delivery_proofs_attemptId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_attemptId_key",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.delivery_proofs.delivery_proofs_photoId_companyId_key",
+    "label": "Add unique constraint on \"delivery_proofs\" (photoId, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "delivery_proofs_photoId_companyId_key",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"delivery_proofs_photoId_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_photoId_companyId_key",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"delivery_proofs_photoId_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_proofs\" ADD CONSTRAINT \"delivery_proofs_photoId_companyId_key\" UNIQUE (\"photoId\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"delivery_proofs_photoId_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_photoId_companyId_key",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.merchant_proof_policies.merchant_proof_policies_merchantId_companyId_key",
+    "label": "Add unique constraint on \"merchant_proof_policies\" (merchantId, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "merchant_proof_policies_merchantId_companyId_key",
+        "table": "merchant_proof_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"merchant_proof_policies_merchantId_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_merchantId_companyId_key",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"merchant_proof_policies_merchantId_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_proof_policies\" ADD CONSTRAINT \"merchant_proof_policies_merchantId_companyId_key\" UNIQUE (\"merchantId\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"merchant_proof_policies_merchantId_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_merchantId_companyId_key",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.proof_photos.proof_photos_companyId_actorId_idempotencyKey_key",
+    "label": "Add unique constraint on \"proof_photos\" (companyId, actorId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "proof_photos_companyId_actorId_idempotencyKey_key",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"proof_photos_companyId_actorId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_companyId_actorId_idempotencyKey_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"proof_photos_companyId_actorId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"proof_photos\" ADD CONSTRAINT \"proof_photos_companyId_actorId_idempotencyKey_key\" UNIQUE (\"companyId\", \"actorId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"proof_photos_companyId_actorId_idempotencyKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_companyId_actorId_idempotencyKey_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.proof_photos.proof_photos_storageKey_key",
+    "label": "Add unique constraint on \"proof_photos\" (storageKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "proof_photos_storageKey_key",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"proof_photos_storageKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_storageKey_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"proof_photos_storageKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"proof_photos\" ADD CONSTRAINT \"proof_photos_storageKey_key\" UNIQUE (\"storageKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"proof_photos_storageKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_storageKey_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.proof_photos.proof_photos_id_companyId_key",
+    "label": "Add unique constraint on \"proof_photos\" (id, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "proof_photos_id_companyId_key",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"proof_photos_id_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_id_companyId_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"proof_photos_id_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"proof_photos\" ADD CONSTRAINT \"proof_photos_id_companyId_key\" UNIQUE (\"id\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"proof_photos_id_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_id_companyId_key",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_proofs.delivery_proofs_companyId_idx_33acc5ed",
+    "label": "Create index \"delivery_proofs_companyId_idx_33acc5ed\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_proofs_companyId_idx_33acc5ed",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_proofs_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_proofs_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"delivery_proofs_companyId_idx_33acc5ed\" ON \"public\".\"delivery_proofs\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_proofs_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_proofs.delivery_proofs_companyId_shipmentId_idx_259d433a",
+    "label": "Create index \"delivery_proofs_companyId_shipmentId_idx_259d433a\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_proofs_companyId_shipmentId_idx_259d433a",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_proofs_companyId_shipmentId_idx_259d433a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_companyId_shipmentId_idx_259d433a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_proofs_companyId_shipmentId_idx_259d433a\"",
+        "sql": "CREATE INDEX \"delivery_proofs_companyId_shipmentId_idx_259d433a\" ON \"public\".\"delivery_proofs\" (\"companyId\", \"shipmentId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_proofs_companyId_shipmentId_idx_259d433a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_companyId_shipmentId_idx_259d433a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_proofs.delivery_proofs_createdAt_idx_9575dbd7",
+    "label": "Create index \"delivery_proofs_createdAt_idx_9575dbd7\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_proofs_createdAt_idx_9575dbd7",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_proofs_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_proofs_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"delivery_proofs_createdAt_idx_9575dbd7\" ON \"public\".\"delivery_proofs\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_proofs_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.delivery_proofs.delivery_proofs_shipmentId_companyId_idx_ecb554d0",
+    "label": "Create index \"delivery_proofs_shipmentId_companyId_idx_ecb554d0\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "delivery_proofs_shipmentId_companyId_idx_ecb554d0",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"delivery_proofs_shipmentId_companyId_idx_ecb554d0\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_shipmentId_companyId_idx_ecb554d0\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"delivery_proofs_shipmentId_companyId_idx_ecb554d0\"",
+        "sql": "CREATE INDEX \"delivery_proofs_shipmentId_companyId_idx_ecb554d0\" ON \"public\".\"delivery_proofs\" (\"shipmentId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"delivery_proofs_shipmentId_companyId_idx_ecb554d0\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"delivery_proofs_shipmentId_companyId_idx_ecb554d0\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.merchant_proof_policies.merchant_proof_policies_companyId_idx_33acc5ed",
+    "label": "Create index \"merchant_proof_policies_companyId_idx_33acc5ed\" on \"merchant_proof_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "merchant_proof_policies_companyId_idx_33acc5ed",
+        "table": "merchant_proof_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"merchant_proof_policies_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_proof_policies_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"merchant_proof_policies_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"merchant_proof_policies_companyId_idx_33acc5ed\" ON \"public\".\"merchant_proof_policies\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"merchant_proof_policies_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"merchant_proof_policies_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.proof_photos.proof_photos_companyId_idx_33acc5ed",
+    "label": "Create index \"proof_photos_companyId_idx_33acc5ed\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "proof_photos_companyId_idx_33acc5ed",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"proof_photos_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"proof_photos_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"proof_photos_companyId_idx_33acc5ed\" ON \"public\".\"proof_photos\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"proof_photos_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.proof_photos.proof_photos_companyId_shipmentId_idx_259d433a",
+    "label": "Create index \"proof_photos_companyId_shipmentId_idx_259d433a\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "proof_photos_companyId_shipmentId_idx_259d433a",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"proof_photos_companyId_shipmentId_idx_259d433a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_companyId_shipmentId_idx_259d433a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"proof_photos_companyId_shipmentId_idx_259d433a\"",
+        "sql": "CREATE INDEX \"proof_photos_companyId_shipmentId_idx_259d433a\" ON \"public\".\"proof_photos\" (\"companyId\", \"shipmentId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"proof_photos_companyId_shipmentId_idx_259d433a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_companyId_shipmentId_idx_259d433a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.proof_photos.proof_photos_createdAt_idx_9575dbd7",
+    "label": "Create index \"proof_photos_createdAt_idx_9575dbd7\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "proof_photos_createdAt_idx_9575dbd7",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"proof_photos_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"proof_photos_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"proof_photos_createdAt_idx_9575dbd7\" ON \"public\".\"proof_photos\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"proof_photos_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.proof_photos.proof_photos_shipmentId_companyId_idx_ecb554d0",
+    "label": "Create index \"proof_photos_shipmentId_companyId_idx_ecb554d0\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "proof_photos_shipmentId_companyId_idx_ecb554d0",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"proof_photos_shipmentId_companyId_idx_ecb554d0\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_shipmentId_companyId_idx_ecb554d0\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"proof_photos_shipmentId_companyId_idx_ecb554d0\"",
+        "sql": "CREATE INDEX \"proof_photos_shipmentId_companyId_idx_ecb554d0\" ON \"public\".\"proof_photos\" (\"shipmentId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"proof_photos_shipmentId_companyId_idx_ecb554d0\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"proof_photos_shipmentId_companyId_idx_ecb554d0\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_proofs.delivery_proofs_shipmentId_companyId_fkey",
+    "label": "Add foreign key \"delivery_proofs_shipmentId_companyId_fkey\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_proofs_shipmentId_companyId_fkey",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_proofs_shipmentId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_proofs_shipmentId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_proofs\"\nADD CONSTRAINT \"delivery_proofs_shipmentId_companyId_fkey\"\nFOREIGN KEY (\"shipmentId\", \"companyId\")\nREFERENCES \"public\".\"shipments\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_proofs_shipmentId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_proofs.delivery_proofs_companyId_fkey",
+    "label": "Add foreign key \"delivery_proofs_companyId_fkey\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_proofs_companyId_fkey",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_proofs_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_proofs_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_proofs\"\nADD CONSTRAINT \"delivery_proofs_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_proofs_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.delivery_proofs.delivery_proofs_photoId_companyId_fkey",
+    "label": "Add foreign key \"delivery_proofs_photoId_companyId_fkey\" on \"delivery_proofs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "delivery_proofs_photoId_companyId_fkey",
+        "table": "delivery_proofs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"delivery_proofs_photoId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_photoId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"delivery_proofs_photoId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"delivery_proofs\"\nADD CONSTRAINT \"delivery_proofs_photoId_companyId_fkey\"\nFOREIGN KEY (\"photoId\", \"companyId\")\nREFERENCES \"public\".\"proof_photos\" (\"id\", \"companyId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"delivery_proofs_photoId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "delivery_proofs_photoId_companyId_fkey",
+          "public",
+          "\"public\".\"delivery_proofs\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.merchant_proof_policies.merchant_proof_policies_merchantId_companyId_fkey",
+    "label": "Add foreign key \"merchant_proof_policies_merchantId_companyId_fkey\" on \"merchant_proof_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "merchant_proof_policies_merchantId_companyId_fkey",
+        "table": "merchant_proof_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"merchant_proof_policies_merchantId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_merchantId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"merchant_proof_policies_merchantId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_proof_policies\"\nADD CONSTRAINT \"merchant_proof_policies_merchantId_companyId_fkey\"\nFOREIGN KEY (\"merchantId\", \"companyId\")\nREFERENCES \"public\".\"merchants\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"merchant_proof_policies_merchantId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_merchantId_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.merchant_proof_policies.merchant_proof_policies_companyId_fkey",
+    "label": "Add foreign key \"merchant_proof_policies_companyId_fkey\" on \"merchant_proof_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "merchant_proof_policies_companyId_fkey",
+        "table": "merchant_proof_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"merchant_proof_policies_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"merchant_proof_policies_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"merchant_proof_policies\"\nADD CONSTRAINT \"merchant_proof_policies_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"merchant_proof_policies_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "merchant_proof_policies_companyId_fkey",
+          "public",
+          "\"public\".\"merchant_proof_policies\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.proof_photos.proof_photos_shipmentId_companyId_fkey",
+    "label": "Add foreign key \"proof_photos_shipmentId_companyId_fkey\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "proof_photos_shipmentId_companyId_fkey",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"proof_photos_shipmentId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"proof_photos_shipmentId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"proof_photos\"\nADD CONSTRAINT \"proof_photos_shipmentId_companyId_fkey\"\nFOREIGN KEY (\"shipmentId\", \"companyId\")\nREFERENCES \"public\".\"shipments\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"proof_photos_shipmentId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_shipmentId_companyId_fkey",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.proof_photos.proof_photos_companyId_fkey",
+    "label": "Add foreign key \"proof_photos_companyId_fkey\" on \"proof_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "proof_photos_companyId_fkey",
+        "table": "proof_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"proof_photos_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_companyId_fkey",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"proof_photos_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"proof_photos\"\nADD CONSTRAINT \"proof_photos_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"proof_photos_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "proof_photos_companyId_fkey",
+          "public",
+          "\"public\".\"proof_photos\""
+        ]
+      }
+    ]
+  }
+]

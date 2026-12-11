@@ -155,6 +155,8 @@ export function capabilities(role: string) {
     warehouseOperations: warehouse,
     // OD-231: only the company administrator overrides a driver's receipt confirmation.
     overrideCustody: admin,
+    // OD-235: delivery proof metadata and photo (not ACCOUNTANT or WAREHOUSE).
+    viewProofs: operations,
     advanceReturns: warehouse,
     viewPickups: warehouse,
     reviewPickups: operations,

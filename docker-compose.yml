@@ -67,6 +67,11 @@ services:
       DRIVER_COD_DELIVERY_ENABLED: "true"
       # OD-156: staff DELIVERED on a COD parcel needs the collection (COMPANY_ADMIN); local only.
       STAFF_COD_DELIVERY_ENFORCED: "true"
+      # OD-235: proof of delivery on locally; it stays off (one warning) until POD_ENCRYPTION_KEY is set in .env.
+      DRIVER_POD_ENABLED: "true"
+      POD_ENCRYPTION_KEY: ${POD_ENCRYPTION_KEY:-}
+      DRIVER_POD_STORAGE_DIR: /app/var/pod-proofs
+      DRIVER_POD_RETENTION_DAYS: ${DRIVER_POD_RETENTION_DAYS:-180}
       # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).
       DRIVER_APP_MIN_VERSION_ANDROID: ${DRIVER_APP_MIN_VERSION_ANDROID:-}
       DRIVER_APP_MIN_VERSION_IOS: ${DRIVER_APP_MIN_VERSION_IOS:-}
@@ -81,6 +86,9 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    volumes:
+      # OD-235: encrypted delivery photos survive container rebuilds.
+      - pod-proofs:/app/var/pod-proofs
     ports:
       - "127.0.0.1:3001:3001"
     healthcheck:
@@ -109,3 +117,4 @@ services:
 
 volumes:
   db-data:
+  pod-proofs:

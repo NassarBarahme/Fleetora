@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MerchantPricingModule } from '../merchant-pricing/merchant-pricing.module.js';
+import { ProofsModule } from '../proofs/proofs.module.js';
 import { ParcelStore } from './parcel-store.js';
 import { ParcelLedger } from './parcel-ledger.js';
 import { ParcelOperationsRepository } from './parcel-operations.repository.js';
@@ -21,7 +22,7 @@ import { GlobalSearchController } from './global-search.controller.js';
 import { GlobalSearchRepository } from './global-search.repository.js';
 import { SearchLimiter } from './global-search.limiter.js';
 @Module({
-  imports: [MerchantPricingModule],
+  imports: [MerchantPricingModule, ProofsModule],
   controllers: [
     LookupController,
     GlobalSearchController,

@@ -182,3 +182,9 @@ Derived from what the app does today. To be reviewed by the owner and the privac
 - The crash-reporting vendor decision and its privacy review (§8, OD-227).
 - A store URL for the update gate (DRIVER_BACKLOG 30).
 - Owner decisions still open for production: certificate pinning (D2, OD-164), COD in production (OD-147, Phase 7 cash controls).
+- **Launch gate (OD-235 decision 2.6):** `DRIVER_COD_DELIVERY_ENABLED` stays false in production until all three hold:
+  - photo proof of delivery is live, with `DRIVER_POD_ENABLED` true, a production `POD_ENCRYPTION_KEY` in the secret store, persistent storage for the photos, and the daily `npm run pod:purge`;
+  - companies using COD have set the policy to `PHOTO`;
+  - the Phase 7 cash controls exist: maker-checker (OD-12, OD-157) and the driver cash balance (OD-05).
+
+  This is a release checklist item, not a code gate.

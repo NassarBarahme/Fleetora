@@ -56,3 +56,6 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 node_modules/
 dist/
+
+# OD-235: local encrypted delivery photos (DRIVER_POD_STORAGE_DIR default)
+/var/

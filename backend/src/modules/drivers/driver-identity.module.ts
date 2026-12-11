@@ -13,11 +13,13 @@ import { DriverTasksRepository } from './driver-tasks.repository.js';
 import { DriverTasksService } from './driver-tasks.service.js';
 import { DriverParcelService } from './driver-parcel.service.js';
 import { DriverCustodyService } from './driver-custody.service.js';
+import { DriverProofService } from './driver-proof.service.js';
+import { ProofsModule } from '../proofs/proofs.module.js';
 import { DriverLocationController } from './driver-location.controller.js';
 import { DriverAppConfigController } from './driver-app-config.controller.js';
 import { DriverAppConfigService } from './driver-app-config.js';
 @Module({
-  imports: [AuthModule, ParcelsModule, FleetModule, FleetEventsModule],
+  imports: [AuthModule, ParcelsModule, FleetModule, FleetEventsModule, ProofsModule],
   controllers: [
     DriverAuthController,
     DriverAccessController,
@@ -33,6 +35,7 @@ import { DriverAppConfigService } from './driver-app-config.js';
     DriverTasksService,
     DriverParcelService,
     DriverCustodyService,
+    DriverProofService,
     DriverAppConfigService,
   ],
 })
