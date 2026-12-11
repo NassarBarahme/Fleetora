@@ -99,6 +99,11 @@ ActionFailure actionFailureOf(Object error) {
       messageKey: 'custody_required',
       custodyRequired: true,
     ),
+    // OD-236: the server refused the proof; a new attempt starts over.
+    'PROOF_REQUIRED' || 'PROOF_INVALID' => const ActionFailure(
+      messageKey: 'proof_rejected',
+      reload: true,
+    ),
     'COD_REQUIRED' => const ActionFailure(
       messageKey: 'error_codNotEnabled',
       codNotEnabled: true,

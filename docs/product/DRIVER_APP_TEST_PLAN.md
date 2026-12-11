@@ -635,3 +635,29 @@ API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. The company switch is off by def
 2. Switch on (A.3), then sign out and in: an unconfirmed parcel's details show the notice "يجب تأكيد استلام الطرد أولاً" with "استلام الطرد", and Start delivery is disabled with the same sentence. "استلام الطرد" opens Receive parcels with the number in the field. After confirming, Start delivery works.
 3. Switch on, with the phone still holding the old flag (before the 5-minute cache ends): Start delivery is answered by the server with the dialog "يجب تأكيد استلام الطرد أولاً". "استلام الطرد" opens the screen with the number prefilled.
 4. A suspended driver has no strip and no actions; the server refuses a confirmation with 403.
+
+## Proof of delivery (`feature/pod-backend`, OD-235/OD-236; `feature/driver-app-pod`, OD-237)
+
+### A. Turn it on locally (owner)
+
+1. In the repository root `.env`, set `POD_ENCRYPTION_KEY` to 32 random bytes, for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Never commit it. The local compose already sets `DRIVER_POD_ENABLED=true`, and photos go to the `pod-proofs` volume. Restart the stack yourself. Without the key the backend logs one warning, and proof stays off.
+2. As the company admin, `GET /company/profile` to read `company.id` and `company.revision`. Then send `PATCH /company/settings/proof` `{ "revision": <revision>, "proofOfDeliveryPolicy": "PHOTO" }` (or `"RECIPIENT_NAME"`) with the header `x-fleetora-company-context: <company.id>`.
+3. On the phone, sign out and in again (app-config is cached for up to 5 minutes).
+
+### B. API checks
+
+1. `GET /driver/tasks` shows `proofRequirement: "PHOTO"` on the driver's tasks. With the policy `NONE` the field is absent.
+2. Upload a JPEG: `POST /driver/parcels/<id>/proof` with the multipart field `photo` and the header `Idempotency-Key: <32 random characters>` returns 201 `{ proofId }`. Sending it again gives the same id. A PNG gives 415 `PROOF_TYPE`, and a 2 MB file gives 413 `PROOF_TOO_LARGE`.
+3. `POST /driver/parcels/<id>/delivered` without a name gives 409 `PROOF_REQUIRED`; with another parcel's proofId it gives 409 `PROOF_INVALID`. With both it gives 200.
+4. As COMPANY_ADMIN or OPERATIONS, `GET /parcels/<id>` shows `proof`, and `GET /parcels/<id>/proof/photo` shows the photo. ACCOUNTANT and WAREHOUSE get 403.
+5. Retention: `npm run pod:purge` in `backend` (or inside the backend container) prints the counts. Running it twice purges nothing the second time.
+
+### C. Phone: the proof flow
+
+1. RECIPIENT_NAME, no COD: tap "تأكيد التسليم". "إثبات التسليم" asks for "اسم المستلم"; one letter shows "الاسم قصير جداً…". Type a name and confirm: the parcel is delivered, and the details show "تم توثيق التسليم" with the name and the time.
+2. PHOTO, no COD: "التقاط صورة" opens the explanation the first time, then the system prompt; allow it. Take a photo, then "إعادة التقاط", take another, and "استخدام الصورة". "تأكيد التسليم" shows "جارٍ رفع الصورة…", then the delivery is saved.
+3. PHOTO with COD: the proof screen says "متابعة"; then the COD dialog "حصّل … نقدًا" appears; confirm. The admin web parcel shows the collection, and the API shows the proof.
+4. Airplane mode at confirm: "تعذّر رفع الصورة…" appears, the photo stays, and nothing is delivered. Network back: "إعادة المحاولة" uploads once and delivers.
+5. Deny the camera: "لم يُسمح باستخدام الكاميرا" with "فتح الإعدادات". Deny with "don't ask again": the blocked state.
+6. Take a photo, leave the app for more than a minute and come back: the photo is removed with a notice. Check the gallery and the Files app: no delivery photo is there.
+7. Repeat in English, at 200% text and with TalkBack. On a release or profile build, screenshots of the camera are blocked (FLAG_SECURE).

@@ -16,6 +16,9 @@ import 'package:fleetora_driver/features/app_config/app_config.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
+import 'package:fleetora_driver/features/proof/proof_devices.dart';
+
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +65,11 @@ Future<void> _loadFonts() async {
 final _shotKey = GlobalKey();
 
 Future<void> _shot(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  // Let in-memory images (the proof photo) finish decoding before the shot.
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 150)),
+  );
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
     final boundary =
@@ -177,7 +185,9 @@ class _Scene {
     this.history,
     this.config,
     this.custody,
+    this.extra = const [],
   });
+  final List<Override> extra;
   final FakeBackend backend;
   final bool suspended;
   final bool sharing;
@@ -189,6 +199,7 @@ class _Scene {
   final harness = SharingHarness()..now = historyNow;
 
   List<Override> get sceneOverrides => [
+    ...extra,
     ...harness.overrides,
     mapsLauncherProvider.overrideWithValue((_) async => true),
     phoneLauncherProvider.overrideWithValue((_) async => true),
@@ -538,6 +549,179 @@ void main() {
       await _shot(tester, 'receive_prefilled_$suffix');
     });
 
+    Future<void> openProof(
+      WidgetTester tester, {
+      CameraAccess access = CameraAccess.granted,
+      String amount = '480.00',
+    }) async {
+      final backend = FakeBackend();
+      final detail = {
+        ...parcelJson(
+          1,
+          status: 'OUT_FOR_DELIVERY',
+          latitude: null,
+          longitude: null,
+        ),
+        'trackingNumber': '5448604107',
+        'recipientName': 'تسنيم مرعي',
+        'amountToCollect': amount,
+        'proofRequirement': 'PHOTO',
+      };
+      final scene = _Scene(
+        backend,
+        extra: _proofOverrides(access),
+        tasks: [
+          {
+            ...taskJson(
+              1,
+              status: 'OUT_FOR_DELIVERY',
+              amount: amount,
+              recipientName: 'تسنيم مرعي',
+            ),
+            'trackingNumber': '5448604107',
+            'proofRequirement': 'PHOTO',
+          },
+        ],
+      );
+      await _pump(tester, scene, locale: locale, scale: scale);
+      backend.on('GET /driver/parcels/p-0001', (_) => ok(detail));
+      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ActionBar),
+              matching: find.byType(FleetoraButton),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('proof $suffix', (tester) async {
+      await openProof(tester);
+      await _shot(tester, 'proof_empty_$suffix');
+      await tester.enterText(find.byKey(const Key('proof.name')), 'S');
+      await _shot(tester, 'proof_name_error_$suffix');
+      await tester.enterText(
+        find.byKey(const Key('proof.name')),
+        ar ? 'سارة أحمد' : 'Sara Ahmad',
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('proof.camera')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('proof.list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.byKey(const Key('proof.camera')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('proof.camera')));
+      await _shot(tester, 'camera_live_$suffix');
+      await tester.tap(find.byKey(const Key('camera.capture')));
+      await _shot(tester, 'camera_review_$suffix');
+      await tester.tap(find.byKey(const Key('camera.use')));
+      await _shot(tester, 'proof_with_photo_$suffix');
+    });
+
+    testWidgets('proof upload failed $suffix', (tester) async {
+      await openProof(tester, amount: '0.00');
+      await tester.enterText(
+        find.byKey(const Key('proof.name')),
+        ar ? 'سارة أحمد' : 'Sara Ahmad',
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('proof.camera')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('proof.list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.byKey(const Key('proof.camera')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('proof.camera')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('camera.capture')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('camera.use')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(ActionBar),
+              matching: find.byType(FleetoraButton),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find
+            .descendant(
+              of: find.byKey(const Key('proof.list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        const Offset(0, -3000),
+        3000,
+      );
+      await _shot(tester, 'proof_upload_failed_$suffix');
+    });
+
+    for (final (name, access) in const [
+      ('rationale', CameraAccess.denied),
+      ('blocked', CameraAccess.permanentlyDenied),
+    ]) {
+      testWidgets('camera $name $suffix', (tester) async {
+        await openProof(tester, access: access);
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('proof.camera')),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('proof.list')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.ensureVisible(find.byKey(const Key('proof.camera')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('proof.camera')));
+        await _shot(tester, 'camera_${name}_$suffix');
+      });
+    }
+
+    testWidgets('recorded proof $suffix', (tester) async {
+      final backend = FakeBackend();
+      await _pump(tester, _Scene(backend), locale: locale, scale: scale);
+      backend.on(
+        'GET /driver/parcels/p-0001',
+        (_) => ok({
+          ...parcelJson(
+            1,
+            status: 'DELIVERED',
+            latitude: null,
+            longitude: null,
+          ),
+          'trackingNumber': '5448604107',
+          'recipientName': 'تسنيم مرعي',
+          'amountToCollect': '0.00',
+          'deliveryProof': {
+            'recipientName': ar ? 'سارة أحمد' : 'Sara Ahmad',
+            'recordedAt': '2026-12-11T09:12:00.000Z',
+            'photo': true,
+          },
+        }),
+      );
+      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
+      await _shot(tester, 'recorded_proof_$suffix');
+    });
+
     if (scale != 1.0) continue;
 
     testWidgets('history empty $suffix', (tester) async {
@@ -622,3 +806,58 @@ void main() {
     });
   }
 }
+
+/// OD-237 screenshot fakes: a coloured stand-in for the camera, a real photo
+/// (a soft gradient JPEG made once with sharp), no permission prompts.
+class _ShotCamera implements ProofCamera {
+  @override
+  Future<void> initialize() async {}
+  @override
+  Widget preview() => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: [Color(0xFF1E3A5F), Color(0xFF6B8CAE)]),
+    ),
+    child: Center(
+      child: Icon(
+        Icons.inventory_2_outlined,
+        size: 96,
+        color: FleetoraColors.surface,
+      ),
+    ),
+  );
+  @override
+  bool get hasFlash => true;
+  @override
+  Future<void> setFlash(bool on) async {}
+  @override
+  Future<Uint8List> capture() async => _shotPhoto();
+  @override
+  Future<void> dispose() async {}
+}
+
+class _ShotPermission implements CameraPermissionService {
+  _ShotPermission(this.access);
+  CameraAccess access;
+  @override
+  Future<CameraAccess> status() async => access;
+  @override
+  Future<CameraAccess> request() async => access;
+  @override
+  Future<bool> openSettings() async => true;
+}
+
+class _ShotCompressor implements PhotoCompressor {
+  @override
+  Future<Uint8List> compress(Uint8List jpeg) async => Uint8List.fromList(jpeg);
+}
+
+Uint8List _shotPhoto() => Uint8List.fromList(
+  File('${Directory.systemTemp.path}/fleetora_shot_photo.jpg')
+      .readAsBytesSync(),
+);
+
+List<Override> _proofOverrides(CameraAccess access) => [
+  proofCameraProvider.overrideWithValue(_ShotCamera.new),
+  cameraPermissionProvider.overrideWithValue(_ShotPermission(access)),
+  photoCompressorProvider.overrideWithValue(_ShotCompressor()),
+];
