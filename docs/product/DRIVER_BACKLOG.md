@@ -1,7 +1,7 @@
 # Driver backlog — deferred items
 
 - **Status:** deferred, not scheduled. Each item needs its own task and, where marked, an owner decision before work starts.
-- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232). Item 42 added 2026-12-11 (`feature/driver-app-custody`, OD-233). Items 39 and 41 closed 2026-12-11 (`feature/custody-admin-web`, OD-234). Items 43–47 added 2026-12-11 (`feature/pod-backend`, OD-235/OD-236).
+- **Created:** 2026-12-09 with the driver app actions + location branch (`feature/driver-app-actions`). Items 21, 22 closed and 34–36 added 2026-12-11 (`feature/driver-app-release-readiness`). Items 37–41 added 2026-12-11 (`feature/custody-backend`, OD-229..OD-232). Item 42 added 2026-12-11 (`feature/driver-app-custody`, OD-233). Items 39 and 41 closed 2026-12-11 (`feature/custody-admin-web`, OD-234). Items 43–47 added 2026-12-11 (`feature/pod-backend`, OD-235/OD-236). Items 48–49 added 2026-12-11 (`feature/driver-app-pod`, OD-237).
 
 | # | Item | Where | Notes |
 | --- | --- | --- | --- |
@@ -51,3 +51,5 @@
 | 45 | GPS at delivery | driver app + backend | OD-235 decision 2.5: deferred to Phase 10; nothing records a location at delivery. |
 | 46 | Object storage for delivery photos | `backend/src/modules/proofs/proof-storage.ts` | OD-236: local encrypted disk behind `ProofStorage`. An S3-compatible implementation (same region, server-side encryption plus the AES-GCM envelope, lifecycle rule as a second retention guard) replaces it for multi-instance deployments. |
 | 47 | A scheduler for the proof purge | backend | OD-236: there is no scheduler; `npm run pod:purge` must be run daily by cron or a scheduled container. |
+| 48 | Proof photo on phones without a camera | driver app | OD-237: the camera is not required to install; a PHOTO delivery on such a phone shows "No camera available" and the company completes it (for example, the policy for that merchant or the staff path). A staff override for proof was not asked for. |
+| 49 | Upload progress in bytes | core `ApiClient` | The proof upload shows an indeterminate progress bar; `ApiClient.request` exposes no send progress. A determinate bar needs an additive core option. |

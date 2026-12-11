@@ -384,3 +384,35 @@ Every rule of §13.1 applies. Rendered at 360x800 dp in Arabic and English at 1.
 - When the server answers start-delivery with `CUSTODY_REQUIRED`, a calm ConfirmDialog opens. It reads "يجب تأكيد استلام الطرد أولاً", then "أكّد أنك استلمت الطرد، ثم ابدأ التوصيل." with the tracking number, and its primary is "استلام الطرد". The primary opens Receive parcels with the number in the field.
 - When `flags.requireCustodyBeforeStart` is true and the parcel is in the pending list, Task details shows the same notice under the header block (warning NoticeBox with the inventory icon), followed by a full-width outline "استلام الطرد". Start delivery stays in the bar, disabled, with the same sentence (the §14.4 pattern).
 - When the flag is false or unknown, or the list is unknown, nothing changes.
+
+## 17. Proof of delivery (OD-237)
+
+Every rule of §13.1 applies. Rendered at 360x800 dp in Arabic and English at 1.0, 1.3 and 2.0, with the camera replaced by a fake preview, and reviewed against this section.
+
+### 17.1 Proof screen ("إثبات التسليم")
+
+- App bar: back and the title. Under it, the parcel line "رقم التتبع: …" as a caption, with the number LTR.
+- Card "المستلم": the field "اسم المستلم". It is required and limited to 80 characters, with no auto-capitalization and no suggestions. Its message appears under the field after typing or on submit: required, too short, too long, letters only.
+- Card "صورة التسليم" (PHOTO only):
+  - Without a photo: one muted line ("the photo goes to your company and is not kept on your phone") and a full-width navy "التقاط صورة" with the camera icon.
+  - With a photo: a 4:3 preview with radius 8, a status line with icon and text ("الصورة جاهزة، تُرفع عند التأكيد." / "رُفعت الصورة."), and a full-width outline "إعادة التقاط".
+  - While uploading: a linear progress bar read "جارٍ رفع الصورة…".
+  - On failure: a danger NoticeBox and a full-width outline "إعادة المحاولة". The photo stays.
+- Docked ActionBar: the amber primary "متابعة" when COD follows, "تأكيد التسليم" otherwise. It is disabled with a one-line reason while the name or the photo is missing ("اكتب اسم المستلم أولاً." / "التقط صورة التسليم أولاً.") and while uploading. Back is blocked while uploading.
+
+### 17.2 Camera
+
+- Full screen on navy, with the app bar showing Close (X) and the title.
+- The live preview fills the space. Under it: the flash toggle at the start (48dp, only when the phone has a flash, read "تشغيل الفلاش" / "إيقاف الفلاش"), a 64dp amber capture circle with a white ring in the middle (read "التقاط الصورة"), and an equal empty space at the end.
+- While the photo is prepared, the circle turns muted with a progress ring.
+- Review: the photo, contained, then a surface bar with outline "إعادة التقاط" and amber "استخدام الصورة".
+- Permission and device states use one centered layout: a 48 icon, a title (header), one muted paragraph, an amber primary and an optional outline secondary.
+  - Rationale "نحتاج الكاميرا لتصوير التسليم" with "متابعة", which then shows the system prompt.
+  - Denied: "السماح بالكاميرا" and "فتح الإعدادات".
+  - Blocked: "فتح الإعدادات".
+  - No camera: "رجوع".
+- A photo kept more than 60 s in the background is removed, with a warning notice: "حُذفت الصورة لحمايتها…".
+
+### 17.3 Recorded proof on Task details
+
+After delivery, under the header block: a §13.1 card with the outlined verified icon and "تم توثيق التسليم" (a header), "المستلم: …" and the time. "أُرفقت صورة التسليم." appears when there is a photo. The photo itself is never shown.

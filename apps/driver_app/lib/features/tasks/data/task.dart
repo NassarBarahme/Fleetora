@@ -1,5 +1,7 @@
 import 'package:fleetora_core/fleetora_core.dart';
 
+import '../../proof/proof_rules.dart';
+
 /// Task statuses the driver list can hold (DRIVER_API_V1 §3.2).
 enum TaskStatus {
   assigned('ASSIGNED'),
@@ -34,6 +36,7 @@ class Task {
     required this.attemptCount,
     required this.scheduledAt,
     required this.revision,
+    this.proofRequirement = ProofRequirement.none,
   });
 
   factory Task.fromJson(Map<String, Object?> json) {
@@ -87,6 +90,8 @@ class Task {
       attemptCount: integer('attemptCount'),
       scheduledAt: optionalText('scheduledAt'),
       revision: integer('revision'),
+      // OD-235 (additive): absent or unknown means no proof is needed.
+      proofRequirement: proofRequirementOf(json['proofRequirement']),
     );
   }
 
@@ -113,6 +118,9 @@ class Task {
 
   /// Sent back on every parcel write (DRIVER_API_V1 §1).
   final int revision;
+
+  /// The proof the delivery needs (DRIVER_API_V1 §11.1).
+  final ProofRequirement proofRequirement;
 
   /// True when the decimal string has any non-zero digit (no arithmetic).
   bool get hasAmountToCollect => amountToCollect.contains(RegExp('[1-9]'));
@@ -216,6 +224,7 @@ class ParcelDetail {
     required this.customerNotes,
     required this.merchantName,
     required this.attempts,
+    this.deliveryProof,
   });
 
   factory ParcelDetail.fromJson(Map<String, Object?> json) {
@@ -246,6 +255,9 @@ class ParcelDetail {
         for (final attempt in attempts)
           ParcelAttempt.fromJson(objectJson(attempt)),
       ],
+      deliveryProof: json['deliveryProof'] == null
+          ? null
+          : RecordedProof.fromJson(objectJson(json['deliveryProof'])),
     );
   }
 
@@ -257,4 +269,38 @@ class ParcelDetail {
   final String? customerNotes;
   final String? merchantName;
   final List<ParcelAttempt> attempts;
+
+  /// OD-235: the proof recorded with the delivery; never the photo itself.
+  final RecordedProof? deliveryProof;
+}
+
+/// `deliveryProof` of DRIVER_API_V1 §11.1: name and time only.
+class RecordedProof {
+  const RecordedProof({
+    required this.recipientName,
+    required this.recordedAt,
+    required this.photo,
+  });
+
+  factory RecordedProof.fromJson(Map<String, Object?> json) {
+    final name = json['recipientName'];
+    final recordedAt = json['recordedAt'];
+    final photo = json['photo'];
+    if (name is! String? ||
+        recordedAt is! String ||
+        !_instant.hasMatch(recordedAt) ||
+        photo is! bool) {
+      throw const ApiFailure(FailureKind.invalidResponse);
+    }
+    return RecordedProof(
+      recipientName: name,
+      recordedAt: recordedAt,
+      photo: photo,
+    );
+  }
+
+  /// Null after the retention period.
+  final String? recipientName;
+  final String recordedAt;
+  final bool photo;
 }

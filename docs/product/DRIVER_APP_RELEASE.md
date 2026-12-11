@@ -114,6 +114,11 @@ The output is `build\app\outputs\bundle\prodRelease\app-prod-release.aab` (or `f
 - Native code (Flutter engine, AOT Dart, MapLibre: 84.7 MB across three ABIs) is most of the APK and R8 does not touch it. An app bundle (`appbundle`) lets Play deliver one ABI per phone, about a third of that.
 - Dropping the unused Medium and Bold font files (OD-228) took the Flutter assets from 1,416,630 B (main, profile build) to 724,611 B.
 - The R8 mapping (`mapping/prodRelease/mapping.txt`) shows every plugin entry class kept under a short name: geolocator, url_launcher, flutter_secure_storage, permission_handler, maplibre. It also shows `GeneratedPluginRegistrant`, `MainActivity`, `GeolocatorLocationService`, `org.maplibre.**`, `com.google.gson.**` and the `jni` bridge kept by name.
+- **Camera package (OD-237), checked 2026-12-11:**
+  - An unsigned `prod` release with `--obfuscate`, R8 and resource shrinking builds (the signing guard was bypassed in a local, uncommitted edit only for this check, then restored).
+  - `mapping.txt` keeps `io.flutter.plugins.camerax.CameraAndroidCameraxPlugin`, renamed and still referenced by the plugin registrant, and 154 camerax classes. CameraX itself (`androidx.camera.*`) is present.
+  - The universal APK is 88,960,574 B, about 2.1 MB more than the earlier measurement, which mostly comes from CameraX.
+  - **Not verified:** taking a photo on the shrunk release build (the unsigned APK cannot be installed) and the native compression on a phone. Both are in the test plan's proof-of-delivery steps.
 - **Not verified at runtime:** sign-in, the task list, details, location sharing and url_launcher on the shrunk release build. The unsigned APK cannot be installed, and no backend was started. Run the release smoke test ([DRIVER_APP_TEST_PLAN.md](DRIVER_APP_TEST_PLAN.md), release readiness C) with the real key before the first upload.
 
 ## 7. Android permissions (OD-225 audit)
@@ -126,6 +131,8 @@ From the merged manifest of the built APKs (all flavors are the same).
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | app | Location sharing while the driver has it on (DRIVER_API_V1 §3.4); asked at runtime, while in use only |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | app | Sharing keeps going with the screen off through geolocator's `GeolocatorLocationService` (`foregroundServiceType="location"`, not exported) with a visible notification; required on Android 14+ |
 | `POST_NOTIFICATIONS` | app | The visible "sharing location" notification (asked at runtime on Android 13+) |
+| `CAMERA` | app (also the camera plugin) | The in-app delivery photo when the company requires photo proof (OD-237). It is asked at runtime after the app's own explanation, only when the driver taps "Take photo". `android.hardware.camera.any` is `required="false"`, so phones without a camera still install the app |
+| ~~`RECORD_AUDIO`~~, ~~`WRITE_EXTERNAL_STORAGE`~~, ~~`READ_EXTERNAL_STORAGE`~~ | camera plugin (the read is implied by the merger from its write) | **Removed** (`tools:node="remove"`): no video or audio is recorded and shared storage is never read or written. `android.hardware.camera` and `camera.any` are both `required="false"` (checked in the built APK with `aapt2 dump badging`) |
 | `ACCESS_NETWORK_STATE` | MapLibre | The map's connectivity receiver |
 | `<id>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | androidx.core | Signature-level permission that keeps the app's dynamic receivers private |
 | ~~`ACCESS_WIFI_STATE`~~ | MapLibre | **Removed** (`tools:node="remove"`): no MapLibre class uses it, and geolocator's Wi-Fi lock, the only other user, is off |
@@ -155,6 +162,8 @@ Derived from what the app does today. To be reviewed by the owner and the privac
 | Name (Personal info) | Yes (received from the server, shown in Profile) | Account management | Required | The driver's name as the company entered it |
 | Precise location (Location) | Yes, **only while sharing is on** | App functionality (the company's live map) | Optional (the driver turns it on) | Foreground service with a visible notification; the server keeps only the latest point (OD-121) |
 | Other user-generated content | Yes | App functionality | Optional | Failed-delivery reason and note |
+| Photos (Photos and videos) | Yes, **only when the company requires photo proof** | App functionality (proof of delivery) | Required for those deliveries | Taken with the in-app camera; no gallery access. Compressed and stripped of metadata on the phone, sent over HTTPS, and **not stored on the device after upload**. The server keeps it encrypted for 180 days, visible to the company's admins and operations only (OD-235..OD-237) |
+| Name of the person who received the parcel (Personal info: name) | Yes, when the company requires proof | App functionality (proof of delivery) | Required for those deliveries | Typed by the driver; not stored on the device |
 | Financial info: other (cash collected) | Yes, when COD delivery is on | App functionality | Required for COD parcels | The amount the driver confirms collecting (OD-160) |
 | App activity: other actions | Yes | App functionality | Required | Start delivery, delivered, failed: with server time |
 | Recipients' names, phones, addresses and tracking numbers | Shown, not collected from the device | — | — | Company data the driver needs for delivery; kept in memory only, never stored on the phone (OD-161) |
