@@ -25,6 +25,7 @@ import {
   type Capability,
 } from './parcel-domain.js';
 import type { PageDto } from './parcel.dto.js';
+import { recordParcelInbox } from '../driver-inbox/driver-inbox.js';
 import {
   presentHistory,
   type HistoryActor,
@@ -268,7 +269,20 @@ export class ParcelStore {
     },
     /** OD-230/OD-231: how a custody confirmation was made; omitted for every other event. */
     source?: 'MANUAL' | 'SCAN' | 'ADMIN_OVERRIDE',
+    /** OD-247: the change cancels the parcel from its driver's point of view. */
+    cancelled = false,
   ) {
+    // OD-247: the drivers concerned hear about it in the same transaction.
+    await recordParcelInbox(tx, parcel, {
+      fromStatus: fromStatus ?? parcel.status,
+      toStatus: parcel.status,
+      workerId: parcel.workerId,
+      ...(driverChange
+        ? { oldWorkerId: driverChange.oldWorkerId, newWorkerId: driverChange.newWorkerId }
+        : {}),
+      byDriver: actor.role === 'DRIVER',
+      cancelled,
+    });
     await tx.orm.public.ShipmentHistory.create({
       shipmentId: parcel.id,
       event,

@@ -772,6 +772,8 @@ export class ParcelOperationsRepository {
     note?: string,
     internal = false,
     warehouse?: ReceivingWarehouse,
+    /** OD-247: an approved merchant cancellation (a return) is a cancellation for the driver. */
+    cancelled = false,
   ) {
     status(target);
     assertTransition(parcel.status, target);
@@ -850,6 +852,9 @@ export class ParcelOperationsRepository {
       'STATUS_CHANGED',
       note,
       parcel.status,
+      undefined,
+      undefined,
+      cancelled,
     );
     if (target === 'DELIVERED')
       await this.ledger.charge(tx, updated, actor, 'DELIVERY_FEE');
@@ -1364,6 +1369,8 @@ export class ParcelOperationsRepository {
       'RETURN_IN_PROGRESS',
       input.note ?? input.reason,
       true,
+      undefined,
+      input.reason === 'MERCHANT_REQUESTED',
     );
     await tx.orm.public.ParcelReturn.create({
       companyId,

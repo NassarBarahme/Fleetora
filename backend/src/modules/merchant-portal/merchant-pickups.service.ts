@@ -1,4 +1,5 @@
 import { assertLicenseNotExpired } from '../parcels/driver-license-gate.js';
+import { recordParcelInbox } from '../driver-inbox/driver-inbox.js';
 import {
   BadRequestException,
   ConflictException,
@@ -560,6 +561,14 @@ export class MerchantPickupsService {
               locationUpdatedAt: now(),
               responsibleActorId: actor.sub,
               revision: parcel.revision + 1,
+            });
+            // OD-247: the pickup driver now holds these parcels.
+            await recordParcelInbox(tx, parcel, {
+              fromStatus: parcel.status,
+              toStatus: status,
+              workerId: pickup.workerId,
+              oldWorkerId: parcel.workerId,
+              newWorkerId: pickup.workerId,
             });
             await tx.orm.public.ShipmentHistory.create({
               shipmentId: parcel.id,
