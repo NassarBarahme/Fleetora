@@ -336,50 +336,87 @@ void main() {
     });
   });
 
-  for (final locale in const [Locale('ar'), Locale('en')]) {
-    for (final width in const [360.0, 411.0]) {
-      testWidgets('${locale.languageCode} at ${width.toInt()}dp and 200% '
-          'text: Home fits and the TalkBack walk passes', (tester) async {
-        final semantics = tester.ensureSemantics();
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        tester.view.physicalSize = Size(width * 3, 800 * 3);
-        tester.view.devicePixelRatio = 3;
-        addTearDown(tester.view.reset);
-        serveDriver(
+  group('greeting boundary (Asia/Hebron, UTC+2 in winter)', () {
+    for (final (code, morning, evening) in const [
+      ('ar', 'صباح الخير، Sami', 'مساء الخير، Sami'),
+      ('en', 'Good morning, Sami', 'Good evening, Sami'),
+    ]) {
+      testWidgets('$code: 11:59 is morning, 12:00 is evening', (tester) async {
+        serveDriver(backend);
+        servePending(backend, const []);
+        await pumpDriver(
+          tester,
           backend,
-          tasks: [
-            {
-              ...taskJson(
-                1,
-                status: 'OUT_FOR_DELIVERY',
-                priority: 'URGENT',
-                amount: '1250.75',
-                recipientName: 'عبد الرحمن محمد أبو الهيجاء',
-              ),
-              'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
-            },
-            taskJson(2),
-            taskJson(3, amount: '25.00'),
-          ],
+          locale: Locale(code),
+          now: () => DateTime.utc(2026, 12, 11, 9, 59),
         );
-        servePending(backend, [pendingJson(1)]);
-        await pumpDriver(tester, backend, locale: locale);
-        expect(tester.takeException(), isNull);
-        await tester.drag(
-          find.byKey(const Key('home.list')),
-          const Offset(0, -2000),
+        expect(find.text(morning), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        final next = FakeBackend();
+        serveDriver(next);
+        servePending(next, const []);
+        await pumpDriver(
+          tester,
+          next,
+          locale: Locale(code),
+          now: () => DateTime.utc(2026, 12, 11, 10),
         );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        await tester.drag(
-          find.byKey(const Key('home.list')),
-          const Offset(0, 3000),
-        );
-        await tester.pumpAndSettle();
-        await expectAccessible(tester, 'home');
-        semantics.dispose();
+        expect(find.text(evening), findsOneWidget);
       });
+    }
+  });
+
+  for (final (moment, now) in [
+    ('morning', DateTime.utc(2026, 12, 11, 6)),
+    ('evening', DateTime.utc(2026, 12, 11, 10)),
+  ]) {
+    for (final locale in const [Locale('ar'), Locale('en')]) {
+      for (final width in const [360.0, 411.0]) {
+        testWidgets('${locale.languageCode} at ${width.toInt()}dp and 200% '
+            'text, $moment greeting: Home fits and the TalkBack walk passes', (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.physicalSize = Size(width * 3, 800 * 3);
+          tester.view.devicePixelRatio = 3;
+          addTearDown(tester.view.reset);
+          serveDriver(
+            backend,
+            tasks: [
+              {
+                ...taskJson(
+                  1,
+                  status: 'OUT_FOR_DELIVERY',
+                  priority: 'URGENT',
+                  amount: '1250.75',
+                  recipientName: 'عبد الرحمن محمد أبو الهيجاء',
+                ),
+                'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
+              },
+              taskJson(2),
+              taskJson(3, amount: '25.00'),
+            ],
+          );
+          servePending(backend, [pendingJson(1)]);
+          await pumpDriver(tester, backend, locale: locale, now: () => now);
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byKey(const Key('home.list')),
+            const Offset(0, -2000),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byKey(const Key('home.list')),
+            const Offset(0, 3000),
+          );
+          await tester.pumpAndSettle();
+          await expectAccessible(tester, 'home');
+          semantics.dispose();
+        });
+      }
     }
   }
 }

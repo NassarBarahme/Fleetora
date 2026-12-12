@@ -2,6 +2,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock.dart';
 import '../../../core/session/driver_session.dart';
 import '../../tasks/data/tasks_repository.dart';
 import 'history.dart';
@@ -101,7 +102,7 @@ class EmptyHistoryRepository implements HistoryRepository {
 final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => switch (ref.watch(tasksSourceProvider)) {
     TasksSource.mock => EmptyHistoryRepository(
-      () => businessDateOf(DateTime.now()),
+      () => businessDateOf(ref.read(clockProvider)()),
     ),
     TasksSource.api => ApiHistoryRepository(ref.watch(clientProvider)),
     null => throw StateError('DRIVER_TASKS_SOURCE is not valid'),
