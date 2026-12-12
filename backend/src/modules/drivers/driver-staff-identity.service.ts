@@ -15,7 +15,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { company } from '../parcels/parcel-domain.js';
 import { lockedFleetWrite } from '../vehicles/vehicles.repository.js';
-import { StoredFilesService, type FilePurpose } from '../files/stored-files.service.js';
+import { StoredFilesService, documentsUnavailable, type FilePurpose } from '../files/stored-files.service.js';
 import { LICENSE_PHOTO_LIMITS } from '../files/document-photo.policy.js';
 import type { UploadedDocument } from '../files/document-upload.interceptor.js';
 import { EMAIL_TOKEN_DAYS, hashEmailToken, type IdentityOutcome } from './driver-identity-data.js';
@@ -70,7 +70,7 @@ export class DriverStaffIdentityService {
   async upload(actor: TokenPayload, purpose: 'LICENSE_FRONT' | 'LICENSE_BACK', file: UploadedDocument | undefined) {
     if (!file) throw new BadRequestException({ message: 'Send exactly one photo in the photo field', code: 'FILE_REQUIRED' });
     const companyId = await lockedFleetWrite(this.prisma, actor, 'driver.edit', async (_tx, id) => id, 'manageDrivers');
-    if (!this.files.available) void this.files.keys;
+    if (!this.files.available) throw documentsUnavailable();
     const stored = await this.files.upload(companyId, actor.sub, purpose, file.buffer, file.mimetype, LICENSE_PHOTO_LIMITS);
     return { companyId, fileId: stored.id, purpose };
   }

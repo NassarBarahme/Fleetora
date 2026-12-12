@@ -11,7 +11,9 @@ describe('parcel persistence compatibility and invariants', () => {
     )) {
       if (name === 'users') {
         // Phase1 adds an explicitly required tenant-aware merchant identity key.
-        const { authVersion, ...columns } = tables.users.columns;
+        // OD-242 adds only the forced password change flag, NOT NULL DEFAULT false.
+        const { authVersion, mustChangePassword, ...columns } = tables.users.columns;
+        expect(mustChangePassword).toMatchObject({ nativeType: 'bool', nullable: false, default: { kind: 'literal', value: false } });
         expect(authVersion).toMatchObject({ nativeType: 'int4', nullable: false });
         expect(authVersion).toHaveProperty('default');
         expect(columns).toEqual(table.columns);
@@ -47,9 +49,21 @@ describe('parcel persistence compatibility and invariants', () => {
           expect(column).toMatchObject({ nativeType: 'text', nullable: true });
         expect({ ...tables.company_headquarters, columns }).toEqual(table);
       } else if (name === 'workers') {
-        const { offboardedAt, ...columns } = tables.workers.columns;
-        expect(offboardedAt.nullable).toBe(true);
-        expect({ ...tables.workers, columns }).toEqual(table);
+        // OD-238..OD-243 add only nullable identity, license, document and
+        // recovery-email columns, their two checks and the per-company ID-hash key.
+        const {
+          offboardedAt, email, emailTokenExpiresAt, emailTokenHash, emailVerifiedAt, licenseAuthority, licenseBackFileId,
+          licenseExpiresOn, licenseFrontFileId, licenseGroups, licenseNumber, licensePrintedCode, nationalIdCipher,
+          nationalIdHash, nationalIdLast3, profilePhotoFileId, ...columns
+        } = tables.workers.columns;
+        for (const column of [offboardedAt, email, emailTokenExpiresAt, emailTokenHash, emailVerifiedAt, licenseAuthority, licenseBackFileId,
+          licenseExpiresOn, licenseFrontFileId, licenseGroups, licenseNumber, licensePrintedCode, nationalIdCipher, nationalIdHash,
+          nationalIdLast3, profilePhotoFileId]) expect(column.nullable).toBe(true);
+        const checks = tables.workers.checks.filter((check) => !/^worker_(license|national_id)_/.test(check.name));
+        expect(tables.workers.checks.length - checks.length).toBe(2);
+        const uniques = tables.workers.uniques.filter((unique) => !unique.columns.includes('nationalIdHash'));
+        expect(tables.workers.uniques).toContainEqual({ columns: ['companyId', 'nationalIdHash'] });
+        expect({ ...tables.workers, columns, checks, uniques }).toEqual(table);
       } else if (!['shipments', 'shipment_history', 'warehouses'].includes(name))
         expect(current[name], name).toEqual(table);
     }

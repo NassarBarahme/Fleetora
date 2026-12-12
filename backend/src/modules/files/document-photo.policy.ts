@@ -6,7 +6,6 @@ export type DocumentPhotoLimits = { maxBytes: number; minSide: number; maxSide: 
 
 export const LICENSE_PHOTO_LIMITS: DocumentPhotoLimits = { maxBytes: 2 * 1024 * 1024, minSide: 200, maxSide: 6000, outputSide: 1600, quality: 85 };
 export const PROFILE_PHOTO_LIMITS: DocumentPhotoLimits = { maxBytes: 300 * 1024, minSide: 64, maxSide: 2048, outputSide: 512, quality: 85 };
-export const INCIDENT_PHOTO_LIMITS: DocumentPhotoLimits = { maxBytes: 1_572_864, minSide: 200, maxSide: 4096, outputSide: 1600, quality: 82 };
 
 export type DocumentRejection = 'FILE_EMPTY' | 'FILE_TOO_LARGE' | 'FILE_TYPE' | 'FILE_INVALID_IMAGE' | 'FILE_DIMENSIONS';
 
