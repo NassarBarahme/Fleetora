@@ -1,6 +1,6 @@
 # Fleetora mobile design addendum — UI-00 for Flutter
 
-- **Status:** owner-approved 2026-12-07 (OD-125..OD-135).
+- **Status:** owner-approved 2026-12-07 (OD-125..OD-135). The driver app layout was rewritten on 2026-12-12 by OD-244 (§13): it supersedes the OD-166 layout rules; tokens, type roles and the two weights are unchanged.
 - **Scope:** every Flutter app that uses `packages/fleetora_core`: the driver app today, and the merchant app when it adopts the package. Web UI is governed by [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) alone.
 - **Single source of values (OD-125):** every color, size, radius, weight and spacing value comes from [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). This file adds only mobile patterns and cites that file for values. If the two disagree on a value, DESIGN_SYSTEM.md wins. If they disagree on a mobile pattern, this file wins.
 - **Implementation:** `packages/fleetora_core` (theme, typography, widgets). Apps compose these pieces and never redefine them.
@@ -62,8 +62,8 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 | Touch targets | At least **48dp** in both dimensions for every interactive element. This is stricter than the web's 44px. |
 | Focus | A visible **2px `FleetoraColors.focusRing` (#3273B5)** border on every focused control, for keyboards and switch access. Inputs use the same 2px focused border. |
 | Motion | `FleetoraMotion.standard` (180ms). `FleetoraMotion.of(context)` returns zero when the platform asks for reduced motion. Spinners are replaced by a static icon under reduced motion. |
-| Icons | One set: Material **outlined** (`Icons.*_outlined`). No filled, sharp or custom icon sets. A selected navigation item uses the same outlined icon on the amber indicator. |
-| Elevation | None on cards and buttons. A subtle border separates surfaces; no gradients or decorative shadows. |
+| Icons | One family: built-in Material, **outlined**, at 24 (actions, navigation) or 20 (inline). The only filled icons are the selected bottom-bar item's (OD-244). No sharp or custom sets. |
+| Elevation | None on cards, surfaces and buttons; a 1px token border separates them. The single exception is the Home current-task card (elevation 2, OD-244). No gradients or decorative shadows. |
 | Dark mode | **Out of scope.** Apps ship the light theme only and ignore the system dark setting until an owner decision adds a dark palette to DESIGN_SYSTEM.md. |
 
 ## 4. Buttons and actions (OD-127, OD-131)
@@ -78,7 +78,7 @@ The contrast rules (WCAG AA: text 4.5:1, focus indicators 3:1) are computed from
 | `ghost` | Transparent, navy text | `TextButton` | Tertiary links such as "How to activate" |
 | `danger` | `--destructive`, white text | — | Destructive confirmation only |
 
-- **Amber** marks only the screen's one primary action and the active bottom-navigation indicator. Text and icons on amber are always navy. Amber never signals errors, warnings, success or links.
+- **Amber** marks only the screen's one primary action, the 3dp indicator of the selected bottom-bar item and the Home progress bar (OD-244). Text and icons on amber are always navy. Amber never signals errors, warnings, success or links.
 - **Labels** are verb + object (DESIGN_SYSTEM.md, Copy and RTL).
 - **Pending state:** while a write is in flight its button is disabled and shows progress (`pending: true`), so duplicates are impossible.
 - **Allowed actions only:** a button appears only for actions the server allows. Tone and visibility never stand in for authorization (the backend decides).
@@ -107,6 +107,8 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 
 ## 7. Shell and navigation (OD-130)
 
+The driver app's shell is §13.2 (OD-244): four destinations on a white bar, light headers except Home, the slim offline message under each header. The rules below remain for other apps.
+
 - **App bar:** navy with white title (`titleLarge`). At most one Refresh action per screen.
 - **Bottom navigation:** `NavigationBar` on navy with three destinations, **Tasks** (المهام), **History** (السجل) and **Profile** (الملف الشخصي) (OD-174; two before v1.1). The active indicator is amber with a navy icon; inactive icons and labels use `navyMuted`. Adding a destination needs an owner decision.
 - **Language switch:** on the sign-in screen and on Profile; it shows the other language's name.
@@ -118,7 +120,7 @@ Banners for account state (suspended) use the same strip pattern with the warnin
 
 ### 8.1 Task list (Tasks tab)
 
-The driver app's current layout is §13 (OD-166): the summary card and the chips below are one tab row, search opens from the app bar, and loading shows skeleton cards. The rules below still apply where §13 does not change them.
+The driver app's current layout is §13 (OD-244), which replaced the OD-166 layout: the summary card and the chips below are one tab row, search opens from the app bar, and loading shows skeleton cards. The rules below still apply where §13 does not change them.
 
 1. **App bar:** "مهامي" / "My tasks" and one Refresh icon button with a tooltip.
 2. **Banners**, when they apply: connection, suspended, sample data (mock source only).
@@ -136,7 +138,7 @@ The driver app's current layout is §13 (OD-166): the summary card and the chips
 
 ### 8.2 Task details (with DRIVER_API_V1 §3.2–3.3)
 
-The driver app's current layout is §13.4 (OD-166): sections are cards, the quick actions live in the Recipient and Address cards, and the failed action is a text action. Actions, confirmations and errors below are unchanged.
+The driver app's current layout is §13.6 (OD-244), which replaced §13.4 of OD-166: sections are grouped surfaces, the quick actions live in the Recipient and Address cards, and the failed action is a text action. Actions, confirmations and errors below are unchanged.
 
 1. **App bar:** back button and the tracking number.
 2. **Header:** status and priority badges.
@@ -248,64 +250,81 @@ Arabic is checked first, then English. These rules are what the driver app does 
 | Text size | 200% on a 360dp screen: Tasks, Task details (every section), the COD dialog, the failed-delivery sheet and the location card show no overflow, in Arabic and English. |
 | Reduced motion | With "Remove animations", loading shows the static icon, never a spinner (`FleetoraMotion`, §3). |
 
-## 13. Driver app layout (OD-166)
+## 13. Driver app layout (OD-244, supersedes the OD-166 layout)
 
-Owner layout spec after real-device feedback (Samsung SM A06, 720x1600, Arabic). It refines §7 and §8 for the driver app; where they differ, this section wins. Values stay DESIGN_SYSTEM.md tokens.
+Owner redesign after real-device feedback: the app looked generic, with stacked colored bands, a box full of pills around every task, mixed filters in one row and no search results while the keyboard was open. The aim is a calm, clearly structured product. Values stay DESIGN_SYSTEM.md tokens; the OD-166 type roles and two weights are unchanged. Rendered at 360x800 and 411x891 dp in Arabic and English at 1.0, 1.3 and 2.0 text and reviewed against the principles below (OD-244).
 
-### 13.1 Global rules
+### 13.1 Principles (check every screen against them)
 
-| Item | Rule |
-| --- | --- |
-| Grid | 8dp. Screen margins 16; 12 between cards; card inset 16 |
-| Card | One card everywhere: radius 12, 1px `FleetoraColors.border`, no shadow, surface color |
-| Type | Screen title 20, card title 16, body 14, caption 12; regular and semibold only; tabular figures for numbers |
-| Icons | Material outlined only; status is icon plus text, never color alone |
-| Direction | Logical start/end; RTL first, English mirrors; numbers, phones, money and tracking numbers LTR |
-| Size | Touch targets ≥ 48dp; text up to 200% without clipping (the bottom navigation labels grow up to 150% and stack under the icon) |
+1. **One header per screen.** No stacked colored bands. Only Home has a navy header; every other screen has a light header (page background, navy 20 semibold title, navy icons, a 1px divider; `LightAppBar`).
+2. **No card inside a card, no box per item.** A list is rows separated by 1px dividers inside ONE white grouped surface per section (`GroupedSurface`, radius 12, 1px border, dividers starting at the 16dp start line; `GroupedRowFrame` for paged lists).
+3. **No tinted pill on everything.** On rows, status is an 8dp dot in the tone color plus its text (`StatusDot`, `StatusLine`). A filled badge only on the single focused task (the Home card) and for the URGENT/HIGH priority.
+4. **Strong hierarchy.** Name 16 semibold navy, address 14 regular secondary, meta 12 muted; the tracking number is a muted 12 caption that never competes with the name.
+5. **Color with a job.** Navy for the Home header, primary buttons and selected states; amber only for the bottom-bar indicator, the Home progress and the single most important action; green and red only for meaning.
+6. **Generous spacing** on the 8dp grid, 16dp margins, one common start line.
+7. **One primary action per screen**, large and obvious (amber, full width).
+8. **Purposeful empty states:** one monoline icon, a title, at most one action (`EmptyState`); no illustration.
+9. **Subtle motion:** static skeletons, about 200 ms transitions (`FleetoraMotion`, none under reduced motion), haptic feedback on a confirmed write (light) and on a failed one (heavy).
+10. **Numbers:** tabular figures and the existing number, money (OD-123), date (OD-124) and phone (OD-40) formats.
 
-### 13.2 Tasks (top to bottom)
+Touch targets are at least 48dp; text scales to 200% without clipping; status is never color alone; every control has a name. Direction is logical (start/end): Arabic first, English mirrored; numbers, phones, money and tracking numbers LTR.
 
-1. **App bar** (navy, 56dp): "مهامي" / "My tasks" at the start; Search and Refresh icon buttons at the end.
-2. **Location strip** (≥ 40dp, full width, directly under the app bar, one line): sharing on = success tint, a filled dot, "مشاركة الموقع مفعّلة" / "Location sharing on" and a text button "إيقاف" / "Stop"; off = neutral tint, an outlined dot, "مشاركة الموقع متوقفة" / "Location sharing off" and "تشغيل" / "Turn on" (absent for a suspended driver); points not reaching the server = the info tint with the OD-161 message. Other sharing messages show as a notice under the strip. Consent, permissions and stop are unchanged. Hidden with sample data.
-3. **Tab row** (48dp, scrolls sideways, never wraps): "الكل", "مسند", "قيد التوصيل", "تعذّر" / "All", "Assigned", "Out for delivery", "Failed", each with its server count inside ("مسند 1"). The selected tab is a navy pill with white text; the others plain text with a muted count. Counts are the server `total` of `pageSize=1` reads per status and one without a status for "All"; never a sum on the phone. It replaces the summary card and the chips of OD-154. TalkBack reads "Assigned: 1" with its selected state.
-4. **Search**: hidden by default; Search opens one line (≥ 44dp, filled, thin token border, clear button, autofocus) with the placeholder "الاسم أو رقم التتبع أو آخر أرقام الهاتف" / "Name, tracking number or last phone digits". Since v1.1 the server searches (OD-176): 400 ms after the last keystroke, from 2 characters (under 2 a caption "اكتب حرفين على الأقل للبحث." / "Type at least 2 characters to search."), skeleton cards while it loads, counts and results from the server. Closed with a query, a removable chip "بحث: …" / "Search: …" keeps it visible.
-5. **Meta line** (caption): "آخر تحديث: …" at the start; "النتائج: N" / "Results: N" at the end when filtered or searched (the server total).
-6. **List**: the card below, 12dp apart. Loading = three static skeleton cards in a polite live region ("جارٍ تحميل مهامك…"), never a spinner. Empty = icon, title, hint and one action (Refresh when unfiltered, Show all when filtered; No match: Clear search). Error with retry, footer loader and footer retry as §8.1.
+### 13.2 Shell and bottom bar
 
-### 13.3 Task card (one component, inset 16)
+- **Four destinations:** الرئيسية / Home, المهام / Tasks, السجل / History, حسابي / Account. A white surface with a 1px top divider; each item is a 24 icon over a 12 label. The selected item has the filled icon, a navy semibold label and a 3dp amber bar on its top edge; the others are outlined and muted. Labels grow up to 150% and scale down to fit their share, never cut. TalkBack: "History, tab 3 of 4".
+- Each tab keeps its state and scroll position. Android back on another tab goes to Home; on Home it leaves the app; a pushed page pops first.
+- **Offline:** a slim message under the screen's header ("لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها." / "No connection. Showing what was loaded last."), at least 32dp, warning tone, cloud-off icon, polite live region, shown only after 2 s without an answer (OD-161 rules). It has no button of its own: pull to refresh and the screen's Try again do the same reads (DRIVER_BACKLOG 59).
+- The suspended notice stays above the screens (OD-118).
 
-| Row | Content |
-| --- | --- |
-| A | Status badge (icon + text, never shortened) and, for URGENT or HIGH only, the priority badge; the tracking number at the end (caption, muted, LTR, one line, middle ellipsis for the long FL- form). When the badges and the number do not fit at full size, the number moves to its own line, still at the end |
-| B | Recipient name, 16 semibold, one line, ellipsis |
-| C | Location icon + address: locality, area, street line, landmark, in that order, each part kept in its own direction, a part already written in the street line not repeated; at most two lines. The scheduled time follows with a clock icon when set |
-| D | Under a 1px divider: the COD pill "التحصيل 480 ₪" (navy on `primarySubtle`, semibold, server string, read with the currency name) or the caption "بدون تحصيل" / "No collection"; at the end Call and Open in maps (48dp icon buttons, the OD-151 launchers), hidden without a phone or an address and for a final status. With large text they take their own line |
+### 13.3 Tracking numbers
 
-The whole card opens the details. TalkBack: rows A–C are one button stop; Call and Open in maps are their own stops.
+10-digit numbers in groups (`544 860 4107`). On rows and cards a legacy `FL-` number shows its first 7 characters, an ellipsis and its last 4 (`FL-D614…DA4B`); details show the full number, selectable, with a Copy button. Never wrapped; always read digit by digit.
 
-### 13.4 Task details
+### 13.4 Home (الرئيسية)
 
-- App bar: back, "تفاصيل الطرد" / "Parcel details", and under it the full tracking number (selectable, one line that scrolls sideways, read digit by digit) with a Copy icon button.
-- Header block: status and priority badges, then "آخر تحديث: …" (when the parcel was read).
-- Section cards, each with a small muted label inside: Recipient (name; phone LTR with a call icon button; secondary phone), Address (street line, locality, area, the landmark highlighted on `primarySubtle` with a flag icon, the pin map or the no-pin note, a full-width outline "فتح في الخرائط"), COD (amount in 20 semibold and "طريقة التحصيل: نقداً", or "بدون تحصيل"), Notes (instructions and customer notes, only when present), Parcel, Attempts.
-- Docked `ActionBar`: one full-width amber primary per status and "تسجيل تعذر التسليم" as a text action (`ActionSpec.variant` ghost) where allowed. COD dialog (OD-160) unchanged. A suspended driver has no action bar.
+1. **Header** (navy, under the status bar, bottom corners 24): a 40dp initials avatar and the greeting "صباح الخير، <الاسم الأول>" until 12:00 Asia/Hebron, then "مساء الخير" (24 semibold, the screen header); the **location pill** at the end (32dp on a 48dp target): a soft green dot and "مباشر" while sharing, a grey dot and "متوقف" when off, a small cloud-off icon when points cannot reach the server. Tapping it opens a bottom sheet with the full sentence, who sees the location and the existing consent, start and stop (`SharingCard`). No bell.
+2. **Today:** "اليوم" with "3 من 7 تم" from `GET /driver/summary/day` (done = delivered + failed today; the total adds the open assigned and out-for-delivery tasks; all server counts), "لا توجد مهام اليوم" when the total is zero; a 6dp amber bar on the `navyBorder` track; one muted line "محصّل 480 ₪ · متبقٍ 90 ₪" from the server strings, hidden without COD.
+3. **Current task card** (white, radius 12, elevation 2, overlapping the header by 24dp): the first OUT_FOR_DELIVERY task in server order, else the first ASSIGNED one labeled "الطرد التالي". The status badge (and the priority for URGENT/HIGH), the shortened tracking number at the end, the name 20 semibold, the address in at most two lines, "التحصيل 480 ₪" semibold when relevant; Call, WhatsApp and Open in maps (each only with its data and never for a final status); then the ActionBar: one full-width primary ("تأكيد التسليم" or "بدء التوصيل") and "تسجيل تعذر التسليم" as a text action where allowed. They run exactly the Task details flows (custody, proof, COD dialog; `TaskActionsHost`). The body opens the details inside Home. A suspended driver sees no actions.
+4. **Up next:** "التالية" with "عرض الكل" (opens المهام), then up to 4 rows in one grouped surface (§13.5 row).
+5. **Receive tile:** one 72dp white tile with a 1px border, "استلام الطرود" and the waiting count in a navy badge; read as "استلام الطرود. N طرود بانتظار استلامك". Absent while loading, at zero, on failure, for a suspended driver and with sample data; never an error strip.
+6. **Empty day:** "ما في طرود مسندة إلك حالياً", a hint and Refresh.
+7. Pull to refresh reloads the lists, today's figures and the waiting parcels (reads only); back in the foreground an old list reloads (OD-151).
 
-### 13.5 Profile
+### 13.5 Task row (Home, Tasks, search)
 
-- Header card: 56dp navy circle with the driver's initials (white, from the name, no photo, no network), name 20 semibold, phone LTR, and the account status badge (active: success tone, check icon; suspended: the `SUSPENDED` tone of `status-map.ts`, pause icon). The suspended explanation is the shell's banner.
-- Section label "الموقع" / "Location", then one card: "مشاركة الموقع" with an "مفعّلة" / "متوقفة" badge at the end, one explanation line, and a full-width 48dp button: outline "إيقاف المشاركة" when on, navy "تشغيل المشاركة" when off. The same state as the Tasks strip.
-- Section label "التطبيق" / "App", then one grouped card with 48dp rows and 1px dividers: "اللغة" with the current language and a chevron (switches to the other language); "إصدار التطبيق" with version and build (from the Android build config, selectable).
-- At the end: a full-width 48dp danger-outline "تسجيل الخروج" with the logout icon, confirmed in the core ConfirmDialog (Cancel first), then the existing sign-out (sharing stops first).
+At least 64dp, inset 16: a leading 8dp status dot; the name 16 semibold; the place 14 secondary ("locality · area" on Home; the address line, up to two lines, on Tasks and search); a 12 meta line with the status in words, URGENT/HIGH in words, the scheduled time when set and, on Tasks and search, the shortened tracking number; the amount to collect and a chevron at the end. Above 130% text the amount takes its own line ("التحصيل 1,250.75 ₪"). The row is one TalkBack stop with its tap action.
 
-### 13.6 Bottom navigation
+### 13.6 Tasks (المهام)
 
-Navy bar with three items (OD-174): Tasks, History, Profile. The selected item is an amber pill with a navy icon and label; the others use `navyMuted`. Each is a tab for TalkBack ("History, tab 2 of 3"). Labels grow up to 150% and move under the icon when any label would not fit beside its icon in an equal share of the bar (measured, never broken inside a word); at 360dp in Arabic that is already the case at 100%. Each tab keeps its own state and scroll position.
+A light header with the title and Search at the end; under it the horizontally scrollable segmented control "الكل", "مسند", "قيد التوصيل", "تعذّر" with the server counts inside (selected = navy filled pill, others plain text; OD-154, OD-166); "آخر تحديث: …" only when the list is older than 2 minutes or the phone is offline; the rows in one grouped surface; pages of 25 with footer loader and retry (OD-134); skeleton rows, the empty and error states as before. No location strip, no custody strip, no summary card.
+
+### 13.7 Search
+
+The Search icon opens a full-screen route over the bottom bar: back, one autofocused field with a clear button (48dp) and the hint "الاسم أو رقم التتبع أو آخر أرقام الهاتف". Results follow the typing: 250 ms after the last keystroke, from 2 characters (a one-line hint under 2), the older request cancelled (OD-176 `q`); skeleton rows while loading; the results fill the space ABOVE the keyboard (the scaffold resizes for it; dragging hides it). The keyboard's search key only hides the keyboard. A result opens the details above the search; back returns to the same text and results. No match: "لا نتائج لـ «…»". History has the same search for its own `q`, over the chosen range.
+
+### 13.8 Task details
+
+A light header "تفاصيل الطرد"; the header block: the status (dot and text), the priority chip for URGENT/HIGH, the full tracking number (selectable, one line that scrolls sideways) with Copy, the name 24 semibold and "آخر تحديث". Then grouped sections, each a title and one surface: **التوثيق** when recorded (OD-237), **المستلم** (a row per phone with WhatsApp and Call), **العنوان** (street, locality and area, the landmark row with its flag, the map or the no-pin note, "فتح في الخرائط" and the secondary "فتح في Waze"), **التحصيل**, **ملاحظات** (when present), **الطرد** and **المحاولات** (outcome as dot and text, time, reason, note). The docked ActionBar is unchanged.
+
+- **WhatsApp:** `https://wa.me/<digits>`; 059 and 056 mobiles map to +970, the other 05x mobiles (050, 052, 053, 054, 055, 058) to +972; anything else hides the button. **Waze:** `https://waze.com/ul?ll=<pin>&navigate=yes`, else `?q=<address>`. Neither carries a name; both only hand a link to the phone, like Call (OD-151).
+
+### 13.9 History (السجل)
+
+A light header with the title, the range chip at the end of the title row ("اليوم", "7 أيام", "30 يوم"; it opens a bottom sheet with one 48dp row each) and Search; today's figures as a compact stats row of three (تم التسليم, تعذّر, حُصّل اليوم: values 20 semibold, small labels, no box; one per line above 140% text); ONE segmented control for the outcome (الكل, تم التسليم, تعذّر) with the server totals; then the entries under day headers (اليوم · 11/12, أمس · 10/12, dates; OD-21, OD-124), each day's rows in one grouped surface: the outcome dot, the name, the place, the outcome in words with the time and the shortened number, and for COD "حُصّل 480 ₪" (success text) or "لم يُحصّل" (muted) at the end. Read-only details keep §14.1's content in the §13.8 layout.
+
+### 13.10 Receive parcels, Account and system screens
+
+- **Receive parcels:** the OD-233 flow unchanged (§16.2), with a light header, the entry card, and select-all plus the parcels as rows of one grouped surface. Entered from the Home tile and from the CUSTODY_REQUIRED dialog.
+- **Account (حسابي):** the current content (OD-166 §13.5) restyled: a header block without a box (initials, name, phone, status as dot and text), "الموقع" with the sharing control in one grouped surface, "التطبيق" with language and version, and Log out. No photo, ID or license yet (DRIVER_BACKLOG 57, 58).
+- **Update gate and configuration error:** the §14.3 content with the same typography.
 
 ## 14. Driver app v1.1 screens (OD-174..OD-177)
 
 Every rule of §13.1 applies. Screens rendered at 360x800 dp in Arabic and English at 1.0, 1.3 and 2.0 text scale and reviewed against this section.
 
 ### 14.1 History (السجل)
+
+The layout is §13.9 (OD-244); the states and the read-only details content below still apply.
 
 Top to bottom: the navy app bar "السجل" / "History" with Search at the end; the day-summary card (§14.2); one horizontally scrolling tab row with the period pills "اليوم", "7 أيام", "30 يوم" / "Today", "7 days", "30 days", a 1px divider, then the outcome pills "الكل", "تم التسليم", "تعذّر" / "All", "Delivered", "Failed" with the server totals inside (`totals` of the history response, never a count on the phone); the Tasks search field (§13.2 item 4, placeholder "الاسم أو رقم التتبع أو المنطقة") and chip; the meta line (last update, results); then the list.
 
@@ -315,6 +334,8 @@ Top to bottom: the navy app bar "السجل" / "History" with Search at the end;
 - **Read-only details:** the Task details layout (§13.4): title "تفاصيل الطرد" with the tracking number and Copy under it, the outcome badge, "وقت الإنهاء: dd/MM/yyyy, h:mm" and an info notice "للعرض فقط: هذه المهمة منتهية." / "Read only: this task is finished."; section cards Recipient (name only), Address (locality and area only), COD (amount to collect, the collected amount and "طريقة التحصيل: نقداً" or "لم يُحصّل", or "بدون تحصيل"), Outcome (the failure reason, when failed). Never a phone, street, landmark, map, Open in maps, or action bar: the history does not carry them (OD-169). Nothing is fetched to open it.
 
 ### 14.2 Day-summary card
+
+Replaced in the driver app by the compact stats row of §13.9 and the Home progress of §13.4 (OD-244); the loading and failure rules below still apply.
 
 One §13.1 card with the small label "اليوم" / "Today" and four figures from `GET /driver/summary/day`: "تم التسليم" / "Delivered", "تعذّر" / "Failed", "حُصّل اليوم" / "Collected today" and "متبقٍ للتحصيل" / "Still to collect" (open COD tasks). Values 16 semibold navy, tabular figures, money from the server strings (OD-123), each figure one TalkBack stop "label: value". Two columns; above 140% text one figure per line (label at the start, value at the end) so an amount never breaks from its sign. Loading keeps the card's height with a polite "جارٍ تحميل ملخص اليوم…"; a failure shows one muted line "تعذّر تحميل ملخص اليوم." with a Try again text button, never zeros. Pull-to-refresh reloads it with the list.
 
@@ -348,6 +369,8 @@ Every rule of §13.1 applies. Rendered at 360x800 dp in Arabic and English at 1.
 
 ### 16.1 Entry strip on Tasks
 
+Replaced by the Home Receive tile of §13.4 (OD-244); its visibility rules below still apply.
+
 - Directly under the location strip: one full-width row of at least 48dp in the info tint. It has an outlined inventory icon, then "N طرود بانتظار استلامك" / "N parcels waiting for you to receive" ("طرد واحد بانتظار استلامك" for one), 14 semibold, and a chevron at the end. The chevron mirrors in RTL.
 - The whole row is one button stop, read as its text, and opens Receive parcels.
 - It is shown only when the server lists parcels waiting for the driver. It is absent while loading, when the list is empty, when the read fails, for a suspended driver and with sample data. It never becomes an error strip.
@@ -367,7 +390,7 @@ Every rule of §13.1 applies. Rendered at 360x800 dp in Arabic and English at 1.
    - A failed request shows a danger NoticeBox that says nothing was saved.
 4. **List:**
    - The section label "بانتظار الاستلام", then a 48dp "تحديد الكل" row: a tri-state checkbox, with "المحدد: N من M" at the end.
-   - One compact card per parcel, 12dp apart. Each has a checkbox at the start and the tracking number in 14 semibold, LTR, 3-3-4. Legacy numbers wrap rather than lose characters.
+   - One row per parcel in one grouped surface (OD-244). Each has a checkbox at the start and the tracking number in 14 semibold, LTR, 3-3-4. A long legacy number stays whole on one line, scaled down to fit, never wrapped or cut.
    - Under the number: the recipient name on one line and "locality · area" muted.
    - A number added by hand shows "أُضيف يدويًا" and a remove button.
    - After a confirmation, a result line with icon and text: success for confirmed or already confirmed (the checkbox becomes a check mark), warning for not ready or changed, danger for not found or not valid.

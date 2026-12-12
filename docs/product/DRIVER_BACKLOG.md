@@ -53,3 +53,9 @@
 | 47 | A scheduler for the proof purge | backend | OD-236: there is no scheduler; `npm run pod:purge` must be run daily by cron or a scheduled container. |
 | 48 | Proof photo on phones without a camera | driver app | OD-237: the camera is not required to install; a PHOTO delivery on such a phone shows "No camera available" and the company completes it (for example, the policy for that merchant or the staff path). A staff override for proof was not asked for. |
 | 49 | Upload progress in bytes | core `ApiClient` | The proof upload shows an indeterminate progress bar; `ApiClient.request` exposes no send progress. A determinate bar needs an additive core option. |
+| 54 | Bell and inbox on Home | driver app Home header | OD-244: deliberately not built in the redesign; the header has no bell until the inbox backend (Driver v2 Part 2) and its app screens (Part 5) exist. |
+| 55 | License notice on Home | driver app Home | OD-244: not built; it needs the license status of OD-241 (`feature/driver-identity-backend`) in `GET /driver/auth/me`, then Part 5. |
+| 56 | Incident report tile on Home | driver app Home | OD-244: not built; it waits for the incidents backend (Part 2) and app flow (Part 5). |
+| 57 | Profile photo on the avatar and on Account | driver app | OD-244: the avatar shows initials only; the photo endpoints of OD-242 come with Part 5. |
+| 58 | Account features | driver app Account | OD-244: Account keeps the current content (name, phone, status, location, language, version, log out); ID, license, password change and forgot password are Part 5. |
+| 59 | Banner Retry while offline | driver app | OD-244: the offline message is a slim 32dp line without its own Retry button (OD-161 Retry); pull to refresh and each screen's Try again do the same reads. A Retry inside the message needs a 48dp target and a layout decision. |
