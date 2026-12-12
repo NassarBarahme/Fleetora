@@ -443,6 +443,7 @@ export class DriverIdentityRepository {
           'authVersion',
           'isActive',
           'isEmailVerified',
+          'mustChangePassword',
         ),
       )
       .first();

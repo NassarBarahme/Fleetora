@@ -17,10 +17,20 @@ export interface ProofStorage {
 const SAFE_KEY = /^[0-9a-f-]{36}$/;
 
 export class EncryptedDiskStorage implements ProofStorage {
+  /**
+   * OD-241: `purpose` (documents only) is bound into the associated data, so a
+   * file cannot be read back under another purpose. Proofs pass none and keep
+   * the storage key alone as associated data, exactly as before.
+   */
   constructor(
     private readonly directory: string,
     private readonly key: Buffer,
+    private readonly purpose?: string,
   ) {}
+
+  private aad(storageKey: string) {
+    return this.purpose ? `${this.purpose}:${storageKey}` : storageKey;
+  }
 
   private file(storageKey: string) {
     if (!SAFE_KEY.test(storageKey)) throw new Error('Invalid storage key');
@@ -31,11 +41,11 @@ export class EncryptedDiskStorage implements ProofStorage {
   async put(storageKey: string, data: Buffer) {
     const file = this.file(storageKey);
     await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-    await writeFile(file, encryptProof(this.key, storageKey, data), { mode: 0o600, flag: 'wx' });
+    await writeFile(file, encryptProof(this.key, this.aad(storageKey), data), { mode: 0o600, flag: 'wx' });
   }
 
   async get(storageKey: string) {
-    return decryptProof(this.key, storageKey, await readFile(this.file(storageKey)));
+    return decryptProof(this.key, this.aad(storageKey), await readFile(this.file(storageKey)));
   }
 
   async remove(storageKey: string) {

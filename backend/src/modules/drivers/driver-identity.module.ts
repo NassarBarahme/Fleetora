@@ -18,8 +18,12 @@ import { ProofsModule } from '../proofs/proofs.module.js';
 import { DriverLocationController } from './driver-location.controller.js';
 import { DriverAppConfigController } from './driver-app-config.controller.js';
 import { DriverAppConfigService } from './driver-app-config.js';
+import { DriverAccountService } from './driver-account.service.js';
+import { DRIVER_RECOVERY_CHANNEL, EmailRecoveryChannel } from './driver-recovery-channel.js';
+import { ResetAttemptLimiter } from './reset-attempt-limiter.js';
+import { DriverStaffIdentityModule } from './driver-staff-identity.module.js';
 @Module({
-  imports: [AuthModule, ParcelsModule, FleetModule, FleetEventsModule, ProofsModule],
+  imports: [AuthModule, ParcelsModule, FleetModule, FleetEventsModule, ProofsModule, DriverStaffIdentityModule],
   controllers: [
     DriverAuthController,
     DriverAccessController,
@@ -37,6 +41,9 @@ import { DriverAppConfigService } from './driver-app-config.js';
     DriverCustodyService,
     DriverProofService,
     DriverAppConfigService,
+    DriverAccountService,
+    { provide: ResetAttemptLimiter, useFactory: () => new ResetAttemptLimiter() },
+    { provide: DRIVER_RECOVERY_CHANNEL, useClass: EmailRecoveryChannel },
   ],
 })
 export class DriverIdentityModule {}

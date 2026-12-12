@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { DriverEndpoint } from '../auth/decorators/driver-endpoint.decorator.js';
 import { GetCurrentUser } from '../auth/decorators/get-current-user.decorator.js';
+import { PasswordChangeAllowed } from '../auth/decorators/driver-endpoint.decorator.js';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard.js';
 import type { TokenPayload } from '../auth/token/token.payload.js';
 import { DriverAppConfigService } from './driver-app-config.js';
@@ -32,6 +33,8 @@ export class DriverAppConfigController {
     @Inject(ProofsService) private readonly proofs: ProofsService,
   ) {}
 
+  // OD-242: the update gate must still work before a forced password change.
+  @PasswordChangeAllowed()
   @Get('app-config')
   @Header('Cache-Control', 'private, max-age=300')
   async current(@GetCurrentUser() actor: TokenPayload) {

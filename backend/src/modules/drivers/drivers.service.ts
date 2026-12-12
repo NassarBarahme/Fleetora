@@ -5,9 +5,13 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { TokenPayload } from '../auth/token/token.payload.js';
+import { ConflictException } from '@nestjs/common';
+import { identityView, type IdentityOutcome, type IdentityRow } from './driver-identity-data.js';
+import { DriverStaffIdentityService } from './driver-staff-identity.service.js';
 import { DriversRepository } from './drivers.repository.js';
 import { FleetEvents } from '../fleet/fleet-events.js';
 import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
@@ -30,12 +34,26 @@ const PRESENCE: Record<DriverRow['status'], DriverPresence> = {
   SUSPENDED: null,
 };
 
+/** A concurrent duplicate that passed the check is caught by the unique index. */
+async function duplicateId<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error: unknown) {
+    const state = typeof error === 'object' && error !== null ? String((error as { sqlState?: unknown; code?: unknown }).sqlState ?? (error as { code?: unknown }).code ?? '') : '';
+    if (state === '23505')
+      throw new ConflictException({ message: 'A driver with this ID number already exists', code: 'DRIVER_ID_ALREADY_EXISTS' });
+    throw error;
+  }
+}
+
 @Injectable()
 export class DriversService {
   constructor(
     @Inject(DriversRepository) private readonly repository: DriversRepository,
     @Inject(VehiclesRepository) private readonly vehicles: VehiclesRepository,
     @Inject(FleetEvents) private readonly events: FleetEvents,
+    // Optional for hand-built services in older tests; without it nothing runs after an identity write.
+    @Optional() @Inject(DriverStaffIdentityService) private readonly identity?: DriverStaffIdentityService,
   ) {}
 
   private companyId(actor: TokenPayload | undefined): string {
@@ -62,6 +80,9 @@ export class DriversService {
       id: row.id,
       name: row.fullName,
       phone: row.phone,
+      // OD-239..OD-241: masked ID, license summary and status; never the full ID.
+      // Present whenever the repository read the identity columns (every real read does).
+      ...('licenseGroups' in row ? identityView(row as IdentityRow) : {}),
       accountState: row.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
       ...(role === 'COMPANY_ADMIN' ? { status: row.status } : {}),
       vehicle: vehicle
@@ -107,7 +128,7 @@ export class DriversService {
 
   async counts(actor: TokenPayload, query: DriverCountsDto): Promise<DriverCounts> {
     const companyId = this.companyId(actor);
-    return { companyId, ...(await this.repository.counts(companyId, { search: query.search })) };
+    return { companyId, ...(await this.repository.counts(companyId, { search: query.search, licenseStatus: query.licenseStatus })) };
   }
 
   async checkPhone(actor: TokenPayload, phone: string, excludeId?: string) {
@@ -146,8 +167,17 @@ export class DriversService {
     input: DriverInputDto,
   ): Promise<DriverDetails> {
     this.companyId(actor);
-    const id = await this.repository.create(actor, input);
-    return this.details(actor, id);
+    // Without `identity`: the original create, unchanged for old callers.
+    if (!input.identity) return this.details(actor, await this.repository.create(actor, input));
+    const { id, outcome } = await duplicateId(() => this.repository.createDriver(actor, input));
+    return this.afterIdentity(actor, id, outcome);
+  }
+
+  /** After commit: delete replaced files, send the email confirmation, return warnings. */
+  private async afterIdentity(actor: TokenPayload, id: string, outcome: IdentityOutcome): Promise<DriverDetails> {
+    await this.identity?.afterWrite(actor, outcome);
+    const details = await this.details(actor, id);
+    return outcome.warnings.length ? { ...details, warnings: outcome.warnings } : details;
   }
 
   async update(
@@ -156,8 +186,12 @@ export class DriversService {
     input: DriverInputDto,
   ): Promise<DriverDetails> {
     this.companyId(actor);
-    await this.repository.update(actor, id, input);
-    return this.details(actor, id);
+    if (!input.identity) {
+      await this.repository.update(actor, id, input);
+      return this.details(actor, id);
+    }
+    const outcome = await duplicateId(() => this.repository.updateDriver(actor, id, input));
+    return this.afterIdentity(actor, id, outcome);
   }
 
   async setSuspended(

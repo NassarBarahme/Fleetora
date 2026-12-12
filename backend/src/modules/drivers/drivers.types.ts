@@ -1,5 +1,6 @@
 // Drivers are existing Worker records, independent of login accounts.
 import type { Models } from '../../prisma/generated/contract.d';
+import type { DriverIdentityView, IdentityRow } from './driver-identity-data.js';
 export type DriverVehicleRow = Pick<
   Models.public_Vehicle,
   'id' | 'companyId' | 'type' | 'plateNumber' | 'manufacturer' | 'model'
@@ -8,13 +9,13 @@ export type DriverVehicle = Omit<DriverVehicleRow, 'companyId'>;
 export type DriverRow = Pick<
   Models.public_Worker,
   'id' | 'fullName' | 'phone' | 'status'
-> & { vehicle: DriverVehicleRow | null };
+> & Partial<IdentityRow> & { vehicle: DriverVehicleRow | null };
 /**
  * OD-44/OD-38: `status` is the live operational state and is sent only to
  * Company Admin. Every permitted role receives the account state.
  */
 export type DriverAccountState = 'ACTIVE' | 'SUSPENDED';
-export type Driver = Omit<DriverRow, 'fullName' | 'vehicle' | 'status'> & {
+export type Driver = Pick<DriverRow, 'id' | 'phone'> & Partial<DriverIdentityView> & {
   name: string;
   accountState: DriverAccountState;
   status?: DriverRow['status'];
@@ -54,4 +55,4 @@ export type DriverCounts = {
   total: number;
   counts: Record<DriverListGroup, number>;
 };
-export type DriverDetails = { companyId: string; driver: Driver };
+export type DriverDetails = { companyId: string; driver: Driver; warnings?: string[] };

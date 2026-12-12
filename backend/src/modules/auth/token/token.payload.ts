@@ -15,4 +15,6 @@ export interface TokenPayload {
   sessionVersion?: number;
   companyVersion?: number;
   companyStatus?: 'PENDING' | 'ACTIVE' | 'REJECTED';
+  /** OD-242: set by the access-token strategy from the stored user, never from the token. */
+  mustChangePassword?: true;
 }

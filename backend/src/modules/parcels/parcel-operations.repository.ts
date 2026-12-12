@@ -1,3 +1,4 @@
+import { assertLicenseNotExpired } from './driver-license-gate.js';
 import { Temporal } from 'temporal-polyfill';
 import { deriveMerchantJourney, ownerInvitationState } from './merchant-journey.js';
 import { parcelAddress } from './parcel-address.js';
@@ -926,10 +927,11 @@ export class ParcelOperationsRepository {
       companyId,
       id: input.workerId,
     })
-      .select('id', 'status', 'offboardedAt')
+      .select('id', 'status', 'offboardedAt', 'licenseExpiresOn')
       .first();
     if (!driver || driver.status === 'SUSPENDED' || driver.offboardedAt)
       throw new NotFoundException('Eligible company driver not found');
+    assertLicenseNotExpired(driver);
     const results: BulkAssignmentResult[] = [];
     for (const item of input.items) {
       try {
@@ -990,10 +992,11 @@ export class ParcelOperationsRepository {
         companyId,
         id: input.workerId,
       })
-        .select('id', 'status', 'fullName', 'offboardedAt')
+        .select('id', 'status', 'fullName', 'offboardedAt', 'licenseExpiresOn')
         .first();
       if (!driver || driver.status === 'SUSPENDED' || driver.offboardedAt)
         throw new NotFoundException('Eligible company driver not found');
+      assertLicenseNotExpired(driver);
       const previousDriver = parcel.workerId
         ? await tx.orm.public.Worker.where({ companyId, id: parcel.workerId })
             .select('id', 'fullName')
@@ -1208,6 +1211,11 @@ export class ParcelOperationsRepository {
           );
         if (input.custody === 'DRIVER' && !parcel.workerId)
           throw new ConflictException('Assign a driver first');
+        // OD-241: no field hand-over to a driver whose license has expired.
+        if (input.custody === 'DRIVER' && parcel.workerId)
+          assertLicenseNotExpired(
+            (await tx.orm.public.Worker.where({ companyId, id: parcel.workerId }).select('licenseExpiresOn').first()) ?? {},
+          );
         if (
           input.custody === 'WAREHOUSE' &&
           ![

@@ -47,6 +47,7 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
       orgId: user.companyId ?? '',
       ...(['DRIVER', 'PLATFORM_ADMIN'].includes(user.role) ? { sessionVersion: user.authVersion ?? 0 } : {}),
       ...(tenant ? { companyStatus: tenant.approvalStatus, companyVersion: tenant.accessVersion } : {}),
+      ...(user.role === 'DRIVER' && user.mustChangePassword ? { mustChangePassword: true as const } : {}),
     };
   }
 }

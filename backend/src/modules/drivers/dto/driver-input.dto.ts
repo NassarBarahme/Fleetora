@@ -1,4 +1,5 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { DriverIdentityInputDto } from './driver-identity-input.dto.js';
 import {
   IsBoolean,
   IsString,
@@ -8,6 +9,7 @@ import {
   MaxLength,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { PickType } from '@nestjs/swagger';
 
@@ -29,6 +31,12 @@ export class DriverInputDto {
     message: 'phone must be a valid phone number',
   })
   phone!: string;
+
+  /** OD-239: optional for old callers; on create it selects the new-driver path. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DriverIdentityInputDto)
+  identity?: DriverIdentityInputDto;
 }
 
 export class DriverPhoneCheckDto extends PickType(DriverInputDto, [

@@ -76,6 +76,10 @@
       "model": "DriverInvitation",
       "namespace": "public"
     },
+    "driver_password_resets": {
+      "model": "DriverPasswordReset",
+      "namespace": "public"
+    },
     "driver_tracking_states": {
       "model": "DriverTrackingState",
       "namespace": "public"
@@ -250,6 +254,10 @@
     },
     "staff_invitations": {
       "model": "StaffInvitation",
+      "namespace": "public"
+    },
+    "stored_files": {
+      "model": "StoredFile",
       "namespace": "public"
     },
     "users": {
@@ -1669,6 +1677,21 @@
                   "namespace": "public"
                 }
               },
+              "driverPasswordResets": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "DriverPasswordReset",
+                  "namespace": "public"
+                }
+              },
               "headquarters": {
                 "cardinality": "1:1",
                 "nullable": true,
@@ -2167,6 +2190,21 @@
                 },
                 "to": {
                   "model": "StaffInvitation",
+                  "namespace": "public"
+                }
+              },
+              "storedFiles": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "companyId"
+                  ]
+                },
+                "to": {
+                  "model": "StoredFile",
                   "namespace": "public"
                 }
               },
@@ -4226,6 +4264,114 @@
               },
               "namespaceId": "public",
               "table": "driver_invitations"
+            }
+          },
+          "DriverPasswordReset": {
+            "fields": {
+              "attempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "codeHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "consumedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "attempts": {
+                  "column": "attempts"
+                },
+                "codeHash": {
+                  "column": "codeHash"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "consumedAt": {
+                  "column": "consumedAt"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "driver_password_resets"
             }
           },
           "DriverTrackingState": {
@@ -12387,6 +12533,144 @@
               "table": "staff_invitations"
             }
           },
+          "StoredFile": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "attachedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "byteSize": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "deletedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "height": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "purpose": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "storageKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "width": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "company": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "companyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Company",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "attachedAt": {
+                  "column": "attachedAt"
+                },
+                "byteSize": {
+                  "column": "byteSize"
+                },
+                "companyId": {
+                  "column": "companyId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "deletedAt": {
+                  "column": "deletedAt"
+                },
+                "height": {
+                  "column": "height"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "purpose": {
+                  "column": "purpose"
+                },
+                "storageKey": {
+                  "column": "storageKey"
+                },
+                "width": {
+                  "column": "width"
+                }
+              },
+              "namespaceId": "public",
+              "table": "stored_files"
+            }
+          },
           "User": {
             "fields": {
               "authVersion": {
@@ -12439,6 +12723,13 @@
                 }
               },
               "isEmailVerified": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "mustChangePassword": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/bool@1",
@@ -12747,6 +13038,9 @@
                 },
                 "isEmailVerified": {
                   "column": "isEmailVerified"
+                },
+                "mustChangePassword": {
+                  "column": "mustChangePassword"
                 },
                 "password": {
                   "column": "password"
@@ -13247,6 +13541,34 @@
                   "kind": "scalar"
                 }
               },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "emailTokenExpiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "emailTokenHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "emailVerifiedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
               "fullName": {
                 "nullable": false,
                 "type": {
@@ -13261,6 +13583,76 @@
                   "kind": "scalar"
                 }
               },
+              "licenseAuthority": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licenseBackFileId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licenseExpiresOn": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licenseFrontFileId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licenseGroups": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licenseNumber": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "licensePrintedCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nationalIdCipher": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nationalIdHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nationalIdLast3": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "offboardedAt": {
                 "nullable": true,
                 "type": {
@@ -13270,6 +13662,13 @@
               },
               "phone": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "profilePhotoFileId": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -13486,17 +13885,62 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "email": {
+                  "column": "email"
+                },
+                "emailTokenExpiresAt": {
+                  "column": "emailTokenExpiresAt"
+                },
+                "emailTokenHash": {
+                  "column": "emailTokenHash"
+                },
+                "emailVerifiedAt": {
+                  "column": "emailVerifiedAt"
+                },
                 "fullName": {
                   "column": "fullName"
                 },
                 "id": {
                   "column": "id"
                 },
+                "licenseAuthority": {
+                  "column": "licenseAuthority"
+                },
+                "licenseBackFileId": {
+                  "column": "licenseBackFileId"
+                },
+                "licenseExpiresOn": {
+                  "column": "licenseExpiresOn"
+                },
+                "licenseFrontFileId": {
+                  "column": "licenseFrontFileId"
+                },
+                "licenseGroups": {
+                  "column": "licenseGroups"
+                },
+                "licenseNumber": {
+                  "column": "licenseNumber"
+                },
+                "licensePrintedCode": {
+                  "column": "licensePrintedCode"
+                },
+                "nationalIdCipher": {
+                  "column": "nationalIdCipher"
+                },
+                "nationalIdHash": {
+                  "column": "nationalIdHash"
+                },
+                "nationalIdLast3": {
+                  "column": "nationalIdLast3"
+                },
                 "offboardedAt": {
                   "column": "offboardedAt"
                 },
                 "phone": {
                   "column": "phone"
+                },
+                "profilePhotoFileId": {
+                  "column": "profilePhotoFileId"
                 },
                 "status": {
                   "column": "status"
@@ -16213,6 +16657,109 @@
                   ]
                 }
               ]
+            },
+            "driver_password_resets": {
+              "checks": [
+                {
+                  "expression": "\"attempts\" >= 0",
+                  "name": "driver_password_reset_attempts_0969939d",
+                  "prefix": "driver_password_reset_attempts"
+                }
+              ],
+              "columns": {
+                "attempts": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "codeHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "consumedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "driver_password_resets"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "driver_password_resets_companyId_idx_33acc5ed",
+                  "prefix": "driver_password_resets_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "driver_password_resets_userId_createdAt_idx_f726f04a",
+                  "prefix": "driver_password_resets_userId_createdAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "driver_tracking_states": {
               "checks": [
@@ -23378,6 +23925,140 @@
                 }
               ]
             },
+            "stored_files": {
+              "checks": [
+                {
+                  "expression": "\"purpose\" IN ('LICENSE_FRONT','LICENSE_BACK','PROFILE_PHOTO','INCIDENT_PHOTO') AND (\"byteSize\" IS NULL OR \"byteSize\" > 0)",
+                  "name": "stored_file_purpose_c32224b6",
+                  "prefix": "stored_file_purpose"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "attachedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "byteSize": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "companyId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "deletedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "height": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "purpose": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "storageKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "width": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "companyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "stored_files"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "companyId"
+                  ],
+                  "name": "stored_files_companyId_idx_33acc5ed",
+                  "prefix": "stored_files_companyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "purpose"
+                  ],
+                  "name": "stored_files_companyId_purpose_idx_30e53cd7",
+                  "prefix": "stored_files_companyId_purpose_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "stored_files_createdAt_idx_9575dbd7",
+                  "prefix": "stored_files_createdAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "storageKey"
+                  ]
+                },
+                {
+                  "columns": [
+                    "id",
+                    "companyId"
+                  ]
+                }
+              ]
+            },
             "users": {
               "checks": [
                 {
@@ -23435,6 +24116,15 @@
                   "nullable": false
                 },
                 "isEmailVerified": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "mustChangePassword": {
                   "codecId": "pg/bool@1",
                   "default": {
                     "kind": "literal",
@@ -23887,6 +24577,16 @@
             "workers": {
               "checks": [
                 {
+                  "expression": "(\"licenseGroups\" IS NULL OR \"licenseGroups\" ~ '^(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER)(,(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER))*$') AND (\"licensePrintedCode\" IS NULL OR length(\"licensePrintedCode\") BETWEEN 1 AND 8) AND (\"licenseNumber\" IS NULL OR length(\"licenseNumber\") BETWEEN 1 AND 30) AND (\"licenseAuthority\" IS NULL OR \"licenseAuthority\" IN ('PALESTINIAN_MOTC','ISRAELI','OTHER')) AND (\"licenseExpiresOn\" IS NULL OR \"licenseExpiresOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND (\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254)",
+                  "name": "worker_license_bd0a4728",
+                  "prefix": "worker_license"
+                },
+                {
+                  "expression": "(\"nationalIdHash\" IS NULL) = (\"nationalIdCipher\" IS NULL) AND (\"nationalIdLast3\" IS NULL OR \"nationalIdLast3\" ~ '^[0-9]{3}$')",
+                  "name": "worker_national_id_590ecd78",
+                  "prefix": "worker_national_id"
+                },
+                {
                   "expression": "\"status\" IN ('ACTIVE', 'OFFLINE', 'ON_BREAK', 'SUSPENDED')",
                   "name": "workers_status_check_ef9962ab",
                   "prefix": "workers_status_check"
@@ -23907,6 +24607,26 @@
                   "nativeType": "timestamptz",
                   "nullable": false
                 },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "emailTokenExpiresAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "emailTokenHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "emailVerifiedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
                 "fullName": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -23917,6 +24637,56 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "licenseAuthority": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licenseBackFileId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licenseExpiresOn": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licenseFrontFileId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licenseGroups": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licenseNumber": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "licensePrintedCode": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "nationalIdCipher": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "nationalIdHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "nationalIdLast3": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "offboardedAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "nativeType": "timestamptz",
@@ -23926,6 +24696,11 @@
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "profilePhotoFileId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -24022,6 +24797,12 @@
                   "columns": [
                     "id",
                     "companyId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "companyId",
+                    "nationalIdHash"
                   ]
                 }
               ]
@@ -24238,10 +25019,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4e45c093a9ff8b206d2c29544db75af51ec204037d2e1eb833eb0a41913194eb"
+    "storageHash": "a8d13a0bdce25cadf66a9e098ca577e2d4baecb242ba4802c5517caf3dd2464f"
   },
   "execution": {
-    "executionHash": "580d77a3b07148d6a2f067943d0828be1a8a887ae3d99fa385750531ed711e80",
+    "executionHash": "858de3857af7a195934451baae8dcbfae831705b654a15a2c4b5e01435aacaa4",
     "mutations": {
       "defaults": [
         {
@@ -24478,6 +25259,17 @@
             "column": "id",
             "namespace": "public",
             "table": "driver_invitations"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "driver_password_resets"
           }
         },
         {
@@ -25016,6 +25808,17 @@
             "column": "id",
             "namespace": "public",
             "table": "staff_invitations"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "stored_files"
           }
         },
         {

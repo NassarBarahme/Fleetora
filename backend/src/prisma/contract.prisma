@@ -382,6 +382,8 @@ model Company {
   merchantSettlementRequests MerchantSettlementRequest[] @relation("MerchantSettlementRequestCompany")
   staffInvitations StaffInvitation[]
   staffAccessEvents StaffAccessEvent[]
+  storedFiles StoredFile[]
+  driverPasswordResets DriverPasswordReset[]
   driverAccounts DriverAccount[]
   driverInvitations DriverInvitation[]
   driverAccessEvents DriverAccessEvent[]
@@ -523,6 +525,8 @@ model User {
   isEmailVerified Boolean @default(false)
   isActive Boolean @default(true)
   authVersion Int @default(0)
+  // OD-242: a temporary password set by staff must be replaced at the next driver sign-in.
+  mustChangePassword Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt temporal.updatedAt()  
 
@@ -608,8 +612,29 @@ model Worker {
   trackingState DriverTrackingState?
   collections CodCollection[]
 
+  // OD-238..OD-241: identity and license data. All nullable: drivers created before
+  // these fields keep working and show as incomplete to staff.
+  nationalIdCipher String?
+  nationalIdHash String?
+  nationalIdLast3 String?
+  licenseGroups String?
+  licensePrintedCode String?
+  licenseNumber String?
+  licenseAuthority String?
+  licenseExpiresOn String?
+  licenseFrontFileId String?
+  licenseBackFileId String?
+  profilePhotoFileId String?
+  email String?
+  emailVerifiedAt DateTime?
+  emailTokenHash String?
+  emailTokenExpiresAt DateTime?
+
   @@unique([id, companyId])
+  @@unique([companyId, nationalIdHash])
   @@index([companyId])
+  @@check(expression: "(\"nationalIdHash\" IS NULL) = (\"nationalIdCipher\" IS NULL) AND (\"nationalIdLast3\" IS NULL OR \"nationalIdLast3\" ~ '^[0-9]{3}$')", name: "worker_national_id")
+  @@check(expression: "(\"licenseGroups\" IS NULL OR \"licenseGroups\" ~ '^(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER)(,(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER))*$') AND (\"licensePrintedCode\" IS NULL OR length(\"licensePrintedCode\") BETWEEN 1 AND 8) AND (\"licenseNumber\" IS NULL OR length(\"licenseNumber\") BETWEEN 1 AND 30) AND (\"licenseAuthority\" IS NULL OR \"licenseAuthority\" IN ('PALESTINIAN_MOTC','ISRAELI','OTHER')) AND (\"licenseExpiresOn\" IS NULL OR \"licenseExpiresOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND (\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254)", name: "worker_license")
   @@map("workers")
 }
 
@@ -888,6 +913,47 @@ model DeliveryProof {
   @@index([createdAt])
   @@check(expression: "\"recipientName\" IS NULL OR length(\"recipientName\") BETWEEN 2 AND 80", name: "delivery_proof_recipient")
   @@map("delivery_proofs")
+}
+
+// OD-241: encrypted documents other than delivery proofs (license photos, profile photos,
+// incident photos). The file is AES-256-GCM sealed with an HKDF subkey of POD_ENCRYPTION_KEY,
+// bound to its purpose and storage key. Uploaded first (unattached), then referenced.
+model StoredFile {
+  id String @id @default(uuid())
+  companyId String
+  purpose String
+  storageKey String?
+  byteSize Int?
+  width Int?
+  height Int?
+  actorId String
+  createdAt DateTime @default(now())
+  attachedAt DateTime?
+  deletedAt DateTime?
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@unique([storageKey])
+  @@unique([id, companyId])
+  @@index([companyId, purpose])
+  @@index([createdAt])
+  @@check(expression: "\"purpose\" IN ('LICENSE_FRONT','LICENSE_BACK','PROFILE_PHOTO','INCIDENT_PHOTO') AND (\"byteSize\" IS NULL OR \"byteSize\" > 0)", name: "stored_file_purpose")
+  @@map("stored_files")
+}
+
+// OD-243: a driver's one-time password reset code (forgot password). Only a keyed hash of
+// the code is kept; single use, 10 minutes, attempt-limited.
+model DriverPasswordReset {
+  id String @id @default(uuid())
+  companyId String
+  userId String
+  codeHash String
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@check(expression: "\"attempts\" >= 0", name: "driver_password_reset_attempts")
+  @@map("driver_password_resets")
 }
 
 model ShipmentHistory {
