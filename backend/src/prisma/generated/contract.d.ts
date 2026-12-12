@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'4e45c093a9ff8b206d2c29544db75af51ec204037d2e1eb833eb0a41913194eb'>;
+  StorageHashBase<'2bf4c56ec354c43c6e5413cdb7101367d3cbac431ea65959e1afe0f3d1c8897b'>;
 export type ExecutionHash =
-  ExecutionHashBase<'580d77a3b07148d6a2f067943d0828be1a8a887ae3d99fa385750531ed711e80'>;
+  ExecutionHashBase<'c2e906ad44f5f5b7ecd99a0c2a19b0c915a8f26eb7781010556fb1c870860aa9'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -453,6 +453,29 @@ export type FieldOutputTypes = {
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly DriverNotification: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly workerId: CodecTypes['pg/text@1']['output'];
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly parcelId: CodecTypes['pg/text@1']['output'] | null;
+      readonly trackingNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly incidentId: CodecTypes['pg/text@1']['output'] | null;
+      readonly incidentReference: CodecTypes['pg/int4@1']['output'] | null;
+      readonly incidentStatus: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly readAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    };
+    readonly DriverPasswordReset: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly codeHash: CodecTypes['pg/text@1']['output'];
+      readonly attempts: CodecTypes['pg/int4@1']['output'];
+      readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly consumedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
     readonly DriverTrackingState: {
       readonly workerId: CodecTypes['pg/text@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'];
@@ -468,6 +491,54 @@ export type FieldOutputTypes = {
       readonly accuracy: CodecTypes['pg/float8@1']['output'] | null;
       readonly speed: CodecTypes['pg/float8@1']['output'] | null;
       readonly heading: CodecTypes['pg/float8@1']['output'] | null;
+    };
+    readonly IncidentEvent: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+      readonly kind: CodecTypes['pg/text@1']['output'];
+      readonly actorId: CodecTypes['pg/text@1']['output'] | null;
+      readonly fromStatus: CodecTypes['pg/text@1']['output'] | null;
+      readonly toStatus: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly IncidentNote: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly body: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly IncidentPhoto: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+      readonly fileId: CodecTypes['pg/text@1']['output'];
+      readonly position: CodecTypes['pg/int4@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly IncidentReport: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly workerId: CodecTypes['pg/text@1']['output'];
+      readonly reporterId: CodecTypes['pg/text@1']['output'];
+      readonly reference: CodecTypes['pg/int4@1']['output'];
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly description: CodecTypes['pg/text@1']['output'];
+      readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly shipmentId: CodecTypes['pg/text@1']['output'] | null;
+      readonly injuries: CodecTypes['pg/bool@1']['output'] | null;
+      readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
+      readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
+      readonly status: CodecTypes['pg/text@1']['output'];
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly handlerId: CodecTypes['pg/text@1']['output'] | null;
+      readonly idempotencyKey: CodecTypes['pg/text@1']['output'];
+      readonly payloadHash: CodecTypes['pg/text@1']['output'];
+      readonly photosPurgedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly Locality: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1071,6 +1142,19 @@ export type FieldOutputTypes = {
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly StoredFile: {
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly purpose: CodecTypes['pg/text@1']['output'];
+      readonly storageKey: CodecTypes['pg/text@1']['output'] | null;
+      readonly byteSize: CodecTypes['pg/int4@1']['output'] | null;
+      readonly width: CodecTypes['pg/int4@1']['output'] | null;
+      readonly height: CodecTypes['pg/int4@1']['output'] | null;
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly attachedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly deletedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    };
     readonly User: {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly email: CodecTypes['pg/text@1']['output'] | null;
@@ -1091,6 +1175,7 @@ export type FieldOutputTypes = {
       readonly isEmailVerified: CodecTypes['pg/bool@1']['output'];
       readonly isActive: CodecTypes['pg/bool@1']['output'];
       readonly authVersion: CodecTypes['pg/int4@1']['output'];
+      readonly mustChangePassword: CodecTypes['pg/bool@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -1138,6 +1223,21 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly vehicleId: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdCipher: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdHash: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdLast3: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseGroups: CodecTypes['pg/text@1']['output'] | null;
+      readonly licensePrintedCode: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseAuthority: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseExpiresOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseFrontFileId: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseBackFileId: CodecTypes['pg/text@1']['output'] | null;
+      readonly profilePhotoFileId: CodecTypes['pg/text@1']['output'] | null;
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
+      readonly emailVerifiedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly emailTokenHash: CodecTypes['pg/text@1']['output'] | null;
+      readonly emailTokenExpiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
     };
     readonly Zone: {
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -1360,6 +1460,29 @@ export type FieldInputTypes = {
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly DriverNotification: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly workerId: CodecTypes['pg/text@1']['input'];
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly parcelId: CodecTypes['pg/text@1']['input'] | null;
+      readonly trackingNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly incidentId: CodecTypes['pg/text@1']['input'] | null;
+      readonly incidentReference: CodecTypes['pg/int4@1']['input'] | null;
+      readonly incidentStatus: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly readAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+    };
+    readonly DriverPasswordReset: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly codeHash: CodecTypes['pg/text@1']['input'];
+      readonly attempts: CodecTypes['pg/int4@1']['input'];
+      readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly consumedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly DriverTrackingState: {
       readonly workerId: CodecTypes['pg/text@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'];
@@ -1375,6 +1498,54 @@ export type FieldInputTypes = {
       readonly accuracy: CodecTypes['pg/float8@1']['input'] | null;
       readonly speed: CodecTypes['pg/float8@1']['input'] | null;
       readonly heading: CodecTypes['pg/float8@1']['input'] | null;
+    };
+    readonly IncidentEvent: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+      readonly kind: CodecTypes['pg/text@1']['input'];
+      readonly actorId: CodecTypes['pg/text@1']['input'] | null;
+      readonly fromStatus: CodecTypes['pg/text@1']['input'] | null;
+      readonly toStatus: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly IncidentNote: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly body: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly IncidentPhoto: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+      readonly fileId: CodecTypes['pg/text@1']['input'];
+      readonly position: CodecTypes['pg/int4@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly IncidentReport: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly workerId: CodecTypes['pg/text@1']['input'];
+      readonly reporterId: CodecTypes['pg/text@1']['input'];
+      readonly reference: CodecTypes['pg/int4@1']['input'];
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly description: CodecTypes['pg/text@1']['input'];
+      readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly shipmentId: CodecTypes['pg/text@1']['input'] | null;
+      readonly injuries: CodecTypes['pg/bool@1']['input'] | null;
+      readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
+      readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
+      readonly status: CodecTypes['pg/text@1']['input'];
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly handlerId: CodecTypes['pg/text@1']['input'] | null;
+      readonly idempotencyKey: CodecTypes['pg/text@1']['input'];
+      readonly payloadHash: CodecTypes['pg/text@1']['input'];
+      readonly photosPurgedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly Locality: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -1978,6 +2149,19 @@ export type FieldInputTypes = {
       readonly revokedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly StoredFile: {
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly purpose: CodecTypes['pg/text@1']['input'];
+      readonly storageKey: CodecTypes['pg/text@1']['input'] | null;
+      readonly byteSize: CodecTypes['pg/int4@1']['input'] | null;
+      readonly width: CodecTypes['pg/int4@1']['input'] | null;
+      readonly height: CodecTypes['pg/int4@1']['input'] | null;
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly attachedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly deletedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+    };
     readonly User: {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly email: CodecTypes['pg/text@1']['input'] | null;
@@ -1998,6 +2182,7 @@ export type FieldInputTypes = {
       readonly isEmailVerified: CodecTypes['pg/bool@1']['input'];
       readonly isActive: CodecTypes['pg/bool@1']['input'];
       readonly authVersion: CodecTypes['pg/int4@1']['input'];
+      readonly mustChangePassword: CodecTypes['pg/bool@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -2045,6 +2230,21 @@ export type FieldInputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly vehicleId: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdCipher: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdHash: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdLast3: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseGroups: CodecTypes['pg/text@1']['input'] | null;
+      readonly licensePrintedCode: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseAuthority: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseExpiresOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseFrontFileId: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseBackFileId: CodecTypes['pg/text@1']['input'] | null;
+      readonly profilePhotoFileId: CodecTypes['pg/text@1']['input'] | null;
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
+      readonly emailVerifiedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly emailTokenHash: CodecTypes['pg/text@1']['input'] | null;
+      readonly emailTokenExpiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
     };
     readonly Zone: {
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -2267,6 +2467,29 @@ export type StorageColumnTypes = {
       readonly tokenHash: CodecTypes['pg/text@1']['output'];
       readonly workerId: CodecTypes['pg/text@1']['output'];
     };
+    readonly driver_notifications: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly incidentId: CodecTypes['pg/text@1']['output'] | null;
+      readonly incidentReference: CodecTypes['pg/int4@1']['output'] | null;
+      readonly incidentStatus: CodecTypes['pg/text@1']['output'] | null;
+      readonly parcelId: CodecTypes['pg/text@1']['output'] | null;
+      readonly readAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly trackingNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly workerId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly driver_password_resets: {
+      readonly attempts: CodecTypes['pg/int4@1']['output'];
+      readonly codeHash: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly consumedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'];
+    };
     readonly driver_tracking_states: {
       readonly accuracy: CodecTypes['pg/float8@1']['output'] | null;
       readonly capturedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
@@ -2281,6 +2504,54 @@ export type StorageColumnTypes = {
       readonly sharingSessionId: CodecTypes['pg/text@1']['output'];
       readonly sharingStartedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly speed: CodecTypes['pg/float8@1']['output'] | null;
+      readonly workerId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly incident_events: {
+      readonly actorId: CodecTypes['pg/text@1']['output'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly fromStatus: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly kind: CodecTypes['pg/text@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+      readonly toStatus: CodecTypes['pg/text@1']['output'] | null;
+    };
+    readonly incident_notes: {
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly body: CodecTypes['pg/text@1']['output'];
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly incident_photos: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly fileId: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly position: CodecTypes['pg/int4@1']['output'];
+      readonly reportId: CodecTypes['pg/text@1']['output'];
+    };
+    readonly incident_reports: {
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly description: CodecTypes['pg/text@1']['output'];
+      readonly handlerId: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly idempotencyKey: CodecTypes['pg/text@1']['output'];
+      readonly injuries: CodecTypes['pg/bool@1']['output'] | null;
+      readonly latitude: CodecTypes['pg/float8@1']['output'] | null;
+      readonly longitude: CodecTypes['pg/float8@1']['output'] | null;
+      readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly payloadHash: CodecTypes['pg/text@1']['output'];
+      readonly photosPurgedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly reference: CodecTypes['pg/int4@1']['output'];
+      readonly reporterId: CodecTypes['pg/text@1']['output'];
+      readonly revision: CodecTypes['pg/int4@1']['output'];
+      readonly shipmentId: CodecTypes['pg/text@1']['output'] | null;
+      readonly status: CodecTypes['pg/text@1']['output'];
+      readonly type: CodecTypes['pg/text@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly workerId: CodecTypes['pg/text@1']['output'];
     };
     readonly localities: {
@@ -2885,6 +3156,19 @@ export type StorageColumnTypes = {
       readonly role: CodecTypes['pg/text@1']['output'];
       readonly tokenHash: CodecTypes['pg/text@1']['output'];
     };
+    readonly stored_files: {
+      readonly actorId: CodecTypes['pg/text@1']['output'];
+      readonly attachedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly byteSize: CodecTypes['pg/int4@1']['output'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly deletedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly height: CodecTypes['pg/int4@1']['output'] | null;
+      readonly id: CodecTypes['pg/text@1']['output'];
+      readonly purpose: CodecTypes['pg/text@1']['output'];
+      readonly storageKey: CodecTypes['pg/text@1']['output'] | null;
+      readonly width: CodecTypes['pg/int4@1']['output'] | null;
+    };
     readonly users: {
       readonly authVersion: CodecTypes['pg/int4@1']['output'];
       readonly companyId: CodecTypes['pg/text@1']['output'] | null;
@@ -2894,6 +3178,7 @@ export type StorageColumnTypes = {
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly isActive: CodecTypes['pg/bool@1']['output'];
       readonly isEmailVerified: CodecTypes['pg/bool@1']['output'];
+      readonly mustChangePassword: CodecTypes['pg/bool@1']['output'];
       readonly password: CodecTypes['pg/text@1']['output'];
       readonly refreshToken: CodecTypes['pg/text@1']['output'] | null;
       readonly role:
@@ -2944,10 +3229,25 @@ export type StorageColumnTypes = {
     readonly workers: {
       readonly companyId: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly email: CodecTypes['pg/text@1']['output'] | null;
+      readonly emailTokenExpiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly emailTokenHash: CodecTypes['pg/text@1']['output'] | null;
+      readonly emailVerifiedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly fullName: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
+      readonly licenseAuthority: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseBackFileId: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseExpiresOn: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseFrontFileId: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseGroups: CodecTypes['pg/text@1']['output'] | null;
+      readonly licenseNumber: CodecTypes['pg/text@1']['output'] | null;
+      readonly licensePrintedCode: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdCipher: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdHash: CodecTypes['pg/text@1']['output'] | null;
+      readonly nationalIdLast3: CodecTypes['pg/text@1']['output'] | null;
       readonly offboardedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly phone: CodecTypes['pg/text@1']['output'];
+      readonly profilePhotoFileId: CodecTypes['pg/text@1']['output'] | null;
       readonly status: 'ACTIVE' | 'OFFLINE' | 'ON_BREAK' | 'SUSPENDED';
       readonly successRate: CodecTypes['pg/float8@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -3174,6 +3474,29 @@ export type StorageColumnInputTypes = {
       readonly tokenHash: CodecTypes['pg/text@1']['input'];
       readonly workerId: CodecTypes['pg/text@1']['input'];
     };
+    readonly driver_notifications: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly incidentId: CodecTypes['pg/text@1']['input'] | null;
+      readonly incidentReference: CodecTypes['pg/int4@1']['input'] | null;
+      readonly incidentStatus: CodecTypes['pg/text@1']['input'] | null;
+      readonly parcelId: CodecTypes['pg/text@1']['input'] | null;
+      readonly readAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly trackingNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly workerId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly driver_password_resets: {
+      readonly attempts: CodecTypes['pg/int4@1']['input'];
+      readonly codeHash: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly consumedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'];
+    };
     readonly driver_tracking_states: {
       readonly accuracy: CodecTypes['pg/float8@1']['input'] | null;
       readonly capturedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
@@ -3188,6 +3511,54 @@ export type StorageColumnInputTypes = {
       readonly sharingSessionId: CodecTypes['pg/text@1']['input'];
       readonly sharingStartedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly speed: CodecTypes['pg/float8@1']['input'] | null;
+      readonly workerId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly incident_events: {
+      readonly actorId: CodecTypes['pg/text@1']['input'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly fromStatus: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly kind: CodecTypes['pg/text@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+      readonly toStatus: CodecTypes['pg/text@1']['input'] | null;
+    };
+    readonly incident_notes: {
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly body: CodecTypes['pg/text@1']['input'];
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly incident_photos: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly fileId: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly position: CodecTypes['pg/int4@1']['input'];
+      readonly reportId: CodecTypes['pg/text@1']['input'];
+    };
+    readonly incident_reports: {
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly description: CodecTypes['pg/text@1']['input'];
+      readonly handlerId: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly idempotencyKey: CodecTypes['pg/text@1']['input'];
+      readonly injuries: CodecTypes['pg/bool@1']['input'] | null;
+      readonly latitude: CodecTypes['pg/float8@1']['input'] | null;
+      readonly longitude: CodecTypes['pg/float8@1']['input'] | null;
+      readonly occurredAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly payloadHash: CodecTypes['pg/text@1']['input'];
+      readonly photosPurgedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly reference: CodecTypes['pg/int4@1']['input'];
+      readonly reporterId: CodecTypes['pg/text@1']['input'];
+      readonly revision: CodecTypes['pg/int4@1']['input'];
+      readonly shipmentId: CodecTypes['pg/text@1']['input'] | null;
+      readonly status: CodecTypes['pg/text@1']['input'];
+      readonly type: CodecTypes['pg/text@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly workerId: CodecTypes['pg/text@1']['input'];
     };
     readonly localities: {
@@ -3792,6 +4163,19 @@ export type StorageColumnInputTypes = {
       readonly role: CodecTypes['pg/text@1']['input'];
       readonly tokenHash: CodecTypes['pg/text@1']['input'];
     };
+    readonly stored_files: {
+      readonly actorId: CodecTypes['pg/text@1']['input'];
+      readonly attachedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly byteSize: CodecTypes['pg/int4@1']['input'] | null;
+      readonly companyId: CodecTypes['pg/text@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly deletedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly height: CodecTypes['pg/int4@1']['input'] | null;
+      readonly id: CodecTypes['pg/text@1']['input'];
+      readonly purpose: CodecTypes['pg/text@1']['input'];
+      readonly storageKey: CodecTypes['pg/text@1']['input'] | null;
+      readonly width: CodecTypes['pg/int4@1']['input'] | null;
+    };
     readonly users: {
       readonly authVersion: CodecTypes['pg/int4@1']['input'];
       readonly companyId: CodecTypes['pg/text@1']['input'] | null;
@@ -3801,6 +4185,7 @@ export type StorageColumnInputTypes = {
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly isActive: CodecTypes['pg/bool@1']['input'];
       readonly isEmailVerified: CodecTypes['pg/bool@1']['input'];
+      readonly mustChangePassword: CodecTypes['pg/bool@1']['input'];
       readonly password: CodecTypes['pg/text@1']['input'];
       readonly refreshToken: CodecTypes['pg/text@1']['input'] | null;
       readonly role:
@@ -3851,10 +4236,25 @@ export type StorageColumnInputTypes = {
     readonly workers: {
       readonly companyId: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly email: CodecTypes['pg/text@1']['input'] | null;
+      readonly emailTokenExpiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly emailTokenHash: CodecTypes['pg/text@1']['input'] | null;
+      readonly emailVerifiedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly fullName: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
+      readonly licenseAuthority: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseBackFileId: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseExpiresOn: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseFrontFileId: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseGroups: CodecTypes['pg/text@1']['input'] | null;
+      readonly licenseNumber: CodecTypes['pg/text@1']['input'] | null;
+      readonly licensePrintedCode: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdCipher: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdHash: CodecTypes['pg/text@1']['input'] | null;
+      readonly nationalIdLast3: CodecTypes['pg/text@1']['input'] | null;
       readonly offboardedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly phone: CodecTypes['pg/text@1']['input'];
+      readonly profilePhotoFileId: CodecTypes['pg/text@1']['input'] | null;
       readonly status: 'ACTIVE' | 'OFFLINE' | 'ON_BREAK' | 'SUSPENDED';
       readonly successRate: CodecTypes['pg/float8@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -4076,7 +4476,13 @@ export namespace Models {
     driverAccessEvents: public_DriverAccessEvent[];
     driverAccounts: public_DriverAccount[];
     driverInvitations: public_DriverInvitation[];
+    driverNotifications: public_DriverNotification[];
+    driverPasswordResets: public_DriverPasswordReset[];
     headquarters: public_CompanyHeadquarters | null;
+    incidentEvents: public_IncidentEvent[];
+    incidentNotes: public_IncidentNote[];
+    incidentPhotos: public_IncidentPhoto[];
+    incidentReports: public_IncidentReport[];
     ledgerEntries: public_MerchantLedgerEntry[];
     limitExceptions: public_CompanyLimitException[];
     logo: public_CompanyLogo | null;
@@ -4109,6 +4515,7 @@ export namespace Models {
     shipments: public_Shipment[];
     staffAccessEvents: public_StaffAccessEvent[];
     staffInvitations: public_StaffInvitation[];
+    storedFiles: public_StoredFile[];
     trackingStates: public_DriverTrackingState[];
     users: public_User[];
     vehicles: public_Vehicle[];
@@ -4138,7 +4545,13 @@ export namespace Models {
       | 'driverAccessEvents'
       | 'driverAccounts'
       | 'driverInvitations'
+      | 'driverNotifications'
+      | 'driverPasswordResets'
       | 'headquarters'
+      | 'incidentEvents'
+      | 'incidentNotes'
+      | 'incidentPhotos'
+      | 'incidentReports'
       | 'ledgerEntries'
       | 'limitExceptions'
       | 'logo'
@@ -4171,6 +4584,7 @@ export namespace Models {
       | 'shipments'
       | 'staffAccessEvents'
       | 'staffInvitations'
+      | 'storedFiles'
       | 'trackingStates'
       | 'users'
       | 'vehicles'
@@ -4247,6 +4661,7 @@ export namespace Models {
     isEmailVerified: CodecTypes['pg/bool@1']['output'];
     isActive: CodecTypes['pg/bool@1']['output'];
     authVersion: CodecTypes['pg/int4@1']['output'];
+    mustChangePassword: CodecTypes['pg/bool@1']['output'];
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     approvedExecutions: public_AIExecution[];
@@ -4316,6 +4731,21 @@ export namespace Models {
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     vehicleId: CodecTypes['pg/text@1']['output'] | null;
+    nationalIdCipher: CodecTypes['pg/text@1']['output'] | null;
+    nationalIdHash: CodecTypes['pg/text@1']['output'] | null;
+    nationalIdLast3: CodecTypes['pg/text@1']['output'] | null;
+    licenseGroups: CodecTypes['pg/text@1']['output'] | null;
+    licensePrintedCode: CodecTypes['pg/text@1']['output'] | null;
+    licenseNumber: CodecTypes['pg/text@1']['output'] | null;
+    licenseAuthority: CodecTypes['pg/text@1']['output'] | null;
+    licenseExpiresOn: CodecTypes['pg/text@1']['output'] | null;
+    licenseFrontFileId: CodecTypes['pg/text@1']['output'] | null;
+    licenseBackFileId: CodecTypes['pg/text@1']['output'] | null;
+    profilePhotoFileId: CodecTypes['pg/text@1']['output'] | null;
+    email: CodecTypes['pg/text@1']['output'] | null;
+    emailVerifiedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    emailTokenHash: CodecTypes['pg/text@1']['output'] | null;
+    emailTokenExpiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
     collections: public_CodCollection[];
     company: public_Company;
     driverAccount: public_DriverAccount | null;
@@ -4565,6 +4995,110 @@ export namespace Models {
     photo: public_ProofPhoto | null;
     shipment: public_Shipment;
     readonly [RelationKeys]?: 'company' | 'photo' | 'shipment';
+  };
+  export type public_StoredFile = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    purpose: CodecTypes['pg/text@1']['output'];
+    storageKey: CodecTypes['pg/text@1']['output'] | null;
+    byteSize: CodecTypes['pg/int4@1']['output'] | null;
+    width: CodecTypes['pg/int4@1']['output'] | null;
+    height: CodecTypes['pg/int4@1']['output'] | null;
+    actorId: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    attachedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    deletedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
+  };
+  export type public_IncidentReport = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    workerId: CodecTypes['pg/text@1']['output'];
+    reporterId: CodecTypes['pg/text@1']['output'];
+    reference: CodecTypes['pg/int4@1']['output'];
+    type: CodecTypes['pg/text@1']['output'];
+    description: CodecTypes['pg/text@1']['output'];
+    occurredAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    shipmentId: CodecTypes['pg/text@1']['output'] | null;
+    injuries: CodecTypes['pg/bool@1']['output'] | null;
+    latitude: CodecTypes['pg/float8@1']['output'] | null;
+    longitude: CodecTypes['pg/float8@1']['output'] | null;
+    status: CodecTypes['pg/text@1']['output'];
+    revision: CodecTypes['pg/int4@1']['output'];
+    handlerId: CodecTypes['pg/text@1']['output'] | null;
+    idempotencyKey: CodecTypes['pg/text@1']['output'];
+    payloadHash: CodecTypes['pg/text@1']['output'];
+    photosPurgedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    events: public_IncidentEvent[];
+    notes: public_IncidentNote[];
+    photos: public_IncidentPhoto[];
+    readonly [RelationKeys]?: 'company' | 'events' | 'notes' | 'photos';
+  };
+  export type public_IncidentPhoto = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    reportId: CodecTypes['pg/text@1']['output'];
+    fileId: CodecTypes['pg/text@1']['output'];
+    position: CodecTypes['pg/int4@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    report: public_IncidentReport;
+    readonly [RelationKeys]?: 'company' | 'report';
+  };
+  export type public_IncidentEvent = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    reportId: CodecTypes['pg/text@1']['output'];
+    kind: CodecTypes['pg/text@1']['output'];
+    actorId: CodecTypes['pg/text@1']['output'] | null;
+    fromStatus: CodecTypes['pg/text@1']['output'] | null;
+    toStatus: CodecTypes['pg/text@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    report: public_IncidentReport;
+    readonly [RelationKeys]?: 'company' | 'report';
+  };
+  export type public_IncidentNote = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    reportId: CodecTypes['pg/text@1']['output'];
+    actorId: CodecTypes['pg/text@1']['output'];
+    body: CodecTypes['pg/text@1']['output'];
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    report: public_IncidentReport;
+    readonly [RelationKeys]?: 'company' | 'report';
+  };
+  export type public_DriverNotification = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    workerId: CodecTypes['pg/text@1']['output'];
+    type: CodecTypes['pg/text@1']['output'];
+    parcelId: CodecTypes['pg/text@1']['output'] | null;
+    trackingNumber: CodecTypes['pg/text@1']['output'] | null;
+    incidentId: CodecTypes['pg/text@1']['output'] | null;
+    incidentReference: CodecTypes['pg/int4@1']['output'] | null;
+    incidentStatus: CodecTypes['pg/text@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    readAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
+  };
+  export type public_DriverPasswordReset = {
+    id: CodecTypes['pg/text@1']['output'];
+    companyId: CodecTypes['pg/text@1']['output'];
+    userId: CodecTypes['pg/text@1']['output'];
+    codeHash: CodecTypes['pg/text@1']['output'];
+    attempts: CodecTypes['pg/int4@1']['output'];
+    expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    consumedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    company: public_Company;
+    readonly [RelationKeys]?: 'company';
   };
   export type public_ShipmentHistory = {
     id: CodecTypes['pg/text@1']['output'];
@@ -5307,6 +5841,13 @@ export declare const models: {
     MerchantProofPolicy: Models.public_MerchantProofPolicy;
     ProofPhoto: Models.public_ProofPhoto;
     DeliveryProof: Models.public_DeliveryProof;
+    StoredFile: Models.public_StoredFile;
+    IncidentReport: Models.public_IncidentReport;
+    IncidentPhoto: Models.public_IncidentPhoto;
+    IncidentEvent: Models.public_IncidentEvent;
+    IncidentNote: Models.public_IncidentNote;
+    DriverNotification: Models.public_DriverNotification;
+    DriverPasswordReset: Models.public_DriverPasswordReset;
     ShipmentHistory: Models.public_ShipmentHistory;
     ProofOfDelivery: Models.public_ProofOfDelivery;
     LocationEvent: Models.public_LocationEvent;
@@ -7244,6 +7785,187 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly driver_notifications: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly workerId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly type: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly parcelId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly trackingNumber: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly incidentId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly incidentReference: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly incidentStatus: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly readAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'driver_notifications_companyId_workerId_createdAt_idx_4b9d7965';
+                  readonly prefix: 'driver_notifications_companyId_workerId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'workerId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'driver_notifications_companyId_workerId_readAt_idx_cfd0a52c';
+                  readonly prefix: 'driver_notifications_companyId_workerId_readAt_idx';
+                  readonly columns: readonly ['companyId', 'workerId', 'readAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'driver_notifications_createdAt_idx_9575dbd7';
+                  readonly prefix: 'driver_notifications_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'driver_notifications_companyId_idx_33acc5ed';
+                  readonly prefix: 'driver_notifications_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'driver_notifications';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly driver_password_resets: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly userId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly codeHash: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly attempts: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                };
+                readonly expiresAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                };
+                readonly consumedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'driver_password_resets_userId_createdAt_idx_f726f04a';
+                  readonly prefix: 'driver_password_resets_userId_createdAt_idx';
+                  readonly columns: readonly ['userId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'driver_password_resets_companyId_idx_33acc5ed';
+                  readonly prefix: 'driver_password_resets_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'driver_password_resets';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly driver_tracking_states: {
               columns: {
                 readonly workerId: {
@@ -7356,6 +8078,428 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'driver_tracking_states';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly incident_events: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly reportId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly kind: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly actorId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly fromStatus: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly toStatus: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'incident_events_companyId_reportId_createdAt_idx_d622aad5';
+                  readonly prefix: 'incident_events_companyId_reportId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'reportId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_events_companyId_idx_33acc5ed';
+                  readonly prefix: 'incident_events_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_events_reportId_companyId_idx_6fb5e4d4';
+                  readonly prefix: 'incident_events_reportId_companyId_idx';
+                  readonly columns: readonly ['reportId', 'companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_events';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_events';
+                    readonly columns: readonly ['reportId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_reports';
+                    readonly columns: readonly ['id', 'companyId'];
+                  };
+                },
+              ];
+            };
+            readonly incident_notes: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly reportId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly actorId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly body: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'incident_notes_companyId_reportId_createdAt_idx_d622aad5';
+                  readonly prefix: 'incident_notes_companyId_reportId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'reportId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_notes_companyId_idx_33acc5ed';
+                  readonly prefix: 'incident_notes_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_notes_reportId_companyId_idx_6fb5e4d4';
+                  readonly prefix: 'incident_notes_reportId_companyId_idx';
+                  readonly columns: readonly ['reportId', 'companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_notes';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_notes';
+                    readonly columns: readonly ['reportId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_reports';
+                    readonly columns: readonly ['id', 'companyId'];
+                  };
+                },
+              ];
+            };
+            readonly incident_photos: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly reportId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly fileId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly position: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['reportId', 'position'] },
+                { readonly columns: readonly ['fileId'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'incident_photos_companyId_reportId_idx_16275510';
+                  readonly prefix: 'incident_photos_companyId_reportId_idx';
+                  readonly columns: readonly ['companyId', 'reportId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_photos_companyId_idx_33acc5ed';
+                  readonly prefix: 'incident_photos_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_photos_reportId_companyId_idx_6fb5e4d4';
+                  readonly prefix: 'incident_photos_reportId_companyId_idx';
+                  readonly columns: readonly ['reportId', 'companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_photos';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_photos';
+                    readonly columns: readonly ['reportId', 'companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_reports';
+                    readonly columns: readonly ['id', 'companyId'];
+                  };
+                },
+              ];
+            };
+            readonly incident_reports: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly workerId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly reporterId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly reference: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly type: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly description: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly occurredAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                };
+                readonly shipmentId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly injuries: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
+                };
+                readonly latitude: {
+                  readonly nativeType: 'float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                };
+                readonly longitude: {
+                  readonly nativeType: 'float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                };
+                readonly status: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NEW'>;
+                  };
+                };
+                readonly revision: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                };
+                readonly handlerId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly idempotencyKey: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly payloadHash: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly photosPurgedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly updatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['companyId', 'reference'] },
+                { readonly columns: readonly ['companyId', 'reporterId', 'idempotencyKey'] },
+                { readonly columns: readonly ['id', 'companyId'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'incident_reports_companyId_status_createdAt_idx_2c40de03';
+                  readonly prefix: 'incident_reports_companyId_status_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'status', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_reports_companyId_workerId_createdAt_idx_4b9d7965';
+                  readonly prefix: 'incident_reports_companyId_workerId_createdAt_idx';
+                  readonly columns: readonly ['companyId', 'workerId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_reports_createdAt_idx_9575dbd7';
+                  readonly prefix: 'incident_reports_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'incident_reports_companyId_idx_33acc5ed';
+                  readonly prefix: 'incident_reports_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'incident_reports';
                     readonly columns: readonly ['companyId'];
                   };
                   readonly target: {
@@ -12520,6 +13664,105 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly stored_files: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly companyId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly purpose: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly storageKey: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly byteSize: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly width: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly height: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly actorId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly attachedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly deletedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['storageKey'] },
+                { readonly columns: readonly ['id', 'companyId'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'stored_files_companyId_purpose_idx_30e53cd7';
+                  readonly prefix: 'stored_files_companyId_purpose_idx';
+                  readonly columns: readonly ['companyId', 'purpose'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'stored_files_createdAt_idx_9575dbd7';
+                  readonly prefix: 'stored_files_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'stored_files_companyId_idx_33acc5ed';
+                  readonly prefix: 'stored_files_companyId_idx';
+                  readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stored_files';
+                    readonly columns: readonly ['companyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly users: {
               columns: {
                 readonly id: {
@@ -12592,6 +13835,15 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                };
+                readonly mustChangePassword: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
                 };
                 readonly createdAt: {
@@ -12956,11 +14208,87 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                 };
+                readonly nationalIdCipher: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly nationalIdHash: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly nationalIdLast3: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseGroups: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licensePrintedCode: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseNumber: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseAuthority: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseExpiresOn: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseFrontFileId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly licenseBackFileId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly profilePhotoFileId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly email: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly emailVerifiedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly emailTokenHash: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly emailTokenExpiresAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [
                 { readonly columns: readonly ['vehicleId'] },
                 { readonly columns: readonly ['id', 'companyId'] },
+                { readonly columns: readonly ['companyId', 'nationalIdHash'] },
               ];
               indexes: readonly [
                 {
@@ -13259,6 +14587,34 @@ type ContractBase = Omit<
     readonly delivery_proofs: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'DeliveryProof';
+    };
+    readonly stored_files: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'StoredFile';
+    };
+    readonly incident_reports: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'IncidentReport';
+    };
+    readonly incident_photos: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'IncidentPhoto';
+    };
+    readonly incident_events: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'IncidentEvent';
+    };
+    readonly incident_notes: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'IncidentNote';
+    };
+    readonly driver_notifications: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DriverNotification';
+    };
+    readonly driver_password_resets: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DriverPasswordReset';
     };
     readonly shipment_history: {
       readonly namespace: 'public' & NamespaceId;
@@ -14067,6 +15423,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['companyId'];
                 };
               };
+              readonly driverNotifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DriverNotification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly driverPasswordResets: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DriverPasswordReset';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
               readonly headquarters: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -14074,6 +15452,50 @@ type ContractBase = Omit<
                 };
                 readonly cardinality: '1:1';
                 readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly incidentEvents: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentEvent';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly incidentNotes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentNote';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly incidentPhotos: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentPhoto';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly incidentReports: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentReport';
+                };
+                readonly cardinality: '1:N';
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['companyId'];
@@ -14424,6 +15846,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'StaffInvitation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['companyId'];
+                };
+              };
+              readonly storedFiles: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StoredFile';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -15724,6 +17157,164 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly DriverNotification: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly workerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly parcelId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly trackingNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly incidentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly incidentReference: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly incidentStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly readAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'driver_notifications';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly workerId: { readonly column: 'workerId' };
+                readonly type: { readonly column: 'type' };
+                readonly parcelId: { readonly column: 'parcelId' };
+                readonly trackingNumber: { readonly column: 'trackingNumber' };
+                readonly incidentId: { readonly column: 'incidentId' };
+                readonly incidentReference: { readonly column: 'incidentReference' };
+                readonly incidentStatus: { readonly column: 'incidentStatus' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly readAt: { readonly column: 'readAt' };
+              };
+            };
+          };
+          readonly DriverPasswordReset: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly codeHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly consumedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'driver_password_resets';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly userId: { readonly column: 'userId' };
+                readonly codeHash: { readonly column: 'codeHash' };
+                readonly attempts: { readonly column: 'attempts' };
+                readonly expiresAt: { readonly column: 'expiresAt' };
+                readonly consumedAt: { readonly column: 'consumedAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
           readonly DriverTrackingState: {
             readonly fields: {
               readonly workerId: {
@@ -15836,6 +17427,392 @@ type ContractBase = Omit<
                 readonly accuracy: { readonly column: 'accuracy' };
                 readonly speed: { readonly column: 'speed' };
                 readonly heading: { readonly column: 'heading' };
+              };
+            };
+          };
+          readonly IncidentEvent: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reportId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly fromStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly toStatus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly report: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentReport';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['reportId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'incident_events';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly reportId: { readonly column: 'reportId' };
+                readonly kind: { readonly column: 'kind' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly fromStatus: { readonly column: 'fromStatus' };
+                readonly toStatus: { readonly column: 'toStatus' };
+                readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly IncidentNote: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reportId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly body: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly report: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentReport';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['reportId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'incident_notes';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly reportId: { readonly column: 'reportId' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly body: { readonly column: 'body' };
+                readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly IncidentPhoto: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reportId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly fileId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly position: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly report: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentReport';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['reportId', 'companyId'];
+                  readonly targetFields: readonly ['id', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'incident_photos';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly reportId: { readonly column: 'reportId' };
+                readonly fileId: { readonly column: 'fileId' };
+                readonly position: { readonly column: 'position' };
+                readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly IncidentReport: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly workerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reporterId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reference: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly description: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly occurredAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly shipmentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly injuries: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly latitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly longitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly handlerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly idempotencyKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly payloadHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly photosPurgedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly events: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentEvent';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['reportId', 'companyId'];
+                };
+              };
+              readonly notes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentNote';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['reportId', 'companyId'];
+                };
+              };
+              readonly photos: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'IncidentPhoto';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id', 'companyId'];
+                  readonly targetFields: readonly ['reportId', 'companyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'incident_reports';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly workerId: { readonly column: 'workerId' };
+                readonly reporterId: { readonly column: 'reporterId' };
+                readonly reference: { readonly column: 'reference' };
+                readonly type: { readonly column: 'type' };
+                readonly description: { readonly column: 'description' };
+                readonly occurredAt: { readonly column: 'occurredAt' };
+                readonly shipmentId: { readonly column: 'shipmentId' };
+                readonly injuries: { readonly column: 'injuries' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly longitude: { readonly column: 'longitude' };
+                readonly status: { readonly column: 'status' };
+                readonly revision: { readonly column: 'revision' };
+                readonly handlerId: { readonly column: 'handlerId' };
+                readonly idempotencyKey: { readonly column: 'idempotencyKey' };
+                readonly payloadHash: { readonly column: 'payloadHash' };
+                readonly photosPurgedAt: { readonly column: 'photosPurgedAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -20760,6 +22737,94 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly StoredFile: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly purpose: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly storageKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly byteSize: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly width: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly height: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly attachedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly deletedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly company: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Company';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['companyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'stored_files';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly companyId: { readonly column: 'companyId' };
+                readonly purpose: { readonly column: 'purpose' };
+                readonly storageKey: { readonly column: 'storageKey' };
+                readonly byteSize: { readonly column: 'byteSize' };
+                readonly width: { readonly column: 'width' };
+                readonly height: { readonly column: 'height' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly attachedAt: { readonly column: 'attachedAt' };
+                readonly deletedAt: { readonly column: 'deletedAt' };
+              };
+            };
+          };
           readonly User: {
             readonly fields: {
               readonly id: {
@@ -20812,6 +22877,10 @@ type ContractBase = Omit<
               readonly authVersion: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly mustChangePassword: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly createdAt: {
                 readonly nullable: false;
@@ -21008,6 +23077,7 @@ type ContractBase = Omit<
                 readonly isEmailVerified: { readonly column: 'isEmailVerified' };
                 readonly isActive: { readonly column: 'isActive' };
                 readonly authVersion: { readonly column: 'authVersion' };
+                readonly mustChangePassword: { readonly column: 'mustChangePassword' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
@@ -21354,6 +23424,72 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly nationalIdCipher: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nationalIdHash: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nationalIdLast3: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseGroups: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licensePrintedCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseAuthority: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseExpiresOn: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseFrontFileId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly licenseBackFileId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly profilePhotoFileId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly emailVerifiedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly emailTokenHash: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly emailTokenExpiresAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
             };
             readonly relations: {
               readonly collections: {
@@ -21485,6 +23621,21 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly vehicleId: { readonly column: 'vehicleId' };
+                readonly nationalIdCipher: { readonly column: 'nationalIdCipher' };
+                readonly nationalIdHash: { readonly column: 'nationalIdHash' };
+                readonly nationalIdLast3: { readonly column: 'nationalIdLast3' };
+                readonly licenseGroups: { readonly column: 'licenseGroups' };
+                readonly licensePrintedCode: { readonly column: 'licensePrintedCode' };
+                readonly licenseNumber: { readonly column: 'licenseNumber' };
+                readonly licenseAuthority: { readonly column: 'licenseAuthority' };
+                readonly licenseExpiresOn: { readonly column: 'licenseExpiresOn' };
+                readonly licenseFrontFileId: { readonly column: 'licenseFrontFileId' };
+                readonly licenseBackFileId: { readonly column: 'licenseBackFileId' };
+                readonly profilePhotoFileId: { readonly column: 'profilePhotoFileId' };
+                readonly email: { readonly column: 'email' };
+                readonly emailVerifiedAt: { readonly column: 'emailVerifiedAt' };
+                readonly emailTokenHash: { readonly column: 'emailTokenHash' };
+                readonly emailTokenExpiresAt: { readonly column: 'emailTokenExpiresAt' };
               };
             };
           };
@@ -21872,6 +24023,54 @@ type ContractBase = Omit<
         {
           readonly ref: {
             readonly namespace: 'public';
+            readonly table: 'driver_notifications';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'driver_password_resets';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'incident_events';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'incident_notes';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'incident_photos';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'incident_reports';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
             readonly table: 'location_events';
             readonly column: 'id';
           };
@@ -22241,6 +24440,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly namespace: 'public';
             readonly table: 'staff_invitations';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'stored_files';
             readonly column: 'id';
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };

@@ -1,3 +1,5 @@
+import { assertLicenseNotExpired } from '../parcels/driver-license-gate.js';
+import { recordParcelInbox } from '../driver-inbox/driver-inbox.js';
 import {
   BadRequestException,
   ConflictException,
@@ -412,14 +414,16 @@ export class MerchantPickupsService {
         assertRevision(pickup.revision, input.revision);
         if (['RECEIVED', 'CANCELLED'].includes(pickup.status))
           throw new ConflictException('Pickup is closed');
-        if (
-          input.workerId &&
-          !(await tx.orm.public.Worker.where({ id: input.workerId, companyId })
-            .where((w) => not(w.status.eq('SUSPENDED')))
-            .where(w => w.offboardedAt.isNull())
-            .first())
-        )
+        const pickupDriver = input.workerId
+          ? await tx.orm.public.Worker.where({ id: input.workerId, companyId })
+              .where((w) => not(w.status.eq('SUSPENDED')))
+              .where(w => w.offboardedAt.isNull())
+              .first()
+          : null;
+        if (input.workerId && !pickupDriver)
           throw new NotFoundException('Eligible pickup driver not found');
+        // OD-241: a new pickup driver must not have an expired license.
+        if (pickupDriver && input.workerId !== pickup.workerId) assertLicenseNotExpired(pickupDriver);
         if (
           input.warehouseId &&
           !(await lockLinkableWarehouse(
@@ -557,6 +561,14 @@ export class MerchantPickupsService {
               locationUpdatedAt: now(),
               responsibleActorId: actor.sub,
               revision: parcel.revision + 1,
+            });
+            // OD-247: the pickup driver now holds these parcels.
+            await recordParcelInbox(tx, parcel, {
+              fromStatus: parcel.status,
+              toStatus: status,
+              workerId: pickup.workerId,
+              oldWorkerId: parcel.workerId,
+              newWorkerId: pickup.workerId,
             });
             await tx.orm.public.ShipmentHistory.create({
               shipmentId: parcel.id,

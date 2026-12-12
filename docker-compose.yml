@@ -72,6 +72,9 @@ services:
       POD_ENCRYPTION_KEY: ${POD_ENCRYPTION_KEY:-}
       DRIVER_POD_STORAGE_DIR: /app/var/pod-proofs
       DRIVER_POD_RETENTION_DAYS: ${DRIVER_POD_RETENTION_DAYS:-180}
+      # OD-248: incident photo and driver notification retention (days; empty or 0 keeps them).
+      INCIDENT_RETENTION_DAYS: ${INCIDENT_RETENTION_DAYS:-365}
+      DRIVER_NOTIFICATION_RETENTION_DAYS: ${DRIVER_NOTIFICATION_RETENTION_DAYS:-30}
       # Driver API v1.1 app-config: driver app versions (semantic versions; empty = no minimum / unknown latest).
       DRIVER_APP_MIN_VERSION_ANDROID: ${DRIVER_APP_MIN_VERSION_ANDROID:-}
       DRIVER_APP_MIN_VERSION_IOS: ${DRIVER_APP_MIN_VERSION_IOS:-}

@@ -74,4 +74,26 @@ export class MailService {
       },
     });
   }
+
+  // OD-243: the code is the secret; callers must never log it.
+  async sendDriverResetCode(email: string, code: string, minutes: number) {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Fleetora | رمز إعادة تعيين كلمة السر · Password reset code',
+      template: 'driver-reset-code',
+      from: '"Fleetora" <onboarding@resend.dev>',
+      context: { code, minutes },
+    });
+  }
+
+  // OD-243: `url` carries the one-time token; callers must never log it.
+  async sendDriverEmailVerification(email: string, url: string, days: number) {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Fleetora | تأكيد بريد السائق · Confirm driver email',
+      template: 'driver-email-verify',
+      from: '"Fleetora" <onboarding@resend.dev>',
+      context: { url, days },
+    });
+  }
 }

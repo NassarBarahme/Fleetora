@@ -60,6 +60,8 @@ export class DriverAuthService {
               role: 'DRIVER' as const,
               workerId,
               orgId: companyId,
+              // OD-242: additive, only after a staff reset; the app opens the change screen.
+              ...(credential.user?.mustChangePassword ? { mustChangePassword: true as const } : {}),
             },
           },
         };

@@ -1,3 +1,4 @@
+import { recordParcelInbox } from '../driver-inbox/driver-inbox.js';
 import {
   BadRequestException,
   ConflictException,
@@ -229,6 +230,12 @@ export class MerchantParcelsService {
         status: 'CANCELLED',
         revision: old.revision + 1,
         responsibleActorId: context.userId,
+      });
+      // OD-247: a driver holding it (if any) hears it is cancelled.
+      await recordParcelInbox(tx, old, {
+        fromStatus: old.status,
+        toStatus: 'CANCELLED',
+        workerId: old.workerId,
       });
       await tx.orm.public.ShipmentHistory.create({
         shipmentId: id,

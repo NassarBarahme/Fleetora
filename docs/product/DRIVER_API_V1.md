@@ -440,3 +440,131 @@ With an amount to collect, the COD rules of §3.3 come first (`COD_REQUIRED`, `A
 ### 11.5 Retention
 
 `npm run pod:purge`, run daily. After `DRIVER_POD_RETENTION_DAYS` (default 180) the photo file and its size are deleted and the recipient name is cleared. One `PROOF_PURGED` history row stays as a tombstone, and the delivery itself stays. Unattached uploads are deleted after one day.
+
+## 12. Driver identity and account — `feature/driver-identity-backend` (OD-238..OD-243)
+
+Additive only. Every endpoint and shape above keeps its contract: old app builds ignore the new fields, and a staff create or edit without `identity` behaves exactly as before.
+
+### 12.1 Driver: additive fields on `GET /driver/auth/me`
+
+After the v1 fields: `nationalIdMasked` (`"••••••123"` or `null`), `license: { groups: LicenseGroup[], expiresOn: "YYYY-MM-DD" | null, status }`, `profilePhoto: boolean`, `mustChangePassword: boolean`. The full national ID, the license photos and the email are never returned to the driver.
+
+- `LicenseGroup`: `MOTORCYCLE`, `PRIVATE`, `CARGO_LIGHT`, `CARGO_HEAVY`, `TRAILER`, `PUBLIC_TAXI`, `PUBLIC_BUS`, `TRACTOR`, `OTHER` (OD-238).
+- `status`: `OK`, `EXPIRING_30` (8..30 days left), `EXPIRING_7` (0..7), `EXPIRED` (from the day after the expiry date), `INCOMPLETE` (groups, expiry or front photo missing, unless the date already shows it expired). Calendar dates in Asia/Hebron (OD-29, OD-241).
+- Sign-in, refresh and `me` add `mustChangePassword: true` only after a staff reset (OD-242).
+
+### 12.2 Driver: profile photo
+
+| Method | Path | Auth | Request | Response | Errors |
+| --- | --- | --- | --- | --- | --- |
+| PUT | `/driver/me/photo` | access token | multipart, one file in `photo`, `image/jpeg`, at most 300 KB | `{ profilePhoto: true }` | 400 `FILE_REQUIRED`, `FILE_INVALID_IMAGE`, `FILE_DIMENSIONS`; 413 `FILE_TOO_LARGE`; 415 `FILE_TYPE`; 403 `DRIVER_OFFBOARDED`; 503 `DOCUMENTS_UNAVAILABLE` |
+| GET | `/driver/me/photo` | access token | — | JPEG bytes, `Cache-Control: private, no-store` | 404 `PHOTO_NOT_SET` |
+
+Only the driver's own photo. The server checks the JPEG magic bytes, rejects appended data, re-encodes it to at most 512 px on the long side and strips EXIF, GPS, XMP and ICC. The previous photo is deleted after the switch commits.
+
+### 12.3 Driver: password
+
+| Method | Path | Auth | Request | Response | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/driver/auth/change-password` | access token | `{ currentPassword, newPassword }` (existing policy: 6+ characters, one uppercase, byte limit) | a new session, same shape as sign-in | 400 `CURRENT_PASSWORD_INVALID`, `PASSWORD_UNCHANGED`; 409 `PASSWORD_CHANGED_ELSEWHERE` |
+| POST | `/driver/auth/forgot-password` | public | `{ phone }` | always `{ accepted: true, resendAfterSeconds: 60, expiresInMinutes: 10 }` | 429 `RATE_LIMITED` |
+| POST | `/driver/auth/forgot-password/confirm` | public | `{ phone, code: "6 digits", newPassword }` | `{ reset: true }` | 400 `RESET_CODE_INVALID` with `details.attemptsRemaining`; 429 `RESET_CODE_LOCKED` (phone) or `RATE_LIMITED` (network source), with `retryAfterSeconds` |
+| POST | `/driver/email/verify` | public | `{ token }` from the confirmation email | `{ verified: true }` | 400 `EMAIL_LINK_INVALID`; 429 `RATE_LIMITED` |
+
+- Changing the password ends every session of the driver (other phones get 401) and clears `mustChangePassword`.
+- Forgot password (OD-243): a code is emailed only to an active driver with a **verified** email, at most once every 60 seconds. The answer is identical for unknown phones, drivers without an email and drivers with one. The code has 6 digits, is valid 10 minutes, works once and dies after 5 wrong tries. Failures are counted per phone (5 per 15 minutes, unknown phones included) and per network source (20 per 15 minutes); successes are not counted. Requests for a code use the recovery limiter (3 per source and phone, 5 per phone, 50 per source in 15 minutes). A successful reset ends every session. Delivery goes through `DriverRecoveryChannel`; email is the only channel built (Mailpit locally).
+- While `mustChangePassword` is set, every driver endpoint except `auth/me` and `auth/change-password` (and refresh and logout, which use the refresh token) answers 403 `PASSWORD_CHANGE_REQUIRED`.
+
+### 12.4 Staff: create and edit with identity
+
+`POST /drivers` and `PATCH /drivers/:id` accept an optional `identity` object next to the existing fields:
+
+`{ nationalId, licenseGroups: LicenseGroup[], licenseExpiresOn: "YYYY-MM-DD", licensePrintedCode (1..8), licenseNumber (1..30), licenseAuthority: "PALESTINIAN_MOTC" | "ISRAELI" | "OTHER", licenseFrontFileId, licenseBackFileId, email }`
+
+- **Create with `identity`** (the new path, OD-239) requires `nationalId`, `licenseGroups`, `licenseExpiresOn` (today or later) and `licenseFrontFileId`; else 400 `DRIVER_IDENTITY_REQUIRED` with `details.fields`. `licenseAuthority` defaults to `PALESTINIAN_MOTC`. **Create without `identity`** is the original contract, unchanged; such drivers, like every existing driver, show `INCOMPLETE` and are never blocked.
+- **Edit** changes only the fields present; `null` clears an optional field or a photo. A replaced or cleared photo file is deleted after commit.
+- `nationalId`: 9 digits after Arabic-Indic and Persian digits are converted and spaces and dashes removed; else 400 `NATIONAL_ID_INVALID`. A duplicate in the same company is 409 `DRIVER_ID_ALREADY_EXISTS`; other companies are never consulted. A failed check digit adds `warnings: ["NATIONAL_ID_CHECK_DIGIT"]` to the response and never blocks (OD-240).
+- Dates: 400 `LICENSE_EXPIRY_INVALID` for an impossible date, `LICENSE_EXPIRY_PAST` for a past date on create.
+- A new `email` is unverified until the driver opens the link in the confirmation email (valid 7 days).
+
+### 12.5 Staff: documents, reveal and reset
+
+COMPANY_ADMIN and OPERATIONS only (`manageDrivers`); ACCOUNTANT, WAREHOUSE and drivers get 403; another company's driver is 404. Every request carries the `x-fleetora-company-context` header.
+
+| Method | Path | Request | Response | Audit (`driver_access_events`, ids only) |
+| --- | --- | --- | --- | --- |
+| POST | `/drivers/documents?purpose=LICENSE_FRONT\|LICENSE_BACK` | multipart `photo`, JPEG, at most 2 MB | `{ companyId, fileId, purpose }`; reference `fileId` in `identity` | — |
+| GET | `/drivers/:id/documents/LICENSE_FRONT\|LICENSE_BACK\|PROFILE_PHOTO` | — | JPEG bytes, `private, no-store` | `DRIVER_LICENSE_PHOTO_VIEWED` / `DRIVER_PROFILE_PHOTO_VIEWED` |
+| DELETE | `/drivers/:id/documents/LICENSE_FRONT\|LICENSE_BACK` | — | `{ companyId, deleted }` | — |
+| POST | `/drivers/:id/national-id/reveal` | — | `{ companyId, nationalId }` | `NATIONAL_ID_REVEALED` |
+| POST | `/drivers/:id/password-reset` | — | `{ companyId, temporaryPassword }`, shown once | `DRIVER_PASSWORD_RESET_BY_STAFF` |
+
+The temporary password (10 characters, upper, lower and digits) is stored only as a hash. The reset ends every session, cancels open reset codes and sets `mustChangePassword`. 409 `DRIVER_ACCOUNT_NOT_ACTIVE` when the driver has no active app account.
+
+### 12.6 Staff: list and detail
+
+List and detail items add `nationalIdMasked`, `identityComplete`, `license: { groups, printedCode, number, authority, expiresOn, status, frontPhoto, backPhoto }`, `profilePhoto`, `email` and `emailVerified`. `GET /drivers` and `GET /drivers/counts` accept `licenseStatus=OK|EXPIRING|EXPIRED|INCOMPLETE` (`EXPIRING` covers `EXPIRING_30` and `EXPIRING_7`). A search equal to a full 9-digit ID finds that driver through the keyed hash only; the full ID is never stored in clear or returned in lists.
+
+### 12.7 Expired license and assignment (OD-241)
+
+A driver whose license date has passed gets 409 `DRIVER_LICENSE_EXPIRED` on every path that gives him new work: `POST /parcels/:id/assignment` (assign and reassign), `POST /parcels/bulk-assignment`, `POST /parcels/:id/location` with `custody: DRIVER`, and the pickup review that sets a pickup driver. Parcels and pickups already assigned stay as they are, and receiving a pickup already assigned to him completes it. A driver without license data is never blocked.
+
+### 12.8 Storage and keys (OD-241)
+
+Documents use encrypted local storage with a `purpose` tag (`LICENSE_FRONT`, `LICENSE_BACK`, `PROFILE_PHOTO`; `INCIDENT_PHOTO` is reserved for the incidents work and nothing uploads it yet). Keys for files, national ID encryption and the national ID hash are derived with HKDF-SHA256 from the existing `POD_ENCRYPTION_KEY`; no new variable. Without it, document and ID endpoints answer 503 `DOCUMENTS_UNAVAILABLE`. Losing or changing the key makes proofs, documents and stored IDs unreadable.
+
+## 13. Incident reports and the notification inbox — `feature/driver-incidents-inbox-backend` (OD-245..OD-248)
+
+Additive only; no existing endpoint changes.
+
+### 13.1 Driver: incident reports
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/driver/incidents` | multipart, `Idempotency-Key` header (16..100 of `A-Za-z0-9_-`); fields below; up to 5 JPEG photos in `photos` | 201 the report (13.2) | 400 `INCIDENT_KEY_REQUIRED`, `INCIDENT_DESCRIPTION_LENGTH`, `INCIDENT_TIME_INVALID`, `INCIDENT_TIME_FUTURE`, `INCIDENT_TIME_TOO_OLD`, `INCIDENT_INJURIES_NOT_ALLOWED`, `INCIDENT_LOCATION_INVALID`, `INCIDENT_TOO_MANY_PHOTOS`, `INCIDENT_UPLOAD_INVALID`, `FILE_INVALID_IMAGE`, `FILE_DIMENSIONS`; 413 `FILE_TOO_LARGE`; 415 `FILE_TYPE`; 404 `PARCEL_NOT_FOUND`; 409 `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` (10 reports per driver per hour); 403 `DRIVER_OFFBOARDED`; 503 `DOCUMENTS_UNAVAILABLE` |
+| GET | `/driver/incidents?cursor=` | — | `{ items: [{ id, reference, type, status, occurredAt, createdAt }], nextCursor }`, 25 per page, newest first | 400 `CURSOR_INVALID` |
+| GET | `/driver/incidents/:id` | — | the report (13.2) | 404 `INCIDENT_NOT_FOUND` (also for another driver's or company's report) |
+
+Fields: `type` (`ACCIDENT`, `TRAFFIC_VIOLATION`, `VEHICLE_BREAKDOWN`, `PARCEL_DAMAGE_OR_LOSS`, `SAFETY_INCIDENT`, `OTHER`), `description` (10..1000 characters after trimming), optional `occurredAt` (an instant with an offset; default now; not in the future; at most 30 days ago), optional `parcelId` (only a parcel assigned to this driver now or before), optional `injuries` (`true`/`false`, `ACCIDENT` only), optional `latitude` and `longitude` (both, within range; stored once, never updated or tracked). Photos: JPEG only (type and magic bytes), 1.5 MB each, re-encoded without metadata, stored encrypted under random names. A replay with the same key and the same content returns the same report; the same key with other content is 409. A suspended driver may report and read (OD-246); an offboarded driver may not.
+
+Example:
+
+```
+POST /driver/incidents
+Idempotency-Key: 6f1c2d0e-7a5b-4c1d-9e2f-0a1b2c3d4e5f
+Content-Type: multipart/form-data
+type=ACCIDENT  description=A car hit the van at a junction.  injuries=false  photos=@front.jpg
+```
+
+### 13.2 The report as the driver sees it
+
+`{ id, reference: 42, type, description, occurredAt, createdAt, status: "NEW"|"UNDER_REVIEW"|"RESOLVED", injuries: true|false|null, parcel: { trackingNumber } | null, photoCount, statusHistory: [{ from, to, at }] }`. `reference` is the company's sequence number for reports (the app shows it, for example "#42"). Never staff notes, the handler or other staff details.
+
+### 13.3 Staff: review (COMPANY_ADMIN and OPERATIONS)
+
+ACCOUNTANT, WAREHOUSE and drivers get 403; another company's report is 404. Writes carry the `x-fleetora-company-context` header.
+
+| Method | Path | Request | Response |
+| --- | --- | --- | --- |
+| GET | `/incidents` | filters `status`, `type`, `workerId`, `parcelId`, `injuries`, `from`, `to` (on `occurredAt`; a date means the Asia/Hebron day), `cursor` | `{ items: [{ id, reference, type, status, occurredAt, createdAt, injuries, driver: { id, name }, parcel: { id, trackingNumber } | null, photoCount }], nextCursor }`, 25 per page |
+| GET | `/incidents/counts` | — | `{ NEW, UNDER_REVIEW, RESOLVED }` (navigation badge) |
+| GET | `/incidents/:id` | — | the report with `revision`, `location`, `driver`, `parcel`, `handler`, `photos: [{ id, position }]`, `photosPurgedAt`, `history: [{ kind, from, to, actor, at }]`, `notes: [{ id, body, actor, at }]` |
+| GET | `/incidents/:id/photos/:photoId` | — | JPEG bytes, `private, no-store`; audited as `INCIDENT_PHOTO_VIEWED` (ids only); 404 `PHOTO_NOT_FOUND` |
+| POST | `/incidents/:id/status` | `{ status, revision, note? }` | 200 the report; 409 `INVALID_TRANSITION` or a stale revision (409); 400 `INCIDENT_NOTE_REQUIRED` |
+| POST | `/incidents/:id/notes` | `{ body }` (1..1000) | 201 the report |
+
+Transitions: `NEW` → `UNDER_REVIEW` (the actor becomes the handler) → `RESOLVED`; `RESOLVED` → `UNDER_REVIEW` with a required note (kept as an internal note). Each change adds a history entry and an inbox entry for the driver.
+
+### 13.4 Driver: notification inbox
+
+| Method | Path | Request | Response |
+| --- | --- | --- | --- |
+| GET | `/driver/notifications?cursor=` | — | `{ items: [{ id, type, parcel: { id, trackingNumber } | null, incident: { id, reference, status } | null, createdAt, readAt }], nextCursor }`, 25 per page, newest first |
+| GET | `/driver/notifications/unread-count` | — | `{ unread }` |
+| POST | `/driver/notifications/read` | `{ ids: [up to 100] }` or `{ all: true }` | `{ updated }`; ids of anyone else are ignored |
+
+Types: `PARCEL_ASSIGNED`, `PARCEL_REASSIGNED_AWAY`, `PARCEL_CANCELLED`, `INCIDENT_STATUS_CHANGED`. Entries carry parameters only; the app writes the sentence. No recipient data. Suspended drivers may read and mark as read.
+
+### 13.5 Retention
+
+`npm run incidents:purge` (daily): photos of reports older than `INCIDENT_RETENTION_DAYS` (default 365; empty or 0 keeps them) are deleted with their photo rows; the text stays and the history gets `PHOTOS_PURGED`. `npm run notifications:purge` (daily): notifications older than `DRIVER_NOTIFICATION_RETENTION_DAYS` (default 30) are deleted. Both are idempotent and print counts only.

@@ -1,4 +1,4 @@
-import { UnauthorizedException, ValidationPipe, type INestApplication } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException, ValidationPipe, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DriverAuthController } from './driver-auth.controller.js';
 import { DriverAuthService } from './driver-auth.service.js';
 import { DriverIdentityService } from './driver-identity.service.js';
+import { DriverAccountService } from './driver-account.service.js';
+import { DriverStaffIdentityService } from './driver-staff-identity.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { ClientSourceService } from '../auth/client-source.js';
 import { InMemorySigninRateLimiter } from '../auth/signin-rate-limiter.js';
@@ -23,6 +25,9 @@ describe('driver auth over HTTP: error codes, Retry-After and client source', ()
   const driver = {
     signin: vi.fn().mockRejectedValue(new UnauthorizedException({ message: 'Invalid credentials', code: 'INVALID_CREDENTIALS' })),
   };
+  const account = {
+    confirmReset: vi.fn().mockRejectedValue(new BadRequestException({ message: 'The code is not valid', code: 'RESET_CODE_INVALID' })),
+  };
 
   async function start(trustProxy?: string) {
     const config = new ConfigService({
@@ -36,6 +41,8 @@ describe('driver auth over HTTP: error codes, Retry-After and client source', ()
       providers: [
         { provide: DriverAuthService, useValue: driver },
         { provide: DriverIdentityService, useValue: {} },
+        { provide: DriverAccountService, useValue: account },
+        { provide: DriverStaffIdentityService, useValue: {} },
         { provide: AuthService, useValue: {} },
         { provide: ConfigService, useValue: config },
         ClientSourceService,
@@ -85,5 +92,19 @@ describe('driver auth over HTTP: error codes, Retry-After and client source', ()
     for (let n = 0; n < 3; n++) await signin(target, phones[n], '198.51.100.20').expect(401);
     await signin(target, phones[3], '198.51.100.20').expect(429);
     await signin(target, phones[4], '198.51.100.21').expect(401);
+  });
+
+  it('OD-243: reset-code confirmation is not capped by the request limiter; the attempt limiter decides', async () => {
+    const target = await start();
+    account.confirmReset.mockClear();
+    for (let n = 0; n < 6; n++) {
+      const answer = await request(target.getHttpServer())
+        .post('/driver/auth/forgot-password/confirm')
+        .send({ phone: phones[0], code: '000000', newPassword: 'Reset123A' })
+        .expect(400);
+      expect(answer.body.code).toBe('RESET_CODE_INVALID');
+    }
+    expect(account.confirmReset).toHaveBeenCalledTimes(6);
+    expect(account.confirmReset).toHaveBeenLastCalledWith(expect.stringContaining(phones[0].slice(1)), '000000', 'Reset123A', expect.stringMatching(/^ip:/));
   });
 });

@@ -1,0 +1,1406 @@
+[
+  {
+    "id": "table.driver_notifications",
+    "label": "Create table \"driver_notifications\"",
+    "summary": "Creates table \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"driver_notifications\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"driver_notifications\"",
+        "sql": "CREATE TABLE \"public\".\"driver_notifications\" (\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"incidentId\" text,\n  \"incidentReference\" int4,\n  \"incidentStatus\" text,\n  \"parcelId\" text,\n  \"readAt\" timestamptz,\n  \"trackingNumber\" text,\n  \"type\" text NOT NULL,\n  \"workerId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"driver_notification_type_5083b16a\" CHECK (\"type\" IN ('PARCEL_ASSIGNED','PARCEL_REASSIGNED_AWAY','PARCEL_CANCELLED','INCIDENT_STATUS_CHANGED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"driver_notifications\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.incident_events",
+    "label": "Create table \"incident_events\"",
+    "summary": "Creates table \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_events\"",
+        "sql": "CREATE TABLE \"public\".\"incident_events\" (\n  \"actorId\" text,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"fromStatus\" text,\n  \"id\" text NOT NULL,\n  \"kind\" text NOT NULL,\n  \"reportId\" text NOT NULL,\n  \"toStatus\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"incident_event_kind_b058d7cb\" CHECK (\"kind\" IN ('CREATED','STATUS_CHANGED','PHOTOS_PURGED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_events\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.incident_notes",
+    "label": "Create table \"incident_notes\"",
+    "summary": "Creates table \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_notes\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_notes\"",
+        "sql": "CREATE TABLE \"public\".\"incident_notes\" (\n  \"actorId\" text NOT NULL,\n  \"body\" text NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"reportId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"incident_note_body_414c854e\" CHECK (length(\"body\") BETWEEN 1 AND 1000)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_notes\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.incident_photos",
+    "label": "Create table \"incident_photos\"",
+    "summary": "Creates table \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_photos\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_photos\"",
+        "sql": "CREATE TABLE \"public\".\"incident_photos\" (\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"fileId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"position\" int4 NOT NULL,\n  \"reportId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"incident_photo_position_889ec459\" CHECK (\"position\" BETWEEN 1 AND 5)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_photos\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.incident_reports",
+    "label": "Create table \"incident_reports\"",
+    "summary": "Creates table \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_reports\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_reports\"",
+        "sql": "CREATE TABLE \"public\".\"incident_reports\" (\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"handlerId\" text,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"injuries\" bool,\n  \"latitude\" float8,\n  \"longitude\" float8,\n  \"occurredAt\" timestamptz NOT NULL,\n  \"payloadHash\" text NOT NULL,\n  \"photosPurgedAt\" timestamptz,\n  \"reference\" int4 NOT NULL,\n  \"reporterId\" text NOT NULL,\n  \"revision\" int4 DEFAULT 1 NOT NULL,\n  \"shipmentId\" text,\n  \"status\" text DEFAULT 'NEW' NOT NULL,\n  \"type\" text NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"workerId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"incident_report_values_101bd55b\" CHECK (\"type\" IN ('ACCIDENT','TRAFFIC_VIOLATION','VEHICLE_BREAKDOWN','PARCEL_DAMAGE_OR_LOSS','SAFETY_INCIDENT','OTHER') AND \"status\" IN ('NEW','UNDER_REVIEW','RESOLVED') AND length(\"description\") BETWEEN 10 AND 1000 AND (\"injuries\" IS NULL OR \"type\" = 'ACCIDENT') AND \"reference\" > 0 AND \"revision\" > 0 AND ((\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180)))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_reports\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.incident_photos.incident_photos_reportId_position_key",
+    "label": "Add unique constraint on \"incident_photos\" (reportId, position)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "incident_photos_reportId_position_key",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_photos_reportId_position_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_reportId_position_key",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"incident_photos_reportId_position_key\"",
+        "sql": "ALTER TABLE \"public\".\"incident_photos\" ADD CONSTRAINT \"incident_photos_reportId_position_key\" UNIQUE (\"reportId\", \"position\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"incident_photos_reportId_position_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_reportId_position_key",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.incident_photos.incident_photos_fileId_key",
+    "label": "Add unique constraint on \"incident_photos\" (fileId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "incident_photos_fileId_key",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_photos_fileId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_fileId_key",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"incident_photos_fileId_key\"",
+        "sql": "ALTER TABLE \"public\".\"incident_photos\" ADD CONSTRAINT \"incident_photos_fileId_key\" UNIQUE (\"fileId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"incident_photos_fileId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_fileId_key",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.incident_reports.incident_reports_companyId_reference_key",
+    "label": "Add unique constraint on \"incident_reports\" (companyId, reference)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "incident_reports_companyId_reference_key",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_reports_companyId_reference_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_reference_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"incident_reports_companyId_reference_key\"",
+        "sql": "ALTER TABLE \"public\".\"incident_reports\" ADD CONSTRAINT \"incident_reports_companyId_reference_key\" UNIQUE (\"companyId\", \"reference\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"incident_reports_companyId_reference_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_reference_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.incident_reports.incident_reports_companyId_reporterId_idempotencyKey_key",
+    "label": "Add unique constraint on \"incident_reports\" (companyId, reporterId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "incident_reports_companyId_reporterId_idempotencyKey_key",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_reports_companyId_reporterId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_reporterId_idempotencyKey_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"incident_reports_companyId_reporterId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"incident_reports\" ADD CONSTRAINT \"incident_reports_companyId_reporterId_idempotencyKey_key\" UNIQUE (\"companyId\", \"reporterId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"incident_reports_companyId_reporterId_idempotencyKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_reporterId_idempotencyKey_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.incident_reports.incident_reports_id_companyId_key",
+    "label": "Add unique constraint on \"incident_reports\" (id, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "incident_reports_id_companyId_key",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_reports_id_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_id_companyId_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"incident_reports_id_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"incident_reports\" ADD CONSTRAINT \"incident_reports_id_companyId_key\" UNIQUE (\"id\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"incident_reports_id_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_id_companyId_key",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_notifications.driver_notifications_companyId_idx_33acc5ed",
+    "label": "Create index \"driver_notifications_companyId_idx_33acc5ed\" on \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_notifications_companyId_idx_33acc5ed",
+        "table": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_notifications_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_notifications_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"driver_notifications_companyId_idx_33acc5ed\" ON \"public\".\"driver_notifications\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_notifications_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_notifications.driver_notifications_companyId_workerId_createdAt_idx_4b9d7965",
+    "label": "Create index \"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\" on \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_notifications_companyId_workerId_createdAt_idx_4b9d7965",
+        "table": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\"",
+        "sql": "CREATE INDEX \"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\" ON \"public\".\"driver_notifications\" (\"companyId\", \"workerId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_workerId_createdAt_idx_4b9d7965\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_notifications.driver_notifications_companyId_workerId_readAt_idx_cfd0a52c",
+    "label": "Create index \"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\" on \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_notifications_companyId_workerId_readAt_idx_cfd0a52c",
+        "table": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\"",
+        "sql": "CREATE INDEX \"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\" ON \"public\".\"driver_notifications\" (\"companyId\", \"workerId\", \"readAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_companyId_workerId_readAt_idx_cfd0a52c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_notifications.driver_notifications_createdAt_idx_9575dbd7",
+    "label": "Create index \"driver_notifications_createdAt_idx_9575dbd7\" on \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_notifications_createdAt_idx_9575dbd7",
+        "table": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_notifications_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_notifications_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"driver_notifications_createdAt_idx_9575dbd7\" ON \"public\".\"driver_notifications\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_notifications_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_notifications_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_companyId_idx_33acc5ed",
+    "label": "Create index \"incident_events_companyId_idx_33acc5ed\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_companyId_idx_33acc5ed",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"incident_events_companyId_idx_33acc5ed\" ON \"public\".\"incident_events\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_companyId_reportId_createdAt_idx_d622aad5",
+    "label": "Create index \"incident_events_companyId_reportId_createdAt_idx_d622aad5\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_companyId_reportId_createdAt_idx_d622aad5",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_companyId_reportId_createdAt_idx_d622aad5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_companyId_reportId_createdAt_idx_d622aad5\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_companyId_reportId_createdAt_idx_d622aad5\"",
+        "sql": "CREATE INDEX \"incident_events_companyId_reportId_createdAt_idx_d622aad5\" ON \"public\".\"incident_events\" (\"companyId\", \"reportId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_companyId_reportId_createdAt_idx_d622aad5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_companyId_reportId_createdAt_idx_d622aad5\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_reportId_companyId_idx_6fb5e4d4",
+    "label": "Create index \"incident_events_reportId_companyId_idx_6fb5e4d4\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_reportId_companyId_idx_6fb5e4d4",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_reportId_companyId_idx_6fb5e4d4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_reportId_companyId_idx_6fb5e4d4\"",
+        "sql": "CREATE INDEX \"incident_events_reportId_companyId_idx_6fb5e4d4\" ON \"public\".\"incident_events\" (\"reportId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_reportId_companyId_idx_6fb5e4d4\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_notes.incident_notes_companyId_idx_33acc5ed",
+    "label": "Create index \"incident_notes_companyId_idx_33acc5ed\" on \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_notes_companyId_idx_33acc5ed",
+        "table": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_notes_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_notes_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"incident_notes_companyId_idx_33acc5ed\" ON \"public\".\"incident_notes\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_notes_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_notes.incident_notes_companyId_reportId_createdAt_idx_d622aad5",
+    "label": "Create index \"incident_notes_companyId_reportId_createdAt_idx_d622aad5\" on \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_notes_companyId_reportId_createdAt_idx_d622aad5",
+        "table": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_notes_companyId_reportId_createdAt_idx_d622aad5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_companyId_reportId_createdAt_idx_d622aad5\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_notes_companyId_reportId_createdAt_idx_d622aad5\"",
+        "sql": "CREATE INDEX \"incident_notes_companyId_reportId_createdAt_idx_d622aad5\" ON \"public\".\"incident_notes\" (\"companyId\", \"reportId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_notes_companyId_reportId_createdAt_idx_d622aad5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_companyId_reportId_createdAt_idx_d622aad5\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_notes.incident_notes_reportId_companyId_idx_6fb5e4d4",
+    "label": "Create index \"incident_notes_reportId_companyId_idx_6fb5e4d4\" on \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_notes_reportId_companyId_idx_6fb5e4d4",
+        "table": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_notes_reportId_companyId_idx_6fb5e4d4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_notes_reportId_companyId_idx_6fb5e4d4\"",
+        "sql": "CREATE INDEX \"incident_notes_reportId_companyId_idx_6fb5e4d4\" ON \"public\".\"incident_notes\" (\"reportId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_notes_reportId_companyId_idx_6fb5e4d4\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_notes_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_photos.incident_photos_companyId_idx_33acc5ed",
+    "label": "Create index \"incident_photos_companyId_idx_33acc5ed\" on \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_photos_companyId_idx_33acc5ed",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_photos_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_photos_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"incident_photos_companyId_idx_33acc5ed\" ON \"public\".\"incident_photos\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_photos_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_photos.incident_photos_companyId_reportId_idx_16275510",
+    "label": "Create index \"incident_photos_companyId_reportId_idx_16275510\" on \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_photos_companyId_reportId_idx_16275510",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_photos_companyId_reportId_idx_16275510\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_companyId_reportId_idx_16275510\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_photos_companyId_reportId_idx_16275510\"",
+        "sql": "CREATE INDEX \"incident_photos_companyId_reportId_idx_16275510\" ON \"public\".\"incident_photos\" (\"companyId\", \"reportId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_photos_companyId_reportId_idx_16275510\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_companyId_reportId_idx_16275510\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_photos.incident_photos_reportId_companyId_idx_6fb5e4d4",
+    "label": "Create index \"incident_photos_reportId_companyId_idx_6fb5e4d4\" on \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_photos_reportId_companyId_idx_6fb5e4d4",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_photos_reportId_companyId_idx_6fb5e4d4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_photos_reportId_companyId_idx_6fb5e4d4\"",
+        "sql": "CREATE INDEX \"incident_photos_reportId_companyId_idx_6fb5e4d4\" ON \"public\".\"incident_photos\" (\"reportId\", \"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_photos_reportId_companyId_idx_6fb5e4d4\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_photos_reportId_companyId_idx_6fb5e4d4\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_reports.incident_reports_companyId_idx_33acc5ed",
+    "label": "Create index \"incident_reports_companyId_idx_33acc5ed\" on \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_reports_companyId_idx_33acc5ed",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_reports_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_reports_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"incident_reports_companyId_idx_33acc5ed\" ON \"public\".\"incident_reports\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_reports_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_reports.incident_reports_companyId_status_createdAt_idx_2c40de03",
+    "label": "Create index \"incident_reports_companyId_status_createdAt_idx_2c40de03\" on \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_reports_companyId_status_createdAt_idx_2c40de03",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_reports_companyId_status_createdAt_idx_2c40de03\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_status_createdAt_idx_2c40de03\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_reports_companyId_status_createdAt_idx_2c40de03\"",
+        "sql": "CREATE INDEX \"incident_reports_companyId_status_createdAt_idx_2c40de03\" ON \"public\".\"incident_reports\" (\"companyId\", \"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_reports_companyId_status_createdAt_idx_2c40de03\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_status_createdAt_idx_2c40de03\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_reports.incident_reports_companyId_workerId_createdAt_idx_4b9d7965",
+    "label": "Create index \"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\" on \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_reports_companyId_workerId_createdAt_idx_4b9d7965",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\"",
+        "sql": "CREATE INDEX \"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\" ON \"public\".\"incident_reports\" (\"companyId\", \"workerId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_companyId_workerId_createdAt_idx_4b9d7965\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_reports.incident_reports_createdAt_idx_9575dbd7",
+    "label": "Create index \"incident_reports_createdAt_idx_9575dbd7\" on \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_reports_createdAt_idx_9575dbd7",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_reports_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_reports_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"incident_reports_createdAt_idx_9575dbd7\" ON \"public\".\"incident_reports\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_reports_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_reports_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.driver_notifications.driver_notifications_companyId_fkey",
+    "label": "Add foreign key \"driver_notifications_companyId_fkey\" on \"driver_notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "driver_notifications_companyId_fkey",
+        "table": "driver_notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"driver_notifications_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "driver_notifications_companyId_fkey",
+          "public",
+          "\"public\".\"driver_notifications\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"driver_notifications_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"driver_notifications\"\nADD CONSTRAINT \"driver_notifications_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"driver_notifications_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "driver_notifications_companyId_fkey",
+          "public",
+          "\"public\".\"driver_notifications\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_events.incident_events_companyId_fkey",
+    "label": "Add foreign key \"incident_events_companyId_fkey\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_events_companyId_fkey",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_events_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_companyId_fkey",
+          "public",
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_events_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_events\"\nADD CONSTRAINT \"incident_events_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_events_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_companyId_fkey",
+          "public",
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_events.incident_events_reportId_companyId_fkey",
+    "label": "Add foreign key \"incident_events_reportId_companyId_fkey\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_events_reportId_companyId_fkey",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_events_reportId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_events_reportId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_events\"\nADD CONSTRAINT \"incident_events_reportId_companyId_fkey\"\nFOREIGN KEY (\"reportId\", \"companyId\")\nREFERENCES \"public\".\"incident_reports\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_events_reportId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_events\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_notes.incident_notes_companyId_fkey",
+    "label": "Add foreign key \"incident_notes_companyId_fkey\" on \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_notes_companyId_fkey",
+        "table": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_notes_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_notes_companyId_fkey",
+          "public",
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_notes_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_notes\"\nADD CONSTRAINT \"incident_notes_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_notes_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_notes_companyId_fkey",
+          "public",
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_notes.incident_notes_reportId_companyId_fkey",
+    "label": "Add foreign key \"incident_notes_reportId_companyId_fkey\" on \"incident_notes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_notes_reportId_companyId_fkey",
+        "table": "incident_notes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_notes_reportId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_notes_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_notes_reportId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_notes\"\nADD CONSTRAINT \"incident_notes_reportId_companyId_fkey\"\nFOREIGN KEY (\"reportId\", \"companyId\")\nREFERENCES \"public\".\"incident_reports\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_notes_reportId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_notes_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_notes\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_photos.incident_photos_companyId_fkey",
+    "label": "Add foreign key \"incident_photos_companyId_fkey\" on \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_photos_companyId_fkey",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_photos_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_companyId_fkey",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_photos_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_photos\"\nADD CONSTRAINT \"incident_photos_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_photos_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_companyId_fkey",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_photos.incident_photos_reportId_companyId_fkey",
+    "label": "Add foreign key \"incident_photos_reportId_companyId_fkey\" on \"incident_photos\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_photos_reportId_companyId_fkey",
+        "table": "incident_photos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_photos_reportId_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_photos_reportId_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_photos\"\nADD CONSTRAINT \"incident_photos_reportId_companyId_fkey\"\nFOREIGN KEY (\"reportId\", \"companyId\")\nREFERENCES \"public\".\"incident_reports\" (\"id\", \"companyId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_photos_reportId_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_photos_reportId_companyId_fkey",
+          "public",
+          "\"public\".\"incident_photos\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_reports.incident_reports_companyId_fkey",
+    "label": "Add foreign key \"incident_reports_companyId_fkey\" on \"incident_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_reports_companyId_fkey",
+        "table": "incident_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_reports_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_fkey",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_reports_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_reports\"\nADD CONSTRAINT \"incident_reports_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_reports_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_reports_companyId_fkey",
+          "public",
+          "\"public\".\"incident_reports\""
+        ]
+      }
+    ]
+  }
+]

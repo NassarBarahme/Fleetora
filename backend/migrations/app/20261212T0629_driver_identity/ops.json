@@ -1,0 +1,1241 @@
+[
+  {
+    "id": "table.driver_password_resets",
+    "label": "Create table \"driver_password_resets\"",
+    "summary": "Creates table \"driver_password_resets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "driver_password_resets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"driver_password_resets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"driver_password_resets\"",
+        "sql": "CREATE TABLE \"public\".\"driver_password_resets\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"codeHash\" text NOT NULL,\n  \"companyId\" text NOT NULL,\n  \"consumedAt\" timestamptz,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"expiresAt\" timestamptz NOT NULL,\n  \"id\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"driver_password_reset_attempts_0969939d\" CHECK (\"attempts\" >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"driver_password_resets\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.stored_files",
+    "label": "Create table \"stored_files\"",
+    "summary": "Creates table \"stored_files\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"stored_files\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"stored_files\"",
+        "sql": "CREATE TABLE \"public\".\"stored_files\" (\n  \"actorId\" text NOT NULL,\n  \"attachedAt\" timestamptz,\n  \"byteSize\" int4,\n  \"companyId\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"deletedAt\" timestamptz,\n  \"height\" int4,\n  \"id\" text NOT NULL,\n  \"purpose\" text NOT NULL,\n  \"storageKey\" text,\n  \"width\" int4,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"stored_file_purpose_c32224b6\" CHECK (\"purpose\" IN ('LICENSE_FRONT','LICENSE_BACK','PROFILE_PHOTO','INCIDENT_PHOTO') AND (\"byteSize\" IS NULL OR \"byteSize\" > 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"stored_files\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.users.mustChangePassword",
+    "label": "Add column \"mustChangePassword\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "mustChangePassword",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"mustChangePassword\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "mustChangePassword"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"mustChangePassword\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"mustChangePassword\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"mustChangePassword\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "mustChangePassword"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.email",
+    "label": "Add column \"email\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "email",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"email\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "email"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"email\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"email\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"email\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "email"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.emailTokenExpiresAt",
+    "label": "Add column \"emailTokenExpiresAt\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "emailTokenExpiresAt",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"emailTokenExpiresAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailTokenExpiresAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"emailTokenExpiresAt\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"emailTokenExpiresAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"emailTokenExpiresAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailTokenExpiresAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.emailTokenHash",
+    "label": "Add column \"emailTokenHash\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "emailTokenHash",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"emailTokenHash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailTokenHash"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"emailTokenHash\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"emailTokenHash\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"emailTokenHash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailTokenHash"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.emailVerifiedAt",
+    "label": "Add column \"emailVerifiedAt\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "emailVerifiedAt",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"emailVerifiedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailVerifiedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"emailVerifiedAt\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"emailVerifiedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"emailVerifiedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "emailVerifiedAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseAuthority",
+    "label": "Add column \"licenseAuthority\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseAuthority",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseAuthority\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseAuthority"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseAuthority\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseAuthority\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseAuthority\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseAuthority"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseBackFileId",
+    "label": "Add column \"licenseBackFileId\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseBackFileId",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseBackFileId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseBackFileId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseBackFileId\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseBackFileId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseBackFileId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseBackFileId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseExpiresOn",
+    "label": "Add column \"licenseExpiresOn\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseExpiresOn",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseExpiresOn\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseExpiresOn"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseExpiresOn\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseExpiresOn\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseExpiresOn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseExpiresOn"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseFrontFileId",
+    "label": "Add column \"licenseFrontFileId\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseFrontFileId",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseFrontFileId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseFrontFileId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseFrontFileId\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseFrontFileId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseFrontFileId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseFrontFileId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseGroups",
+    "label": "Add column \"licenseGroups\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseGroups",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseGroups\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseGroups"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseGroups\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseGroups\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseGroups\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseGroups"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licenseNumber",
+    "label": "Add column \"licenseNumber\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licenseNumber",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licenseNumber\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseNumber"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licenseNumber\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licenseNumber\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licenseNumber\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licenseNumber"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.licensePrintedCode",
+    "label": "Add column \"licensePrintedCode\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "licensePrintedCode",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"licensePrintedCode\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licensePrintedCode"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"licensePrintedCode\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"licensePrintedCode\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"licensePrintedCode\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "licensePrintedCode"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.nationalIdCipher",
+    "label": "Add column \"nationalIdCipher\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "nationalIdCipher",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"nationalIdCipher\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdCipher"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"nationalIdCipher\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"nationalIdCipher\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"nationalIdCipher\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdCipher"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.nationalIdHash",
+    "label": "Add column \"nationalIdHash\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "nationalIdHash",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"nationalIdHash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdHash"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"nationalIdHash\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"nationalIdHash\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"nationalIdHash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdHash"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.nationalIdLast3",
+    "label": "Add column \"nationalIdLast3\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "nationalIdLast3",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"nationalIdLast3\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdLast3"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"nationalIdLast3\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"nationalIdLast3\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"nationalIdLast3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "nationalIdLast3"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.workers.profilePhotoFileId",
+    "label": "Add column \"profilePhotoFileId\" to \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "profilePhotoFileId",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"profilePhotoFileId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "profilePhotoFileId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"profilePhotoFileId\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD COLUMN \"profilePhotoFileId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"profilePhotoFileId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workers",
+          "profilePhotoFileId"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.stored_files.stored_files_storageKey_key",
+    "label": "Add unique constraint on \"stored_files\" (storageKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "stored_files_storageKey_key",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stored_files_storageKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_storageKey_key",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"stored_files_storageKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"stored_files\" ADD CONSTRAINT \"stored_files_storageKey_key\" UNIQUE (\"storageKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"stored_files_storageKey_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_storageKey_key",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.stored_files.stored_files_id_companyId_key",
+    "label": "Add unique constraint on \"stored_files\" (id, companyId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "stored_files_id_companyId_key",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stored_files_id_companyId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_id_companyId_key",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"stored_files_id_companyId_key\"",
+        "sql": "ALTER TABLE \"public\".\"stored_files\" ADD CONSTRAINT \"stored_files_id_companyId_key\" UNIQUE (\"id\", \"companyId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"stored_files_id_companyId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_id_companyId_key",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workers.worker_license_bd0a4728",
+    "label": "Add check constraint \"worker_license_bd0a4728\" on \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "worker_license_bd0a4728",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"worker_license_bd0a4728\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "worker_license_bd0a4728",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"worker_license_bd0a4728\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD CONSTRAINT \"worker_license_bd0a4728\" CHECK ((\"licenseGroups\" IS NULL OR \"licenseGroups\" ~ '^(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER)(,(MOTORCYCLE|PRIVATE|CARGO_LIGHT|CARGO_HEAVY|TRAILER|PUBLIC_TAXI|PUBLIC_BUS|TRACTOR|OTHER))*$') AND (\"licensePrintedCode\" IS NULL OR length(\"licensePrintedCode\") BETWEEN 1 AND 8) AND (\"licenseNumber\" IS NULL OR length(\"licenseNumber\") BETWEEN 1 AND 30) AND (\"licenseAuthority\" IS NULL OR \"licenseAuthority\" IN ('PALESTINIAN_MOTC','ISRAELI','OTHER')) AND (\"licenseExpiresOn\" IS NULL OR \"licenseExpiresOn\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') AND (\"email\" IS NULL OR length(\"email\") BETWEEN 3 AND 254))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"worker_license_bd0a4728\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "worker_license_bd0a4728",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workers.worker_national_id_590ecd78",
+    "label": "Add check constraint \"worker_national_id_590ecd78\" on \"workers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "worker_national_id_590ecd78",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"worker_national_id_590ecd78\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "worker_national_id_590ecd78",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"worker_national_id_590ecd78\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD CONSTRAINT \"worker_national_id_590ecd78\" CHECK ((\"nationalIdHash\" IS NULL) = (\"nationalIdCipher\" IS NULL) AND (\"nationalIdLast3\" IS NULL OR \"nationalIdLast3\" ~ '^[0-9]{3}$'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"worker_national_id_590ecd78\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "worker_national_id_590ecd78",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.workers.workers_companyId_nationalIdHash_key",
+    "label": "Add unique constraint on \"workers\" (companyId, nationalIdHash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "workers_companyId_nationalIdHash_key",
+        "table": "workers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workers_companyId_nationalIdHash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workers_companyId_nationalIdHash_key",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"workers_companyId_nationalIdHash_key\"",
+        "sql": "ALTER TABLE \"public\".\"workers\" ADD CONSTRAINT \"workers_companyId_nationalIdHash_key\" UNIQUE (\"companyId\", \"nationalIdHash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"workers_companyId_nationalIdHash_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workers_companyId_nationalIdHash_key",
+          "public",
+          "\"public\".\"workers\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_password_resets.driver_password_resets_companyId_idx_33acc5ed",
+    "label": "Create index \"driver_password_resets_companyId_idx_33acc5ed\" on \"driver_password_resets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_password_resets_companyId_idx_33acc5ed",
+        "table": "driver_password_resets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_password_resets_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_password_resets_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"driver_password_resets_companyId_idx_33acc5ed\" ON \"public\".\"driver_password_resets\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_password_resets_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.driver_password_resets.driver_password_resets_userId_createdAt_idx_f726f04a",
+    "label": "Create index \"driver_password_resets_userId_createdAt_idx_f726f04a\" on \"driver_password_resets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "driver_password_resets_userId_createdAt_idx_f726f04a",
+        "table": "driver_password_resets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"driver_password_resets_userId_createdAt_idx_f726f04a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets_userId_createdAt_idx_f726f04a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"driver_password_resets_userId_createdAt_idx_f726f04a\"",
+        "sql": "CREATE INDEX \"driver_password_resets_userId_createdAt_idx_f726f04a\" ON \"public\".\"driver_password_resets\" (\"userId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"driver_password_resets_userId_createdAt_idx_f726f04a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"driver_password_resets_userId_createdAt_idx_f726f04a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.stored_files.stored_files_companyId_idx_33acc5ed",
+    "label": "Create index \"stored_files_companyId_idx_33acc5ed\" on \"stored_files\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "stored_files_companyId_idx_33acc5ed",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"stored_files_companyId_idx_33acc5ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_companyId_idx_33acc5ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"stored_files_companyId_idx_33acc5ed\"",
+        "sql": "CREATE INDEX \"stored_files_companyId_idx_33acc5ed\" ON \"public\".\"stored_files\" (\"companyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"stored_files_companyId_idx_33acc5ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_companyId_idx_33acc5ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.stored_files.stored_files_companyId_purpose_idx_30e53cd7",
+    "label": "Create index \"stored_files_companyId_purpose_idx_30e53cd7\" on \"stored_files\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "stored_files_companyId_purpose_idx_30e53cd7",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"stored_files_companyId_purpose_idx_30e53cd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_companyId_purpose_idx_30e53cd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"stored_files_companyId_purpose_idx_30e53cd7\"",
+        "sql": "CREATE INDEX \"stored_files_companyId_purpose_idx_30e53cd7\" ON \"public\".\"stored_files\" (\"companyId\", \"purpose\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"stored_files_companyId_purpose_idx_30e53cd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_companyId_purpose_idx_30e53cd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.stored_files.stored_files_createdAt_idx_9575dbd7",
+    "label": "Create index \"stored_files_createdAt_idx_9575dbd7\" on \"stored_files\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "stored_files_createdAt_idx_9575dbd7",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"stored_files_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"stored_files_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"stored_files_createdAt_idx_9575dbd7\" ON \"public\".\"stored_files\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"stored_files_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"stored_files_createdAt_idx_9575dbd7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.driver_password_resets.driver_password_resets_companyId_fkey",
+    "label": "Add foreign key \"driver_password_resets_companyId_fkey\" on \"driver_password_resets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "driver_password_resets_companyId_fkey",
+        "table": "driver_password_resets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"driver_password_resets_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "driver_password_resets_companyId_fkey",
+          "public",
+          "\"public\".\"driver_password_resets\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"driver_password_resets_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"driver_password_resets\"\nADD CONSTRAINT \"driver_password_resets_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"driver_password_resets_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "driver_password_resets_companyId_fkey",
+          "public",
+          "\"public\".\"driver_password_resets\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.stored_files.stored_files_companyId_fkey",
+    "label": "Add foreign key \"stored_files_companyId_fkey\" on \"stored_files\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "stored_files_companyId_fkey",
+        "table": "stored_files"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"stored_files_companyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_companyId_fkey",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"stored_files_companyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"stored_files\"\nADD CONSTRAINT \"stored_files_companyId_fkey\"\nFOREIGN KEY (\"companyId\")\nREFERENCES \"public\".\"companies\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"stored_files_companyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stored_files_companyId_fkey",
+          "public",
+          "\"public\".\"stored_files\""
+        ]
+      }
+    ]
+  }
+]

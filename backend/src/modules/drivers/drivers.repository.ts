@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { normalizeDriverPhone } from './driver-phone.js';
 import { Temporal } from 'temporal-polyfill';
 import type { TokenPayload } from '../auth/token/token.payload.js';
@@ -10,6 +10,15 @@ import type { DriverInputDto } from './dto/driver-input.dto.js';
 import type { DriverCountsDto, ListDriversDto } from './dto/list-drivers.dto.js';
 import type { DriverListGroup, DriverListRow, DriverRow } from './drivers.types.js';
 import { normalizeLookupSearch } from '../parcels/lookup-search.js';
+import { randomUUID } from 'node:crypto';
+import { StoredFilesService } from '../files/stored-files.service.js';
+import { IDENTITY_COLUMNS, writeIdentity, type IdentityOutcome } from './driver-identity-data.js';
+import { hashNationalId, normalizeNationalId } from './national-id.js';
+import { addBusinessDays } from '../../common/business-time.js';
+import { todayBusinessDate } from './driver-license.js';
+import type { LicenseFilter } from './dto/list-drivers.dto.js';
+
+const NO_IDENTITY: IdentityOutcome = { warnings: [], replacedFiles: [], emailConfirmation: null };
 
 /** Name term folded like normalizeLookupSearch; phone digits without leading zeros. */
 function driverSearch(search: string | undefined) {
@@ -20,7 +29,25 @@ function driverSearch(search: string | undefined) {
 
 @Injectable()
 export class DriversRepository {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    // Optional so callers that build the repository by hand keep working (no keys: identity off).
+    @Optional() @Inject(StoredFilesService) files?: StoredFilesService,
+  ) {
+    this.files = files ?? new StoredFilesService(prisma);
+  }
+  private readonly files: StoredFilesService;
+
+  /**
+   * OD-241 list filter and exact ID search. The ID search hashes the typed
+   * value with the company key and compares hashes; it never reads the cipher.
+   */
+  private identityFilters(companyId: string, search: string | undefined, license: LicenseFilter | undefined) {
+    const id = normalizeNationalId(search ?? '');
+    const idHash = id && this.files.available ? hashNationalId(this.files.keys.nationalIdHash, companyId, id) : '';
+    const today = todayBusinessDate();
+    return { idHash, license: license ?? '', today, in30: addBusinessDays(today, 30) };
+  }
 
   async hasDuplicatePhone(
     companyId: string,
@@ -72,6 +99,7 @@ export class DriversRepository {
     query: ListDriversDto,
   ): Promise<DriverListRow[]> {
     const { term, phone } = driverSearch(query.search);
+    const f = this.identityFilters(companyId, query.search, query.licenseStatus);
     const group = query.group ?? '';
     const found = await this.prisma.db.runtime().query(
       this.prisma.db.raw.sql`WITH listed AS (SELECT w.id, w."fullName",
@@ -81,7 +109,16 @@ export class DriversRepository {
             WHERE a."workerId"=w.id AND a."companyId"=w."companyId" AND u."isActive") AS "appActivated"
         FROM workers w WHERE w."companyId"=${companyId}
         AND (${term}='' OR strpos(lower(translate(regexp_replace(w."fullName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
-          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)))
+          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)
+          OR (${f.idHash}<>'' AND w."nationalIdHash"=${f.idHash}))
+        AND (${f.license}=''
+          OR (${f.license}='EXPIRED' AND w."licenseExpiresOn" < ${f.today})
+          OR (${f.license}='INCOMPLETE' AND NOT COALESCE(w."licenseExpiresOn" < ${f.today}, false)
+            AND (w."licenseGroups" IS NULL OR w."licenseExpiresOn" IS NULL OR w."licenseFrontFileId" IS NULL))
+          OR (${f.license}='EXPIRING' AND w."licenseGroups" IS NOT NULL AND w."licenseFrontFileId" IS NOT NULL
+            AND w."licenseExpiresOn" >= ${f.today} AND w."licenseExpiresOn" <= ${f.in30})
+          OR (${f.license}='OK' AND w."licenseGroups" IS NOT NULL AND w."licenseFrontFileId" IS NOT NULL
+            AND w."licenseExpiresOn" > ${f.in30})))
       SELECT l.id, l."appActivated",
         (SELECT count(*)::int FROM shipments s WHERE s."companyId"=${companyId} AND s."workerId"=l.id AND s.status='ASSIGNED') AS assigned,
         (SELECT count(*)::int FROM shipments s WHERE s."companyId"=${companyId} AND s."workerId"=l.id AND s.status='OUT_FOR_DELIVERY') AS "outForDelivery"
@@ -95,7 +132,7 @@ export class DriversRepository {
     if (!found.length) return [];
     const rows = await this.prisma.Worker.where({ companyId })
       .where((worker) => worker.id.in(found.map((row) => row.id)))
-      .select('id', 'fullName', 'phone', 'status')
+      .select('id', 'fullName', 'phone', 'status', ...IDENTITY_COLUMNS)
       .include('vehicle', (vehicle) =>
         vehicle
           .where({ companyId })
@@ -122,6 +159,7 @@ export class DriversRepository {
     query: DriverCountsDto,
   ): Promise<{ total: number; counts: Record<DriverListGroup, number> }> {
     const { term, phone } = driverSearch(query.search);
+    const f = this.identityFilters(companyId, query.search, query.licenseStatus);
     const rows = await this.prisma.db.runtime().query(
       this.prisma.db.raw.sql`WITH listed AS (SELECT w.id, w."fullName",
           w.status='SUSPENDED' AS suspended,
@@ -130,7 +168,16 @@ export class DriversRepository {
             WHERE a."workerId"=w.id AND a."companyId"=w."companyId" AND u."isActive") AS "appActivated"
         FROM workers w WHERE w."companyId"=${companyId}
         AND (${term}='' OR strpos(lower(translate(regexp_replace(w."fullName", '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g'), 'أإآةى', 'اااهي')), ${term})>0
-          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)))
+          OR (${phone}<>'' AND strpos(regexp_replace(w.phone, '[^0-9]', '', 'g'), ${phone})>0)
+          OR (${f.idHash}<>'' AND w."nationalIdHash"=${f.idHash}))
+        AND (${f.license}=''
+          OR (${f.license}='EXPIRED' AND w."licenseExpiresOn" < ${f.today})
+          OR (${f.license}='INCOMPLETE' AND NOT COALESCE(w."licenseExpiresOn" < ${f.today}, false)
+            AND (w."licenseGroups" IS NULL OR w."licenseExpiresOn" IS NULL OR w."licenseFrontFileId" IS NULL))
+          OR (${f.license}='EXPIRING' AND w."licenseGroups" IS NOT NULL AND w."licenseFrontFileId" IS NOT NULL
+            AND w."licenseExpiresOn" >= ${f.today} AND w."licenseExpiresOn" <= ${f.in30})
+          OR (${f.license}='OK' AND w."licenseGroups" IS NOT NULL AND w."licenseFrontFileId" IS NOT NULL
+            AND w."licenseExpiresOn" > ${f.in30})))
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE NOT suspended)::int AS active,
         count(*) FILTER (WHERE suspended)::int AS suspended,
@@ -154,7 +201,7 @@ export class DriversRepository {
 
   async findOne(companyId: string, id: string): Promise<DriverRow | null> {
     return this.prisma.Worker.where({ companyId, id })
-      .select('id', 'fullName', 'phone', 'status')
+      .select('id', 'fullName', 'phone', 'status', ...IDENTITY_COLUMNS)
       .include('vehicle', (vehicle) =>
         vehicle
           .where({ companyId })
@@ -173,18 +220,30 @@ export class DriversRepository {
   // Writes reuse the fleet lock order (company, then actor) so identity and
   // tenant state are re-verified inside the transaction that performs them.
   async create(actor: TokenPayload, input: DriverInputDto): Promise<string> {
+    return (await this.createDriver(actor, input)).id;
+  }
+
+  /** OD-239: create with the identity outcome (warnings, files, email confirmation). */
+  async createDriver(actor: TokenPayload, input: DriverInputDto): Promise<{ id: string; outcome: IdentityOutcome }> {
     return lockedFleetWrite(
       this.prisma,
       actor,
       'driver.create',
       async (tx, companyId) => {
-        const created = await tx.orm.public.Worker.create({
+        // OD-239: the id is chosen first so the national ID can be sealed to it.
+        const id = randomUUID();
+        await tx.orm.public.Worker.create({
+          id,
           companyId,
           fullName: input.name,
           phone: input.phone,
           status: 'OFFLINE',
         });
-        return created.id;
+        // Without `identity` this is the original create (old clients), unchanged.
+        const outcome = input.identity
+          ? await writeIdentity(tx, this.files, companyId, id, null, input.identity, 'create')
+          : NO_IDENTITY;
+        return { id, outcome };
       },
       'manageDrivers',
     );
@@ -195,7 +254,15 @@ export class DriversRepository {
     id: string,
     input: DriverInputDto,
   ): Promise<void> {
-    await lockedFleetWrite(
+    await this.updateDriver(actor, id, input);
+  }
+
+  async updateDriver(
+    actor: TokenPayload,
+    id: string,
+    input: DriverInputDto,
+  ): Promise<IdentityOutcome> {
+    return lockedFleetWrite(
       this.prisma,
       actor,
       'driver.edit',
@@ -209,6 +276,11 @@ export class DriversRepository {
           fullName: input.name,
           phone: input.phone,
         });
+        if (!input.identity) return NO_IDENTITY;
+        const current = await tx.orm.public.Worker.where({ id, companyId })
+          .select('licenseFrontFileId', 'licenseBackFileId', 'email')
+          .first();
+        return writeIdentity(tx, this.files, companyId, id, current, input.identity, 'update');
       },
       'manageDrivers',
     );

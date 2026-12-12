@@ -31,7 +31,9 @@
     "test:auth:integration": "node test/run-vitest.cjs run --config ./vitest.config.auth-integration.ts",
     "contract:emit": "prisma contract emit",
     "typecheck": "tsc --noEmit --declaration false --incremental false",
-    "typecheck:test": "tsc -p tsconfig.tests.json"
+    "typecheck:test": "tsc -p tsconfig.tests.json",
+    "incidents:purge": "node dist/incident-purge.js",
+    "notifications:purge": "node dist/notification-purge.js"
   },
   "dependencies": {
     "@nestjs-modules/mailer": "^2.3.7",

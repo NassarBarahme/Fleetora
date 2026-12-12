@@ -1,5 +1,5 @@
 import { ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
-import { DRIVER_ENDPOINT } from '../decorators/driver-endpoint.decorator.js';
+import { DRIVER_ENDPOINT, PASSWORD_CHANGE_ALLOWED } from '../decorators/driver-endpoint.decorator.js';
 import type { TokenPayload } from '../token/token.payload.js';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { Reflector } from '@nestjs/core';
@@ -27,6 +27,9 @@ export class AccessTokenGuard extends AuthGuard('jwt') {
       throw new ForbiddenException('Company approval required');
     if (request.user?.role === 'DRIVER' && !this.reflector.getAllAndOverride<boolean>(DRIVER_ENDPOINT, [context.getHandler(), context.getClass()]))
       throw new ForbiddenException({ message: 'Driver access is restricted to driver endpoints', code: 'DRIVER_ENDPOINT_ONLY' });
+    // OD-242: after a staff reset only the change-password path stays open.
+    if (request.user?.role === 'DRIVER' && request.user.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(PASSWORD_CHANGE_ALLOWED, [context.getHandler(), context.getClass()]))
+      throw new ForbiddenException({ message: 'Change the temporary password first', code: 'PASSWORD_CHANGE_REQUIRED' });
     return allowed;
   }
 }
