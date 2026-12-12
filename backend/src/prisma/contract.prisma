@@ -387,6 +387,11 @@ model Company {
   driverAccounts DriverAccount[]
   driverInvitations DriverInvitation[]
   driverAccessEvents DriverAccessEvent[]
+  incidentReports IncidentReport[]
+  incidentPhotos IncidentPhoto[]
+  incidentEvents IncidentEvent[]
+  incidentNotes IncidentNote[]
+  driverNotifications DriverNotification[]
   warehouseEvents WarehouseEvent[]
 
   id        String   @id @default(uuid())
@@ -937,6 +942,116 @@ model StoredFile {
   @@index([createdAt])
   @@check(expression: "\"purpose\" IN ('LICENSE_FRONT','LICENSE_BACK','PROFILE_PHOTO','INCIDENT_PHOTO') AND (\"byteSize\" IS NULL OR \"byteSize\" > 0)", name: "stored_file_purpose")
   @@map("stored_files")
+}
+
+// OD-245: a driver's incident report. The reference is a per-company sequence the driver can
+// quote. The one-time location is what the driver sent with this report, never updated or tracked.
+// Photos are stored files (purpose INCIDENT_PHOTO); after the retention period they are deleted and
+// photosPurgedAt is set (the text stays, with a PHOTOS_PURGED entry in the history).
+model IncidentReport {
+  id String @id @default(uuid())
+  companyId String
+  workerId String
+  reporterId String
+  reference Int
+  type String
+  description String
+  occurredAt DateTime
+  shipmentId String?
+  injuries Boolean?
+  latitude Float?
+  longitude Float?
+  status String @default("NEW")
+  revision Int @default(1)
+  handlerId String?
+  idempotencyKey String
+  payloadHash String
+  photosPurgedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  photos IncidentPhoto[]
+  events IncidentEvent[]
+  notes IncidentNote[]
+  @@unique([companyId, reference])
+  @@unique([companyId, reporterId, idempotencyKey])
+  @@unique([id, companyId])
+  @@index([companyId, status, createdAt])
+  @@index([companyId, workerId, createdAt])
+  @@index([createdAt])
+  @@check(expression: "\"type\" IN ('ACCIDENT','TRAFFIC_VIOLATION','VEHICLE_BREAKDOWN','PARCEL_DAMAGE_OR_LOSS','SAFETY_INCIDENT','OTHER') AND \"status\" IN ('NEW','UNDER_REVIEW','RESOLVED') AND length(\"description\") BETWEEN 10 AND 1000 AND (\"injuries\" IS NULL OR \"type\" = 'ACCIDENT') AND \"reference\" > 0 AND \"revision\" > 0 AND ((\"latitude\" IS NULL AND \"longitude\" IS NULL) OR (\"latitude\" BETWEEN -90 AND 90 AND \"longitude\" BETWEEN -180 AND 180))", name: "incident_report_values")
+  @@map("incident_reports")
+}
+
+// OD-245: the photos of one report, in the order sent; the file row holds the encrypted bytes.
+model IncidentPhoto {
+  id String @id @default(uuid())
+  companyId String
+  reportId String
+  fileId String
+  position Int
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  report IncidentReport @relation(fields: [reportId, companyId], references: [id, companyId], onDelete: Cascade)
+  @@unique([reportId, position])
+  @@unique([fileId])
+  @@index([companyId, reportId])
+  @@check(expression: "\"position\" BETWEEN 1 AND 5", name: "incident_photo_position")
+  @@map("incident_photos")
+}
+
+// OD-245: status history and system entries of a report (CREATED, STATUS_CHANGED, PHOTOS_PURGED).
+model IncidentEvent {
+  id String @id @default(uuid())
+  companyId String
+  reportId String
+  kind String
+  actorId String?
+  fromStatus String?
+  toStatus String?
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  report IncidentReport @relation(fields: [reportId, companyId], references: [id, companyId], onDelete: Cascade)
+  @@index([companyId, reportId, createdAt])
+  @@check(expression: "\"kind\" IN ('CREATED','STATUS_CHANGED','PHOTOS_PURGED')", name: "incident_event_kind")
+  @@map("incident_events")
+}
+
+// OD-245: internal staff notes on a report; never shown to drivers.
+model IncidentNote {
+  id String @id @default(uuid())
+  companyId String
+  reportId String
+  actorId String
+  body String
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  report IncidentReport @relation(fields: [reportId, companyId], references: [id, companyId], onDelete: Cascade)
+  @@index([companyId, reportId, createdAt])
+  @@check(expression: "length(\"body\") BETWEEN 1 AND 1000", name: "incident_note_body")
+  @@map("incident_notes")
+}
+
+// OD-247: a driver's inbox entry. Parameters only (the app writes the sentence); never a
+// recipient's personal data. Created in the same transaction as the change it reports.
+model DriverNotification {
+  id String @id @default(uuid())
+  companyId String
+  workerId String
+  type String
+  parcelId String?
+  trackingNumber String?
+  incidentId String?
+  incidentReference Int?
+  incidentStatus String?
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  @@index([companyId, workerId, createdAt])
+  @@index([companyId, workerId, readAt])
+  @@index([createdAt])
+  @@check(expression: "\"type\" IN ('PARCEL_ASSIGNED','PARCEL_REASSIGNED_AWAY','PARCEL_CANCELLED','INCIDENT_STATUS_CHANGED')", name: "driver_notification_type")
+  @@map("driver_notifications")
 }
 
 // OD-243: a driver's one-time password reset code (forgot password). Only a keyed hash of
