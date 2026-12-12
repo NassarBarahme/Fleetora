@@ -57,3 +57,7 @@
 | 51 | Web page for the driver email confirmation link | `frontend/` `/driver-email/verify` | OD-243: the email links to this page, which calls `POST /driver/email/verify`. The page does not exist yet; it belongs to Part 3 (admin web). Until then a confirmation link cannot be completed from the email. |
 | 52 | Purge of unattached document uploads | `stored_files`, backend | OD-241: a license photo uploaded with `POST /drivers/documents` and never referenced stays stored. `pod:purge` covers delivery proofs only; a purge for unattached `stored_files` (like the one-day rule for proofs) needs adding. |
 | 53 | Admin web and driver app for identity and account | `frontend/`, `apps/driver_app` | OD-238..OD-243 are backend only; see [DRIVER_V2_PROGRESS.md](DRIVER_V2_PROGRESS.md) Parts 3 and 5. |
+| 60 | Push notifications for the inbox | backend + driver app | OD-247: the inbox is pull only (the app reads it); a push vendor (FCM or other) is an open owner decision. |
+| 61 | Admin web pages for incident reports | `frontend/` | OD-245: the staff API exists (list with filters and counts, detail, photos, status, notes); the web pages are Driver v2 Part 3. |
+| 62 | Driver app screens for incidents and the inbox | `apps/driver_app` | OD-245, OD-247: report an incident, my reports, the inbox with its unread badge; Driver v2 Part 5. |
+| 63 | A scheduler for the incident and notification purges | backend | OD-248: like the proof purge, the two commands must be run daily by cron or a scheduled container. |

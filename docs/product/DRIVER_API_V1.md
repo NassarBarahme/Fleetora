@@ -512,3 +512,59 @@ A driver whose license date has passed gets 409 `DRIVER_LICENSE_EXPIRED` on ever
 ### 12.8 Storage and keys (OD-241)
 
 Documents use encrypted local storage with a `purpose` tag (`LICENSE_FRONT`, `LICENSE_BACK`, `PROFILE_PHOTO`; `INCIDENT_PHOTO` is reserved for the incidents work and nothing uploads it yet). Keys for files, national ID encryption and the national ID hash are derived with HKDF-SHA256 from the existing `POD_ENCRYPTION_KEY`; no new variable. Without it, document and ID endpoints answer 503 `DOCUMENTS_UNAVAILABLE`. Losing or changing the key makes proofs, documents and stored IDs unreadable.
+
+## 13. Incident reports and the notification inbox — `feature/driver-incidents-inbox-backend` (OD-245..OD-248)
+
+Additive only; no existing endpoint changes.
+
+### 13.1 Driver: incident reports
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/driver/incidents` | multipart, `Idempotency-Key` header (16..100 of `A-Za-z0-9_-`); fields below; up to 5 JPEG photos in `photos` | 201 the report (13.2) | 400 `INCIDENT_KEY_REQUIRED`, `INCIDENT_DESCRIPTION_LENGTH`, `INCIDENT_TIME_INVALID`, `INCIDENT_TIME_FUTURE`, `INCIDENT_TIME_TOO_OLD`, `INCIDENT_INJURIES_NOT_ALLOWED`, `INCIDENT_LOCATION_INVALID`, `INCIDENT_TOO_MANY_PHOTOS`, `INCIDENT_UPLOAD_INVALID`, `FILE_INVALID_IMAGE`, `FILE_DIMENSIONS`; 413 `FILE_TOO_LARGE`; 415 `FILE_TYPE`; 404 `PARCEL_NOT_FOUND`; 409 `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` (10 reports per driver per hour); 403 `DRIVER_OFFBOARDED`; 503 `DOCUMENTS_UNAVAILABLE` |
+| GET | `/driver/incidents?cursor=` | — | `{ items: [{ id, reference, type, status, occurredAt, createdAt }], nextCursor }`, 25 per page, newest first | 400 `CURSOR_INVALID` |
+| GET | `/driver/incidents/:id` | — | the report (13.2) | 404 `INCIDENT_NOT_FOUND` (also for another driver's or company's report) |
+
+Fields: `type` (`ACCIDENT`, `TRAFFIC_VIOLATION`, `VEHICLE_BREAKDOWN`, `PARCEL_DAMAGE_OR_LOSS`, `SAFETY_INCIDENT`, `OTHER`), `description` (10..1000 characters after trimming), optional `occurredAt` (an instant with an offset; default now; not in the future; at most 30 days ago), optional `parcelId` (only a parcel assigned to this driver now or before), optional `injuries` (`true`/`false`, `ACCIDENT` only), optional `latitude` and `longitude` (both, within range; stored once, never updated or tracked). Photos: JPEG only (type and magic bytes), 1.5 MB each, re-encoded without metadata, stored encrypted under random names. A replay with the same key and the same content returns the same report; the same key with other content is 409. A suspended driver may report and read (OD-246); an offboarded driver may not.
+
+Example:
+
+```
+POST /driver/incidents
+Idempotency-Key: 6f1c2d0e-7a5b-4c1d-9e2f-0a1b2c3d4e5f
+Content-Type: multipart/form-data
+type=ACCIDENT  description=A car hit the van at a junction.  injuries=false  photos=@front.jpg
+```
+
+### 13.2 The report as the driver sees it
+
+`{ id, reference: 42, type, description, occurredAt, createdAt, status: "NEW"|"UNDER_REVIEW"|"RESOLVED", injuries: true|false|null, parcel: { trackingNumber } | null, photoCount, statusHistory: [{ from, to, at }] }`. `reference` is the company's sequence number for reports (the app shows it, for example "#42"). Never staff notes, the handler or other staff details.
+
+### 13.3 Staff: review (COMPANY_ADMIN and OPERATIONS)
+
+ACCOUNTANT, WAREHOUSE and drivers get 403; another company's report is 404. Writes carry the `x-fleetora-company-context` header.
+
+| Method | Path | Request | Response |
+| --- | --- | --- | --- |
+| GET | `/incidents` | filters `status`, `type`, `workerId`, `parcelId`, `injuries`, `from`, `to` (on `occurredAt`; a date means the Asia/Hebron day), `cursor` | `{ items: [{ id, reference, type, status, occurredAt, createdAt, injuries, driver: { id, name }, parcel: { id, trackingNumber } | null, photoCount }], nextCursor }`, 25 per page |
+| GET | `/incidents/counts` | — | `{ NEW, UNDER_REVIEW, RESOLVED }` (navigation badge) |
+| GET | `/incidents/:id` | — | the report with `revision`, `location`, `driver`, `parcel`, `handler`, `photos: [{ id, position }]`, `photosPurgedAt`, `history: [{ kind, from, to, actor, at }]`, `notes: [{ id, body, actor, at }]` |
+| GET | `/incidents/:id/photos/:photoId` | — | JPEG bytes, `private, no-store`; audited as `INCIDENT_PHOTO_VIEWED` (ids only); 404 `PHOTO_NOT_FOUND` |
+| POST | `/incidents/:id/status` | `{ status, revision, note? }` | 200 the report; 409 `INVALID_TRANSITION` or a stale revision (409); 400 `INCIDENT_NOTE_REQUIRED` |
+| POST | `/incidents/:id/notes` | `{ body }` (1..1000) | 201 the report |
+
+Transitions: `NEW` → `UNDER_REVIEW` (the actor becomes the handler) → `RESOLVED`; `RESOLVED` → `UNDER_REVIEW` with a required note (kept as an internal note). Each change adds a history entry and an inbox entry for the driver.
+
+### 13.4 Driver: notification inbox
+
+| Method | Path | Request | Response |
+| --- | --- | --- | --- |
+| GET | `/driver/notifications?cursor=` | — | `{ items: [{ id, type, parcel: { id, trackingNumber } | null, incident: { id, reference, status } | null, createdAt, readAt }], nextCursor }`, 25 per page, newest first |
+| GET | `/driver/notifications/unread-count` | — | `{ unread }` |
+| POST | `/driver/notifications/read` | `{ ids: [up to 100] }` or `{ all: true }` | `{ updated }`; ids of anyone else are ignored |
+
+Types: `PARCEL_ASSIGNED`, `PARCEL_REASSIGNED_AWAY`, `PARCEL_CANCELLED`, `INCIDENT_STATUS_CHANGED`. Entries carry parameters only; the app writes the sentence. No recipient data. Suspended drivers may read and mark as read.
+
+### 13.5 Retention
+
+`npm run incidents:purge` (daily): photos of reports older than `INCIDENT_RETENTION_DAYS` (default 365; empty or 0 keeps them) are deleted with their photo rows; the text stays and the history gets `PHOTOS_PURGED`. `npm run notifications:purge` (daily): notifications older than `DRIVER_NOTIFICATION_RETENTION_DAYS` (default 30) are deleted. Both are idempotent and print counts only.
