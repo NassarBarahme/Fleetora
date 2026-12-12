@@ -4,6 +4,7 @@
 //
 //   flutter test tool/screens/render_screens_test.dart \
 //     --dart-define=SHOTS_DIR=<folder outside the repo> --dart-define=SHOTS_TAG=after
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,7 +17,6 @@ import 'package:fleetora_driver/features/app_config/app_config.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
-import 'package:fleetora_driver/features/proof/proof_devices.dart';
 
 
 import 'package:flutter/material.dart';
@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../test/location/location_fakes.dart';
 import '../../test/support/fakes.dart';
@@ -88,23 +89,23 @@ List<Map<String, Object?>> _tasks() => [
     status: 'OUT_FOR_DELIVERY',
     priority: 'URGENT',
     amount: '480.00',
-    recipientName: 'تسنيم مرعي',
+    recipientName: 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
   ),
   {
     ...taskJson(
       2,
       priority: 'HIGH',
       recipientName:
-          'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+          'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
     ),
     'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
-    'destinationLandmark': 'بجانب مسجد الحاج نمر',
+    'destinationLandmark': 'Ø¨Ø¬Ø§Ù†Ø¨ Ù…Ø³Ø¬Ø¯ Ø§Ù„Ø­Ø§Ø¬ Ù†Ù…Ø±',
   },
   {
     ...taskJson(3, status: 'FAILED_DELIVERY', amount: '5.250', currency: 'JOD'),
     'recipientPhone': null,
   },
-  taskJson(4, amount: '0.00', recipientName: 'محمود دويكات'),
+  taskJson(4, amount: '0.00', recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª'),
 ];
 
 List<Map<String, Object?>> _history() => [
@@ -113,7 +114,7 @@ List<Map<String, Object?>> _history() => [
     finalizedAt: '2026-12-11T09:12:00.000000Z',
     amount: '480.00',
     collected: '480.00',
-    recipientName: 'تسنيم مرعي',
+    recipientName: 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
   ),
   historyJson(
     2,
@@ -121,13 +122,13 @@ List<Map<String, Object?>> _history() => [
     finalizedAt: '2026-12-11T07:40:00.000000Z',
     amount: '120.00',
     recipientName:
-        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+        'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
     tracking: 'FL-D614F96025324A348B740B9CF4B2DA4B',
   ),
   historyJson(
     3,
     finalizedAt: '2026-12-10T21:30:00.000000Z',
-    recipientName: 'محمود دويكات',
+    recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
   ),
   historyJson(
     4,
@@ -146,9 +147,9 @@ List<Map<String, Object?>> _pending() => [
     'status': 'ASSIGNED',
     'priority': 'URGENT',
     'recipientName':
-        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
-    'destinationLocality': 'نابلس',
-    'destinationArea': 'رفيديا',
+        'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
+    'destinationLocality': 'Ù†Ø§Ø¨Ù„Ø³',
+    'destinationArea': 'Ø±ÙÙŠØ¯ÙŠØ§',
     'pieces': 1,
     'revision': 1,
   },
@@ -157,9 +158,9 @@ List<Map<String, Object?>> _pending() => [
     'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
     'status': 'ASSIGNED',
     'priority': 'NORMAL',
-    'recipientName': 'محمود دويكات',
-    'destinationLocality': 'جنين',
-    'destinationArea': 'المركز',
+    'recipientName': 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
+    'destinationLocality': 'Ø¬Ù†ÙŠÙ†',
+    'destinationArea': 'Ø§Ù„Ù…Ø±ÙƒØ²',
     'pieces': 2,
     'revision': 1,
   },
@@ -168,8 +169,8 @@ List<Map<String, Object?>> _pending() => [
     'trackingNumber': '1234567897',
     'status': 'FAILED_DELIVERY',
     'priority': 'NORMAL',
-    'recipientName': 'تسنيم مرعي',
-    'destinationLocality': 'طولكرم',
+    'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
+    'destinationLocality': 'Ø·ÙˆÙ„ÙƒØ±Ù…',
     'destinationArea': null,
     'pieces': 1,
     'revision': 2,
@@ -182,24 +183,17 @@ class _Scene {
     this.suspended = false,
     this.sharing = true,
     this.tasks,
-    this.history,
-    this.config,
     this.custody,
-    this.extra = const [],
   });
-  final List<Override> extra;
   final FakeBackend backend;
   final bool suspended;
   final bool sharing;
   final List<Map<String, Object?>>? tasks;
-  final List<Map<String, Object?>>? history;
-  final Map<String, Object?>? config;
   final List<Map<String, Object?>>? custody;
   final held = <Object?>{};
   final harness = SharingHarness()..now = historyNow;
 
   List<Override> get sceneOverrides => [
-    ...extra,
     ...harness.overrides,
     mapsLauncherProvider.overrideWithValue((_) async => true),
     phoneLauncherProvider.overrideWithValue((_) async => true),
@@ -229,12 +223,12 @@ class _Scene {
     backend
       ..on(
         'GET /driver/auth/me',
-        (_) => ok(me(suspended: suspended, name: 'محمود دويكات')),
+        (_) => ok(me(suspended: suspended, name: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª')),
       )
       ..on('GET /driver/tasks', serveTasks(tasks ?? _tasks()))
-      ..on('GET /driver/tasks/history', serveHistory(history ?? _history()))
+      ..on('GET /driver/tasks/history', serveHistory(_history()))
       ..on('GET /driver/summary/day', (_) => ok(daySummaryJson()))
-      ..on('GET $appConfigPath', (_) => ok(config ?? appConfigJson()))
+      ..on('GET $appConfigPath', (_) => ok(appConfigJson()))
       // OD-233: three parcels wait for receipt, one with a long FL- number.
       ..on('GET /driver/custody/pending', (_) {
         final items = [
@@ -273,13 +267,45 @@ class _Scene {
         });
       })
       ..on(
+        'GET /driver/parcels/p-0002',
+        (_) => ok({
+          ...parcelJson(2, status: 'ASSIGNED', latitude: null, longitude: null),
+          'recipientName': 'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡',
+          'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
+          'amountToCollect': '0.00',
+          'attempts': const <Object>[],
+        }),
+      )
+      ..on(
+        'GET /driver/parcels/p-0003',
+        (_) => ok({
+          ...parcelJson(3, status: 'FAILED_DELIVERY'),
+          'recipientName': 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
+          'amountToCollect': '5.250',
+          'currency': 'JOD',
+        }),
+      )
+      ..on(
+        'GET /driver/parcels/p-0009',
+        (_) => ok({
+          ...parcelJson(9, status: 'DELIVERED', latitude: null, longitude: null),
+          'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
+          'amountToCollect': '0.00',
+          'deliveryProof': {
+            'recipientName': 'ØªØ³Ù†ÙŠÙ…',
+            'recordedAt': '2026-12-11T09:12:00.000Z',
+            'photo': true,
+          },
+        }),
+      )
+      ..on(
         'GET /driver/parcels/p-0001',
         (_) => ok({
           ...parcelJson(1, status: 'OUT_FOR_DELIVERY'),
-          'recipientName': 'تسنيم مرعي',
+          'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
           'amountToCollect': '480.00',
           'priority': 'URGENT',
-          'destinationLandmark': 'مقابل مدرسة الملك طلال',
+          'destinationLandmark': 'Ù…Ù‚Ø§Ø¨Ù„ Ù…Ø¯Ø±Ø³Ø© Ø§Ù„Ù…Ù„Ùƒ Ø·Ù„Ø§Ù„',
         }),
       );
   }
@@ -290,8 +316,9 @@ Future<ProviderContainer> _pump(
   _Scene scene, {
   required Locale locale,
   required double scale,
+  Size size = const Size(360, 800),
 }) async {
-  tester.view.physicalSize = const Size(720, 1600);
+  tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.view.reset);
@@ -317,547 +344,147 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
+Future<void> _tab(WidgetTester tester, int index) async {
+  await tester.tap(find.byKey(Key('shell.nav.$index')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     if (_dir.isEmpty) fail('Pass --dart-define=SHOTS_DIR=<folder>');
     await _loadFonts();
   });
 
-  for (final (code, scale) in const [
-    ('ar', 1.0),
-    ('ar', 1.3),
-    ('ar', 2.0),
-    ('en', 1.0),
-    ('en', 1.3),
-    ('en', 2.0),
-  ]) {
-    final locale = Locale(code);
-    final suffix = '${code}_${scale.toString().replaceAll('.', '')}';
-    final ar = code == 'ar';
-
-    testWidgets('tasks $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await _shot(tester, 'tasks_$suffix');
-    });
-
-    testWidgets('details $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await _shot(tester, 'details_$suffix');
-      await tester.fling(
-        find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .last,
-        const Offset(0, -4000),
-        4000,
-      );
-      await _shot(tester, 'details_end_$suffix');
-    });
-
-    testWidgets('profile $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await tester.tap(find.text(ar ? 'الملف الشخصي' : 'Profile').last);
-      await _shot(tester, 'profile_$suffix');
-    });
-
-    testWidgets('history $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await tester.tap(find.byKey(const Key('shell.nav.1')));
-      await _shot(tester, 'history_$suffix');
-      await tester.fling(
-        find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .first,
-        const Offset(0, -700),
-        2000,
-      );
-      await _shot(tester, 'history_scrolled_$suffix');
-    });
-
-    testWidgets('history details $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await tester.tap(find.byKey(const Key('shell.nav.1')));
-      await tester.pumpAndSettle();
-      final item = find.byKey(const ValueKey('history.h-0002'));
-      await tester.scrollUntilVisible(
-        item,
-        300,
-        scrollable: find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .first,
-      );
-      await tester.tap(item);
-      await _shot(tester, 'history_details_$suffix');
-    });
-
-    testWidgets('update gate $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), config: appConfigJson(androidMin: '1.2.0')),
-        locale: locale,
-        scale: scale,
-      );
-      await _shot(tester, 'update_gate_$suffix');
-    });
-
-    testWidgets('cod off details $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), config: appConfigJson(cod: false)),
-        locale: locale,
-        scale: scale,
-      );
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('details.codDisabled')),
-        300,
-        scrollable: find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .last,
-      );
-      await _shot(tester, 'cod_off_$suffix');
-    });
-
-    testWidgets('receive $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await _shot(tester, 'tasks_strip_$suffix');
-      await tester.tap(find.byKey(const Key('custody.strip')));
-      await _shot(tester, 'receive_$suffix');
-      await tester.enterText(
-        find.byKey(const Key('custody.field')),
-        '5448604108',
-      );
-      await _shot(tester, 'receive_invalid_$suffix');
-      await tester.enterText(find.byKey(const Key('custody.field')), '7');
-      await tester.enterText(find.byKey(const Key('custody.field')), '');
-      await tester.tap(find.byKey(const Key('custody.selectAll')));
-      await tester.pumpAndSettle();
-      await _shot(tester, 'receive_selected_$suffix');
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ActionBar),
-          matching: find.byType(FleetoraButton),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _shot(tester, 'receive_confirm_dialog_$suffix');
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.byType(FleetoraButton),
-            )
-            .last,
-      );
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
-      await _shot(tester, 'receive_results_$suffix');
-      await tester.fling(
-        find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .last,
-        const Offset(0, -4000),
-        4000,
-      );
-      await _shot(tester, 'receive_results_end_$suffix');
-    });
-
-    testWidgets('custody notice details $suffix', (tester) async {
-      final backend = FakeBackend();
-      final scene = _Scene(
-        backend,
-        config: {
-          ...appConfigJson(),
-          'flags': {
-            'codDeliveryEnabled': true,
-            'requireCustodyBeforeStart': true,
-          },
-        },
-        custody: [
-          {..._pending().first, 'parcelId': 'p-0001'},
-        ],
-      );
-      await _pump(tester, scene, locale: locale, scale: scale);
-      backend.on(
-        'GET /driver/parcels/p-0001',
-        (_) => ok({
-          ...parcelJson(1, status: 'ASSIGNED'),
-          'trackingNumber': '5448604107',
-          'recipientName': 'تسنيم مرعي',
-          'amountToCollect': '0.00',
-        }),
-      );
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await _shot(tester, 'custody_notice_$suffix');
-    });
-
-    testWidgets('custody required dialog $suffix', (tester) async {
-      final backend = FakeBackend();
-      await _pump(tester, _Scene(backend), locale: locale, scale: scale);
-      backend
-        ..on(
-          'GET /driver/parcels/p-0001',
-          (_) => ok({
-            ...parcelJson(1, status: 'ASSIGNED'),
-            'trackingNumber': '5448604107',
-            'recipientName': 'تسنيم مرعي',
-            'amountToCollect': '0.00',
-          }),
-        )
-        ..on(
-          'POST /driver/parcels/p-0001/start-delivery',
-          (_) => refuse(409, code: 'CUSTODY_REQUIRED'),
-        );
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ActionBar),
-          matching: find.byType(FleetoraButton),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.byType(FleetoraButton),
-            )
-            .last,
-      );
-      await tester.pumpAndSettle();
-      await _shot(tester, 'custody_required_dialog_$suffix');
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(AlertDialog),
-              matching: find.byType(FleetoraButton),
-            )
-            .last,
-      );
-      await _shot(tester, 'receive_prefilled_$suffix');
-    });
-
-    Future<void> openProof(
-      WidgetTester tester, {
-      CameraAccess access = CameraAccess.granted,
-      String amount = '480.00',
-    }) async {
-      final backend = FakeBackend();
-      final detail = {
-        ...parcelJson(
-          1,
-          status: 'OUT_FOR_DELIVERY',
-          latitude: null,
-          longitude: null,
-        ),
-        'trackingNumber': '5448604107',
-        'recipientName': 'تسنيم مرعي',
-        'amountToCollect': amount,
-        'proofRequirement': 'PHOTO',
-      };
-      final scene = _Scene(
-        backend,
-        extra: _proofOverrides(access),
-        tasks: [
-          {
-            ...taskJson(
-              1,
-              status: 'OUT_FOR_DELIVERY',
-              amount: amount,
-              recipientName: 'تسنيم مرعي',
-            ),
-            'trackingNumber': '5448604107',
-            'proofRequirement': 'PHOTO',
-          },
-        ],
-      );
-      await _pump(tester, scene, locale: locale, scale: scale);
-      backend.on('GET /driver/parcels/p-0001', (_) => ok(detail));
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(ActionBar),
-              matching: find.byType(FleetoraButton),
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('proof $suffix', (tester) async {
-      await openProof(tester);
-      await _shot(tester, 'proof_empty_$suffix');
-      await tester.enterText(find.byKey(const Key('proof.name')), 'S');
-      await _shot(tester, 'proof_name_error_$suffix');
-      await tester.enterText(
-        find.byKey(const Key('proof.name')),
-        ar ? 'سارة أحمد' : 'Sara Ahmad',
-      );
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('proof.camera')),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('proof.list')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.ensureVisible(find.byKey(const Key('proof.camera')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('proof.camera')));
-      await _shot(tester, 'camera_live_$suffix');
-      await tester.tap(find.byKey(const Key('camera.capture')));
-      await _shot(tester, 'camera_review_$suffix');
-      await tester.tap(find.byKey(const Key('camera.use')));
-      await _shot(tester, 'proof_with_photo_$suffix');
-    });
-
-    testWidgets('proof upload failed $suffix', (tester) async {
-      await openProof(tester, amount: '0.00');
-      await tester.enterText(
-        find.byKey(const Key('proof.name')),
-        ar ? 'سارة أحمد' : 'Sara Ahmad',
-      );
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('proof.camera')),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('proof.list')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.ensureVisible(find.byKey(const Key('proof.camera')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('proof.camera')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('camera.capture')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('camera.use')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(ActionBar),
-              matching: find.byType(FleetoraButton),
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
-      await tester.fling(
-        find
-            .descendant(
-              of: find.byKey(const Key('proof.list')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-        const Offset(0, -3000),
-        3000,
-      );
-      await _shot(tester, 'proof_upload_failed_$suffix');
-    });
-
-    for (final (name, access) in const [
-      ('rationale', CameraAccess.denied),
-      ('blocked', CameraAccess.permanentlyDenied),
+  for (final size in const [Size(360, 800), Size(411, 891)]) {
+    for (final (code, scale) in const [
+      ('ar', 1.0),
+      ('ar', 1.3),
+      ('ar', 2.0),
+      ('en', 1.0),
+      ('en', 1.3),
+      ('en', 2.0),
     ]) {
-      testWidgets('camera $name $suffix', (tester) async {
-        await openProof(tester, access: access);
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('proof.camera')),
-          200,
-          scrollable: find
-              .descendant(
-                of: find.byKey(const Key('proof.list')),
-                matching: find.byType(Scrollable),
-              )
-              .first,
+      final locale = Locale(code);
+      final suffix =
+          '${size.width.toInt()}_${code}_${scale.toString().replaceAll('.', '')}';
+      Future<ProviderContainer> pump(WidgetTester tester, _Scene scene) =>
+          _pump(tester, scene, locale: locale, scale: scale, size: size);
+
+      testWidgets('home current $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await _shot(tester, 'home_current_$suffix');
+      });
+
+      testWidgets('home next $suffix', (tester) async {
+        await pump(
+          tester,
+          _Scene(
+            FakeBackend(),
+            sharing: false,
+            tasks: [
+              taskJson(4, recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª'),
+              taskJson(6, amount: '35.00', recipientName: 'Ø±Ù†Ø§ Ø¹ÙˆØ¯Ø©'),
+            ],
+          ),
         );
-        await tester.ensureVisible(find.byKey(const Key('proof.camera')));
+        await _shot(tester, 'home_next_$suffix');
+      });
+
+      testWidgets('home empty $suffix', (tester) async {
+        await pump(
+          tester,
+          _Scene(FakeBackend(), tasks: const [], custody: const []),
+        );
+        await _shot(tester, 'home_empty_$suffix');
+      });
+
+      testWidgets('home location sheet $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await tester.tap(find.byKey(const Key('home.location')));
+        await _shot(tester, 'home_location_sheet_$suffix');
+      });
+
+      testWidgets('tasks $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await _tab(tester, 1);
+        await _shot(tester, 'tasks_$suffix');
+      });
+
+      testWidgets('search keyboard $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await _tab(tester, 1);
+        await tester.tap(find.byKey(const Key('tasks.searchToggle')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('proof.camera')));
-        await _shot(tester, 'camera_${name}_$suffix');
+        tester.view.viewInsets = FakeViewPadding(bottom: size.height * 2 * 0.38);
+        await tester.enterText(find.byKey(const Key('tasks.search')), 'Nablus');
+        await tester.pump(const Duration(milliseconds: 300));
+        await _shot(tester, 'search_keyboard_$suffix');
+      });
+
+      for (final (name, id) in const [
+        ('out_for_delivery_cod', 'p-0001'),
+        ('assigned', 'p-0002'),
+        ('failed', 'p-0003'),
+        ('delivered', 'p-0009'),
+      ]) {
+        testWidgets('details $name $suffix', (tester) async {
+          await pump(tester, _Scene(FakeBackend()));
+          await _tab(tester, 1);
+          unawaited(
+            GoRouter.of(
+              tester.element(find.byKey(const Key('tasks.searchToggle'))),
+            ).push('/tasks/$id'),
+          );
+          await tester.pumpAndSettle();
+          await _shot(tester, 'details_${name}_$suffix');
+          await tester.fling(
+            find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .last,
+            const Offset(0, -900),
+            2000,
+          );
+          await _shot(tester, 'details_${name}_more_$suffix');
+        });
+      }
+
+      testWidgets('receive $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await tester.ensureVisible(find.byKey(const Key('custody.strip')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('custody.strip')));
+        await _shot(tester, 'receive_$suffix');
+      });
+
+      testWidgets('history $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await _tab(tester, 2);
+        await _shot(tester, 'history_$suffix');
+        await tester.tap(find.byKey(const Key('history.range')));
+        await _shot(tester, 'history_range_sheet_$suffix');
+      });
+
+      testWidgets('account $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend()));
+        await _tab(tester, 3);
+        await _shot(tester, 'account_$suffix');
+      });
+
+      testWidgets('account suspended $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend(), suspended: true));
+        await _tab(tester, 3);
+        await _shot(tester, 'account_suspended_$suffix');
+      });
+
+      testWidgets('offline tasks $suffix', (tester) async {
+        final container = await pump(tester, _Scene(FakeBackend()));
+        await _tab(tester, 1);
+        container.read(connectivityProvider.notifier).unreachable();
+        await _shot(tester, 'tasks_offline_$suffix');
       });
     }
-
-    testWidgets('recorded proof $suffix', (tester) async {
-      final backend = FakeBackend();
-      await _pump(tester, _Scene(backend), locale: locale, scale: scale);
-      backend.on(
-        'GET /driver/parcels/p-0001',
-        (_) => ok({
-          ...parcelJson(
-            1,
-            status: 'DELIVERED',
-            latitude: null,
-            longitude: null,
-          ),
-          'trackingNumber': '5448604107',
-          'recipientName': 'تسنيم مرعي',
-          'amountToCollect': '0.00',
-          'deliveryProof': {
-            'recipientName': ar ? 'سارة أحمد' : 'Sara Ahmad',
-            'recordedAt': '2026-12-11T09:12:00.000Z',
-            'photo': true,
-          },
-        }),
-      );
-      await tester.tap(find.byKey(const ValueKey('task.p-0001')));
-      await _shot(tester, 'recorded_proof_$suffix');
-    });
-
-    if (scale != 1.0) continue;
-
-    testWidgets('history empty $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), history: const []),
-        locale: locale,
-        scale: scale,
-      );
-      await tester.tap(find.byKey(const Key('shell.nav.1')));
-      await _shot(tester, 'history_empty_$suffix');
-    });
-
-    testWidgets('tasks search hint $suffix', (tester) async {
-      await _pump(tester, _Scene(FakeBackend()), locale: locale, scale: scale);
-      await tester.tap(find.byKey(const Key('tasks.searchToggle')));
-      await tester.pumpAndSettle();
-      await _shot(tester, 'tasks_search_open_$suffix');
-      await tester.enterText(find.byKey(const Key('tasks.search')), 'ت');
-      await _shot(tester, 'tasks_search_min_$suffix');
-    });
-
-    testWidgets('tasks sharing off $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), sharing: false),
-        locale: locale,
-        scale: scale,
-      );
-      await _shot(tester, 'tasks_sharing_off_$suffix');
-    });
-
-    testWidgets('tasks filtered, empty, offline, search $suffix', (
-      tester,
-    ) async {
-      final container = await _pump(
-        tester,
-        _Scene(FakeBackend()),
-        locale: locale,
-        scale: scale,
-      );
-      final filter = find.text(ar ? 'تعذّر' : 'Failed');
-      final oldFilter = find.text(ar ? 'تعذر التسليم' : 'Delivery failed');
-      await tester.tap(
-        filter.evaluate().isNotEmpty ? filter.first : oldFilter.last,
-      );
-      await _shot(tester, 'tasks_filtered_$suffix');
-      container.read(connectivityProvider.notifier).unreachable();
-      await tester.pump();
-      await _shot(tester, 'tasks_offline_$suffix');
-      container.read(connectivityProvider.notifier).reachable();
-      await tester.pumpAndSettle();
-      final toggle = find.byKey(const Key('tasks.searchToggle'));
-      if (toggle.evaluate().isNotEmpty) {
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-      }
-      await tester.enterText(find.byKey(const Key('tasks.search')), 'تسنيم');
-      await tester.pump(const Duration(milliseconds: 400));
-      await _shot(tester, 'tasks_search_$suffix');
-    });
-
-    testWidgets('tasks empty $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), tasks: const []),
-        locale: locale,
-        scale: scale,
-      );
-      await _shot(tester, 'tasks_empty_$suffix');
-    });
-
-    testWidgets('profile suspended $suffix', (tester) async {
-      await _pump(
-        tester,
-        _Scene(FakeBackend(), suspended: true, sharing: false),
-        locale: locale,
-        scale: scale,
-      );
-      await tester.tap(find.text(ar ? 'الملف الشخصي' : 'Profile').last);
-      await _shot(tester, 'profile_suspended_$suffix');
-    });
   }
 }
-
-/// OD-237 screenshot fakes: a coloured stand-in for the camera, a real photo
-/// (a soft gradient JPEG made once with sharp), no permission prompts.
-class _ShotCamera implements ProofCamera {
-  @override
-  Future<void> initialize() async {}
-  @override
-  Widget preview() => const DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(colors: [Color(0xFF1E3A5F), Color(0xFF6B8CAE)]),
-    ),
-    child: Center(
-      child: Icon(
-        Icons.inventory_2_outlined,
-        size: 96,
-        color: FleetoraColors.surface,
-      ),
-    ),
-  );
-  @override
-  bool get hasFlash => true;
-  @override
-  Future<void> setFlash(bool on) async {}
-  @override
-  Future<Uint8List> capture() async => _shotPhoto();
-  @override
-  Future<void> dispose() async {}
-}
-
-class _ShotPermission implements CameraPermissionService {
-  _ShotPermission(this.access);
-  CameraAccess access;
-  @override
-  Future<CameraAccess> status() async => access;
-  @override
-  Future<CameraAccess> request() async => access;
-  @override
-  Future<bool> openSettings() async => true;
-}
-
-class _ShotCompressor implements PhotoCompressor {
-  @override
-  Future<Uint8List> compress(Uint8List jpeg) async => Uint8List.fromList(jpeg);
-}
-
-Uint8List _shotPhoto() => Uint8List.fromList(
-  File('${Directory.systemTemp.path}/fleetora_shot_photo.jpg')
-      .readAsBytesSync(),
-);
-
-List<Override> _proofOverrides(CameraAccess access) => [
-  proofCameraProvider.overrideWithValue(_ShotCamera.new),
-  cameraPermissionProvider.overrideWithValue(_ShotPermission(access)),
-  photoCompressorProvider.overrideWithValue(_ShotCompressor()),
-];

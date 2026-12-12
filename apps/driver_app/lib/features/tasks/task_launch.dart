@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/maps_launcher.dart';
+import '../../core/whatsapp.dart';
 import '../../core/phone_launcher.dart';
 import 'data/task.dart';
 
@@ -37,6 +38,63 @@ Future<void> openInMaps(BuildContext context, WidgetRef ref, Task task) async {
   final uri = navigationUri(task, apple: useAppleMaps);
   final opened = await ref.read(mapsLauncherProvider)(uri);
   if (!opened && context.mounted) _warn(context, 'details_mapsFailed');
+}
+
+/// "فتح في Waze" (owner redesign task): the pin when the API sent one, else
+/// the text address; no name or phone in the link, nothing geocoded here.
+Uri wazeUri(Task task) {
+  final pin = task.pin;
+  return pin == null
+      ? Uri.parse(
+          'https://waze.com/ul?q=${Uri.encodeComponent(task.destination)}'
+          '&navigate=yes',
+        )
+      : Uri.parse(
+          'https://waze.com/ul?ll=${pin.latitude},${pin.longitude}'
+          '&navigate=yes',
+        );
+}
+
+Future<void> openInWaze(BuildContext context, WidgetRef ref, Task task) async {
+  final opened = await ref.read(mapsLauncherProvider)(wazeUri(task));
+  if (!opened && context.mounted) _warn(context, 'details_mapsFailed');
+}
+
+/// The WhatsApp chat with [phone] (see [whatsAppUri]); hidden by the caller
+/// when the number is not a recognized mobile. Only hands a link to the
+/// phone, like Call (OD-151).
+Future<void> openWhatsApp(
+  BuildContext context,
+  WidgetRef ref,
+  String phone,
+) async {
+  final uri = whatsAppUri(phone);
+  if (uri == null) return;
+  final opened = await ref.read(mapsLauncherProvider)(uri);
+  if (!opened && context.mounted) _warn(context, 'details_whatsAppFailed');
+}
+
+/// The WhatsApp button shows only for a live task with a recognized mobile.
+bool canWhatsApp(Task task) =>
+    isActiveTask(task) && whatsAppUri(task.recipientPhone) != null;
+
+/// "locality · area" for rows (each part in its own direction); the street
+/// line when neither is known.
+String taskPlaceLine(Task task) {
+  final parts = [
+    for (final part in [task.destinationLocality, task.destinationArea])
+      if ((part?.trim() ?? '').isNotEmpty) part!.trim(),
+  ];
+  if (parts.isEmpty) {
+    final street = task.destination.trim();
+    return street.isEmpty ? '—' : street;
+  }
+  return parts
+      .map(
+        (part) =>
+            '${String.fromCharCode(0x2068)}$part${String.fromCharCode(0x2069)}',
+      )
+      .join(' · ');
 }
 
 void _warn(BuildContext context, String key) => showToast(

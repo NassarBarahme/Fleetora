@@ -3,11 +3,13 @@ import 'package:fleetora_driver/core/clock.dart';
 import 'package:fleetora_driver/core/maps_launcher.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
+import 'package:fleetora_driver/core/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 
 final dialed = <String>[];
@@ -55,6 +57,7 @@ Future<void> openDetails(
     locale: locale,
     overrides: overrides,
   );
+  await openTasksTab(tester);
   // At 200% text the list header (filters, sharing line) can push the card
   // below the fold.
   await tester.scrollUntilVisible(
@@ -152,13 +155,14 @@ void main() {
     expect(find.text('Delivery attempts'), findsOneWidget);
     expect(find.text('Customer unreachable'), findsOneWidget);
     expect(find.text('07/12/2026, 12:00 PM'), findsOneWidget);
-    final badge = tester.widget<StatusBadge>(
+    // The outcome as dot and text in the attempt row.
+    expect(
       find.ancestor(
         of: find.text('Delivery failed').last,
-        matching: find.byType(StatusBadge),
+        matching: find.byType(StatusLine),
       ),
+      findsOneWidget,
     );
-    expect(badge.status, 'FAILED');
   });
 
   testWidgets(
@@ -194,6 +198,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
         overrides: overrides,
       );
+      await openTasksTab(tester);
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
       expect(find.byType(ErrorState), findsOneWidget);
@@ -209,26 +214,30 @@ void main() {
       'priority': 'URGENT',
     });
     expect(find.text('Parcel details'), findsOneWidget);
-    final appBar = find.byType(AppBar);
+    // The header block: the status as dot and text, the priority chip for
+    // URGENT or HIGH, the full number with Copy and the name 24 semibold.
     expect(
       find.descendant(
-        of: appBar,
-        matching: find.byKey(const Key('details.tracking')),
+        of: find.byKey(const Key('details.status')),
+        matching: find.text('Out for delivery'),
       ),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: appBar,
-        matching: find.byKey(const Key('details.copyTracking')),
-      ),
-      findsOneWidget,
+      tester
+          .widgetList<StatusBadge>(find.byType(StatusBadge))
+          .map((b) => b.status),
+      ['URGENT'],
     );
-    final badges = tester
-        .widgetList<StatusBadge>(find.byType(StatusBadge))
-        .map((b) => b.status)
-        .take(2);
-    expect(badges, ['OUT_FOR_DELIVERY', 'URGENT']);
+    expect(find.byKey(const Key('details.tracking')), findsOneWidget);
+    expect(find.byKey(const Key('details.copyTracking')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('details.recipientName')))
+          .style
+          ?.fontSize,
+      24,
+    );
     expect(find.text('Last updated: 12:00 PM'), findsOneWidget);
     // COD: amount and the cash method.
     await reveal(tester, find.text('Collection method'));

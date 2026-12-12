@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/a11y_walk.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/history_fixtures.dart';
 import '../support/task_fixtures.dart';
 
@@ -235,6 +236,7 @@ void main() {
           ),
         ],
       );
+      await openTasksTab(tester);
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
     }

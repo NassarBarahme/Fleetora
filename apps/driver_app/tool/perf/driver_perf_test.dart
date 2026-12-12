@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
+import 'package:fleetora_driver/features/tasks/task_row.dart';
 import 'package:fleetora_driver/features/tasks/tasks_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,7 +92,7 @@ void main() {
     await _signedIn(tester, backend);
     final firstFrame = watch.elapsed;
     var frames = 1;
-    while (find.byType(TaskCard).evaluate().isEmpty && frames < 200) {
+    while (find.byType(TaskRow).evaluate().isEmpty && frames < 200) {
       await tester.pump(const Duration(milliseconds: 16));
       frames++;
     }
@@ -135,14 +136,14 @@ void main() {
     await _signedIn(tester, backend);
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(TasksPage)),
+      tester.element(find.byType(TasksPage, skipOffstage: false)),
     );
     var cardBuilds = 0;
     debugOnRebuildDirtyWidget = (element, builtOnce) {
-      if (element.widget is TaskCard) cardBuilds++;
+      if (element.widget is TaskRow) cardBuilds++;
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
-    final visibleCards = find.byType(TaskCard).evaluate().length;
+    final visibleCards = find.byType(TaskRow).evaluate().length;
 
     Future<int> count(Future<void> Function() change) async {
       cardBuilds = 0;

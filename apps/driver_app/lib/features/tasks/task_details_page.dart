@@ -4,59 +4,35 @@ import 'package:fleetora_core/fleetora_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/localization/copy.dart';
 import '../../core/clock.dart';
-import '../../core/networking/resilience.dart';
 import '../../core/phone_launcher.dart';
 import '../../core/session/driver_session.dart';
+import '../../core/whatsapp.dart';
 import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/widgets/offline_strip.dart';
+import '../../core/widgets/surfaces.dart';
 import '../app_config/app_config.dart';
-import '../custody/pending_custody.dart';
-import 'parcel_number.dart';
-import 'data/idempotency_key.dart';
 import 'data/task.dart';
-import 'data/tasks_repository.dart';
-import '../proof/proof_page.dart';
+import 'parcel_detail_provider.dart';
 import 'task_actions.dart';
+import 'task_actions_host.dart';
 import 'task_launch.dart';
-import 'tasks_list_controller.dart';
+import 'task_row.dart' show statusKey;
 
-/// Builds the read-only map for a pin. The default is the core MapLibre
-/// [PinPreview]; tests replace it because the map view needs a device.
-final pinMapBuilderProvider =
-    Provider<Widget Function(GeoPin pin, String semanticLabel)>(
-      (ref) =>
-          (pin, label) => PinPreview(
-            pin: pin,
-            mapStyleUrl: AppConfig.mapStyleUrl,
-            semanticLabel: label,
-          ),
-    );
+export 'parcel_detail_provider.dart';
+export 'task_row.dart' show statusKey;
 
-/// `GET /driver/parcels/:id` for the signed-in driver.
-final parcelDetailProvider = FutureProvider.autoDispose
-    .family<ParcelDetail, String>((ref, id) async {
-      final driverId = ref.watch(
-        sessionProvider.select((session) => session.asData?.value?.id),
-      );
-      if (driverId == null) throw const ApiFailure(FailureKind.unauthorized);
-      try {
-        return await ref.watch(tasksRepositoryProvider).parcel(id);
-      } on ApiFailure catch (failure) {
-        if (failure.code == 'DRIVER_OFFBOARDED') {
-          unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
-        }
-        rethrow;
-      }
-      // OD-161: the client retries a GET at most twice; nothing more here.
-    }, retry: noProviderRetry);
-
-/// Task details with the driver actions (DESIGN_SYSTEM_MOBILE.md §8.2,
-/// DRIVER_API_V1 §3.3, §4; OD-118, OD-132, OD-133).
+/// Task details with the driver actions (DESIGN_SYSTEM_MOBILE.md, owner
+/// redesign task; DRIVER_API_V1 §3.3, §4; OD-118, OD-132, OD-133): a light
+/// header; a header block with the status (dot and text), the priority only
+/// for URGENT or HIGH, the full tracking number (selectable, with Copy) and
+/// the recipient's name; then grouped sections (Recipient, Address, COD,
+/// Notes, the recorded proof, Parcel, Attempts) and the docked ActionBar.
+/// The writes are the shared flows of [TaskActionsHost].
 class TaskDetailsPage extends ConsumerStatefulWidget {
   const TaskDetailsPage({super.key, required this.id});
   final String id;
@@ -65,15 +41,8 @@ class TaskDetailsPage extends ConsumerStatefulWidget {
   ConsumerState<TaskDetailsPage> createState() => _TaskDetailsPageState();
 }
 
-class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
-  /// The last refused or uncertain write, shown above the actions until the
-  /// next attempt (never only a toast, OD-129).
-  String? _notice;
-
-  /// 409 `COD_REQUIRED` with the full body (OD-147): COD delivery is off for
-  /// the company, so Confirm delivery stays disabled on this screen.
-  bool _codNotEnabled = false;
-
+class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage>
+    with TaskActionsHost {
   /// When the parcel on screen was last read from the server.
   DateTime? _loadedAt;
 
@@ -85,143 +54,6 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
         setState(() => _loadedAt = ref.read(clockProvider)());
       }
     }, fireImmediately: true);
-  }
-
-  void _refreshList() => ref.invalidate(tasksListProvider);
-
-  /// Sends one write with the revision on screen, then refreshes; a failure
-  /// is explained on the page and never replayed. Runs inside the
-  /// ConfirmDialog or the reason sheet, which stay pending (and the ActionBar
-  /// disabled) until it completes, so a write is never sent twice. Never
-  /// throws, except an unknown outcome when [rethrowUncertain] is set: the COD
-  /// dialog then stays open to retry with the same key (OD-160).
-  Future<void> _write(
-    ParcelDetail detail,
-    DriverAction action, {
-    String? reason,
-    String? note,
-    CodCollection? collection,
-    DeliveryProofInput? proof,
-    bool rethrowUncertain = false,
-  }) async {
-    final task = detail.task;
-    final repository = ref.read(tasksRepositoryProvider);
-    setState(() => _notice = null);
-    try {
-      await switch (action) {
-        DriverAction.startDelivery => repository.startDelivery(
-          task.parcelId,
-          revision: task.revision,
-        ),
-        DriverAction.delivered => repository.delivered(
-          task.parcelId,
-          revision: task.revision,
-          collection: collection,
-          proof: proof,
-        ),
-        DriverAction.failed => repository.failed(
-          task.parcelId,
-          revision: task.revision,
-          reason: reason!,
-          note: note,
-        ),
-      };
-    } on Object catch (error) {
-      if (rethrowUncertain && isUncertainOutcome(error)) rethrow;
-      if (mounted) await _explain(actionFailureOf(error), task);
-      return;
-    }
-    if (!mounted) return;
-    _refreshList();
-    ref.invalidate(parcelDetailProvider(widget.id));
-    showToast(
-      context,
-      message: withParcelNumber(
-        context.tr(switch (action) {
-          DriverAction.startDelivery => 'action_startDone',
-          DriverAction.delivered => 'action_deliverDone',
-          DriverAction.failed => 'action_failedDone',
-        }),
-        task.trackingNumber,
-        context.tr,
-      ),
-      dismissLabel: context.tr('close'),
-      tone: StatusTone.success,
-    );
-  }
-
-  /// Takes the failure's next step and says what changed on the server.
-  Future<void> _explain(ActionFailure failure, Task before) async {
-    final tr = context.tr;
-    var text = actionFailureText(failure, tr);
-    if (failure.refreshIdentity) {
-      unawaited(ref.read(sessionProvider.notifier).refreshIdentity());
-    }
-    if (failure.refreshList) _refreshList();
-    if (failure.codNotEnabled) setState(() => _codNotEnabled = true);
-    if (failure.custodyRequired) {
-      // OD-233: a calm dialog, not an error, once the Start dialog has
-      // closed; the strip and the notice learn that the parcel waits.
-      ref.invalidate(pendingCustodyProvider);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_askToReceive(before));
-      });
-      return;
-    }
-    if (failure.reload) {
-      try {
-        final fresh = await ref.refresh(parcelDetailProvider(widget.id).future);
-        final status = fresh.task.status;
-        if (failure.messageKey == 'action_amountChanged') {
-          // OD-160: the server's new amount, formatted, never computed here.
-          final amount = ltrIsolate(
-            formatMoney(fresh.task.amountToCollect, fresh.task.currency),
-          );
-          text = '$text ${tr('action_nowAmount').replaceAll('AMOUNT', amount)}';
-        } else if (status != before.status) {
-          text =
-              '$text ${tr('action_nowStatus').replaceAll('STATUS', tr(statusKey(status)))}';
-        } else if (failure.messageKey == 'action_unknownOutcome') {
-          text = tr('action_notSaved');
-        }
-      } on Object {
-        // The reload shows its own error state; keep the write's message.
-      }
-    }
-    // Every message names the parcel by the number the web shows.
-    text = withParcelNumber(text, before.trackingNumber, tr);
-    if (mounted) setState(() => _notice = text);
-  }
-
-  /// OD-233: "يجب تأكيد استلام الطرد أولاً" with Receive parcel, which
-  /// opens Receive parcels with this parcel's number in the field.
-  Future<void> _askToReceive(Task task) async {
-    final tr = context.tr;
-    final open = await showConfirmDialog(
-      context,
-      title: tr('custody_required'),
-      consequence: withParcelNumber(
-        tr('custody_requiredBody'),
-        task.trackingNumber,
-        tr,
-      ),
-      confirmLabel: tr('custody_receive'),
-      cancelLabel: tr('cancel'),
-      onConfirm: () async {},
-      errorText: (_) => tr('error_server'),
-    );
-    if (open && mounted) _openReceive(task);
-  }
-
-  void _openReceive(Task task) {
-    final number = task.trackingNumber;
-    unawaited(
-      context.push(
-        number == null
-            ? '/tasks/receive'
-            : '/tasks/receive?number=${Uri.encodeQueryComponent(number)}',
-      ),
-    );
   }
 
   @override
@@ -237,19 +69,12 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     final plan = value == null
         ? null
         : actionPlanFor(value.task, suspended: suspended);
-    final notice = _notice;
-    final tracking = value?.task.trackingNumber;
+    final notice = actionNotice;
     // OD-233: the company requires the receipt first and this parcel waits
     // for it; flag off or unknown changes nothing.
-    final custodyBlocked =
-        value != null &&
-        plan?.primary == DriverAction.startDelivery &&
-        ref.watch(custodyBlocksStartProvider(value.task.parcelId));
+    final custodyBlocked = value != null && custodyBlocks(value.task, plan);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.tr('details_title')),
-        bottom: tracking == null ? null : TrackingBar(tracking: tracking),
-      ),
+      appBar: LightAppBar(title: context.tr('details_title')),
       bottomNavigationBar: value == null || (plan == null && notice == null)
           ? null
           : Column(
@@ -269,199 +94,34 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
                   _actionBar(value, plan, custodyBlocked: custodyBlocked),
               ],
             ),
-      body: switch (detail) {
-        AsyncData(:final value) => RefreshIndicator(
-          onRefresh: () => ref.refresh(provider.future),
-          child: _Details(
-            detail: value,
-            loadedAt: _loadedAt,
-            // OD-233: under the header, like the COD-off notice (§14.4).
-            custodyNotice: custodyBlocked
-                ? _CustodyNotice(onReceive: () => _openReceive(value.task))
-                : null,
+      body: Column(
+        children: [
+          const OfflineStrip(),
+          Expanded(
+            child: switch (detail) {
+              AsyncData(:final value) => RefreshIndicator(
+                onRefresh: () => ref.refresh(provider.future),
+                child: _Details(
+                  detail: value,
+                  loadedAt: _loadedAt,
+                  // OD-233: under the header, like the COD-off notice.
+                  custodyNotice: custodyBlocked
+                      ? _CustodyNotice(onReceive: () => openReceive(value.task))
+                      : null,
+                ),
+              ),
+              AsyncError(:final error) => SingleChildScrollView(
+                child: ErrorView(
+                  error: error,
+                  onRetry: () => ref.invalidate(provider),
+                ),
+              ),
+              _ => Center(
+                child: LoadingState(label: context.tr('details_loading')),
+              ),
+            },
           ),
-        ),
-        AsyncError(:final error) => SingleChildScrollView(
-          child: ErrorView(
-            error: error,
-            onRetry: () => ref.invalidate(provider),
-          ),
-        ),
-        _ => Center(child: LoadingState(label: context.tr('details_loading'))),
-      },
-    );
-  }
-
-  /// OD-160: Confirm delivery of a parcel with an amount to collect. The
-  /// dialog names the server's amount and currency (OD-123) and needs an
-  /// explicit confirm. Its idempotency key is made when it opens and reused
-  /// for every retry inside it until a final answer (success or a refusal);
-  /// a new dialog is a new attempt with a new key. Nothing is kept or
-  /// replayed after the dialog closes (BR-123).
-  Future<void> _confirmCod(
-    ParcelDetail detail, {
-    DeliveryProofInput? proof,
-  }) async {
-    final task = detail.task;
-    final tr = context.tr;
-    final collection = CodCollection(
-      amount: task.amountToCollect,
-      currency: task.currency,
-      idempotencyKey: ref.read(idempotencyKeyProvider)(),
-    );
-    Object? uncertain;
-    Future<void> send() async {
-      try {
-        await _write(
-          detail,
-          DriverAction.delivered,
-          collection: collection,
-          proof: proof,
-          rethrowUncertain: true,
-        );
-        uncertain = null;
-      } on Object catch (error) {
-        uncertain = error;
-        rethrow;
-      }
-    }
-
-    final label = tr('action_deliver');
-    final amount = ltrIsolate(formatMoney(task.amountToCollect, task.currency));
-    // DRIVER_BACKLOG 21 (OD-228): TalkBack reads the amount with the
-    // currency's name ("5.250 Jordanian dinars"), not its sign or code.
-    final spokenAmount = moneySemantics(
-      context,
-      task.amountToCollect,
-      task.currency,
-    );
-    String consequence(String amountText) => withParcelNumber(
-      tr('action_deliverCodConsequence').replaceAll('AMOUNT', amountText),
-      task.trackingNumber,
-      tr,
-    );
-    final confirmed = await showConfirmDialog(
-      context,
-      title: label,
-      consequence: consequence(amount),
-      consequenceSemanticsLabel: consequence(spokenAmount),
-      confirmLabel: label,
-      cancelLabel: tr('cancel'),
-      // The core dialog runs it once, even for two taps in one frame (0.6.0).
-      onConfirm: send,
-      errorText: (_) => tr('action_codRetry'),
-    );
-    // Closed after an unknown outcome: compare with the server first.
-    final unknown = uncertain;
-    if (!confirmed && unknown != null && mounted) {
-      await _explain(actionFailureOf(unknown), task);
-    }
-  }
-
-  /// OD-237: a parcel that needs proof opens the proof screen first; COD
-  /// then follows with its own dialog (OD-160), otherwise the proof screen's
-  /// confirmation sends the delivery. Cancelled: nothing is sent.
-  Future<void> _deliverWithProof(ParcelDetail detail) async {
-    final task = detail.task;
-    final proof = await Navigator.of(context).push<DeliveryProofInput>(
-      MaterialPageRoute(
-        builder: (_) =>
-            ProofPage(task: task, collects: task.hasAmountToCollect),
-      ),
-    );
-    if (proof == null || !mounted) return;
-    if (task.hasAmountToCollect) {
-      await _confirmCod(detail, proof: proof);
-    } else {
-      await _write(detail, DriverAction.delivered, proof: proof);
-    }
-  }
-
-  /// OD-133: Start and Confirm ask through ConfirmDialog, which runs the
-  /// write; Record failed delivery opens its reason sheet, which is its
-  /// confirmation and runs the write. A COD delivery has its own dialog.
-  ActionSpec _spec(ParcelDetail detail, DriverAction action, {String? reason}) {
-    final label = context.tr(switch (action) {
-      DriverAction.startDelivery => 'action_start',
-      DriverAction.delivered => 'action_deliver',
-      DriverAction.failed => 'action_failed',
-    });
-    final icon = switch (action) {
-      DriverAction.startDelivery => Icons.local_shipping_outlined,
-      DriverAction.delivered => Icons.check_circle_outlined,
-      DriverAction.failed => Icons.report_outlined,
-    };
-    if (action == DriverAction.failed) {
-      return ActionSpec(
-        label: label,
-        icon: icon,
-        disabledReason: reason,
-        // The secondary is a text action under the full-width primary.
-        variant: FleetoraButtonVariant.ghost,
-        // The modal sheet covers the bar while it is open.
-        onPressed: () async => unawaited(
-          showFailedDeliverySheet(
-            context,
-            trackingNumber: detail.task.trackingNumber,
-            onSubmit: (choice, note) =>
-                _write(detail, action, reason: choice, note: note),
-          ),
-        ),
-      );
-    }
-    // OD-237: proof first. The COD-off reason (OD-177) still disables it.
-    if (action == DriverAction.delivered &&
-        detail.task.proofRequirement.needsName) {
-      final codOff =
-          detail.task.hasAmountToCollect &&
-          ref.read(codDeliveryFlagProvider) == false;
-      return ActionSpec(
-        label: label,
-        icon: icon,
-        disabledReason: codOff
-            ? context.tr('cod_disabledNotice')
-            : _codNotEnabled && detail.task.hasAmountToCollect
-            ? context.tr('error_codNotEnabled')
-            : reason,
-        onPressed: () async => unawaited(_deliverWithProof(detail)),
-      );
-    }
-    if (action == DriverAction.delivered && detail.task.hasAmountToCollect) {
-      // OD-177: the server's flag says COD delivery is off, so the action is
-      // disabled with the reason before the driver taps; unknown (config not
-      // read) and on keep today's behavior.
-      final codOff = ref.read(codDeliveryFlagProvider) == false;
-      return ActionSpec(
-        label: label,
-        icon: icon,
-        disabledReason: codOff
-            ? context.tr('cod_disabledNotice')
-            : _codNotEnabled
-            ? context.tr('error_codNotEnabled')
-            : reason,
-        // Like the reason sheet: the modal dialog covers the bar while open.
-        onPressed: () async => unawaited(_confirmCod(detail)),
-      );
-    }
-    final start = action == DriverAction.startDelivery;
-    return ActionSpec(
-      label: label,
-      icon: icon,
-      disabledReason: reason,
-      onPressed: () => _write(detail, action),
-      confirmation: ConfirmationSpec(
-        title: label,
-        consequence: withParcelNumber(
-          context.tr(
-            start ? 'action_startConsequence' : 'action_deliverConsequence',
-          ),
-          detail.task.trackingNumber,
-          context.tr,
-        ),
-        confirmLabel: label,
-        cancelLabel: context.tr('cancel'),
-        // _write explains its own failures on the page and never throws.
-        errorText: (_) => context.tr('error_server'),
+        ],
       ),
     );
   }
@@ -475,41 +135,27 @@ class _TaskDetailsPageState extends ConsumerState<TaskDetailsPage> {
     return ActionBar(
       // A new revision is a new bar: no state survives a reload.
       key: ValueKey('actions.${detail.task.revision}'),
-      primary: _spec(
-        detail,
+      primary: actionSpec(
+        detail.task,
         plan.primary,
         reason: custodyBlocked ? context.tr('custody_required') : null,
       ),
-      secondary: secondary == null ? null : _spec(detail, secondary),
+      secondary: secondary == null ? null : actionSpec(detail.task, secondary),
     );
   }
 }
 
-/// Copy key for any shipment status the server may return after a change.
-String statusKey(String status) =>
-    const {
-      'ASSIGNED',
-      'OUT_FOR_DELIVERY',
-      'FAILED_DELIVERY',
-      'DELIVERED',
-      'CANCELLED',
-    }.contains(status)
-    ? 'status_$status'
-    : 'status_other';
-
-/// The full tracking number under the title, selectable, LTR and with a copy
-/// button (OD-153); the card shows a shortened form. Copies the value exactly
-/// as stored. Its height follows the text size, so 200% never clips it.
-class TrackingBar extends StatelessWidget implements PreferredSizeWidget {
-  const TrackingBar({super.key, required this.tracking});
+/// The full tracking number, selectable, LTR, one line that scrolls sideways
+/// and never wraps, with a Copy button (OD-153). Copies the value exactly as
+/// stored; read digit by digit.
+class TrackingNumberLine extends StatelessWidget {
+  const TrackingNumberLine({super.key, required this.tracking});
   final String tracking;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(48);
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: tracking));
     if (!context.mounted) return;
+    unawaited(HapticFeedback.lightImpact());
     showToast(
       context,
       message: context.tr('details_trackingCopied'),
@@ -521,52 +167,81 @@ class TrackingBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              // Read digit by digit, left to right; the Copy button next to
-              // it is the accessible way to copy the number.
-              label: trackingNumberSemantics(context, tracking),
-              excludeSemantics: true,
-              // A 48dp target for TalkBack's long press (select, copy).
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            label: trackingNumberSemantics(context, tracking),
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: rtl,
                   child: SelectableText(
                     trackingNumberText(tracking),
                     key: const Key('details.tracking'),
                     textDirection: TextDirection.ltr,
-                    // Hug the reading start in both directions.
-                    textAlign: rtl ? TextAlign.right : TextAlign.left,
                     maxLines: 1,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: FleetoraColors.navyMuted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: FleetoraColors.mutedForeground,
+                      fontFeatures: tabular,
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          IconButton(
-            key: const Key('details.copyTracking'),
-            tooltip: context.tr('details_copyTracking'),
-            color: FleetoraColors.surface,
-            icon: const Icon(Icons.copy_outlined, size: 20),
-            onPressed: () => unawaited(_copy(context)),
-          ),
-        ],
-      ),
+        ),
+        IconButton(
+          key: const Key('details.copyTracking'),
+          tooltip: context.tr('details_copyTracking'),
+          color: FleetoraColors.navy,
+          icon: const Icon(Icons.copy_outlined, size: 20),
+          onPressed: () => unawaited(_copy(context)),
+        ),
+      ],
     );
   }
 }
 
-/// Header block, then one card per section (OD-166): Recipient, Address,
-/// COD, Notes (only when present), Parcel and Attempts.
+/// A section: its title, then ONE grouped surface with its rows.
+class DetailSection extends StatelessWidget {
+  const DetailSection({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: title),
+        GroupedSurface(children: children),
+      ],
+    );
+  }
+}
+
+/// A row of a grouped surface: 16 inset, at least 48dp.
+class SurfaceRow extends StatelessWidget {
+  const SurfaceRow({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: child,
+    ),
+  );
+}
+
+/// The header block, then one grouped section per subject.
 class _Details extends ConsumerWidget {
   const _Details({
     required this.detail,
@@ -587,23 +262,39 @@ class _Details extends ConsumerWidget {
     );
     final active = isActiveTask(task);
     final loadedAt = this.loadedAt;
+    final tracking = task.trackingNumber;
     final landmark = task.destinationLandmark?.trim() ?? '';
     final notes = [
       (context.tr('details_instructions'), detail.instructions),
       (context.tr('details_customerNotes'), detail.customerNotes),
     ].where((note) => note.$2?.trim().isNotEmpty ?? false).toList();
-    const gap = SizedBox(height: Gaps.cards);
+    final phones = [
+      if (task.recipientPhone case final phone?)
+        _PhoneRow(
+          label: context.tr('details_phone'),
+          e164: phone,
+          tooltipKey: 'primary',
+          callable: active,
+        ),
+      if (task.secondaryPhone case final phone?)
+        _PhoneRow(
+          label: context.tr('details_secondaryPhone'),
+          e164: phone,
+          tooltipKey: 'secondary',
+          callable: active,
+        ),
+    ];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(Gaps.screen),
+      padding: const EdgeInsets.fromLTRB(Gaps.screen, 16, Gaps.screen, 24),
       children: [
         Wrap(
-          spacing: 8,
+          spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            NamedBadge(
-              kind: BadgeKind.status,
+            StatusLine(
+              key: const Key('details.status'),
               status: task.status,
               label: context.tr(statusKey(task.status)),
             ),
@@ -615,8 +306,17 @@ class _Details extends ConsumerWidget {
               ),
           ],
         ),
+        if (tracking != null) TrackingNumberLine(tracking: tracking),
+        Semantics(
+          header: true,
+          child: Text(
+            task.recipientName ?? '—',
+            key: const Key('details.recipientName'),
+            style: text.headlineSmall?.copyWith(color: FleetoraColors.navy),
+          ),
+        ),
         if (loadedAt != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             context
                 .tr('tasks_updated')
@@ -630,60 +330,22 @@ class _Details extends ConsumerWidget {
           notice,
         ],
         // OD-237: the recorded proof, name and time only; never the photo.
-        if (detail.deliveryProof case final proof?) ...[
-          const SizedBox(height: 16),
+        if (detail.deliveryProof case final proof?)
           _RecordedProof(proof: proof),
-        ],
-        const SizedBox(height: 16),
-        SectionCard(
-          label: context.tr('details_recipient'),
+        DetailSection(title: context.tr('details_recipient'), children: phones),
+        DetailSection(
+          title: context.tr('details_address'),
           children: [
-            Text(
-              task.recipientName ?? '—',
-              key: const Key('details.recipientName'),
-              style: text.titleSmall?.copyWith(color: FleetoraColors.navy),
-            ),
-            const SizedBox(height: 8),
-            _PhoneField(
-              label: context.tr('details_phone'),
-              e164: task.recipientPhone,
-              tooltipKey: 'primary',
-              callable: active,
-            ),
-            if (task.secondaryPhone != null)
-              _PhoneField(
-                label: context.tr('details_secondaryPhone'),
-                e164: task.secondaryPhone,
-                tooltipKey: 'secondary',
-                callable: active,
-              ),
-          ],
-        ),
-        gap,
-        SectionCard(
-          label: context.tr('details_address'),
-          children: [
-            Text(task.destination, style: text.bodyLarge),
-            const SizedBox(height: 8),
-            DetailField(
-              label: context.tr('details_locality'),
-              value: task.destinationLocality,
-            ),
-            DetailField(
-              label: context.tr('details_area'),
-              value: task.destinationArea,
-            ),
-            if (landmark.isNotEmpty) ...[
-              // The landmark is what drivers look for: highlighted.
-              Container(
-                key: const Key('details.landmark'),
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: FleetoraColors.primarySubtle,
-                  borderRadius: BorderRadius.circular(FleetoraRadius.control),
-                ),
+            SurfaceRow(child: Text(task.destination, style: text.bodyLarge)),
+            ...infoRows([
+              (context.tr('details_locality'), task.destinationLocality, false),
+              (context.tr('details_area'), task.destinationArea, false),
+            ]),
+            if (landmark.isNotEmpty)
+              SurfaceRow(
+                // The landmark is what drivers look for.
                 child: MergeSemantics(
+                  key: const Key('details.landmark'),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -692,7 +354,7 @@ class _Details extends ConsumerWidget {
                         size: 20,
                         color: FleetoraColors.navy,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,116 +374,130 @@ class _Details extends ConsumerWidget {
                   ),
                 ),
               ),
-            ],
-            if (pin != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(FleetoraRadius.control),
-                child: ref.watch(pinMapBuilderProvider)(
-                  pin,
-                  context.tr('details_map'),
-                ),
-              )
-            else
-              Text(
-                context.tr('details_noPin'),
-                style: text.bodyMedium?.copyWith(
-                  color: FleetoraColors.mutedForeground,
-                ),
+            SurfaceRow(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (pin != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        FleetoraRadius.control,
+                      ),
+                      child: ref.watch(pinMapBuilderProvider)(
+                        pin,
+                        context.tr('details_map'),
+                      ),
+                    )
+                  else
+                    Text(
+                      context.tr('details_noPin'),
+                      style: text.bodyMedium?.copyWith(
+                        color: FleetoraColors.mutedForeground,
+                      ),
+                    ),
+                  if (canNavigate(task)) ...[
+                    const SizedBox(height: 12),
+                    FleetoraButton(
+                      key: const Key('details.quick.navigate'),
+                      label: context.tr('details_navigate'),
+                      icon: Icons.directions_outlined,
+                      variant: FleetoraButtonVariant.outline,
+                      expand: true,
+                      onPressed: () =>
+                          unawaited(openInMaps(context, ref, task)),
+                    ),
+                    const SizedBox(height: 4),
+                    FleetoraButton(
+                      key: const Key('details.waze'),
+                      label: context.tr('details_waze'),
+                      variant: FleetoraButtonVariant.ghost,
+                      expand: true,
+                      onPressed: () =>
+                          unawaited(openInWaze(context, ref, task)),
+                    ),
+                  ],
+                ],
               ),
-            if (canNavigate(task)) ...[
-              const SizedBox(height: 12),
-              FleetoraButton(
-                key: const Key('details.quick.navigate'),
-                label: context.tr('details_navigate'),
-                icon: Icons.directions_outlined,
-                variant: FleetoraButtonVariant.outline,
-                expand: true,
-                onPressed: () => unawaited(openInMaps(context, ref, task)),
-              ),
-            ],
+            ),
           ],
         ),
-        gap,
-        SectionCard(
-          label: context.tr('tasks_cod'),
+        DetailSection(
+          title: context.tr('tasks_cod'),
           children: [
-            if (task.hasAmountToCollect &&
-                ref.watch(codDeliveryFlagProvider) == false) ...[
-              NoticeBox(
-                key: const Key('details.codDisabled'),
-                message: context.tr('cod_disabledNotice'),
-                tone: StatusTone.warning,
-                icon: Icons.info_outlined,
+            SurfaceRow(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (task.hasAmountToCollect &&
+                      ref.watch(codDeliveryFlagProvider) == false) ...[
+                    NoticeBox(
+                      key: const Key('details.codDisabled'),
+                      message: context.tr('cod_disabledNotice'),
+                      tone: StatusTone.warning,
+                      icon: Icons.info_outlined,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (task.hasAmountToCollect) ...[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: MoneyText(
+                        task.amountToCollect,
+                        task.currency,
+                        style: text.titleLarge?.copyWith(
+                          color: FleetoraColors.navy,
+                          fontFeatures: tabular,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    DetailField(
+                      label: context.tr('details_codMethod'),
+                      value: context.tr('details_cash'),
+                      last: true,
+                    ),
+                  ] else
+                    Text(
+                      context.tr('tasks_noCod'),
+                      key: const Key('details.noCod'),
+                      style: text.bodyMedium?.copyWith(
+                        color: FleetoraColors.mutedForeground,
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
-            ],
-            if (task.hasAmountToCollect) ...[
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: MoneyText(
-                  task.amountToCollect,
-                  task.currency,
-                  style: text.titleLarge?.copyWith(
-                    color: FleetoraColors.navy,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              DetailField(
-                label: context.tr('details_codMethod'),
-                value: context.tr('details_cash'),
-              ),
-            ] else
-              Text(
-                context.tr('tasks_noCod'),
-                key: const Key('details.noCod'),
-                style: text.bodyMedium?.copyWith(
-                  color: FleetoraColors.mutedForeground,
-                ),
-              ),
+            ),
           ],
         ),
-        if (notes.isNotEmpty) ...[
-          gap,
-          SectionCard(
-            label: context.tr('details_notes'),
+        if (notes.isNotEmpty)
+          DetailSection(
+            title: context.tr('details_notes'),
             children: [
               for (final (label, value) in notes)
-                DetailField(label: label, value: value),
+                SurfaceRow(
+                  child: DetailField(label: label, value: value, last: true),
+                ),
             ],
           ),
-        ],
-        gap,
-        SectionCard(
-          label: context.tr('details_parcel'),
-          children: [
-            DetailField(
-              label: context.tr('details_merchant'),
-              value: detail.merchantName,
-            ),
-            DetailField(
-              label: context.tr('details_pieces'),
-              value: '${detail.pieces}',
-              ltr: true,
-            ),
-            DetailField(
-              label: context.tr('details_weight'),
-              value: detail.weight?.toString(),
-              ltr: true,
-            ),
-            DetailField(
-              label: context.tr('details_description'),
-              value: detail.description,
-            ),
-          ],
+        DetailSection(
+          title: context.tr('details_parcel'),
+          children: infoRows([
+            (context.tr('details_merchant'), detail.merchantName, false),
+            (context.tr('details_pieces'), '${detail.pieces}', true),
+            (context.tr('details_weight'), detail.weight?.toString(), true),
+            (context.tr('details_description'), detail.description, false),
+          ]),
         ),
-        gap,
-        SectionCard(
-          label: context.tr('details_attempts'),
+        DetailSection(
+          title: context.tr('details_attempts'),
           children: [
             if (detail.attempts.isEmpty)
-              Text(context.tr('details_noAttempts'), style: text.bodyMedium)
+              SurfaceRow(
+                child: Text(
+                  context.tr('details_noAttempts'),
+                  style: text.bodyMedium,
+                ),
+              )
             else
               for (final attempt in detail.attempts) _Attempt(attempt: attempt),
           ],
@@ -831,25 +507,67 @@ class _Details extends ConsumerWidget {
   }
 }
 
-/// A labelled value; hidden when the server sent nothing.
+/// Short facts as rows of a grouped surface: the label at the start, the
+/// value at the end (wrapping under it with large text); one TalkBack stop
+/// each. Facts without a value are left out.
+List<Widget> infoRows(List<(String label, String? value, bool ltr)> facts) => [
+  for (final (label, value, ltr) in facts)
+    if (value != null && value.trim().isNotEmpty)
+      SurfaceRow(
+        child: MergeSemantics(
+          child: Builder(
+            builder: (context) {
+              final text = Theme.of(context).textTheme;
+              return Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    label,
+                    style: text.bodyMedium?.copyWith(
+                      color: FleetoraColors.mutedForeground,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    textDirection: ltr ? TextDirection.ltr : null,
+                    style: text.bodyMedium?.copyWith(
+                      color: FleetoraColors.navy,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+];
+
+/// A labelled value; hidden when the server sent nothing. One TalkBack stop:
+/// the label, then its value.
 class DetailField extends StatelessWidget {
   const DetailField({
     super.key,
     required this.label,
     required this.value,
     this.ltr = false,
+    this.last = false,
   });
   final String label;
   final String? value;
   final bool ltr;
 
+  /// No space under it (the last field of a row).
+  final bool last;
+
   @override
   Widget build(BuildContext context) {
     final value = this.value;
     if (value == null || value.isEmpty) return const SizedBox.shrink();
-    // One TalkBack stop: the label, then its value.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: last ? 0 : 8),
       child: MergeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -867,16 +585,18 @@ class DetailField extends StatelessWidget {
   }
 }
 
-/// OD-40 phone: national grouped display, always LTR; the call link keeps E.164.
-class _PhoneField extends ConsumerWidget {
-  const _PhoneField({
+/// OD-40 phone: national grouped display, always LTR; the call link keeps
+/// E.164. Call and WhatsApp while the parcel is still the driver's; WhatsApp
+/// only for a recognized mobile ([whatsAppUri]).
+class _PhoneRow extends ConsumerWidget {
+  const _PhoneRow({
     required this.label,
     required this.e164,
     required this.tooltipKey,
     required this.callable,
   });
   final String label;
-  final String? e164;
+  final String e164;
   final String tooltipKey;
 
   /// False for a parcel that is no longer the driver's to deliver.
@@ -884,29 +604,44 @@ class _PhoneField extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final e164 = this.e164;
-    if (e164 == null) return const SizedBox.shrink();
     final display = formatPhoneDisplay(e164);
+    final whatsApp = callable && whatsAppUri(e164) != null;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
       child: Row(
         children: [
           Expanded(
-            // One TalkBack stop, then the call button.
             child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: FleetoraColors.mutedForeground),
-                  ),
-                  PhoneText(e164),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: FleetoraColors.mutedForeground),
+                    ),
+                    PhoneText(
+                      e164,
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(fontFeatures: tabular),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+          if (whatsApp)
+            IconButton(
+              key: Key('details.whatsapp.$tooltipKey'),
+              color: FleetoraColors.navy,
+              tooltip: context
+                  .tr('details_whatsApp')
+                  .replaceAll('PHONE', display),
+              icon: const Icon(Icons.chat_outlined),
+              onPressed: () => unawaited(openWhatsApp(context, ref, e164)),
+            ),
           if (callable)
             IconButton(
               key: Key('details.call.$tooltipKey'),
@@ -947,6 +682,8 @@ const _knownReasons = {
   'MERCHANT_REQUESTED',
 };
 
+/// One attempt as a row: the outcome (dot and text) and its time, then the
+/// reason and the note.
 class _Attempt extends StatelessWidget {
   const _Attempt({required this.attempt});
   final ParcelAttempt attempt;
@@ -958,46 +695,42 @@ class _Attempt extends StatelessWidget {
     final note = attempt.note;
     final muted = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: FleetoraColors.mutedForeground);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                NamedBadge(
-                  kind: BadgeKind.outcome,
-                  status: outcome,
-                  label: context.tr(
-                    outcome == 'FAILED' || outcome == 'DELIVERED'
-                        ? 'attempt_$outcome'
-                        : 'attempt_other',
-                  ),
-                ),
-                Text(
-                  formatIsoDateTime(attempt.createdAt, context.localeName),
-                  style: muted,
-                ),
-              ],
-            ),
-            if (reason != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                context.tr(
-                  _knownReasons.contains(reason)
-                      ? 'reason_$reason'
-                      : 'reason_unknown',
+    return SurfaceRow(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StatusLine(
+                status: outcome,
+                semanticsKey: 'a11y_outcome',
+                label: context.tr(
+                  outcome == 'FAILED' || outcome == 'DELIVERED'
+                      ? 'attempt_$outcome'
+                      : 'attempt_other',
                 ),
               ),
+              Text(
+                formatIsoDateTime(attempt.createdAt, context.localeName),
+                style: muted?.copyWith(fontFeatures: tabular),
+              ),
             ],
-            if (note != null && note.isNotEmpty) Text(note, style: muted),
+          ),
+          if (reason != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              context.tr(
+                _knownReasons.contains(reason)
+                    ? 'reason_$reason'
+                    : 'reason_unknown',
+              ),
+            ),
           ],
-        ),
+          if (note != null && note.isNotEmpty) Text(note, style: muted),
+        ],
       ),
     );
   }
@@ -1032,7 +765,8 @@ class _CustodyNotice extends StatelessWidget {
   );
 }
 
-/// "تم توثيق التسليم": the recipient and the time; the photo is never shown.
+/// "التوثيق": "تم توثيق التسليم", the recipient and the time; the photo is
+/// never shown (OD-237).
 class _RecordedProof extends StatelessWidget {
   const _RecordedProof({required this.proof});
   final RecordedProof proof;
@@ -1044,39 +778,48 @@ class _RecordedProof extends StatelessWidget {
       color: FleetoraColors.mutedForeground,
     );
     final name = proof.recipientName;
-    return SectionCard(
+    return DetailSection(
       key: const Key('details.recordedProof'),
+      title: context.tr('details_proofSection'),
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.verified_outlined,
-              size: 20,
-              color: FleetoraColors.success.foreground,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  context.tr('proof_recorded'),
-                  style: text.titleSmall,
-                ),
+        SurfaceRow(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.verified_outlined,
+                    size: 20,
+                    color: FleetoraColors.success.foreground,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        context.tr('proof_recorded'),
+                        style: text.titleSmall,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (name != null)
-          Text(
-            '${context.tr('proof_recipient')}: $name',
-            style: text.bodyMedium,
+              const SizedBox(height: 8),
+              if (name != null)
+                Text(
+                  '${context.tr('proof_recipient')}: $name',
+                  style: text.bodyMedium,
+                ),
+              Text(
+                '${context.tr('proof_recordedAt')}: ${formatIsoDateTime(proof.recordedAt, context.localeName)}',
+                style: muted,
+              ),
+              if (proof.photo)
+                Text(context.tr('proof_photoAttached'), style: muted),
+            ],
           ),
-        Text(
-          '${context.tr('proof_recordedAt')}: ${formatIsoDateTime(proof.recordedAt, context.localeName)}',
-          style: muted,
         ),
-        if (proof.photo) Text(context.tr('proof_photoAttached'), style: muted),
       ],
     );
   }

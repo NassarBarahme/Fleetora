@@ -5,6 +5,7 @@ import 'package:fleetora_driver/app/localization/locale_state.dart';
 import 'package:fleetora_driver/core/app_info/app_version.dart';
 import 'package:fleetora_driver/core/widgets/layout.dart';
 import 'package:fleetora_driver/features/location/sharing_controller.dart';
+import 'package:fleetora_driver/core/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -52,7 +53,7 @@ void main() {
       locale: locale,
       overrides: [...harness.overrides, ...extra],
     );
-    await tester.tap(find.byKey(const Key('shell.nav.2')));
+    await tester.tap(find.byKey(const Key('shell.nav.3')));
     await tester.pumpAndSettle();
     return container;
   }
@@ -71,9 +72,8 @@ void main() {
     });
   });
 
-  testWidgets('header: initials avatar, name, phone LTR, active badge', (
-    tester,
-  ) async {
+  testWidgets('header: initials avatar, name, phone LTR, active status as '
+      'dot and text', (tester) async {
     await openProfile(tester);
     final header = find.byKey(const Key('profile.header'));
     expect(
@@ -89,28 +89,26 @@ void main() {
       tester.widget<Text>(find.text('059 910 0202')).textDirection,
       TextDirection.ltr,
     );
-    final status = tester.widget<StatusBadge>(
-      find.descendant(
-        of: find.byKey(const Key('profile.status')),
-        matching: find.byType(StatusBadge),
-      ),
+    final status = tester.widget<StatusLine>(
+      find.byKey(const Key('profile.status')),
     );
     expect(status.status, 'ACTIVE');
     expect(status.label, 'Active');
-    expect(status.icon, Icons.check_circle_outlined);
+    // No box around the header (one header per screen, no card in a card).
+    expect(
+      find.ancestor(of: header, matching: find.byType(Card)),
+      findsNothing,
+    );
   });
 
-  testWidgets('a suspended driver: the suspended badge with its icon; Start '
+  testWidgets('a suspended driver: the suspended status in words; Start '
       'sharing is disabled with the reason', (tester) async {
     await openProfile(tester, suspended: true);
-    final status = tester.widget<StatusBadge>(
-      find.descendant(
-        of: find.byKey(const Key('profile.status')),
-        matching: find.byType(StatusBadge),
-      ),
+    final status = tester.widget<StatusLine>(
+      find.byKey(const Key('profile.status')),
     );
+    expect(status.status, 'SUSPENDED');
     expect(status.label, 'Suspended');
-    expect(status.icon, Icons.pause_circle_outlined);
     expect(
       tester
           .widget<FleetoraButton>(find.byKey(const Key('sharing.start')))

@@ -54,6 +54,7 @@ void main() {
       () => container.read(sharingProvider.notifier).start(),
     );
     await tester.pumpAndSettle();
+    await openTasksTab(tester);
     await tester.tap(find.byKey(const ValueKey('task.p-0007')));
     await tester.pumpAndSettle();
     expect(find.text('Rana Odeh'), findsWidgets);

@@ -174,7 +174,7 @@ Future<void> pumpDriver(
 
 /// Opens the History tab (index 1 of the bar, OD-174).
 Future<void> openHistory(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('shell.nav.1')));
+  await tester.tap(find.byKey(const Key('shell.nav.2')));
   await tester.pumpAndSettle();
 }
 
