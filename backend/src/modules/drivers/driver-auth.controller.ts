@@ -160,8 +160,10 @@ export class DriverAuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   confirmReset(@Body() input: DriverResetPasswordDto, @Req() request: ClientSourceRequest) {
-    this.limit(request, `driver-reset-confirm:${input.phone}`, 'Too many password recovery attempts');
-    return this.account.confirmReset(input.phone, input.code, input.newPassword);
+    // OD-243: failures only, per phone and per source (ResetAttemptLimiter); the
+    // request limiter would count successes and cap below the five tries.
+    const source = rateLimitSource(this.clientSource.resolve(request));
+    return this.account.confirmReset(input.phone, input.code, input.newPassword, source);
   }
   /** OD-243: the link from the confirmation email (opened through the web page). */
   @Public()

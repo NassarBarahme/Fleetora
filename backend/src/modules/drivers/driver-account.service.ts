@@ -158,14 +158,16 @@ export class DriverAccountService {
   }
 
   /**
-   * OD-243 step 2: the code (single use, 10 minutes, 5 tries per code and 5
-   * failures per phone per 15 minutes) and the new password. Unknown phones
-   * get the same answers and the same counting.
+   * OD-243 step 2: the code (single use, 10 minutes, 5 tries per code, 5
+   * failures per phone and 20 per network source per 15 minutes) and the new
+   * password. Unknown phones get the same answers and the same counting.
    */
-  async confirmReset(phone: string, code: string, newPassword: string) {
-    const lockedFor = this.attempts.locked(phone);
-    if (lockedFor !== null)
-      throw new HttpException({ message: 'Too many attempts', code: 'RESET_CODE_LOCKED', retryAfterSeconds: lockedFor }, 429);
+  async confirmReset(phone: string, code: string, newPassword: string, source: string | null) {
+    const lock = this.attempts.locked(phone, source);
+    if (lock?.scope === 'PHONE')
+      throw new HttpException({ message: 'Too many attempts', code: 'RESET_CODE_LOCKED', retryAfterSeconds: lock.retryAfterSeconds }, 429);
+    if (lock)
+      throw new HttpException({ message: 'Too many password recovery attempts', code: 'RATE_LIMITED', retryAfterSeconds: lock.retryAfterSeconds }, 429);
     this.dummy ??= bcrypt.hash(randomBytes(16).toString('hex'), this.rounds);
     const credential = await this.identity.credential(phone);
     const user = credential?.user;
@@ -177,7 +179,7 @@ export class DriverAccountService {
     const matches = await bcrypt.compare(code, usable ? reset.codeHash : await this.dummy);
     if (!credential || !user || !reset || !usable || !matches) {
       if (reset && usable) await orm.DriverPasswordReset.where({ id: reset.id, companyId: reset.companyId }).update({ attempts: reset.attempts + 1 });
-      const left = this.attempts.fail(phone);
+      const left = this.attempts.fail(phone, source);
       if (left === 0) throw new HttpException({ message: 'Too many attempts', code: 'RESET_CODE_LOCKED', retryAfterSeconds: Math.ceil(ResetAttemptLimiter.WINDOW_MS / 1000) }, 429);
       throw codeInvalid(left);
     }
@@ -198,7 +200,7 @@ export class DriverAccountService {
       await tx.orm.public.DriverAccessEvent.create({ companyId: credential.companyId, workerId: credential.workerId, actorId: user.id, action: 'DRIVER_PASSWORD_RESET_BY_CODE', details: {} });
       return true;
     });
-    if (!done) throw codeInvalid(this.attempts.fail(phone));
+    if (!done) throw codeInvalid(this.attempts.fail(phone, source));
     this.attempts.clear(phone);
     return { reset: true as const };
   }
