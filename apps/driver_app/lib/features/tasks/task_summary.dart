@@ -151,8 +151,9 @@ class FilterTab extends StatelessWidget {
                       '$count',
                       key: countKey,
                       textDirection: TextDirection.ltr,
+                      // Semibold: a single digit stays solid at small sizes.
                       style: text.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w400,
+                        fontWeight: FontWeight.w600,
                         color: selected
                             ? FleetoraColors.navyMuted
                             : FleetoraColors.mutedForeground,

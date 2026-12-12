@@ -118,30 +118,49 @@ class _BottomNav extends StatelessWidget {
     return Material(
       key: const Key('shell.nav'),
       color: FleetoraColors.surface,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: FleetoraColors.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              for (final (index, (icon, filled, text)) in items.indexed)
-                Expanded(
-                  child: _NavItem(
-                    key: Key('shell.nav.$index'),
-                    icon: index == selected ? filled : icon,
-                    label: text,
-                    selected: index == selected,
-                    style: label,
-                    hint: MaterialLocalizations.of(context)
-                        .tabLabel(tabIndex: index + 1, tabCount: items.length),
-                    onTap: () => onSelected(index),
+      // The divider is its own line above the tabs, outside every tab.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Divider(height: 1, thickness: 1, color: FleetoraColors.border),
+          SafeArea(
+            top: false,
+            // Whole-pixel tab widths (the remainder split at the ends), so
+            // labels never sit on half pixels and stay crisp.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final tab = (constraints.maxWidth / items.length)
+                    .floorToDouble();
+                final rest = constraints.maxWidth - tab * items.length;
+                final lead = (rest / 2).floorToDouble();
+                return Padding(
+                  padding: EdgeInsetsDirectional.only(start: lead),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (index, (icon, filled, text)) in items.indexed)
+                        SizedBox(
+                          width: tab,
+                          child: _NavItem(
+                            key: Key('shell.nav.$index'),
+                            icon: index == selected ? filled : icon,
+                            label: text,
+                            selected: index == selected,
+                            style: label,
+                            hint: MaterialLocalizations.of(context).tabLabel(
+                              tabIndex: index + 1,
+                              tabCount: items.length,
+                            ),
+                            onTap: () => onSelected(index),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -166,9 +185,16 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Icons: navy filled when selected, muted outlined otherwise. Labels are
+    // semibold and dark in both states (navy / navyHover, over 12:1 on
+    // white), so their strokes stay solid at small sizes; the selected state
+    // is also the filled icon and the amber bar, never color alone.
     final color = selected
         ? FleetoraColors.navy
         : FleetoraColors.mutedForeground;
+    final labelColor = selected
+        ? FleetoraColors.navy
+        : FleetoraColors.navyHover;
     return Semantics(
       selected: selected,
       button: true,
@@ -211,17 +237,15 @@ class _NavItem extends StatelessWidget {
                   children: [
                     Icon(icon, size: 24, color: color),
                     const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: style?.copyWith(
-                          color: color,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                        ),
+                    // Never shrunk or cut: a long label wraps to a second
+                    // line and the bar grows with it.
+                    Text(
+                      label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: style?.copyWith(
+                        color: labelColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
