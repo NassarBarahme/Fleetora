@@ -162,6 +162,8 @@ export function capabilities(role: string) {
     reviewPickups: operations,
     receivePickups: warehouse,
     manageDrivers: operations,
+    // OD-245: incident reports, their photos and notes (not ACCOUNTANT or WAREHOUSE).
+    manageIncidents: operations,
     viewWarehouses: warehouse,
     manageWarehouses: admin,
     manageVehicles: admin,

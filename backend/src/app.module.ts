@@ -8,6 +8,8 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { DriversModule } from './modules/drivers/drivers.module.js';
 import { DriverStaffIdentityModule } from './modules/drivers/driver-staff-identity.module.js';
 import { DriverIdentityModule } from './modules/drivers/driver-identity.module.js';
+import { DriverInboxModule } from './modules/driver-inbox/driver-inbox.module.js';
+import { IncidentsModule } from './modules/incidents/incidents.module.js';
 import { WarehousesModule } from './modules/warehouses/warehouses.module.js';
 import { MerchantsModule } from './modules/merchants/merchants.module.js';
 import { MerchantPortalModule } from './modules/merchant-portal/merchant-portal.module.js';
@@ -32,6 +34,8 @@ import { LocalitiesModule } from './modules/localities/localities.module.js';
     DriversModule,
     DriverStaffIdentityModule,
     DriverIdentityModule,
+    DriverInboxModule,
+    IncidentsModule,
     VehiclesModule,
     WarehousesModule,
     FleetModule,
