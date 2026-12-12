@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 
 import '../support/a11y_walk.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/history_fixtures.dart';
 import '../support/task_fixtures.dart';
 import '../tasks/task_actions_test.dart' show confirmDialog, dialogButton;
@@ -166,27 +167,46 @@ class FakeScanner implements ScanSource {
 }
 
 void main() {
-  group('entry strip on Tasks (OD-233)', () {
+  group('Receive tile on Home (OD-233, owner redesign task)', () {
     late FakeBackend backend;
     setUp(() => backend = FakeBackend());
+
+    String spoken(WidgetTester tester) =>
+        tester.getSemantics(find.byKey(const Key('custody.strip'))).label;
 
     testWidgets('shows the server count and opens Receive parcels', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       await pumpReceive(
         tester,
         backend,
         pending: [pendingJson(1), pendingJson(2), pendingJson(3)],
         open: false,
       );
-      expect(find.text('3 parcels waiting for you to receive'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('custody.strip')));
+      final tile = find.byKey(const Key('custody.strip'));
+      expect(
+        find.descendant(of: tile, matching: find.text('Receive parcels')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('custody.strip.label')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      expect(spoken(tester), contains('3 parcels waiting for you to receive'));
+      expect(tester.getSize(tile).height, greaterThanOrEqualTo(72));
+      await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(find.text('Receive parcels'), findsOneWidget);
       expect(find.byKey(const Key('custody.field')), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('Arabic: one parcel and several parcels', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpReceive(
         tester,
         backend,
@@ -194,11 +214,12 @@ void main() {
         locale: const Locale('ar'),
         open: false,
       );
-      expect(find.text('طرد واحد بانتظار استلامك'), findsOneWidget);
+      expect(spoken(tester), contains('طرد واحد بانتظار استلامك'));
       servePending(backend, [pendingJson(1), pendingJson(2)]);
-      await tester.tap(find.byKey(const Key('tasks.reload')));
+      await pullToRefresh(tester);
       await tester.pumpAndSettle();
-      expect(find.text('2 طرود بانتظار استلامك'), findsOneWidget);
+      expect(spoken(tester), contains('2 طرود بانتظار استلامك'));
+      semantics.dispose();
     });
 
     testWidgets(
@@ -208,13 +229,13 @@ void main() {
         expect(find.byKey(const Key('custody.strip')), findsNothing);
         for (final status in [503, 404, 403]) {
           backend.on('GET /driver/custody/pending', (_) => refuse(status));
-          await tester.tap(find.byKey(const Key('tasks.reload')));
+          await pullToRefresh(tester);
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('custody.strip')), findsNothing);
           expect(find.textContaining('Server message'), findsNothing);
         }
         // The tasks themselves are unaffected.
-        expect(find.byKey(const ValueKey('task.p-0001')), findsOneWidget);
+        expect(find.byKey(const Key('home.current')), findsOneWidget);
       },
     );
 
@@ -557,7 +578,7 @@ void main() {
   group('text scale 2.0 at 360dp and TalkBack (OD-166)', () {
     for (final code in ['ar', 'en']) {
       testWidgets(
-        '$code: Tasks with the strip and Receive parcels with results do not overflow',
+        '$code: Home with the tile and Receive parcels with results do not overflow',
         (tester) async {
           tester.view.physicalSize = const Size(720, 1600);
           tester.view.devicePixelRatio = 2;
@@ -578,6 +599,8 @@ void main() {
             tall: false,
           );
           expect(tester.takeException(), isNull);
+          await tester.ensureVisible(find.byKey(const Key('custody.strip')));
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const Key('custody.strip')));
           await tester.pumpAndSettle();
           await typeNumber(tester, '5448604108');
@@ -614,7 +637,7 @@ void main() {
     }
 
     testWidgets(
-      'the TalkBack walk passes on Tasks with the strip and on Receive parcels',
+      'the TalkBack walk passes on Home with the tile and on Receive parcels',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final backend = FakeBackend();
@@ -624,7 +647,7 @@ void main() {
           pending: [pendingJson(1), pendingJson(2)],
           open: false,
         );
-        await expectAccessible(tester, 'tasks with the receive strip');
+        await expectAccessible(tester, 'home with the receive tile');
         await tester.tap(find.byKey(const Key('custody.strip')));
         await tester.pumpAndSettle();
         await expectAccessible(tester, 'receive parcels');
@@ -663,6 +686,7 @@ void main() {
         }),
       );
       await pumpDriver(tester, backend);
+      await openTasksTab(tester);
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
     }

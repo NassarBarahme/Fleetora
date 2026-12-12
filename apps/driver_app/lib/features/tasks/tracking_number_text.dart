@@ -3,6 +3,16 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/a11y.dart';
 
+/// The tracking number on rows and cards (owner redesign task): a 10-digit
+/// number grouped 3-3-4 (OD-27), never shortened; a long legacy number as its
+/// first 7 characters, an ellipsis and its last 4 ("FL-D614…5C6D"). Details
+/// show the full number.
+String shortTrackingNumber(String value) {
+  final grouped = trackingNumberText(value);
+  if (grouped != value || value.length <= 12) return grouped;
+  return '${value.substring(0, 7)}…${value.substring(value.length - 4)}';
+}
+
 /// [value] shortened to [keep] visible characters with "…" in the middle:
 /// the start (the `FL-` prefix) and the end stay readable.
 String middleEllipsis(String value, int keep) {

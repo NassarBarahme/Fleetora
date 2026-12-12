@@ -132,7 +132,7 @@ jobs:
           flutter --version | grep -q "Dart 3.13.5"
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
-      - run: flutter test --no-pub
+      - run: flutter test --no-pub --reporter expanded
       - name: l10n generator tests
         run: node --test tool/generate-localizations.test.cjs
       # Driver app: the first consumer of the package (path dependency).
@@ -150,7 +150,7 @@ jobs:
         run: flutter analyze --no-pub
       - name: Driver app test
         working-directory: apps/driver_app
-        run: flutter test --no-pub
+        run: flutter test --no-pub --reporter expanded
 
   # OD-226: the driver app on its own, up to a dev debug APK. Same toolchain
   # pin as flutter-core. No secrets: the dev flavor's example config is
@@ -191,7 +191,7 @@ jobs:
         run: flutter analyze --no-pub
       - name: Core package test
         working-directory: packages/fleetora_core
-        run: flutter test --no-pub
+        run: flutter test --no-pub --reporter expanded
       - name: Driver app dependencies
         working-directory: apps/driver_app
         run: flutter pub get --enforce-lockfile
@@ -200,7 +200,7 @@ jobs:
         run: flutter analyze --no-pub
       - name: Driver app test
         working-directory: apps/driver_app
-        run: flutter test --no-pub
+        run: flutter test --no-pub --reporter expanded
       # OD-223: the CI run number is the build number.
       - name: Driver app dev debug APK
         working-directory: apps/driver_app

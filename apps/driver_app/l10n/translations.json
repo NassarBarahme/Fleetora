@@ -158,5 +158,17 @@
   "cancel": {
     "en": "Cancel",
     "ar": "إلغاء"
+  },
+  "nav_home": {
+    "en": "Home",
+    "ar": "الرئيسية"
+  },
+  "nav_account": {
+    "en": "Account",
+    "ar": "حسابي"
+  },
+  "connection_offlineShort": {
+    "en": "No connection. Showing what was loaded last.",
+    "ar": "لا يوجد اتصال. تُعرض آخر بيانات تم تحميلها."
   }
 }
