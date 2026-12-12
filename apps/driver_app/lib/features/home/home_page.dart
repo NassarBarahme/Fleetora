@@ -148,7 +148,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             label: context.tr('tasks_loading'),
           ),
         ),
-      const _ReceiveTile(),
+      _ReceiveTile(top: overlap && current != null ? 0 : 16),
       if (upcoming.isNotEmpty) ...[
         SectionHeader(
           title: context.tr('home_upcoming'),
@@ -157,7 +157,12 @@ class _HomePageState extends ConsumerState<HomePage> {
             onPressed: () => StatefulNavigationShell.of(context).goBranch(1),
             child: Text(context.tr('home_seeAll')),
           ),
-          padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 0, 0),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            4,
+            overlap && current != null ? 0 : 16,
+            0,
+            0,
+          ),
         ),
         GroupedSurface(
           key: const Key('home.upcoming'),
@@ -230,6 +235,15 @@ class _Header extends ConsumerWidget {
     final greeting = context
         .tr(greetingKey(now))
         .replaceAll('NAME', firstName(name));
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final title = Semantics(
+      header: true,
+      child: Text(
+        greeting,
+        key: const Key('home.greeting'),
+        style: text.headlineSmall?.copyWith(color: FleetoraColors.surface),
+      ),
+    );
     return Container(
       key: const Key('home.header'),
       decoration: const BoxDecoration(
@@ -243,28 +257,28 @@ class _Header extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  InitialsAvatar(name: name, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        greeting,
-                        key: const Key('home.greeting'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.headlineSmall?.copyWith(
-                          color: FleetoraColors.surface,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const LocationPill(),
-                ],
-              ),
+              // Large text: the greeting takes its own full line under the
+              // avatar and the pill, so it is never cut.
+              if (stacked) ...[
+                Row(
+                  children: [
+                    _HeaderAvatar(name: name),
+                    const Spacer(),
+                    const LocationPill(),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                title,
+              ] else
+                Row(
+                  children: [
+                    _HeaderAvatar(name: name),
+                    const SizedBox(width: 12),
+                    Expanded(child: title),
+                    const SizedBox(width: 8),
+                    const LocationPill(),
+                  ],
+                ),
               const SizedBox(height: 16),
               const _DayProgress(),
             ],
@@ -273,6 +287,37 @@ class _Header extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The driver's initials on the navy header: a lighter navy circle with a
+/// ring, so the letters stay visible. Decorative (the greeting names him).
+class _HeaderAvatar extends StatelessWidget {
+  const _HeaderAvatar({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      key: const Key('home.avatar'),
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: FleetoraColors.navyHover,
+        shape: BoxShape.circle,
+        border: Border.all(color: FleetoraColors.navyBorder),
+      ),
+      child: Text(
+        initialsOf(name),
+        textDirection: RegExp('[؀-ۿ]').hasMatch(name)
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        textScaler: TextScaler.noScaling,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(color: FleetoraColors.surface),
+      ),
+    ),
+  );
 }
 
 /// "اليوم · 3 من 7 تم", a 6dp amber bar on a translucent track and the COD
@@ -383,7 +428,10 @@ bool hasCod(DaySummary summary) =>
 /// a 1px border; absent while loading, when nothing waits, on a failed read,
 /// for a suspended driver and with sample data. Never an error strip.
 class _ReceiveTile extends ConsumerWidget {
-  const _ReceiveTile();
+  const _ReceiveTile({required this.top});
+
+  /// Space above: none right after the lifted card (it leaves 24dp).
+  final double top;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -400,7 +448,7 @@ class _ReceiveTile extends ConsumerWidget {
         ? context.tr('custody_stripOne')
         : context.tr('custody_stripMany').replaceAll('COUNT', '$total');
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: EdgeInsets.only(top: top),
       child: Semantics(
         button: true,
         label: '${context.tr('home_receive')}. $waiting',

@@ -588,6 +588,21 @@ class HistoryEntryTile extends StatelessWidget {
                 'AMOUNT',
                 ltrIsolate(formatMoney(collected, item.currency)),
               );
+    // Large text: the collection result takes its own line in the column.
+    final inline =
+        collection != null && MediaQuery.textScalerOf(context).scale(10) > 13;
+    final collectionText = collection == null
+        ? null
+        : Text(
+            collection,
+            key: const Key('historyCard.collection'),
+            style: text.labelLarge?.copyWith(
+              color: collected == null
+                  ? FleetoraColors.mutedForeground
+                  : FleetoraColors.success.foreground,
+              fontFeatures: tabular,
+            ),
+          );
     final spoken = [
       item.recipientName ?? '—',
       if (place.isNotEmpty) place,
@@ -680,26 +695,18 @@ class HistoryEntryTile extends StatelessWidget {
                             ),
                         ],
                       ),
+                      if (inline) ...[
+                        const SizedBox(height: 4),
+                        collectionText!,
+                      ],
                     ],
                   ),
                 ),
-                if (collection != null) ...[
+                if (collectionText != null && !inline) ...[
                   const SizedBox(width: 8),
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        collection,
-                        key: const Key('historyCard.collection'),
-                        textAlign: TextAlign.end,
-                        style: text.labelLarge?.copyWith(
-                          color: collected == null
-                              ? FleetoraColors.mutedForeground
-                              : FleetoraColors.success.foreground,
-                          fontFeatures: tabular,
-                        ),
-                      ),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: collectionText,
                   ),
                 ],
                 const ExcludeSemantics(

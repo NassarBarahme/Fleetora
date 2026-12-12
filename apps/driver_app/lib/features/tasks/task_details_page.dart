@@ -336,24 +336,11 @@ class _Details extends ConsumerWidget {
         DetailSection(
           title: context.tr('details_address'),
           children: [
-            SurfaceRow(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(task.destination, style: text.bodyLarge),
-                  const SizedBox(height: 8),
-                  DetailField(
-                    label: context.tr('details_locality'),
-                    value: task.destinationLocality,
-                  ),
-                  DetailField(
-                    label: context.tr('details_area'),
-                    value: task.destinationArea,
-                    last: true,
-                  ),
-                ],
-              ),
-            ),
+            SurfaceRow(child: Text(task.destination, style: text.bodyLarge)),
+            ...infoRows([
+              (context.tr('details_locality'), task.destinationLocality, false),
+              (context.tr('details_area'), task.destinationArea, false),
+            ]),
             if (landmark.isNotEmpty)
               SurfaceRow(
                 // The landmark is what drivers look for.
@@ -494,34 +481,12 @@ class _Details extends ConsumerWidget {
           ),
         DetailSection(
           title: context.tr('details_parcel'),
-          children: [
-            SurfaceRow(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DetailField(
-                    label: context.tr('details_merchant'),
-                    value: detail.merchantName,
-                  ),
-                  DetailField(
-                    label: context.tr('details_pieces'),
-                    value: '${detail.pieces}',
-                    ltr: true,
-                  ),
-                  DetailField(
-                    label: context.tr('details_weight'),
-                    value: detail.weight?.toString(),
-                    ltr: true,
-                  ),
-                  DetailField(
-                    label: context.tr('details_description'),
-                    value: detail.description,
-                    last: true,
-                  ),
-                ],
-              ),
-            ),
-          ],
+          children: infoRows([
+            (context.tr('details_merchant'), detail.merchantName, false),
+            (context.tr('details_pieces'), '${detail.pieces}', true),
+            (context.tr('details_weight'), detail.weight?.toString(), true),
+            (context.tr('details_description'), detail.description, false),
+          ]),
         ),
         DetailSection(
           title: context.tr('details_attempts'),
@@ -541,6 +506,44 @@ class _Details extends ConsumerWidget {
     );
   }
 }
+
+/// Short facts as rows of a grouped surface: the label at the start, the
+/// value at the end (wrapping under it with large text); one TalkBack stop
+/// each. Facts without a value are left out.
+List<Widget> infoRows(List<(String label, String? value, bool ltr)> facts) => [
+  for (final (label, value, ltr) in facts)
+    if (value != null && value.trim().isNotEmpty)
+      SurfaceRow(
+        child: MergeSemantics(
+          child: Builder(
+            builder: (context) {
+              final text = Theme.of(context).textTheme;
+              return Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    label,
+                    style: text.bodyMedium?.copyWith(
+                      color: FleetoraColors.mutedForeground,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    textDirection: ltr ? TextDirection.ltr : null,
+                    style: text.bodyMedium?.copyWith(
+                      color: FleetoraColors.navy,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+];
 
 /// A labelled value; hidden when the server sent nothing. One TalkBack stop:
 /// the label, then its value.

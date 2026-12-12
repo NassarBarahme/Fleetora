@@ -100,6 +100,8 @@ class _SearchScaffoldState extends State<SearchScaffold> {
         foregroundColor: FleetoraColors.navy,
         scrolledUnderElevation: 0,
         titleSpacing: 0,
+        // Grows with the text size, so the field is never cut.
+        toolbarHeight: MediaQuery.textScalerOf(context).scale(16) + 40,
         // Named by its hint also once text is typed (TalkBack).
         title: Semantics(
           label: widget.hint,

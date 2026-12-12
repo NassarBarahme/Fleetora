@@ -74,9 +74,13 @@ class GroupedSurface extends StatelessWidget {
   final double dividerIndent;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: FleetoraColors.surface,
+      borderRadius: BorderRadius.circular(FleetoraRadius.card),
+    ),
+    // The border on top, so rows with their own background never hide it.
+    foregroundDecoration: BoxDecoration(
       borderRadius: BorderRadius.circular(FleetoraRadius.card),
       border: Border.all(color: FleetoraColors.border),
     ),

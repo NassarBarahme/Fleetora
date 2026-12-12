@@ -96,12 +96,29 @@ class _CurrentTaskCardState extends ConsumerState<CurrentTaskCard>
           onPressed: () => unawaited(openInMaps(context, ref, task)),
         ),
     ];
+    final stackTracking = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final trackingText = tracking == null
+        ? null
+        : Text(
+            shortTrackingNumber(tracking),
+            key: const Key('home.current.tracking'),
+            maxLines: 1,
+            softWrap: false,
+            textDirection: TextDirection.ltr,
+            style: text.bodySmall?.copyWith(
+              color: FleetoraColors.mutedForeground,
+              fontFeatures: tabular,
+            ),
+          );
     return Material(
       key: const Key('home.current'),
       color: FleetoraColors.surface,
-      elevation: 2,
-      shadowColor: FleetoraColors.overlay,
-      borderRadius: BorderRadius.circular(FleetoraRadius.card),
+      elevation: 1,
+      shadowColor: FleetoraColors.borderStrong,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(FleetoraRadius.card),
+        side: const BorderSide(color: FleetoraColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,22 +185,21 @@ class _CurrentTaskCardState extends ConsumerState<CurrentTaskCard>
                             ],
                           ),
                         ),
-                        if (tracking != null) ...[
+                        if (trackingText != null && !stackTracking) ...[
                           const SizedBox(width: 8),
-                          Text(
-                            shortTrackingNumber(tracking),
-                            key: const Key('home.current.tracking'),
-                            maxLines: 1,
-                            softWrap: false,
-                            textDirection: TextDirection.ltr,
-                            style: text.bodySmall?.copyWith(
-                              color: FleetoraColors.mutedForeground,
-                              fontFeatures: tabular,
-                            ),
-                          ),
+                          trackingText,
                         ],
                       ],
                     ),
+                    // Large text: the number under the badges, never
+                    // shortening a badge.
+                    if (trackingText != null && stackTracking) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: trackingText,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Text(
                       task.recipientName ?? '—',

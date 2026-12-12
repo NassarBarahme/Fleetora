@@ -674,12 +674,19 @@ class _ParcelCard extends StatelessWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          number,
-          textDirection: TextDirection.ltr,
-          semanticsLabel: number.split('').join(' '),
-          style: text.titleSmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
+        // The whole number on one line: scaled down, never wrapped or cut.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            number,
+            maxLines: 1,
+            softWrap: false,
+            textDirection: TextDirection.ltr,
+            semanticsLabel: number.split('').join(' '),
+            style: text.titleSmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
         if (parcel?.recipientName case final name? when name.isNotEmpty)

@@ -17,7 +17,6 @@ import 'package:fleetora_driver/features/app_config/app_config.dart';
 import 'package:fleetora_driver/core/networking/resilience.dart';
 import 'package:fleetora_driver/core/phone_launcher.dart';
 import 'package:fleetora_driver/features/tasks/task_details_page.dart';
-import 'package:fleetora_driver/features/proof/proof_devices.dart';
 
 
 import 'package:flutter/material.dart';
@@ -90,23 +89,23 @@ List<Map<String, Object?>> _tasks() => [
     status: 'OUT_FOR_DELIVERY',
     priority: 'URGENT',
     amount: '480.00',
-    recipientName: 'تسنيم مرعي',
+    recipientName: 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
   ),
   {
     ...taskJson(
       2,
       priority: 'HIGH',
       recipientName:
-          'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+          'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
     ),
     'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
-    'destinationLandmark': 'بجانب مسجد الحاج نمر',
+    'destinationLandmark': 'Ø¨Ø¬Ø§Ù†Ø¨ Ù…Ø³Ø¬Ø¯ Ø§Ù„Ø­Ø§Ø¬ Ù†Ù…Ø±',
   },
   {
     ...taskJson(3, status: 'FAILED_DELIVERY', amount: '5.250', currency: 'JOD'),
     'recipientPhone': null,
   },
-  taskJson(4, amount: '0.00', recipientName: 'محمود دويكات'),
+  taskJson(4, amount: '0.00', recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª'),
 ];
 
 List<Map<String, Object?>> _history() => [
@@ -115,7 +114,7 @@ List<Map<String, Object?>> _history() => [
     finalizedAt: '2026-12-11T09:12:00.000000Z',
     amount: '480.00',
     collected: '480.00',
-    recipientName: 'تسنيم مرعي',
+    recipientName: 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
   ),
   historyJson(
     2,
@@ -123,13 +122,13 @@ List<Map<String, Object?>> _history() => [
     finalizedAt: '2026-12-11T07:40:00.000000Z',
     amount: '120.00',
     recipientName:
-        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
+        'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
     tracking: 'FL-D614F96025324A348B740B9CF4B2DA4B',
   ),
   historyJson(
     3,
     finalizedAt: '2026-12-10T21:30:00.000000Z',
-    recipientName: 'محمود دويكات',
+    recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
   ),
   historyJson(
     4,
@@ -148,9 +147,9 @@ List<Map<String, Object?>> _pending() => [
     'status': 'ASSIGNED',
     'priority': 'URGENT',
     'recipientName':
-        'عبد الرحمن محمد أبو الهيجاء الطويل جدًا للاختبار في البطاقة',
-    'destinationLocality': 'نابلس',
-    'destinationArea': 'رفيديا',
+        'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡ Ø§Ù„Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ù‹Ø§ Ù„Ù„Ø§Ø®ØªØ¨Ø§Ø± ÙÙŠ Ø§Ù„Ø¨Ø·Ø§Ù‚Ø©',
+    'destinationLocality': 'Ù†Ø§Ø¨Ù„Ø³',
+    'destinationArea': 'Ø±ÙÙŠØ¯ÙŠØ§',
     'pieces': 1,
     'revision': 1,
   },
@@ -159,9 +158,9 @@ List<Map<String, Object?>> _pending() => [
     'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
     'status': 'ASSIGNED',
     'priority': 'NORMAL',
-    'recipientName': 'محمود دويكات',
-    'destinationLocality': 'جنين',
-    'destinationArea': 'المركز',
+    'recipientName': 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
+    'destinationLocality': 'Ø¬Ù†ÙŠÙ†',
+    'destinationArea': 'Ø§Ù„Ù…Ø±ÙƒØ²',
     'pieces': 2,
     'revision': 1,
   },
@@ -170,8 +169,8 @@ List<Map<String, Object?>> _pending() => [
     'trackingNumber': '1234567897',
     'status': 'FAILED_DELIVERY',
     'priority': 'NORMAL',
-    'recipientName': 'تسنيم مرعي',
-    'destinationLocality': 'طولكرم',
+    'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
+    'destinationLocality': 'Ø·ÙˆÙ„ÙƒØ±Ù…',
     'destinationArea': null,
     'pieces': 1,
     'revision': 2,
@@ -184,24 +183,17 @@ class _Scene {
     this.suspended = false,
     this.sharing = true,
     this.tasks,
-    this.history,
-    this.config,
     this.custody,
-    this.extra = const [],
   });
-  final List<Override> extra;
   final FakeBackend backend;
   final bool suspended;
   final bool sharing;
   final List<Map<String, Object?>>? tasks;
-  final List<Map<String, Object?>>? history;
-  final Map<String, Object?>? config;
   final List<Map<String, Object?>>? custody;
   final held = <Object?>{};
   final harness = SharingHarness()..now = historyNow;
 
   List<Override> get sceneOverrides => [
-    ...extra,
     ...harness.overrides,
     mapsLauncherProvider.overrideWithValue((_) async => true),
     phoneLauncherProvider.overrideWithValue((_) async => true),
@@ -231,12 +223,12 @@ class _Scene {
     backend
       ..on(
         'GET /driver/auth/me',
-        (_) => ok(me(suspended: suspended, name: 'محمود دويكات')),
+        (_) => ok(me(suspended: suspended, name: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª')),
       )
       ..on('GET /driver/tasks', serveTasks(tasks ?? _tasks()))
-      ..on('GET /driver/tasks/history', serveHistory(history ?? _history()))
+      ..on('GET /driver/tasks/history', serveHistory(_history()))
       ..on('GET /driver/summary/day', (_) => ok(daySummaryJson()))
-      ..on('GET $appConfigPath', (_) => ok(config ?? appConfigJson()))
+      ..on('GET $appConfigPath', (_) => ok(appConfigJson()))
       // OD-233: three parcels wait for receipt, one with a long FL- number.
       ..on('GET /driver/custody/pending', (_) {
         final items = [
@@ -278,7 +270,7 @@ class _Scene {
         'GET /driver/parcels/p-0002',
         (_) => ok({
           ...parcelJson(2, status: 'ASSIGNED', latitude: null, longitude: null),
-          'recipientName': 'عبد الرحمن محمد أبو الهيجاء',
+          'recipientName': 'Ø¹Ø¨Ø¯ Ø§Ù„Ø±Ø­Ù…Ù† Ù…Ø­Ù…Ø¯ Ø£Ø¨Ùˆ Ø§Ù„Ù‡ÙŠØ¬Ø§Ø¡',
           'trackingNumber': 'FL-D614F96025324A348B740B9CF4B2DA4B',
           'amountToCollect': '0.00',
           'attempts': const <Object>[],
@@ -288,7 +280,7 @@ class _Scene {
         'GET /driver/parcels/p-0003',
         (_) => ok({
           ...parcelJson(3, status: 'FAILED_DELIVERY'),
-          'recipientName': 'محمود دويكات',
+          'recipientName': 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª',
           'amountToCollect': '5.250',
           'currency': 'JOD',
         }),
@@ -297,10 +289,10 @@ class _Scene {
         'GET /driver/parcels/p-0009',
         (_) => ok({
           ...parcelJson(9, status: 'DELIVERED', latitude: null, longitude: null),
-          'recipientName': 'تسنيم مرعي',
+          'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
           'amountToCollect': '0.00',
           'deliveryProof': {
-            'recipientName': 'تسنيم',
+            'recipientName': 'ØªØ³Ù†ÙŠÙ…',
             'recordedAt': '2026-12-11T09:12:00.000Z',
             'photo': true,
           },
@@ -310,10 +302,10 @@ class _Scene {
         'GET /driver/parcels/p-0001',
         (_) => ok({
           ...parcelJson(1, status: 'OUT_FOR_DELIVERY'),
-          'recipientName': 'تسنيم مرعي',
+          'recipientName': 'ØªØ³Ù†ÙŠÙ… Ù…Ø±Ø¹ÙŠ',
           'amountToCollect': '480.00',
           'priority': 'URGENT',
-          'destinationLandmark': 'مقابل مدرسة الملك طلال',
+          'destinationLandmark': 'Ù…Ù‚Ø§Ø¨Ù„ Ù…Ø¯Ø±Ø³Ø© Ø§Ù„Ù…Ù„Ùƒ Ø·Ù„Ø§Ù„',
         }),
       );
   }
@@ -390,8 +382,8 @@ void main() {
             FakeBackend(),
             sharing: false,
             tasks: [
-              taskJson(4, recipientName: 'محمود دويكات'),
-              taskJson(6, amount: '35.00', recipientName: 'رنا عودة'),
+              taskJson(4, recipientName: 'Ù…Ø­Ù…ÙˆØ¯ Ø¯ÙˆÙŠÙƒØ§Øª'),
+              taskJson(6, amount: '35.00', recipientName: 'Ø±Ù†Ø§ Ø¹ÙˆØ¯Ø©'),
             ],
           ),
         );
@@ -479,6 +471,12 @@ void main() {
         await pump(tester, _Scene(FakeBackend()));
         await _tab(tester, 3);
         await _shot(tester, 'account_$suffix');
+      });
+
+      testWidgets('account suspended $suffix', (tester) async {
+        await pump(tester, _Scene(FakeBackend(), suspended: true));
+        await _tab(tester, 3);
+        await _shot(tester, 'account_suspended_$suffix');
       });
 
       testWidgets('offline tasks $suffix', (tester) async {

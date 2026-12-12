@@ -8,7 +8,13 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/offline_strip.dart';
 import '../../core/widgets/surfaces.dart';
 import '../tasks/task_details_page.dart'
-    show DetailField, DetailSection, SurfaceRow, TrackingNumberLine, statusKey;
+    show
+        DetailField,
+        DetailSection,
+        SurfaceRow,
+        TrackingNumberLine,
+        infoRows,
+        statusKey;
 import 'data/history.dart';
 
 const _knownReasons = {
@@ -111,26 +117,16 @@ class _Body extends StatelessWidget {
         ),
         DetailSection(
           title: context.tr('details_address'),
-          children: [
-            SurfaceRow(
-              child: noPlace
-                  ? const Text('—')
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DetailField(
-                          label: context.tr('details_locality'),
-                          value: item.destinationLocality,
-                        ),
-                        DetailField(
-                          label: context.tr('details_area'),
-                          value: item.destinationArea,
-                          last: true,
-                        ),
-                      ],
-                    ),
-            ),
-          ],
+          children: noPlace
+              ? const [SurfaceRow(child: Text('—'))]
+              : infoRows([
+                  (
+                    context.tr('details_locality'),
+                    item.destinationLocality,
+                    false,
+                  ),
+                  (context.tr('details_area'), item.destinationArea, false),
+                ]),
         ),
         DetailSection(
           title: context.tr('tasks_cod'),
