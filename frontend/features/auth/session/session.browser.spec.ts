@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createServer, type Server } from "node:http";
+import { signOut } from "@/tests/company-shell";
 
 const user = { id: "lifecycle-user", name: "Lifecycle Reader", email: null, role: "COMPANY_ADMIN", orgId: "lifecycle-company", company: { id: "lifecycle-company", name: "Lifecycle Company", currency: "ILS" } };
 let backend: Server;
@@ -36,8 +37,8 @@ test("supports local session recovery when browser coordination APIs are absent"
   });
   await page.route("**/api/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user }) }));
   await page.goto("/app");
-  await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText("Lifecycle Reader")).toHaveCount(0);
 });
@@ -79,7 +80,7 @@ test("coalesces focus and reconnect events while one session check is pending", 
   });
   await expect.poll(() => calls).toBe(2);
   release();
-  await expect(page.getByText("Revalidated Reader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Revalidated Reader/ })).toBeVisible();
   expect(calls).toBe(2);
 });
 
@@ -87,7 +88,7 @@ test("invalidates identity when focus revalidation confirms session expiry", asy
   let expired = false;
   await page.route("**/api/auth/session", route => route.fulfill({ status: expired ? 401 : 200, contentType: "application/json", body: JSON.stringify(expired ? { message: "Sign in again" } : { user }) }));
   await page.goto("/app");
-  await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
   expired = true;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL("/login?reason=expired&next=%2Fapp");
@@ -101,7 +102,7 @@ for (const failure of ["service", "network"] as const) {
       ? failure === "network" ? route.abort("failed") : route.fulfill({ status: 503, body: "Service unavailable" })
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user }) }));
     await page.goto("/app");
-    await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
     unavailable = true;
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toBeVisible();
@@ -109,28 +110,28 @@ for (const failure of ["service", "network"] as const) {
     unavailable = false;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
-    await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
   });
 }
 
 test("hides identity and offers recovery when the logout action request fails", async ({ page }) => {
   await page.route("**/api/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user }) }));
   await page.goto("/app");
-  await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
   await page.route("**/app", route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
-  await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
+  await signOut(page);
   await expect(page.getByRole("heading", { name: "We couldn’t verify your session" })).toBeVisible();
   await expect(page.getByText("Lifecycle Reader")).toHaveCount(0);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
 });
 
 test("keeps local logout usable when cross-tab messaging is unavailable", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "BroadcastChannel", { value: undefined }));
   await page.route("**/api/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user }) }));
   await page.goto("/app");
-  await expect(page.getByText("Lifecycle Reader").first()).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: /^(Account menu|قائمة الحساب): Lifecycle Reader/ })).toBeVisible();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText("Lifecycle Reader")).toHaveCount(0);
 });

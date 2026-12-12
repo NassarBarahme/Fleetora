@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type WebSocketRoute } from "@playwright/test";
 import type { FleetDriver, FleetSnapshot, FleetTracking } from "./fleet.types";
+import { signOut } from "@/tests/company-shell";
 
 const admin = (companyId: string) => ({ id: `admin-${companyId}`, name: "مدير الشركة", email: null,
   role: "COMPANY_ADMIN", orgId: companyId, company: { id: companyId, name: companyId, currency: "ILS" } });
@@ -179,7 +180,7 @@ test("explicit retry refreshes known data after schema recovery while realtime i
 test("logout clears company data and disconnects the socket before revocation completes", async ({ page }) => {
   await page.goto("/app/live-map");
   await expect(page.getByRole("button", { name: /سائق الشركة الأولى/ })).toBeVisible();
-  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: /Log out|تسجيل الخروج/ }).click();
+  await signOut(page);
   await expect.poll(() => logoutRequests).toBe(1);
   await expect(page.getByRole("complementary", { name: "قائمة السائقين" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /سائق الشركة الأولى/ })).toHaveCount(0);
@@ -196,7 +197,7 @@ test("overview replaces the previous map when a focus check discovers a new comp
   companyId = "company-b";
   drivers = [driver(companyId)];
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.locator("header").getByTitle("company-b", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle("company-b", { exact: true })).toBeVisible();
   await expect.poll(() => previousMap.evaluate(node => node.isConnected)).toBe(false);
   await expect.poll(() => sockets[0].closed).toBe(true);
   await expect.poll(() => tickets).toBe(2);

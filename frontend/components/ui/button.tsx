@@ -13,6 +13,8 @@ const buttonVariants = cva(
           "bg-action-background text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
         primary:
           "bg-action-background text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
+        navy:
+          "bg-brand-navy text-surface hover:bg-brand-navy-hover active:bg-brand-navy-hover",
         danger:
           "bg-destructive text-destructive-foreground hover:bg-danger-hover",
         destructive:

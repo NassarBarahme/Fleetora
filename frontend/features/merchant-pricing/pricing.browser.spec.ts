@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
 import { fixtureLocality, localityFixture } from "@/tests/fixtures/localities";
+import { chooseLanguage } from "@/tests/company-shell";
 const companyId = "10000000-0000-4000-8000-000000000001";
 const zoneId = "10000000-0000-4000-8000-000000000002";
 const planId = "10000000-0000-4000-8000-000000000003";
@@ -415,8 +416,7 @@ test("selects a business merchant and proposes a same-currency plan, never calli
     "Proposal sent to the merchant — waiting for approval.",
   );
   await expect(page.locator("main")).not.toContainText(/assigned/i);
-  await page.getByRole("button", { name: "Language", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Switch language to Arabic" }).click();
+  await chooseLanguage(page, "ar");
   await expect(page.getByRole("status").filter({ hasText: "تم إرسال" })).toHaveText(
     "تم إرسال العرض إلى التاجر — بانتظار الموافقة.",
   );
@@ -450,10 +450,7 @@ test("supports Arabic RTL and a narrow viewport without page overflow", async ({
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Language", exact: true }).click();
-  await page
-    .getByRole("menuitemradio", { name: "Switch language to Arabic" })
-    .click();
+  await chooseLanguage(page, "ar");
   await expect(
     page.getByRole("heading", { name: "تسعير التوصيل", level: 2, exact: true }),
   ).toBeVisible();

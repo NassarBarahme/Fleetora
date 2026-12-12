@@ -44,6 +44,11 @@ export function matchesWorkspaceRoute(pathname: string, href: string) {
   return pathname === href || href !== "/app" && pathname.startsWith(`${href}/`);
 }
 
+/** Mirrors the backend `manageParcels` capability (parcel-domain.ts), which `POST /parcels` requires: administrators and operations staff. */
+export function canCreateParcels(user: WorkspaceUser): boolean {
+  return Boolean(user.company) && (user.role === "COMPANY_ADMIN" || user.role === "OPERATIONS");
+}
+
 export function workspaceRoutesFor(user: WorkspaceUser): string[] {
   if (!user.company) return [...alwaysAvailable];
   const routes = roleRoutes[user.role] ?? [];

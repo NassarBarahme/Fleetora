@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { translate } from "@/lib/i18n";
 import { typeWithoutNavigation } from "@/tests/focus-retention";
 import { localityFixture } from "@/tests/fixtures/localities";
+import { chooseLanguage } from "@/tests/company-shell";
 
 const companyId = "10000000-0000-4000-8000-000000000001";
 const user = {
@@ -669,8 +670,7 @@ for (const role of ["COMPANY_ADMIN", "OPERATIONS"] as const) {
       await expect(alert).toHaveText("This town isn't in any delivery zone — ask a company administrator to link it in Pricing.");
       await expect(link).toHaveCount(0);
     }
-    await page.getByRole("button", { name: "Language", exact: true }).click();
-    await page.getByRole("menuitemradio", { name: "Switch language to Arabic" }).click();
+    await chooseLanguage(page, "ar");
     const arabic = form.getByRole("alert").filter({ hasText: "هذه البلدة ليست ضمن أي منطقة توصيل" });
     if (role === "COMPANY_ADMIN") {
       await expect(arabic).toHaveText("هذه البلدة ليست ضمن أي منطقة توصيل — اربطها من صفحة التسعير");

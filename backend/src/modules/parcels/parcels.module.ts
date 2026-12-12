@@ -18,10 +18,14 @@ import { OverviewController } from './overview.controller.js';
 import { OverviewRepository } from './overview.repository.js';
 import { LookupController } from './lookup.controller.js';
 import { LookupRepository } from './lookup.repository.js';
+import { GlobalSearchController } from './global-search.controller.js';
+import { GlobalSearchRepository } from './global-search.repository.js';
+import { SearchLimiter } from './global-search.limiter.js';
 @Module({
   imports: [MerchantPricingModule, ProofsModule],
   controllers: [
     LookupController,
+    GlobalSearchController,
     ParcelsController,
     ReturnsController,
     CollectionsController,
@@ -32,6 +36,8 @@ import { LookupRepository } from './lookup.repository.js';
   ],
   providers: [
     LookupRepository,
+    GlobalSearchRepository,
+    { provide: SearchLimiter, useFactory: () => new SearchLimiter() },
     ParcelStore,
     ParcelLedger,
     ParcelOperationsRepository,

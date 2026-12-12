@@ -651,7 +651,7 @@ test("redirects missing session and drops old-company catalog on identity change
   };
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(
-    page.getByTitle("Another Company", { exact: true }),
+    page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle("Another Company", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Toyota Corolla")).toHaveCount(0);
 });

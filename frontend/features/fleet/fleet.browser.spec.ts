@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import type { FleetDriver, Headquarters } from "./fleet.types";
 import { translate } from "@/lib/i18n";
+import { chooseLanguage } from "@/tests/company-shell";
 
 const user = { id: "fleet-admin", name: "مسؤول الشركة", email: null, role: "COMPANY_ADMIN", orgId: "fleet-company", company: { id: "fleet-company", name: "شركة الأسطول", currency: "ILS" } };
 const driver = (id: string, name: string): FleetDriver => ({ id, name, phone: "+970599123456", vehicle: { id: `vehicle-${id}`, type: "VAN", manufacturer: "Ford", model: "Transit", plateNumber: `P-${id}` }, tracking: { revision: 0, sharing: false, sharingStartedAt: null, location: null } });
@@ -100,8 +101,7 @@ test("the language dropdown updates an already-mounted map without changing rout
   await openFleet(page);
   await expect(page.getByRole("button", { name: "مقر شركة الأسطول", exact: true })).toBeVisible();
   const styleLoads = publicMapResources.filter(resource => resource.path === "/styles/liberty").length;
-  await page.getByRole("button", { name: "اللغة", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "التبديل إلى الإنجليزية" }).click();
+  await chooseLanguage(page, "en");
   await expect(page).toHaveURL(/\/app\/live-map$/);
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.getByRole("button", { name: "Headquarters for شركة الأسطول", exact: true })).toBeVisible({ timeout: mapLoadTimeout });
@@ -587,10 +587,9 @@ for (const locale of ["ar", "en"] as const) for (const width of [1440, 390]) {
         await expect(reconnect).toBeVisible({ timeout: 500 });
       }).toPass({ timeout: 15_000, intervals: [250] });
       await expect(page.getByText(translate(locale, "Loading map..."), { exact: true })).toHaveCount(0);
-      const company = page.locator("header").getByTitle(user.company.name, { exact: true });
-      await expect(company).toContainText(user.company.name);
-      // OD-219: the name is one line; on desktop it is shown, and the tooltip and the menu keep the full name.
-      if (width === 1440) await expect(company.getByTestId("company-chip-name")).toBeVisible();
+      // OD-220: the company name is in the sidebar (the mobile navigation below 1024px), at most two lines, with the full name as its tooltip.
+      if (width === 1440) await expect(page.getByRole("complementary", { name: "Workspace sidebar" }).getByTitle(user.company.name, { exact: true })).toContainText(user.company.name);
+      else await expect(page.locator("header").getByRole("button", { name: translate(locale, "Open navigation"), exact: true })).toBeVisible();
       const a = await zoom.boundingBox(), b = await reconnect.boundingBox();
       if (!a || !b) throw new Error("Map controls missing");
       expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);

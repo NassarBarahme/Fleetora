@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import type { SessionUser } from "@/lib/auth/session.types";
+import { signOut } from "@/tests/company-shell";
 
 const companyUser: SessionUser = {
   id: "account-reader", name: "Amina Hassan", email: "amina@example.invalid",
@@ -181,10 +182,12 @@ test("navigates between Overview and Account without duplicating the shell", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/app");
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  await sidebar.getByRole("link", { name: "Account & security", exact: true }).click();
+  // OD-220: the account link lives in the header user menu, not in the sidebar.
+  await expect(sidebar.getByRole("link", { name: "Account & security", exact: true })).toHaveCount(0);
+  await page.getByRole("banner").getByRole("button", { name: /^Account menu:/ }).click();
+  await page.getByRole("menuitem", { name: "Account & security", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Account & security", exact: true })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
-  await expect(sidebar.getByRole("link", { name: "Account & security", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Overview", exact: true })).not.toHaveAttribute("aria-current");
   await expect(page.getByRole("complementary", { name: "Workspace sidebar" })).toHaveCount(1);
   await nav.getByRole("link", { name: "Overview", exact: true }).click();
@@ -225,7 +228,7 @@ test("discards password drafts when verified identity changes and preserves logo
   await expect(page.getByRole("main").getByText("Another Reader", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Current password", { exact: true })).toHaveValue("");
   await expect(page.getByText("Amina Hassan")).toHaveCount(0);
-  await page.getByRole("button", { name: "Log out", exact: true }).filter({ visible: true }).first().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   expect(updates).toHaveLength(0);
 });

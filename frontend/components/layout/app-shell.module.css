@@ -1,5 +1,5 @@
 .headerTitle {
-  color: var(--sidebar-foreground);
+  color: var(--foreground);
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -8,21 +8,6 @@
   font-size: var(--type-base);
   font-weight: var(--weight-semibold);
   letter-spacing: -.015em;
-}
-
-.workspaceName {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  max-width: min(35vw, var(--size-workspace-name-max));
-  color: var(--sidebar-muted);
-  font-size: var(--type-xs);
-  line-height: var(--space-5);
-}
-
-@media (min-width: 640px) {
-  .workspaceName { max-width: min(24vw, var(--size-workspace-name-max)); }
 }
 
 .navigation {
@@ -185,4 +170,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sidebarItem { transition: none; }
+}
+
+@media (min-width: 1024px) {
+  .headerTitle { flex: 0 1 auto; }
 }
