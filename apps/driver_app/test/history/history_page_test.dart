@@ -7,7 +7,7 @@ import 'package:fleetora_driver/features/history/data/history.dart';
 import 'package:fleetora_driver/features/history/history_dates.dart';
 import 'package:fleetora_driver/features/tasks/task_summary.dart'
     show FilterTab;
-import 'package:fleetora_driver/features/tasks/tasks_page.dart'
+import 'package:fleetora_driver/features/search/search_scaffold.dart'
     show searchDebounce;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +42,14 @@ Future<void> refresh(WidgetTester tester) async {
         .state<RefreshIndicatorState>(find.byType(RefreshIndicator).last)
         .show(),
   );
+  await tester.pumpAndSettle();
+}
+
+/// The range chip at the end of the title row opens the range sheet.
+Future<void> pickRange(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(const Key('history.range')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('history.range.$name')));
   await tester.pumpAndSettle();
 }
 
@@ -146,12 +154,17 @@ void main() {
     late FakeBackend backend;
     setUp(() => backend = FakeBackend());
 
-    testWidgets('OD-174: three items in the bar; History opens with today\'s '
-        'range and the summary card', (tester) async {
+    testWidgets('four items in the bar; History opens with today\'s range '
+        'and the summary stats', (tester) async {
       tall(tester);
       serveDriver(backend, history: [historyJson(1)]);
       await pumpDriver(tester, backend);
-      for (final (index, label) in ['Tasks', 'History', 'Profile'].indexed) {
+      for (final (index, label) in [
+        'Home',
+        'Tasks',
+        'History',
+        'Account',
+      ].indexed) {
         expect(
           find.descendant(
             of: find.byKey(Key('shell.nav.$index')),
@@ -183,7 +196,8 @@ void main() {
       expect(figure('delivered', '2'), findsOneWidget);
       expect(figure('failed', '1'), findsOneWidget);
       expect(figure('collected', '480 ₪'), findsOneWidget);
-      expect(figure('expected', '187.50 ₪'), findsOneWidget);
+      // Three figures only: no box, no "still to collect" here.
+      expect(find.byKey(const Key('history.summary.expected')), findsNothing);
       // Zero day.
       backend.on(
         'GET /driver/summary/day',
@@ -260,12 +274,12 @@ void main() {
         [total('ALL'), total('DELIVERED'), total('FAILED_DELIVERY')],
         ['3', '1', '2'],
       );
-      await tapTab(tester, 'history.range.week');
+      await pickRange(tester, 'week');
       expect(
         historyReads(backend).last.query,
         containsPair('from', '2026-12-05'),
       );
-      await tapTab(tester, 'history.range.month');
+      await pickRange(tester, 'month');
       expect(
         historyReads(backend).last.query,
         containsPair('from', '2026-11-12'),
@@ -281,7 +295,6 @@ void main() {
       );
       expect(entry('h-0001'), findsNothing);
       expect(entry('h-0002'), findsOneWidget);
-      expect(find.text('Results: 2'), findsOneWidget);
     });
 
     testWidgets('cards: outcome badge, number, name, place, time and the COD '
@@ -300,7 +313,7 @@ void main() {
       Finder inCard(String id, Finder f) =>
           find.descendant(of: entry(id), matching: f);
       expect(inCard('h-0001', find.text('Delivered')), findsOneWidget);
-      expect(inCard('h-0001', find.text('Nablus · Rafidia')), findsOneWidget);
+      expect(inCard('h-0001', find.textContaining('Nablus')), findsOneWidget);
       expect(inCard('h-0001', find.text('10:00 AM')), findsOneWidget);
       expect(
         inCard('h-0001', find.textContaining('Collected')),
@@ -353,7 +366,7 @@ void main() {
       await openHistory(tester);
       expect(find.text('No finished tasks in this period.'), findsOneWidget);
       backend.on('GET /driver/tasks/history', serveHistory([], failPages: {1}));
-      await tapTab(tester, 'history.range.week');
+      await pickRange(tester, 'week');
       expect(find.text('Try again'), findsWidgets);
       expect(find.text('No finished tasks in this period.'), findsNothing);
       // Page 2 fails: the footer retries without replacing page 1.
@@ -364,7 +377,7 @@ void main() {
           failPages: {2},
         ),
       );
-      await tapTab(tester, 'history.range.month');
+      await pickRange(tester, 'month');
       await tester.scrollUntilVisible(
         find.byKey(const Key('history.footer.retry')),
         600,
@@ -402,7 +415,7 @@ void main() {
         held(gate, () => serveHistoryNow([historyJson(1)])),
       );
       await pumpDriver(tester, backend);
-      await tester.tap(find.byKey(const Key('shell.nav.1')));
+      await tester.tap(find.byKey(const Key('shell.nav.2')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('history.skeletons')), findsOneWidget);
@@ -411,9 +424,8 @@ void main() {
       expect(entry('h-0001'), findsOneWidget);
     });
 
-    testWidgets('search: 400 ms debounce, 2 characters, q reaches the server', (
-      tester,
-    ) async {
+    testWidgets('search: its own screen over the chosen range; 250 ms, '
+        '2 characters, q reaches the server; back keeps it', (tester) async {
       tall(tester);
       serveDriver(
         backend,
@@ -424,6 +436,7 @@ void main() {
       );
       await pumpDriver(tester, backend);
       await openHistory(tester);
+      await pickRange(tester, 'week');
       await tester.tap(find.byKey(const Key('history.searchToggle')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('history.search')), 's');
@@ -435,7 +448,7 @@ void main() {
         isEmpty,
       );
       await tester.enterText(find.byKey(const Key('history.search')), 'sami');
-      await tester.pump(const Duration(milliseconds: 399));
+      await tester.pump(const Duration(milliseconds: 249));
       expect(
         historyReads(backend).where((c) => c.query.containsKey('q')),
         isEmpty,
@@ -443,7 +456,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpAndSettle();
       expect(historyReads(backend).last.query, containsPair('q', 'sami'));
+      expect(
+        historyReads(backend).last.query,
+        containsPair('from', '2026-12-05'),
+      );
       expect(entry('h-0001'), findsNothing);
+      expect(entry('h-0002'), findsOneWidget);
+      await tester.tap(entry('h-0002'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read only: this task is finished.'), findsOneWidget);
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'sami'), findsOneWidget);
       expect(entry('h-0002'), findsOneWidget);
     });
 
@@ -454,6 +478,8 @@ void main() {
         history: [for (var i = 1; i <= 20; i++) historyJson(i)],
       );
       await pumpDriver(tester, backend);
+      await tester.tap(find.byKey(const Key('shell.nav.1')));
+      await tester.pumpAndSettle();
       // Tasks: filter and scroll.
       await tapTab(tester, 'tasks.filter.ASSIGNED');
       await tester.drag(_vertical.first, const Offset(0, -600));
@@ -464,7 +490,7 @@ void main() {
           .pixels;
       expect(tasksOffset, greaterThan(0));
       await openHistory(tester);
-      await tapTab(tester, 'history.range.week');
+      await pickRange(tester, 'week');
       await tester.drag(_vertical.first, const Offset(0, -500));
       await tester.pumpAndSettle();
       final historyOffset = tester
@@ -472,7 +498,7 @@ void main() {
           .position
           .pixels;
       final historyReadCount = historyReads(backend).length;
-      await tester.tap(find.byKey(const Key('shell.nav.0')));
+      await tester.tap(find.byKey(const Key('shell.nav.1')));
       await tester.pumpAndSettle();
       expect(
         tester.state<ScrollableState>(_vertical.first).position.pixels,

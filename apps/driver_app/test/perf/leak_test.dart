@@ -119,7 +119,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tasks.search.clear')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tasks.reload')));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await pullToRefresh(tester);
     await tester.pumpAndSettle();
     final list = find.byWidgetPredicate(
       (w) => w is Scrollable && w.axisDirection == AxisDirection.down,

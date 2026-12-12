@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/features/location/location_source.dart';
+import 'package:fleetora_driver/features/location/sharing_controller.dart';
 import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
@@ -45,12 +48,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('home.location')));
+    await tester.pumpAndSettle();
+  }
+
+  Finder pill(String text) => find.descendant(
+    of: find.byKey(const Key('home.location')),
+    matching: find.text(text),
+  );
+
   testWidgets(
-    'Tasks shows "off" with a start control; start needs the consent screen first',
+    'Home pill says "Off"; its sheet starts sharing only after the consent '
+    'screen',
     (tester) async {
       await open(tester);
-      // The strip under the app bar (OD-166).
-      expect(find.text('Location sharing off'), findsOneWidget);
+      expect(pill('Off'), findsOneWidget);
+      await openSheet(tester);
+      expect(find.byKey(const Key('home.locationSheet')), findsOneWidget);
+      // The full sentence and who sees it.
+      expect(find.text('Your location is not being sent.'), findsOneWidget);
+      expect(find.byKey(const Key('sharing.whoSees')), findsOneWidget);
       await tapKey(tester, 'sharing.start');
       for (final heading in [
         'What is collected',
@@ -70,21 +88,32 @@ void main() {
       await tapKey(tester, 'consent.accept');
       expect(harness.source.accessRequests, 1);
       expect(backend.paths, contains('POST /driver/location/sharing'));
-      expect(find.text('Location sharing on'), findsOneWidget);
       expect(find.byKey(const Key('sharing.stop')), findsOneWidget);
+      expect(pill('Live'), findsOneWidget);
     },
   );
 
-  testWidgets('stop is reachable from Tasks and from Profile', (tester) async {
+  testWidgets('stop is reachable from the Home sheet and from Account', (
+    tester,
+  ) async {
     server
       ..sharing = true
       ..sessionId = 'session-1'
       ..revision = 1;
     await open(tester);
-    expect(find.text('Location sharing on'), findsOneWidget);
-    await tester.tap(find.text('Profile').last);
+    expect(pill('Live'), findsOneWidget);
+    await openSheet(tester);
+    expect(
+      find.text(
+        'Your company admin sees your latest location while sharing is on.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    // Profile: the title and an "On" badge, from the same state.
+    await tester.tap(find.text('Account').last);
+    await tester.pumpAndSettle();
+    // Account: the title and an "On" badge, from the same state.
     expect(find.text('Location sharing'), findsOneWidget);
     expect(find.text('On'), findsOneWidget);
     await tapKey(tester, 'sharing.stop');
@@ -92,7 +121,7 @@ void main() {
       backend.paths,
       contains('DELETE /driver/location/sharing/session-1'),
     );
-    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Off'), findsWidgets);
     expect(harness.source.cancelled, isTrue);
   });
 
@@ -119,7 +148,7 @@ void main() {
   ) async {
     harness.source.access = LocationAccess.deniedForever;
     await open(tester);
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.text('Account').last);
     await tester.pumpAndSettle();
     await tapKey(tester, 'sharing.start');
     await tapKey(tester, 'consent.accept');
@@ -137,7 +166,7 @@ void main() {
   ) async {
     harness.source.access = LocationAccess.serviceDisabled;
     await open(tester);
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.text('Account').last);
     await tester.pumpAndSettle();
     await tapKey(tester, 'sharing.start');
     await tapKey(tester, 'consent.accept');
@@ -150,7 +179,7 @@ void main() {
     (tester) async {
       await open(tester, identity: me(suspended: true));
       expect(find.byKey(const Key('sharing.start')), findsNothing);
-      await tester.tap(find.text('Profile').last);
+      await tester.tap(find.text('Account').last);
       await tester.pumpAndSettle();
       expect(
         find.text(
@@ -175,58 +204,74 @@ void main() {
       overrides: harness.overrides,
     );
     expect(find.byKey(const Key('sharing.card')), findsNothing);
+    expect(find.byKey(const Key('home.location')), findsNothing);
     expect(backend.paths, isNot(contains('GET /driver/location/sharing')));
   });
 
-  group('OD-166 location strip under the app bar', () {
-    BoxDecoration stripBox(WidgetTester tester) =>
-        tester
-                .widget<Container>(
-                  find
-                      .descendant(
-                        of: find.byKey(const Key('sharing.card')),
-                        matching: find.byType(Container),
-                      )
-                      .first,
-                )
-                .decoration!
-            as BoxDecoration;
+  group('location pill on the Home header', () {
+    Color dot(WidgetTester tester, String key) =>
+        (tester.widget<Container>(find.byKey(Key(key))).decoration!
+                as BoxDecoration)
+            .color!;
 
-    testWidgets('off: neutral tint, an outlined dot and "Turn on"', (
-      tester,
-    ) async {
+    testWidgets('off: a grey dot and "Off"; 48dp to touch', (tester) async {
       await open(tester);
-      expect(stripBox(tester).color, FleetoraColors.neutral.background);
-      expect(find.text('Turn on'), findsOneWidget);
-      expect(
-        tester.getSize(find.byKey(const Key('sharing.card'))).height,
-        greaterThanOrEqualTo(40),
-      );
+      expect(dot(tester, 'home.location.off'), FleetoraColors.navyMuted);
+      expect(pill('Off'), findsOneWidget);
+      final size = tester.getSize(find.byKey(const Key('home.location')));
+      expect(size.height, greaterThanOrEqualTo(48));
     });
 
-    testWidgets('on: soft green tint, a filled dot and "Stop"', (tester) async {
+    testWidgets('on: a soft green dot and "Live", read with its meaning', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       server
         ..sharing = true
         ..sessionId = 'session-1'
         ..revision = 1;
       await open(tester);
-      expect(stripBox(tester).color, FleetoraColors.success.background);
-      final dot = tester.widget<Container>(
-        find.byKey(const Key('sharing.dot')),
-      );
+      expect(dot(tester, 'home.location.on'), FleetoraColors.success.border);
       expect(
-        (dot.decoration! as BoxDecoration).color,
-        FleetoraColors.success.foreground,
+        tester.getSemantics(find.byKey(const Key('home.location'))).label,
+        'Location sharing: Live',
       );
-      expect(find.text('Stop'), findsOneWidget);
-      // Named by the full action for TalkBack.
-      expect(find.bySemanticsLabel('Stop sharing location'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('lost: a cloud-off icon; sharing stays on', (tester) async {
+      server
+        ..sharing = true
+        ..sessionId = 'session-1'
+        ..revision = 1;
+      await open(tester);
+      server.pointResponse = (_) => throw DioException(
+        requestOptions: RequestOptions(),
+        type: DioExceptionType.connectionError,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const Key('home.location'))),
+      );
+      await tester.runAsync(() async {
+        harness.source.emit(harness.fixNow(speed: 5));
+        await Future<void>.delayed(Duration.zero);
+        await container.read(sharingProvider.notifier).tick();
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home.location.lost')), findsOneWidget);
+      expect(pill('Live'), findsOneWidget);
+      await openSheet(tester);
+      expect(find.byKey(const Key('sharing.message')), findsOneWidget);
     });
 
     testWidgets('a suspended driver gets no start control', (tester) async {
       await open(tester, identity: me(suspended: true));
-      expect(find.text('Location sharing off'), findsOneWidget);
-      expect(find.byKey(const Key('sharing.start')), findsNothing);
+      expect(pill('Off'), findsOneWidget);
+      await openSheet(tester);
+      final start = tester.widget<FleetoraButton>(
+        find.byKey(const Key('sharing.start')),
+      );
+      expect(start.onPressed, isNull);
     });
   });
 
@@ -241,12 +286,9 @@ void main() {
         addTearDown(tester.view.reset);
         await open(tester, locale: Locale(code));
         expect(tester.takeException(), isNull);
-        expect(
-          find.text(
-            code == 'ar' ? 'مشاركة الموقع متوقفة' : 'Location sharing off',
-          ),
-          findsOneWidget,
-        );
+        expect(pill(code == 'ar' ? 'متوقف' : 'Off'), findsOneWidget);
+        await openSheet(tester);
+        expect(tester.takeException(), isNull);
         if (code == 'ar') {
           expect(
             Directionality.of(
@@ -255,7 +297,9 @@ void main() {
             TextDirection.rtl,
           );
         }
-        await tester.tap(find.byKey(const Key('shell.nav.2')));
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('shell.nav.3')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tapKey(tester, 'sharing.start');

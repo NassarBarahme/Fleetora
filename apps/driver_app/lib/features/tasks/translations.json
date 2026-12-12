@@ -482,5 +482,29 @@
   "cod_disabledNotice": {
     "en": "Cash collection isn't enabled right now. Contact your company.",
     "ar": "تحصيل المبلغ غير مفعّل حالياً. تواصل مع الشركة."
+  },
+  "search_noResults": {
+    "en": "No results for “QUERY”",
+    "ar": "لا نتائج لـ «QUERY»"
+  },
+  "details_waze": {
+    "en": "Open in Waze",
+    "ar": "فتح في Waze"
+  },
+  "details_whatsApp": {
+    "en": "Message PHONE on WhatsApp",
+    "ar": "مراسلة PHONE على واتساب"
+  },
+  "details_whatsAppRecipient": {
+    "en": "Message the recipient on WhatsApp",
+    "ar": "مراسلة المستلم على واتساب"
+  },
+  "details_whatsAppFailed": {
+    "en": "WhatsApp couldn't be opened on this phone.",
+    "ar": "تعذّر فتح واتساب على هذا الهاتف."
+  },
+  "details_proofSection": {
+    "en": "Proof",
+    "ar": "التوثيق"
   }
 }

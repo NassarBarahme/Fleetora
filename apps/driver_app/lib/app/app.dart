@@ -14,12 +14,16 @@ import '../features/app_config/app_config.dart';
 import '../features/custody/receive_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/history/data/history.dart';
+import '../features/history/history_controller.dart' show HistoryRange;
 import '../features/history/history_details_page.dart';
 import '../features/history/history_page.dart';
+import '../features/history/history_search_page.dart';
+import '../features/home/home_page.dart';
 import '../features/location/sharing_controller.dart';
 import '../features/profile/profile_page.dart';
 import '../features/tasks/data/tasks_repository.dart';
 import '../features/tasks/task_details_page.dart';
+import '../features/tasks/task_search_page.dart';
 import '../features/tasks/tasks_page.dart';
 import 'driver_shell.dart';
 import 'localization/copy.dart';
@@ -45,18 +49,22 @@ String? sessionRedirect(
       path == '/session' ||
       path == '/offboarded' ||
       path == '/') {
-    return '/tasks';
+    return '/home';
   }
   return null;
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // The app's root navigator: full-screen routes (search) sit above the
+  // bottom bar.
+  final rootNavigator = GlobalKey<NavigatorState>();
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionProvider, (_, _) => changes.value++);
   final place = ref.read(returnPlaceProvider);
   late final GoRouter router;
   router = GoRouter(
-    initialLocation: '/tasks',
+    navigatorKey: rootNavigator,
+    initialLocation: '/home',
     refreshListenable: changes,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
@@ -76,7 +84,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
         return target;
       }
-      if (target == '/tasks' && _publicPaths.contains(path)) {
+      if (target == '/home' && _publicPaths.contains(path)) {
         final back = place.take(identity.id);
         place.signedIn(identity.id);
         return back ?? target;
@@ -95,12 +103,50 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => DriverShell(navigationShell: shell),
         branches: [
+          // Owner redesign task: Home first; its details and Receive stay
+          // inside the Home tab.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home',
+                builder: (_, _) => const HomePage(),
+                routes: [
+                  GoRoute(
+                    path: 'receive',
+                    builder: (_, state) => ReceivePage(
+                      initialNumber: state.uri.queryParameters['number'],
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) =>
+                        TaskDetailsPage(id: state.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/tasks',
                 builder: (_, _) => const TasksPage(),
                 routes: [
+                  // Full screen over the bottom bar; its results open details
+                  // above it, so back returns to the same search.
+                  GoRoute(
+                    path: 'search',
+                    parentNavigatorKey: rootNavigator,
+                    builder: (_, _) => const TaskSearchPage(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        parentNavigatorKey: rootNavigator,
+                        builder: (_, state) =>
+                            TaskDetailsPage(id: state.pathParameters['id']!),
+                      ),
+                    ],
+                  ),
                   // Before ':id', which would otherwise match "receive".
                   GoRoute(
                     path: 'receive',
@@ -124,6 +170,30 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/history',
                 builder: (_, _) => const HistoryPage(),
                 routes: [
+                  GoRoute(
+                    path: 'search',
+                    parentNavigatorKey: rootNavigator,
+                    builder: (_, state) {
+                      final range = state.extra;
+                      return HistorySearchPage(
+                        range: range is HistoryRange
+                            ? range
+                            : HistoryRange.today,
+                      );
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'entry',
+                        parentNavigatorKey: rootNavigator,
+                        builder: (_, state) {
+                          final extra = state.extra;
+                          return HistoryDetailsPage(
+                            item: extra is HistoryItem ? extra : null,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     path: 'entry',
                     builder: (_, state) {

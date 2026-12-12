@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/a11y_walk.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import '../tasks/task_details_test.dart' show overrides;
 
@@ -63,6 +64,7 @@ final _list = find.byWidgetPredicate(
 );
 
 Future<void> _openDetails(WidgetTester tester) async {
+  await openTasksTab(tester);
   await tester.scrollUntilVisible(
     find.byKey(const ValueKey('task.p-0007')),
     200,
@@ -109,6 +111,8 @@ void main() {
           ),
         );
         await _signedIn(tester, backend, locale);
+        await expectAccessible(tester, 'home');
+        await openTasksTab(tester);
         await expectAccessible(tester, 'tasks');
         final labels = _labels(tester).toList();
         // Tracking number digit by digit; amounts with the currency's name;
@@ -184,7 +188,10 @@ void main() {
         await expectAccessible(tester, 'COD dialog', dialog: true);
         // OD-228 (DRIVER_BACKLOG 21): the amount is read with the
         // currency's name, never its sign.
-        expect(_labels(tester), contains(contains(ar ? '117 شيكل' : '117 shekels')));
+        expect(
+          _labels(tester),
+          contains(contains(ar ? '117 شيكل' : '117 shekels')),
+        );
         expect(_labels(tester), isNot(contains(contains('₪'))));
         await tester.tap(find.text(ar ? 'إلغاء' : 'Cancel'));
         await tester.pumpAndSettle();
@@ -232,7 +239,7 @@ void main() {
 
         await tester.tap(find.byType(BackButtonIcon));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(ar ? 'الملف الشخصي' : 'Profile'));
+        await tester.tap(find.text(ar ? 'حسابي' : 'Account'));
         await tester.pumpAndSettle();
         await expectAccessible(tester, 'profile');
         semantics.dispose();
@@ -277,7 +284,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButtonIcon));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(ar ? 'الملف الشخصي' : 'Profile'));
+        await tester.tap(find.text(ar ? 'حسابي' : 'Account'));
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.byKey(const Key('sharing.start')),
@@ -302,7 +309,8 @@ void main() {
     final pending = Completer<ResponseBody>();
     backend.on(
       'GET /driver/tasks',
-      (call) => call.query['pageSize'] == '1'
+      (call) =>
+          call.query['pageSize'] == '1' || call.query.containsKey('status')
           ? pageResponse(const [], 1, 1)
           : pending.future,
     );
@@ -315,8 +323,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    // OD-166: static skeleton cards, never a spinner.
-    expect(find.byKey(const Key('tasks.skeletons')), findsOneWidget);
+    // Static skeletons on Home, never a spinner.
+    expect(find.byKey(const Key('home.skeletons')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     pending.complete(pageResponse(const [], 1, 25));
     await tester.pumpAndSettle();

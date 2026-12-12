@@ -661,3 +661,43 @@ API: [DRIVER_API_V1.md](DRIVER_API_V1.md) §10. The company switch is off by def
 5. Deny the camera: "لم يُسمح باستخدام الكاميرا" with "فتح الإعدادات". Deny with "don't ask again": the blocked state.
 6. Take a photo, leave the app for more than a minute and come back: the photo is removed with a notice. Check the gallery and the Files app: no delivery photo is there.
 7. Repeat in English, at 200% text and with TalkBack. On a release or profile build, screenshots of the camera are blocked (FLAG_SECURE).
+
+## Calm redesign and search (`feature/driver-app-redesign-v2`, OD-244)
+
+Install the dev debug APK on the phone (Arabic first, then English in حسابي → اللغة). Use a driver with at least one task out for delivery, a few assigned tasks, one COD parcel and parcels waiting for receipt.
+
+### A. Home (الرئيسية)
+
+1. The app opens on Home. One navy header: initials, "صباح الخير، <الاسم الأول>" before 12:00 (Hebron) and "مساء الخير" after, the location pill at the end ("مباشر" with a green dot when sharing, "متوقف" with a grey dot when off, a small cloud icon when points cannot reach the server).
+2. Row 2: "اليوم" with "N من M تم", the amber bar, and "محصّل … · متبقٍ …" only when there is COD.
+3. The white current-task card overlaps the header: the task out for delivery (else the first assigned one, labeled "الطرد التالي"), name, address, the COD amount, Call, WhatsApp and Open in maps, then "تأكيد التسليم" (or "بدء التوصيل") and "تسجيل تعذر التسليم". Each runs the same dialogs as Task details (COD dialog, proof screen, custody dialog).
+4. Tap the pill: the sheet explains sharing and who sees it; start asks for consent first; stop works.
+5. "التالية" shows up to 4 rows; "عرض الكل" opens المهام. The "استلام الطرود" tile shows the waiting count and opens Receive parcels; it is absent when nothing waits.
+6. A driver with no task sees one icon, "ما في طرود مسندة إلك حالياً", a hint and Refresh.
+
+### B. Bottom bar and back
+
+1. Four items: الرئيسية, المهام, السجل, حسابي. The selected one has a filled icon, a navy label and a thin amber bar on its top edge.
+2. Scroll a tab, switch away and back: the position and filter are kept.
+3. On another tab, Android back goes to Home; on Home, back leaves the app.
+
+### C. Search with the keyboard open (the reported bug)
+
+1. المهام → the search icon opens a full screen with one field, focused, keyboard up.
+2. Type two letters of a recipient's name: rows appear above the keyboard while it stays open (one letter shows the "two characters" hint).
+3. The keyboard's search key hides the keyboard and keeps the results; dragging the list also hides it.
+4. Open a result, press back: the same text and results are still there.
+5. A text with no match shows "لا نتائج لـ «…»".
+
+### D. Details
+
+1. Header block: status as a dot and text, the priority chip only for عاجلة/عالية, the full tracking number (long press selects it, the copy button copies it), the name in large type.
+2. المستلم: Call and WhatsApp per phone (WhatsApp only for 059/056 and other 05x mobiles). العنوان: "فتح في الخرائط" and "فتح في Waze". التحصيل, ملاحظات, التوثيق when present, and the action bar as before.
+
+### E. History, Receive, Account, offline
+
+1. السجل: the period chip at the end of the title row opens a sheet (اليوم, 7 أيام, 30 يوم); one status control (الكل, تم التسليم, تعذّر) with the server totals; three figures at the top; rows grouped under اليوم, أمس and dates; the search icon opens the full-screen search.
+2. Receive parcels: the same flow, rows in one white surface.
+3. حسابي: initials, name, phone, status in words, the location control, language, version and log out.
+4. Turn on airplane mode: a slim message appears under the header after about 2 s; pull to refresh retries; it disappears when the connection is back.
+5. System font size at maximum: nothing is cut on Home, المهام, the search, details, السجل and حسابي.

@@ -3,11 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/localization/copy.dart';
-import '../../core/widgets/a11y.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/widgets/offline_strip.dart';
+import '../../core/widgets/surfaces.dart';
 import '../tasks/task_details_page.dart'
-    show DetailField, TrackingBar, statusKey;
+    show
+        DetailField,
+        DetailSection,
+        SurfaceRow,
+        TrackingNumberLine,
+        infoRows,
+        statusKey;
 import 'data/history.dart';
 
 const _knownReasons = {
@@ -23,10 +30,9 @@ const _knownReasons = {
 };
 
 /// Read-only details of one finished task (OD-175), in the Task details
-/// layout (DESIGN_SYSTEM_MOBILE.md §13.4) without the action bar, the
-/// phone, the street, the landmark or the map: the history never has them
-/// (DRIVER_API_V1 §9.1). Shows only what the list entry carried; nothing
-/// is fetched or stored.
+/// layout without the action bar, the phone, the street, the landmark or
+/// the map: the history never has them (DRIVER_API_V1 §9.1). Shows only
+/// what the list entry carried; nothing is fetched or stored.
 class HistoryDetailsPage extends StatelessWidget {
   const HistoryDetailsPage({super.key, required this.item});
 
@@ -37,22 +43,25 @@ class HistoryDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = this.item;
-    final tracking = item?.trackingNumber;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.tr('details_title')),
-        bottom: tracking == null ? null : TrackingBar(tracking: tracking),
+      appBar: LightAppBar(title: context.tr('details_title')),
+      body: Column(
+        children: [
+          const OfflineStrip(),
+          Expanded(
+            child: item == null
+                ? EmptyState(
+                    key: const Key('historyDetails.missing'),
+                    title: context.tr('history_notAvailable'),
+                    action: StateAction(
+                      label: context.tr('history_back'),
+                      onPressed: () => context.go('/history'),
+                    ),
+                  )
+                : _Body(item: item),
+          ),
+        ],
       ),
-      body: item == null
-          ? EmptyState(
-              key: const Key('historyDetails.missing'),
-              title: context.tr('history_notAvailable'),
-              action: StateAction(
-                label: context.tr('history_back'),
-                onPressed: () => context.go('/history'),
-              ),
-            )
-          : _Body(item: item),
     );
   }
 }
@@ -69,116 +78,121 @@ class _Body extends StatelessWidget {
     );
     final reason = item.failureReason;
     final collected = item.collectedAmount;
-    const gap = SizedBox(height: Gaps.cards);
+    final tracking = item.trackingNumber;
+    final noPlace =
+        (item.destinationLocality ?? '').isEmpty &&
+        (item.destinationArea ?? '').isEmpty;
     return ListView(
       key: const Key('historyDetails.body'),
-      padding: const EdgeInsets.all(Gaps.screen),
+      padding: const EdgeInsets.fromLTRB(Gaps.screen, 16, Gaps.screen, 24),
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: NamedBadge(
-            kind: BadgeKind.outcome,
+          child: StatusLine(
             status: item.status.wire,
+            semanticsKey: 'a11y_outcome',
             label: context.tr(statusKey(item.status.wire)),
           ),
         ),
-        const SizedBox(height: 8),
+        if (tracking != null) TrackingNumberLine(tracking: tracking),
+        Semantics(
+          header: true,
+          child: Text(
+            item.recipientName ?? '—',
+            key: const Key('historyDetails.recipientName'),
+            style: text.headlineSmall?.copyWith(color: FleetoraColors.navy),
+          ),
+        ),
+        const SizedBox(height: 4),
         Text(
           '${context.tr('history_finishedAt')}: '
           '${formatDateTime(item.finalizedAt, context.localeName)}',
           key: const Key('historyDetails.finishedAt'),
-          style: muted,
+          style: muted?.copyWith(fontFeatures: tabular),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         NoticeBox(
           message: context.tr('history_readOnly'),
           icon: Icons.lock_outlined,
         ),
-        const SizedBox(height: 16),
-        SectionCard(
-          label: context.tr('details_recipient'),
-          children: [
-            Text(
-              item.recipientName ?? '—',
-              key: const Key('historyDetails.recipientName'),
-              style: text.titleSmall?.copyWith(color: FleetoraColors.navy),
-            ),
-          ],
-        ),
-        gap,
-        SectionCard(
-          label: context.tr('details_address'),
-          children: [
-            DetailField(
-              label: context.tr('details_locality'),
-              value: item.destinationLocality,
-            ),
-            DetailField(
-              label: context.tr('details_area'),
-              value: item.destinationArea,
-            ),
-            if ((item.destinationLocality ?? '').isEmpty &&
-                (item.destinationArea ?? '').isEmpty)
-              const Text('—'),
-          ],
-        ),
-        gap,
-        SectionCard(
-          label: context.tr('tasks_cod'),
-          children: [
-            if (item.isCod) ...[
-              _MoneyField(
-                fieldKey: const Key('historyDetails.toCollect'),
-                label: context.tr('history_toCollect'),
-                amount: item.amountToCollect,
-                currency: item.currency,
-              ),
-              if (collected != null) ...[
-                _MoneyField(
-                  fieldKey: const Key('historyDetails.collected'),
-                  label: context.tr('history_collectedAmount'),
-                  amount: collected,
-                  currency: item.currency,
-                ),
-                if (item.collectionMethod == 'CASH')
-                  DetailField(
-                    label: context.tr('details_codMethod'),
-                    value: context.tr('details_cash'),
+        DetailSection(
+          title: context.tr('details_address'),
+          children: noPlace
+              ? const [SurfaceRow(child: Text('—'))]
+              : infoRows([
+                  (
+                    context.tr('details_locality'),
+                    item.destinationLocality,
+                    false,
                   ),
-              ] else
-                Text(
-                  context.tr('history_notCollected'),
-                  key: const Key('historyDetails.notCollected'),
-                  style: text.bodyMedium?.copyWith(
-                    color: FleetoraColors.mutedForeground,
-                  ),
-                ),
-            ] else
-              Text(
-                context.tr('tasks_noCod'),
-                key: const Key('historyDetails.noCod'),
-                style: text.bodyMedium?.copyWith(
-                  color: FleetoraColors.mutedForeground,
-                ),
+                  (context.tr('details_area'), item.destinationArea, false),
+                ]),
+        ),
+        DetailSection(
+          title: context.tr('tasks_cod'),
+          children: [
+            SurfaceRow(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (item.isCod) ...[
+                    _MoneyField(
+                      fieldKey: const Key('historyDetails.toCollect'),
+                      label: context.tr('history_toCollect'),
+                      amount: item.amountToCollect,
+                      currency: item.currency,
+                    ),
+                    if (collected != null) ...[
+                      _MoneyField(
+                        fieldKey: const Key('historyDetails.collected'),
+                        label: context.tr('history_collectedAmount'),
+                        amount: collected,
+                        currency: item.currency,
+                      ),
+                      if (item.collectionMethod == 'CASH')
+                        DetailField(
+                          label: context.tr('details_codMethod'),
+                          value: context.tr('details_cash'),
+                          last: true,
+                        ),
+                    ] else
+                      Text(
+                        context.tr('history_notCollected'),
+                        key: const Key('historyDetails.notCollected'),
+                        style: text.bodyMedium?.copyWith(
+                          color: FleetoraColors.mutedForeground,
+                        ),
+                      ),
+                  ] else
+                    Text(
+                      context.tr('tasks_noCod'),
+                      key: const Key('historyDetails.noCod'),
+                      style: text.bodyMedium?.copyWith(
+                        color: FleetoraColors.mutedForeground,
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
-        if (reason != null) ...[
-          gap,
-          SectionCard(
-            label: context.tr('history_outcome'),
+        if (reason != null)
+          DetailSection(
+            title: context.tr('history_outcome'),
             children: [
-              DetailField(
-                label: context.tr('history_reason'),
-                value: context.tr(
-                  _knownReasons.contains(reason)
-                      ? 'reason_$reason'
-                      : 'reason_unknown',
+              SurfaceRow(
+                child: DetailField(
+                  label: context.tr('history_reason'),
+                  value: context.tr(
+                    _knownReasons.contains(reason)
+                        ? 'reason_$reason'
+                        : 'reason_unknown',
+                  ),
+                  last: true,
                 ),
               ),
             ],
           ),
-        ],
       ],
     );
   }
@@ -216,7 +230,7 @@ class _MoneyField extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
               color: FleetoraColors.navy,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              fontFeatures: tabular,
             ),
           ),
         ],

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import 'task_actions_test.dart' show body, confirmDialog, detail, dialogButton, writes;
 import 'task_details_test.dart' show openDetails, overrides;
@@ -226,6 +227,7 @@ void main() {
         ..on('GET /driver/tasks', serveTasks([taskJson(7, status: 'OUT_FOR_DELIVERY', amount: '12.50')]))
         ..on('GET $_path', (_) => ok(codDetail('12.50')));
       await pumpApp(tester, backend, MemoryTokens(Tokens.fromJson(tokenPair('1'))), overrides: overrides);
+      await openTasksTab(tester);
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
       expect(find.byType(ActionBar), findsNothing);

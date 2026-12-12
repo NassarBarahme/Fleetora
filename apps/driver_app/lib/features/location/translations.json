@@ -174,5 +174,9 @@
   "sharing_startButton": {
     "en": "Start sharing",
     "ar": "تشغيل المشاركة"
+  },
+  "sharing_whoSees": {
+    "en": "When sharing is on, your company admin sees your latest location.",
+    "ar": "عند تشغيل المشاركة يرى مدير شركتك آخر موقع لك."
   }
 }

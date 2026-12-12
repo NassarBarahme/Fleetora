@@ -1,5 +1,6 @@
 import 'package:fleetora_core/fleetora_core.dart';
-import 'package:fleetora_driver/features/tasks/tasks_page.dart';
+import 'package:fleetora_driver/features/search/search_scaffold.dart';
+import 'package:fleetora_driver/features/tasks/task_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -80,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     var cardBuilds = 0;
     debugOnRebuildDirtyWidget = (element, _) {
-      if (element.widget is TaskCard) cardBuilds++;
+      if (element.widget is TaskRow) cardBuilds++;
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
     final field = tester.widget<TextField>(
@@ -95,6 +96,6 @@ void main() {
     await tester.enterText(find.byKey(const Key('tasks.search')), 'Street 20');
     await tester.pump(searchDebounce);
     await tester.pumpAndSettle();
-    expect(find.byType(TaskCard), findsOneWidget);
+    expect(find.byType(TaskRow), findsOneWidget);
   });
 }

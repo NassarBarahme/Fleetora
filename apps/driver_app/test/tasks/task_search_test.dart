@@ -104,11 +104,11 @@ void main() {
     });
   });
 
-  group('Tasks screen search (server, OD-176)', () {
+  group('Tasks search screen (server q, owner redesign task)', () {
     late FakeBackend backend;
     setUp(() => backend = FakeBackend());
 
-    /// A tall phone, so every card the search keeps is built at once.
+    /// A tall phone, so every row the search keeps is built at once.
     void tall(WidgetTester tester) {
       tester.view.physicalSize = const Size(1080, 4800);
       tester.view.devicePixelRatio = 3;
@@ -123,50 +123,42 @@ void main() {
       ]),
     );
 
-    testWidgets('OD-166: the field is hidden until Search opens it; a closed '
-        'search keeps its query as a removable chip', (tester) async {
+    testWidgets('Search opens its own full-screen route: back arrow, one '
+        'autofocused field with the hint; back returns to Tasks', (
+      tester,
+    ) async {
       tall(tester);
       twoTasks();
       await signedIn(tester, backend);
-      expect(find.byKey(search), findsNothing);
       final toggle = find.byKey(const Key('tasks.searchToggle'));
       expect(tester.widget<IconButton>(toggle).tooltip, 'Search tasks');
+      // The old inline field and its chip are gone.
+      expect(find.byKey(search), findsNothing);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.byKey(search), findsOneWidget);
       expect(tester.widget<TextField>(find.byKey(search)).autofocus, isTrue);
-      expect(
-        tester.getSize(find.byKey(search)).height,
-        greaterThanOrEqualTo(44),
-      );
-      // The placeholder names the phone suffix (OD-176).
+      expect(find.byType(BackButton), findsOneWidget);
       expect(
         find.text('Name, tracking number or last phone digits'),
         findsOneWidget,
       );
-      await type(tester, 'Rana');
-      expect(card('p-0002'), findsNothing);
-      expect(tester.widget<IconButton>(toggle).tooltip, 'Close search');
-      await tester.tap(toggle);
+      // Full screen: the bottom bar is covered.
+      expect(find.byKey(const Key('shell.nav')).hitTestable(), findsNothing);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byKey(search), findsNothing);
-      expect(find.text('Search: Rana'), findsOneWidget);
-      expect(card('p-0002'), findsNothing);
-      // The result count is the server's total for the search.
-      expect(find.text('Results: 1'), findsOneWidget);
-      await tester.tap(find.byTooltip('Remove search'));
-      await tester.pumpAndSettle();
+      expect(card('p-0001'), findsOneWidget);
       expect(find.byKey(const Key('tasks.search.chip')), findsNothing);
-      expect(card('p-0002'), findsOneWidget);
-      expect(find.byKey(const Key('tasks.results')), findsNothing);
     });
 
-    testWidgets('searches on the server 400 ms after the last keystroke, '
+    testWidgets('results follow the typing: 250 ms after the last keystroke, '
         'from 2 characters, with a hint below 2', (tester) async {
       tall(tester);
       twoTasks();
       await signedIn(tester, backend);
       await openSearch(tester);
+      expect(searchDebounce, const Duration(milliseconds: 250));
       await tester.enterText(find.byKey(search), 'r');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
@@ -175,31 +167,22 @@ void main() {
         find.text('Type at least 2 characters to search.'),
         findsOneWidget,
       );
-      expect(card('p-0002'), findsOneWidget);
       await tester.enterText(find.byKey(search), 'ra');
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.enterText(find.byKey(search), 'ran');
-      await tester.pump(const Duration(milliseconds: 399));
+      await tester.pump(const Duration(milliseconds: 249));
       expect(searchReads(backend), isEmpty);
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpAndSettle();
-      // One list read for the last text only (the 'ra' timer was replaced).
-      expect(
-        [
-          for (final c in searchReads(backend))
-            if (c.query['pageSize'] == '25') c.query['q'],
-        ],
-        ['ran'],
-      );
+      // One read for the last text only (the 'ra' timer was replaced).
+      expect([for (final c in searchReads(backend)) c.query['q']], ['ran']);
       expect(find.byKey(const Key('tasks.search.min')), findsNothing);
       expect(card('p-0001'), findsOneWidget);
       expect(card('p-0002'), findsNothing);
-      // The old loaded-tasks-only note is gone.
-      expect(find.text('Search covers loaded tasks only.'), findsNothing);
     });
 
-    testWidgets('a newer query cancels the older request; skeletons while '
-        'it loads', (tester) async {
+    testWidgets('a newer query cancels the older request; skeleton rows '
+        'while it loads', (tester) async {
       tall(tester);
       final pending = <Completer<void>>[];
       final serve = serveTasks([
@@ -207,7 +190,7 @@ void main() {
         taskJson(2, recipientName: 'Sami Khalil'),
       ]);
       backend.on('GET /driver/tasks', (call) async {
-        if (call.query['q'] == 'rana' && call.query['pageSize'] == '25') {
+        if (call.query['q'] == 'rana') {
           final gate = Completer<void>();
           pending.add(gate);
           await gate.future;
@@ -218,15 +201,11 @@ void main() {
       await openSearch(tester);
       await tester.enterText(find.byKey(search), 'rana');
       await tester.pump(searchDebounce);
-      // Let the request reach the fake server (interceptors are async).
       for (var i = 0; i < 20 && searchReads(backend, 'rana').isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 10));
       }
       expect(find.byKey(const Key('tasks.skeletons')), findsOneWidget);
-      final first = searchReads(
-        backend,
-        'rana',
-      ).firstWhere((c) => c.query['pageSize'] == '25');
+      final first = searchReads(backend, 'rana').first;
       await tester.enterText(find.byKey(search), 'sami');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
@@ -241,39 +220,31 @@ void main() {
       expect(card('p-0001'), findsNothing);
     });
 
-    testWidgets('the tab counts and Results come from the server for the '
-        'search', (tester) async {
+    testWidgets('the keyboard search key hides the keyboard and keeps the '
+        'results; a result opens details and back keeps the search', (
+      tester,
+    ) async {
       tall(tester);
+      twoTasks();
       backend.on(
-        'GET /driver/tasks',
-        serveTasks([
-          taskJson(1, recipientName: 'Nour A'),
-          taskJson(2, status: 'OUT_FOR_DELIVERY', recipientName: 'Nour B'),
-          taskJson(3, recipientName: 'Rami'),
-        ]),
+        'GET /driver/parcels/p-0002',
+        (_) => ok(
+          parcelJson(2, status: 'ASSIGNED', latitude: null, longitude: null),
+        ),
       );
       await signedIn(tester, backend);
-      Text count(String key) =>
-          tester.widget<Text>(find.byKey(Key('tasks.summary.$key')));
-      expect(count('ALL').data, '3');
-      await type(tester, 'nour');
-      expect(count('ALL').data, '2');
-      expect(count('ASSIGNED').data, '1');
-      expect(count('OUT_FOR_DELIVERY').data, '1');
-      // Every count read carried the query.
-      final countReads = [
-        for (final c in backend.calls)
-          if (c.path == '/driver/tasks' && c.query['pageSize'] == '1') c,
-      ];
-      expect(countReads.where((c) => c.query['q'] == 'nour'), hasLength(4));
-      final tab = find.byKey(const Key('tasks.filter.OUT_FOR_DELIVERY'));
-      await tester.ensureVisible(tab);
+      await type(tester, 'sami');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      await tester.tap(tab);
-      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'sami'), findsOneWidget);
       expect(card('p-0002'), findsOneWidget);
-      expect(card('p-0001'), findsNothing);
-      expect(find.text('Results: 1'), findsOneWidget);
+      await tester.tap(card('p-0002'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('details.recipientName')), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'sami'), findsOneWidget);
+      expect(card('p-0002'), findsOneWidget);
     });
 
     testWidgets('pages of a search load the server\'s next page of matches', (
@@ -285,7 +256,6 @@ void main() {
       );
       await signedIn(tester, backend);
       await type(tester, 'Recipient');
-      expect(find.text('Results: 30'), findsOneWidget);
       await tester.scrollUntilVisible(
         card('p-0030'),
         400,
@@ -302,41 +272,26 @@ void main() {
       );
     });
 
-    for (final (code, empty, clear) in [
-      ('en', 'No tasks match your search.', 'Clear search'),
-      ('ar', 'لا توجد مهام تطابق البحث.', 'مسح البحث'),
+    for (final (code, empty) in [
+      ('en', 'No results for “zzz”'),
+      ('ar', 'لا نتائج لـ «zzz»'),
     ]) {
-      testWidgets('$code: no match shows the empty state; Clear restores', (
-        tester,
-      ) async {
+      testWidgets('$code: no match says so with the text; Clear empties the '
+          'field', (tester) async {
         tall(tester);
         backend.on('GET /driver/tasks', serveTasks([taskJson(1)]));
         await signedIn(tester, backend, locale: Locale(code));
         await type(tester, 'zzz');
         expect(find.text(empty), findsOneWidget);
         expect(card('p-0001'), findsNothing);
-        expect(find.widgetWithText(TextField, 'zzz'), findsOneWidget);
-        await tester.tap(find.text(clear));
+        final clear = find.byKey(const Key('tasks.search.clear'));
+        expect(tester.getSize(clear).height, greaterThanOrEqualTo(48));
+        await tester.tap(clear);
         await tester.pumpAndSettle();
-        expect(card('p-0001'), findsOneWidget);
         expect(find.widgetWithText(TextField, 'zzz'), findsNothing);
+        expect(find.text(empty), findsNothing);
       });
     }
-
-    testWidgets('the field has a clear button of at least 48dp', (
-      tester,
-    ) async {
-      tall(tester);
-      backend.on('GET /driver/tasks', serveTasks([taskJson(1), taskJson(2)]));
-      await signedIn(tester, backend);
-      expect(find.byKey(const Key('tasks.search.clear')), findsNothing);
-      await type(tester, '0001');
-      final clear = find.byKey(const Key('tasks.search.clear'));
-      expect(tester.getSize(clear).height, greaterThanOrEqualTo(48));
-      await tester.tap(clear);
-      await tester.pumpAndSettle();
-      expect(card('p-0002'), findsOneWidget);
-    });
 
     testWidgets('a failed search is the Error state, not "no match"', (
       tester,
@@ -349,27 +304,8 @@ void main() {
       );
       await signedIn(tester, backend);
       await type(tester, 'rana');
-      expect(find.text('No tasks match your search.'), findsNothing);
+      expect(find.textContaining('No results'), findsNothing);
       expect(find.text('Try again'), findsWidgets);
-    });
-
-    testWidgets('a pull-to-refresh keeps the query applied', (tester) async {
-      tall(tester);
-      twoTasks();
-      await signedIn(tester, backend);
-      await type(tester, 'sami');
-      final reads = searchReads(
-        backend,
-        'sami',
-      ).where((c) => c.query['pageSize'] == '25').length;
-      await tester.tap(find.byKey(const Key('tasks.reload')));
-      await tester.pumpAndSettle();
-      expect(
-        searchReads(backend, 'sami').where((c) => c.query['pageSize'] == '25'),
-        hasLength(reads + 1),
-      );
-      expect(card('p-0001'), findsNothing);
-      expect(card('p-0002'), findsOneWidget);
     });
   });
 }

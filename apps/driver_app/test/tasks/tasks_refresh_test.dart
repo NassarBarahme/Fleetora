@@ -30,8 +30,11 @@ Future<void> foreground(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Page 1 of the All list (Tasks shares it with Home).
 int firstPageReads(FakeBackend backend) =>
-    taskCalls(backend).where((c) => c.query['page'] == '1').length;
+    taskCalls(backend)
+        .where((c) => c.query['page'] == '1' && !c.query.containsKey('status'))
+        .length;
 
 void main() {
   late FakeBackend backend;
@@ -57,7 +60,6 @@ void main() {
     clock.first = DateTime.utc(2026, 12, 8, 10, 1, 1);
     await foreground(tester);
     expect(firstPageReads(backend), 2);
-    expect(find.text('Last updated: 12:01 PM'), findsOneWidget);
     // The reload reset the clock: an immediate second return does nothing.
     await background(tester);
     await foreground(tester);
