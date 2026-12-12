@@ -75,7 +75,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('selecting a tab filters as before and shows the result count', (
+  testWidgets('selecting a tab filters as before; the count is in the tab', (
     tester,
   ) async {
     backend.on('GET /driver/tasks', serveTasks(mixed()));
@@ -90,8 +90,8 @@ void main() {
     });
     expect(find.byKey(const ValueKey('task.p-0028')), findsOneWidget);
     expect(find.byKey(const ValueKey('task.p-0001')), findsNothing);
-    // Filtered: the server's total for the filter, at the end of the meta line.
-    expect(find.text('Results: 3'), findsOneWidget);
+    // Filtered: the server's total sits in the selected tab.
+    expect(countText(tester, 'OUT_FOR_DELIVERY'), '3');
     await tester.tap(tab('ALL'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task.p-0001')), findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
     backend.on('GET /driver/tasks', (call) => serveTasks(tasks)(call));
     await signedIn(tester, backend);
     tasks.add(taskJson(40, status: 'FAILED_DELIVERY'));
-    await tester.tap(find.byKey(const Key('tasks.reload')));
+    await pullToRefresh(tester);
     await tester.pumpAndSettle();
     expect(countText(tester, 'FAILED_DELIVERY'), '2');
     expect(countText(tester, 'ALL'), '32');

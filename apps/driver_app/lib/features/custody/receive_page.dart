@@ -9,6 +9,8 @@ import '../../core/errors/failure_message.dart';
 import '../../core/session/driver_session.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/widgets/offline_strip.dart';
+import '../../core/widgets/surfaces.dart';
 import '../tasks/parcel_number.dart';
 import '../tasks/task_summary.dart';
 import '../tasks/tasks_list_controller.dart';
@@ -267,7 +269,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final summary = _summary;
     final error = _requestError;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('custody_title'))),
+      appBar: LightAppBar(title: context.tr('custody_title')),
       bottomNavigationBar: ActionBar(
         primary: ActionSpec(
           label: context.tr('custody_confirm').replaceAll('COUNT', '$selected'),
@@ -287,62 +289,69 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           ),
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(pendingCustodyProvider.future),
-        child: ListView(
-          key: const Key('custody.list'),
-          padding: const EdgeInsets.fromLTRB(
-            Gaps.screen,
-            Gaps.screen,
-            Gaps.screen,
-            Gaps.screen,
-          ),
-          children: [
-            _EntryCard(
-              controller: _field,
-              focus: _focus,
-              letters: _letters,
-              duplicate: _duplicate,
-              onToggleKeyboard: () {
-                setState(() => _letters = !_letters);
-                // Shows the other keyboard at once.
-                _focus.unfocus();
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _focus.requestFocus(),
-                );
-              },
-              onAdd: _add,
-              onScan: scanner == null ? null : () => _scan(scanner),
+      body: Column(
+        children: [
+          const OfflineStrip(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => ref.refresh(pendingCustodyProvider.future),
+              child: ListView(
+                key: const Key('custody.list'),
+                padding: const EdgeInsets.fromLTRB(
+                  Gaps.screen,
+                  Gaps.screen,
+                  Gaps.screen,
+                  Gaps.screen,
+                ),
+                children: [
+                  _EntryCard(
+                    controller: _field,
+                    focus: _focus,
+                    letters: _letters,
+                    duplicate: _duplicate,
+                    onToggleKeyboard: () {
+                      setState(() => _letters = !_letters);
+                      // Shows the other keyboard at once.
+                      _focus.unfocus();
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => _focus.requestFocus(),
+                      );
+                    },
+                    onAdd: _add,
+                    onScan: scanner == null ? null : () => _scan(scanner),
+                  ),
+                  if (summary != null) ...[
+                    const SizedBox(height: Gaps.cards),
+                    NoticeBox(
+                      key: const Key('custody.summary'),
+                      message: context
+                          .tr('custody_summary')
+                          .replaceAll('CONFIRMED', '${summary.confirmed}')
+                          .replaceAll('FAILED', '${summary.failed}'),
+                      tone: summary.failed == 0
+                          ? StatusTone.success
+                          : StatusTone.warning,
+                      icon: summary.failed == 0
+                          ? Icons.check_circle_outlined
+                          : Icons.report_outlined,
+                    ),
+                  ],
+                  if (error != null) ...[
+                    const SizedBox(height: Gaps.cards),
+                    NoticeBox(
+                      key: const Key('custody.requestError'),
+                      message: error,
+                      tone: StatusTone.danger,
+                      icon: Icons.error_outlined,
+                    ),
+                  ],
+                  SectionHeader(title: context.tr('custody_pending')),
+                  ..._list(context, pending),
+                ],
+              ),
             ),
-            if (summary != null) ...[
-              const SizedBox(height: Gaps.cards),
-              NoticeBox(
-                key: const Key('custody.summary'),
-                message: context
-                    .tr('custody_summary')
-                    .replaceAll('CONFIRMED', '${summary.confirmed}')
-                    .replaceAll('FAILED', '${summary.failed}'),
-                tone: summary.failed == 0
-                    ? StatusTone.success
-                    : StatusTone.warning,
-                icon: summary.failed == 0
-                    ? Icons.check_circle_outlined
-                    : Icons.report_outlined,
-              ),
-            ],
-            if (error != null) ...[
-              const SizedBox(height: Gaps.cards),
-              NoticeBox(
-                key: const Key('custody.requestError'),
-                message: error,
-                tone: StatusTone.danger,
-                icon: Icons.error_outlined,
-              ),
-            ],
-            SectionLabel(context.tr('custody_pending')),
-            ..._list(context, pending),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -366,31 +375,32 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final selectable = _selectable;
     final selected = _selected.length;
     return [
-      if (selectable.isNotEmpty)
-        _SelectAll(
-          value: selected == 0
-              ? false
-              : selected == selectable.length
-              ? true
-              : null,
-          count: selected,
-          total: selectable.length,
-          onChanged: (all) => _toggleAll(all),
-        ),
-      for (final row in _rows)
-        Padding(
-          padding: const EdgeInsets.only(bottom: Gaps.cards),
-          child: _ParcelCard(
-            key: ValueKey('custody.row.${row.key}'),
-            row: row,
-            onToggle: row.done
-                ? null
-                : () => setState(() => row.selected = !row.selected),
-            onRemove: row.parcel == null && !row.done
-                ? () => setState(() => _rows.remove(row))
-                : null,
-          ),
-        ),
+      GroupedSurface(
+        children: [
+          if (selectable.isNotEmpty)
+            _SelectAll(
+              value: selected == 0
+                  ? false
+                  : selected == selectable.length
+                  ? true
+                  : null,
+              count: selected,
+              total: selectable.length,
+              onChanged: (all) => _toggleAll(all),
+            ),
+          for (final row in _rows)
+            _ParcelCard(
+              key: ValueKey('custody.row.${row.key}'),
+              row: row,
+              onToggle: row.done
+                  ? null
+                  : () => setState(() => row.selected = !row.selected),
+              onRemove: row.parcel == null && !row.done
+                  ? () => setState(() => _rows.remove(row))
+                  : null,
+            ),
+        ],
+      ),
     ];
   }
 }
@@ -597,12 +607,11 @@ class _SelectAll extends StatelessWidget {
         ?.copyWith(color: FleetoraColors.mutedForeground);
     void toggle() => onChanged(value != true);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
       child: MergeSemantics(
         child: InkWell(
           key: const Key('custody.selectAll'),
           onTap: toggle,
-          borderRadius: BorderRadius.circular(8),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Row(
@@ -694,15 +703,14 @@ class _ParcelCard extends StatelessWidget {
         ],
       ],
     );
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: FleetoraColors.surface,
       child: Row(
         children: [
           Expanded(
             child: MergeSemantics(
               child: InkWell(
                 onTap: onToggle,
-                borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 8, 8),
                   child: Row(

@@ -226,12 +226,13 @@ void main() {
         locale: locale,
         overrides: overrides,
       );
+      await openTasksTab(tester);
     }
 
-    testWidgets('offline then recovery: banner with Retry, cleared after the reload', (tester) async {
+    testWidgets('offline then recovery: the slim message, cleared after the reload', (tester) async {
       final semantics = tester.ensureSemantics();
       await offlineTasks(tester);
-      const text = 'No connection. Showing what was loaded last; actions need the connection.';
+      const text = 'No connection. Showing what was loaded last.';
       expect(find.text(text), findsOneWidget);
       expect(
         tester.getSemantics(find.byKey(const Key('connectionBanner'))),
@@ -240,7 +241,7 @@ void main() {
       // The list says the same in its own error state, with its own retry.
       expect(find.textContaining('Cannot reach the server.'), findsOneWidget);
       backend.on('GET /driver/tasks', serveTasks([taskJson(7)]));
-      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
+      await tester.tap(find.text('Try again').last);
       await tester.pumpAndSettle();
       expect(find.text(text), findsNothing);
       expect(find.byKey(const ValueKey('task.p-0007')), findsOneWidget);
@@ -248,7 +249,7 @@ void main() {
     });
 
     for (final code in ['en', 'ar']) {
-      testWidgets('$code at 360dp and 130% text: the banner fits, in the locale direction', (tester) async {
+      testWidgets('$code at 360dp and 130% text: the slim message fits under the header, in the locale direction', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         tester.view.physicalSize = const Size(1080, 2400);
@@ -262,10 +263,14 @@ void main() {
           Directionality.of(tester.element(banner)),
           code == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
+        // Under the header, at least 32dp, no button of its own (pull to
+        // refresh and the screen's Try again re-read the data).
         expect(
-          find.descendant(of: banner, matching: find.text(code == 'ar' ? 'إعادة المحاولة' : 'Try again')),
-          findsOneWidget,
+          tester.getTopLeft(banner).dy,
+          greaterThan(tester.getBottomLeft(find.byType(AppBar).first).dy - 1),
         );
+        expect(tester.getSize(banner).height, greaterThanOrEqualTo(32));
+        expect(find.descendant(of: banner, matching: find.byType(TextButton)), findsNothing);
       });
     }
   });
@@ -292,6 +297,7 @@ void main() {
         ..on('GET /driver/tasks', serveTasks([taskJson(7)]))
         ..on('GET $_parcel', (_) => refuse(500));
       await pumpApp(tester, backend, MemoryTokens(Tokens.fromJson(tokenPair('1'))), overrides: overrides);
+      await openTasksTab(tester);
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
       expect(find.text('Something went wrong on the server. Try again.'), findsOneWidget);
@@ -348,7 +354,7 @@ void main() {
       expect(_count(backend, 'POST $_parcel/start-delivery'), 1);
     });
 
-    testWidgets('after a sign-out, the next sign-in starts on Tasks', (tester) async {
+    testWidgets('after a sign-out, the next sign-in starts on Home', (tester) async {
       await openDetails(tester, backend, detail('ASSIGNED'));
       backend
         ..on('POST /driver/auth/logout', (_) => ok({'loggedOut': true}))
@@ -360,7 +366,7 @@ void main() {
       await tester.tap(find.widgetWithText(FleetoraButton, 'Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('Parcel details'), findsNothing);
-      expect(find.text('My tasks'), findsOneWidget);
+      expect(find.byKey(const Key('home.greeting')), findsOneWidget);
     });
   });
 }

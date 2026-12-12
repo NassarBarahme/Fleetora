@@ -13,7 +13,7 @@ Future<void> signOutFromProfile(
 }) async {
   final button = find.byKey(const Key('profile.signOut'));
   if (button.evaluate().isEmpty) {
-    await tester.tap(find.byKey(const Key('shell.nav.2')));
+    await tester.tap(find.byKey(const Key('shell.nav.3')));
     await tester.pumpAndSettle();
   }
   // The Profile list builds lazily: scroll until the button exists.
@@ -40,9 +40,36 @@ Future<void> signOutFromProfile(
   await tester.pumpAndSettle();
 }
 
-/// Opens the Tasks search field from the app bar (it is hidden by default).
+/// Opens the Tasks tab (Home is the first tab).
+Future<void> openTasksTab(WidgetTester tester) async {
+  if (find
+      .byKey(const Key('tasks.searchToggle'))
+      .hitTestable()
+      .evaluate()
+      .isNotEmpty) {
+    return;
+  }
+  await tester.tap(find.byKey(const Key('shell.nav.1')));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the full-screen Tasks search from the Tasks header.
 Future<void> openSearch(WidgetTester tester) async {
   if (find.byKey(const Key('tasks.search')).evaluate().isNotEmpty) return;
+  await openTasksTab(tester);
   await tester.tap(find.byKey(const Key('tasks.searchToggle')));
+  await tester.pumpAndSettle();
+}
+
+/// Pull to refresh on the screen's vertical list (the headers have no
+/// Refresh button; owner redesign task).
+Future<void> pullToRefresh(WidgetTester tester) async {
+  final list = find
+      .byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      )
+      .hitTestable()
+      .first;
+  await tester.fling(list, const Offset(0, 400), 1000);
   await tester.pumpAndSettle();
 }

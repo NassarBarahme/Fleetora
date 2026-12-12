@@ -28,7 +28,10 @@ class ReturnPlace {
   /// The app left [path] because the session ended.
   void sessionEnded(String path) {
     final driverId = _signedInId;
-    final inApp = path == '/tasks' ||
+    final inApp =
+        path == '/home' ||
+        path.startsWith('/home/') ||
+        path == '/tasks' ||
         path.startsWith('/tasks/') ||
         path == '/profile';
     // The first page left wins: the router may also pass the tab's root.

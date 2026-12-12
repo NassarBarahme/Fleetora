@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:fleetora_core/fleetora_core.dart';
 import 'package:fleetora_driver/core/clock.dart';
 import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
+import 'package:fleetora_driver/core/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 
 /// Fixed Hebron winter clock: 10:00Z is 12:00 PM in Asia/Hebron.
@@ -49,6 +51,7 @@ Future<void> signedIn(
   Map<String, Object?>? identity,
   bool settle = true,
   List<Override> overrides = const [],
+  bool home = false,
 }) async {
   backend.on('GET /driver/auth/me', (_) => ok(identity ?? me()));
   await pumpApp(
@@ -59,6 +62,23 @@ Future<void> signedIn(
     overrides: [...fixedClock, ...overrides],
     settle: settle,
   );
+  // Home is the first tab; most of these tests are about the Tasks tab.
+  if (home) return;
+  final tasksTab = find.byKey(const Key('shell.nav.1'));
+  if (!settle) {
+    for (var i = 0; i < 40 && tasksTab.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    if (tasksTab.evaluate().isEmpty) return;
+    await tester.tap(tasksTab);
+    await tester.pump();
+    await tester.pump();
+    return;
+  }
+  if (tasksTab.evaluate().isNotEmpty) {
+    await tester.tap(tasksTab);
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
@@ -78,40 +98,43 @@ void main() {
   late FakeBackend backend;
   setUp(() => backend = FakeBackend());
 
-  testWidgets(
-    'shows three skeleton cards while the first page loads, announced as '
-        'loading, never Empty',
-    (tester) async {
-      final pending = Completer<ResponseBody>();
-      // The list read waits; the summary's 1-item reads (OD-154) answer.
-      backend.on(
-        'GET /driver/tasks',
-        (call) => call.query['pageSize'] == '1'
-            ? pageResponse(const <Map<String, Object?>>[], 1, 1)
-            : pending.future,
-      );
-      await signedIn(tester, backend, settle: false);
-      final skeletons = find.byKey(const Key('tasks.skeletons'));
-      await pumpUntil(tester, skeletons);
-      expect(skeletons, findsOneWidget);
-      expect(
-        find.descendant(of: skeletons, matching: find.byType(Card)),
-        findsNWidgets(3),
-      );
-      // Static placeholders: no spinner (reduced motion is respected).
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      final semantics = tester.ensureSemantics();
-      expect(
-        tester.getSemantics(skeletons),
-        isSemantics(label: 'Loading your tasks…', isLiveRegion: true),
-      );
-      semantics.dispose();
-      expect(find.byType(EmptyState), findsNothing);
-      pending.complete(pageResponse([], 1, 25));
-      await tester.pumpAndSettle();
-      expect(find.byType(EmptyState), findsOneWidget);
-    },
-  );
+  testWidgets('shows skeleton rows in one surface while the first page loads, '
+      'announced as loading, never Empty', (tester) async {
+    final pending = Completer<ResponseBody>();
+    // The All list read waits; the summary's 1-item reads (OD-154) and
+    // Home's out-for-delivery read answer.
+    backend.on(
+      'GET /driver/tasks',
+      (call) =>
+          call.query['pageSize'] == '1' || call.query.containsKey('status')
+          ? pageResponse(const <Map<String, Object?>>[], 1, 1)
+          : pending.future,
+    );
+    await signedIn(tester, backend, settle: false);
+    final skeletons = find.byKey(const Key('tasks.skeletons'));
+    await pumpUntil(tester, skeletons);
+    expect(skeletons, findsOneWidget);
+    expect(
+      find.descendant(of: skeletons, matching: find.byType(GroupedSurface)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: skeletons, matching: find.byType(Card)),
+      findsNothing,
+    );
+    // Static placeholders: no spinner (reduced motion is respected).
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(skeletons),
+      isSemantics(label: 'Loading your tasks…', isLiveRegion: true),
+    );
+    semantics.dispose();
+    expect(find.byType(EmptyState), findsNothing);
+    pending.complete(pageResponse([], 1, 25));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyState), findsOneWidget);
+  });
 
   testWidgets('keeps the server order exactly; the app never sorts', (
     tester,
@@ -171,15 +194,14 @@ void main() {
           reason: text,
         );
       }
+      // The status in words beside its dot; no badge on a row.
       expect(
-        tester
-            .widget<StatusBadge>(
-              find
-                  .descendant(of: first, matching: find.byType(StatusBadge))
-                  .first,
-            )
-            .status,
-        'OUT_FOR_DELIVERY',
+        find.descendant(of: first, matching: find.text('Out for delivery')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: first, matching: find.byType(StatusBadge)),
+        findsNothing,
       );
       expect(
         find.descendant(of: card('p-0004'), matching: find.text('5.250 JOD')),
@@ -206,11 +228,16 @@ void main() {
     },
   );
 
-  testWidgets('shows when the list was last updated (Asia/Hebron time)', (
-    tester,
-  ) async {
+  testWidgets('"Last updated" (Asia/Hebron time) only once the list is '
+      'older than two minutes', (tester) async {
     backend.on('GET /driver/tasks', serveTasks([taskJson(1)]));
     await signedIn(tester, backend);
+    expect(find.byKey(const Key('tasks.updated')), findsNothing);
+    clock.first = DateTime.utc(2026, 12, 8, 10, 2, 1);
+    addTearDown(() => clock.first = DateTime.utc(2026, 12, 8, 10));
+    // Any rebuild re-checks the age (the same filter: no new read).
+    await tester.tap(find.byKey(const Key('tasks.filter.ALL')));
+    await tester.pumpAndSettle();
     expect(find.text('Last updated: 12:00 PM'), findsOneWidget);
   });
 
@@ -249,7 +276,7 @@ void main() {
       await signedIn(tester, backend);
       expect(find.text('No tasks assigned to you right now.'), findsOneWidget);
       expect(find.text('Show all'), findsNothing);
-      expect(find.byKey(const Key('tasks.reload')), findsOneWidget);
+      expect(find.text('Refresh'), findsOneWidget);
     });
 
     testWidgets('empty inside a filter offers Show all, which clears it', (
@@ -267,7 +294,7 @@ void main() {
       expect(find.text('No tasks with this status right now.'), findsOneWidget);
       await tester.tap(find.text('Show all'));
       await tester.pumpAndSettle();
-      expect(taskCalls(backend).last.query.containsKey('status'), isFalse);
+      expect(find.byKey(const Key('tasks.filter.ALL')), findsOneWidget);
       expect(card('p-0001'), findsOneWidget);
     });
   });
@@ -303,7 +330,7 @@ void main() {
         );
         await signedIn(tester, backend);
         fail = true;
-        await tester.tap(find.byKey(const Key('tasks.reload')));
+        await pullToRefresh(tester);
         await tester.pumpAndSettle();
         expect(card('p-0001'), findsOneWidget);
         expect(find.byType(ErrorState), findsNothing);
@@ -408,10 +435,18 @@ void main() {
       addTearDown(() => clock.first = DateTime.utc(2026, 12, 8, 10));
       await tester.fling(taskList, const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
+      // The All list (shared with Home) read page 1 twice.
       expect(
-        taskCalls(backend).where((c) => c.query['page'] == '1'),
+        taskCalls(backend).where(
+          (c) => c.query['page'] == '1' && !c.query.containsKey('status'),
+        ),
         hasLength(2),
       );
+      // Fresh again: no "Last updated" until it is two minutes old.
+      expect(find.byKey(const Key('tasks.updated')), findsNothing);
+      clock.first = DateTime.utc(2026, 12, 8, 10, 8);
+      await tester.tap(find.byKey(const Key('tasks.filter.ALL')));
+      await tester.pumpAndSettle();
       expect(find.text('Last updated: 12:05 PM'), findsOneWidget);
     });
   });

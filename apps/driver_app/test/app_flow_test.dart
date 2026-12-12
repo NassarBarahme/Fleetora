@@ -6,6 +6,7 @@ import 'package:fleetora_driver/app/app.dart';
 import 'package:fleetora_driver/app/localization/locale_state.dart';
 import 'package:fleetora_driver/features/tasks/data/tasks_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fleetora_driver/features/tasks/task_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,9 +86,13 @@ void main() {
       expect(submitEnabled(tester), isFalse);
       pending.complete(ok(tokenPair('1')));
       await tester.pumpAndSettle();
-      expect(find.text('No tasks assigned to you right now.'), findsOneWidget);
+      // Home is the first tab.
+      expect(
+        find.text('No parcels are assigned to you right now'),
+        findsOneWidget,
+      );
       expect(find.text('Tasks'), findsWidgets);
-      expect(find.text('Profile'), findsWidgets);
+      expect(find.text('Account'), findsWidgets);
       expect(store.value?.accessToken, 'access-1');
     });
 
@@ -204,7 +209,10 @@ void main() {
         backend,
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
       );
-      expect(find.text('No tasks assigned to you right now.'), findsOneWidget);
+      expect(
+        find.text('No parcels are assigned to you right now'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('an ended session (401, refresh 401) returns to sign-in with '
@@ -239,7 +247,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
       );
       expired = true;
-      await tester.tap(find.byKey(const Key('tasks.reload')));
+      await pullToRefresh(tester);
       await tester.pumpAndSettle();
       expect(
         find.text('Your session ended, please sign in again'),
@@ -367,10 +375,12 @@ void main() {
       final pending = Completer<ResponseBody>();
       backend
         ..on('GET /driver/auth/me', (_) => ok(me()))
-        // The list read waits; the summary's 1-item reads (OD-154) answer.
+        // The All list read waits; the summary's 1-item reads (OD-154) and
+        // Home's out-for-delivery read answer.
         ..on(
           'GET /driver/tasks',
-          (call) => call.query['pageSize'] == '1'
+          (call) =>
+              call.query['pageSize'] == '1' || call.query.containsKey('status')
               ? pageResponse(const <Map<String, Object?>>[], 1, 1)
               : pending.future,
         );
@@ -380,9 +390,9 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
         settle: false,
       );
-      // Pump frames until the tasks route is up: three skeleton cards,
-      // announced once as loading (OD-166).
-      final tasksLoading = find.byKey(const Key('tasks.skeletons'));
+      // Pump frames until Home is up: skeletons, announced once as
+      // loading (OD-166).
+      final tasksLoading = find.byKey(const Key('home.skeletons'));
       for (var i = 0; i < 20 && tasksLoading.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -441,10 +451,12 @@ void main() {
       locale: const Locale('ar'),
       tasksSource: TasksSource.mock,
     );
-    // The filter chip carries the same label; check the card's badge.
+    expect(tester.takeException(), isNull);
+    await openTasksTab(tester);
+    // The filter chip carries the same label; check the row's status text.
     expect(
       find.descendant(
-        of: find.byType(StatusBadge),
+        of: find.byType(TaskRow),
         matching: find.text('مسند إلى سائق'),
       ),
       findsWidgets,
@@ -482,6 +494,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
         tasksSource: TasksSource.mock,
       );
+      await openTasksTab(tester);
       expect(backend.paths, isNot(contains('GET /driver/tasks')));
       expect(find.text('Sample data — not real tasks.'), findsOneWidget);
       // OD-136 server order in the mock: URGENT first, then HIGH.
@@ -495,20 +508,18 @@ void main() {
         tester.getTopLeft(urgent).dy,
         lessThan(tester.getTopLeft(high).dy),
       );
-      // OD-128: StatusBadge with the web glossary labels (OD-125).
-      for (final (card, status, label) in [
-        (urgent, 'ASSIGNED', 'Assigned to driver'),
-        (urgent, 'URGENT', 'Urgent'),
-        (high, 'FAILED_DELIVERY', 'Delivery failed'),
-        (high, 'HIGH', 'High'),
+      // The web glossary labels (OD-125) in words on the rows.
+      for (final (card, label) in [
+        (urgent, 'Assigned to driver'),
+        (urgent, 'Urgent'),
+        (high, 'Delivery failed'),
+        (high, 'High'),
       ]) {
-        final badge = tester.widget<StatusBadge>(
-          find.ancestor(
-            of: find.descendant(of: card, matching: find.text(label)),
-            matching: find.byType(StatusBadge),
-          ),
+        expect(
+          find.descendant(of: card, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
         );
-        expect(badge.status, status);
       }
       expect(
         find.descendant(of: urgent, matching: find.text('12.50 ₪')),
@@ -554,7 +565,7 @@ void main() {
       backend.on('POST /driver/auth/signin', (_) => ok(tokenPair('1')));
       await fillAndSubmit(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('الملف الشخصي').last);
+      await tester.tap(find.text('حسابي').last);
       await tester.pumpAndSettle();
       final phone = tester.widget<Text>(find.text('059 910 0202'));
       expect(phone.textDirection, TextDirection.ltr);

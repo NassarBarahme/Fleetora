@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/a11y_walk.dart';
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/history_fixtures.dart';
 import '../support/task_fixtures.dart';
 
@@ -162,6 +163,7 @@ Future<void> openParcel(
     overrides: rig.overrides,
     now: () => rig.now,
   );
+  await openTasksTab(tester);
   // At 200% text the header can push the card below the fold.
   await tester.scrollUntilVisible(
     find.byKey(const ValueKey('task.p-0007')),

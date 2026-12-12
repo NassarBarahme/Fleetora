@@ -122,11 +122,18 @@ void main() {
     }
   });
 
-  test('OD-130: Material outlined icons only', () {
+  test('one icon family: Material outlined, except the filled icon of the '
+      'selected bottom-bar item (owner redesign task)', () {
     final icon = RegExp(r'Icons\.([a-z0-9_]+)');
+    const selectedNavIcons = {'home', 'assignment', 'history', 'person'};
     for (final file in sources()) {
+      final shell = file.path
+          .replaceAll('\\', '/')
+          .endsWith('lib/app/driver_shell.dart');
       for (final match in icon.allMatches(file.readAsStringSync())) {
-        expect(match.group(1), endsWith('_outlined'), reason: file.path);
+        final name = match.group(1)!;
+        if (shell && selectedNavIcons.contains(name)) continue;
+        expect(name, endsWith('_outlined'), reason: file.path);
       }
     }
   });

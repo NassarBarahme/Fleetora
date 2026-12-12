@@ -1,0 +1,74 @@
+{
+  "home_greetingMorning": {
+    "en": "Good morning, NAME",
+    "ar": "صباح الخير، NAME"
+  },
+  "home_greetingEvening": {
+    "en": "Good evening, NAME",
+    "ar": "مساء الخير، NAME"
+  },
+  "home_today": {
+    "en": "Today",
+    "ar": "اليوم"
+  },
+  "home_progress": {
+    "en": "DONE of TOTAL done",
+    "ar": "DONE من TOTAL تم"
+  },
+  "home_noTasksToday": {
+    "en": "No tasks today",
+    "ar": "لا توجد مهام اليوم"
+  },
+  "home_codLine": {
+    "en": "Collected COLLECTED · Left OPEN",
+    "ar": "محصّل COLLECTED · متبقٍ OPEN"
+  },
+  "home_locationLive": {
+    "en": "Live",
+    "ar": "مباشر"
+  },
+  "home_locationOff": {
+    "en": "Off",
+    "ar": "متوقف"
+  },
+  "home_locationUnknown": {
+    "en": "Unknown",
+    "ar": "غير معروف"
+  },
+  "home_locationLabel": {
+    "en": "Location sharing: STATE",
+    "ar": "مشاركة الموقع: STATE"
+  },
+  "home_locationLost": {
+    "en": "Connection lost; sharing stays on.",
+    "ar": "انقطع الاتصال، والمشاركة ما زالت مفعّلة."
+  },
+  "home_locationHint": {
+    "en": "Opens location sharing details",
+    "ar": "يفتح تفاصيل مشاركة الموقع"
+  },
+  "home_nextParcel": {
+    "en": "Next parcel",
+    "ar": "الطرد التالي"
+  },
+  "home_upcoming": {
+    "en": "Up next",
+    "ar": "التالية"
+  },
+  "home_seeAll": {
+    "en": "See all",
+    "ar": "عرض الكل"
+  },
+  "home_receive": {
+    "en": "Receive parcels",
+    "ar": "استلام الطرود"
+  },
+  "home_emptyTitle": {
+    "en": "No parcels are assigned to you right now",
+    "ar": "ما في طرود مسندة إلك حالياً"
+  },
+  "home_emptyHint": {
+    "en": "Parcels show here when your company assigns them to you. Pull down to refresh.",
+    "ar": "تظهر الطرود هنا عندما تسندها الشركة إليك. اسحب للأسفل للتحديث."
+  }
+}

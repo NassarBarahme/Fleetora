@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
+import '../support/ui.dart';
 import '../support/task_fixtures.dart';
 import 'task_details_test.dart' show openDetails, overrides;
 
@@ -393,6 +394,7 @@ void main() {
         MemoryTokens(Tokens.fromJson(tokenPair('1'))),
         overrides: overrides,
       );
+      await openTasksTab(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('task.p-0007')));
       await tester.tap(find.byKey(const ValueKey('task.p-0007')));
       await tester.pumpAndSettle();
